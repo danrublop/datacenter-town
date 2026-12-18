@@ -151,6 +151,11 @@ def test_write_cannot_escape_through_dotdot():
         except ValueError:
             pass
     assert f.write("diary/./today.md", "ok") == "diary/today.md"
+    f.gov.self_review({"trust": [{"name": "../../evil", "trust": 0.9}]}, [], ["m"])
+    assert "../../evil" not in f.gov.p.relations.people
+    f.gov.p.relations.people["../escape"] = {"trust": 0.5, "closeness": 0.0}   # even if one slips in
+    f.sync()
+    assert not os.path.exists(os.path.join(os.path.dirname(f.path), "escape.md"))
 
 
 if __name__ == "__main__":

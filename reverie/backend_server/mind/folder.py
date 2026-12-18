@@ -111,7 +111,10 @@ class MindFolder:
     def sync(self):
         """Rewrite the rendered files; keep the resident's own notes, plans and diary."""
         for rel, text in render(self.gov, self.log_rows).items():
-            full = os.path.join(self.path, rel)
+            try:
+                rel, full = self._safe(rel)   # a person's name becomes a path: keep it inside the folder
+            except ValueError:
+                continue
             os.makedirs(os.path.dirname(full), exist_ok=True)
             if rel.startswith("people/") and os.path.exists(full):
                 old = open(full).read()

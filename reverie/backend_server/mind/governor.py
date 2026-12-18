@@ -225,8 +225,10 @@ class Governor:
             self._log("cause", "L4", f"{src} -> {dst}", show(old), show(new), mem, reason=why(c))
         for t in items("trust"):
             try:
-                name, val = str(t["name"]), round(_clamp(float(t["trust"])), 4)
+                name, val = str(t["name"]).strip(), round(_clamp(float(t["trust"])), 4)
             except (KeyError, TypeError, ValueError):
+                continue
+            if not name or re.search(r"[/\\]|\.\.", name):   # a name, not a path
                 continue
             entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
             if entry["trust"] == val:
