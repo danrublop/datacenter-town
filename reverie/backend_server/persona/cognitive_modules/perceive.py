@@ -16,11 +16,18 @@ def generate_poig_score(persona, event_type, description):
   if "is idle" in description: 
     return 1
 
-  if event_type == "event": 
-    return run_gpt_prompt_event_poignancy(persona, description)[0]
-  elif event_type == "chat": 
-    return run_gpt_prompt_chat_poignancy(persona, 
-                           persona.scratch.act_description)[0]
+  # The same event text keeps coming back (an object's state, someone still doing the
+  # same thing); score it once per resident instead of on every step it reappears.
+  # v2 maps only (residents with a desk); the old map scores every time, as the original did.
+  cache = persona.scratch.__dict__.setdefault("poig_cache", {}) if hasattr(persona, "desk_hook") else {}
+  key = (event_type, description if event_type == "event" else persona.scratch.act_description)
+  if key not in cache:
+    if event_type == "event": 
+      cache[key] = run_gpt_prompt_event_poignancy(persona, description)[0]
+    elif event_type == "chat": 
+      cache[key] = run_gpt_prompt_chat_poignancy(persona, 
+                             persona.scratch.act_description)[0]
+  return cache.get(key)
 
 def perceive(persona, maze): 
   """

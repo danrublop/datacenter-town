@@ -439,6 +439,9 @@ class Scratch:
     commonset += f"Lifestyle: {self.lifestyle}\n"
     commonset += f"Daily plan requirement: {self.daily_plan_req}\n"
     commonset += f"Current Date: {self.curr_time.strftime('%A %B %d')}\n"
+    # v2 maps: the resident's mind (mind_bridge.py) sets this each step; absent otherwise.
+    if getattr(self, "mind_note", None):
+      commonset += f"{self.mind_note}\n"
     return commonset
 
 

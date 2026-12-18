@@ -1,0 +1,7 @@
+{
+ "world_name": "Stony Brook",
+ "maze_width": 96,
+ "maze_height": 68,
+ "sq_tile_size": 32,
+ "special_constraint": ""
+}

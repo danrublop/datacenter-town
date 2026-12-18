@@ -1,0 +1,139 @@
+{
+ "Town square": {
+  "kind": "public",
+  "hours": "always",
+  "rooms": [
+   "square"
+  ]
+ },
+ "West park": {
+  "kind": "public",
+  "hours": "always",
+  "rooms": [
+   "park"
+  ]
+ },
+ "Lake park": {
+  "kind": "public",
+  "hours": "always",
+  "rooms": [
+   "park"
+  ]
+ },
+ "Seawolf Cafe": {
+  "kind": "shared",
+  "hours": "07-18",
+  "rooms": [
+   "cafe"
+  ]
+ },
+ "Setauket Market": {
+  "kind": "shared",
+  "hours": "08-19",
+  "rooms": [
+   "store"
+  ]
+ },
+ "Emma Clark Library": {
+  "kind": "public",
+  "hours": "09-20",
+  "rooms": [
+   "reading room"
+  ]
+ },
+ "Brooks Supply": {
+  "kind": "workplace",
+  "owner": "Denise Brooks",
+  "hours": "09-18",
+  "rooms": [
+   "shop floor"
+  ]
+ },
+ "Rec center": {
+  "kind": "public",
+  "hours": "06-22",
+  "rooms": [
+   "gym"
+  ]
+ },
+ "Chen house": {
+  "kind": "home",
+  "owner": "Elena Chen",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ },
+ "Rahman house": {
+  "kind": "home",
+  "owner": "Aisha Rahman",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ },
+ "Okonkwo house": {
+  "kind": "home",
+  "owner": "Maya Okonkwo",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ },
+ "Brooks house": {
+  "kind": "home",
+  "owner": "Denise Brooks",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ },
+ "Hernandez house": {
+  "kind": "home",
+  "owner": "Luis Hernandez",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ },
+ "Whitaker house": {
+  "kind": "home",
+  "owner": "Tom Whitaker",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ },
+ "Nguyen house": {
+  "kind": "home",
+  "owner": "Rachel Nguyen",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ },
+ "Williams house": {
+  "kind": "home",
+  "owner": "Marcus Williams",
+  "rooms": [
+   "living room",
+   "bathroom",
+   "bedroom",
+   "backyard"
+  ]
+ }
+}

@@ -335,7 +335,7 @@ const PEG_SCALE = 2, PEG_H = 24 * PEG_SCALE;
 	  }
 	}
 
-	let curr_maze = "the_ville";
+	let curr_maze = "{{ maze|default:'the_ville' }}";
 
 	// <tile_width> is the width of one individual tile (tiles are square)
 	let tile_width = 32;
@@ -389,6 +389,10 @@ const PEG_SCALE = 2, PEG_H = 24 * PEG_SCALE;
 	  //       png file that contains the tileset. 
 	  //       Also IMPORTANT: when you create a tileset in Tiled, always be  
 	  //       sure to check the "embedded" option. 
+	  {% if maze == "stony_brook" %}
+	  this.load.image("stony_brook", "{% static 'assets/stony_brook/visuals/tiles.png' %}");
+	  this.load.tilemapTiledJSON("map", "{% static 'assets/stony_brook/visuals/stony_brook.json' %}");
+	  {% else %}
 	  this.load.image("blocks_1", "{% static 'assets/the_ville/visuals/map_assets/blocks/blocks_1.png' %}");
 	  this.load.image("walls", "{% static 'assets/the_ville/visuals/map_assets/v1/Room_Builder_32x32.png' %}");
 	  this.load.image("interiors_pt1", "{% static 'assets/the_ville/visuals/map_assets/v1/interiors_pt1.png' %}");
@@ -408,6 +412,7 @@ const PEG_SCALE = 2, PEG_H = 24 * PEG_SCALE;
 
 	  // Joon: This is the export json file you get from Tiled. 
 	  this.load.tilemapTiledJSON("map", "{% static 'assets/the_ville/visuals/the_ville_jan7.json' %}");
+	  {% endif %}
 
 	  // An atlas is a way to pack multiple images together into one texture. I'm 
 	  // using it to load all the player animations (walking left, walking right, 
@@ -437,6 +442,13 @@ const PEG_SCALE = 2, PEG_H = 24 * PEG_SCALE;
 	  // Joon: for the first parameter here, really take a look at the 
 	  //       console.log(map) output. You need to make sure that the name 
 	  //       matches.
+	  {% if maze == "stony_brook" %}
+	  const town = map.addTilesetImage("stony_brook", "stony_brook");
+	  map.createLayer("Bottom Ground", town, 0, 0);
+	  map.createLayer("Foreground L1", town, 0, 0).setDepth(2);
+	  const none = {getTileAt: () => null};   // no separate floor/wall layers: night shades everywhere alike
+	  const interiorGroundLayer = none, wallLayer = none;
+	  {% else %}
 	  const collisions = map.addTilesetImage("blocks", "blocks_1");
 	  const walls = map.addTilesetImage("Room_Builder_32x32", "walls");
 	  const interiors_pt1 = map.addTilesetImage("interiors_pt1", "interiors_pt1");
@@ -497,6 +509,7 @@ const PEG_SCALE = 2, PEG_H = 24 * PEG_SCALE;
 	  // Collisions layer should get a negative depth since we do not want to see
 	  // it. 
 	  collisionsLayer.setDepth(-1);
+	  {% endif %}
 	  // foregroundL1Layer.setDepth(2);
 	  // foregroundL1Layer.setDepth(2);
 

@@ -1,0 +1,15 @@
+{"kind": "note", "text": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, institutional trust, stakes, messenger trust, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists."}
+{"src": "datacenter", "dst": "water use", "sign": 1, "strength": 0.8, "confidence": 0.6, "source": "prior", "memory_ids": []}
+{"src": "water use", "dst": "aquifer level", "sign": -1, "strength": 0.6, "confidence": 0.5, "source": "prior", "memory_ids": []}
+{"src": "datacenter", "dst": "power demand", "sign": 1, "strength": 0.9, "confidence": 0.8, "source": "prior", "memory_ids": []}
+{"src": "power demand", "dst": "grid upgrades", "sign": 1, "strength": 0.7, "confidence": 0.5, "source": "prior", "memory_ids": []}
+{"src": "grid upgrades", "dst": "electric bills", "sign": 1, "strength": 0.5, "confidence": 0.4, "source": "prior", "memory_ids": []}
+{"src": "power demand", "dst": "emissions", "sign": 1, "strength": 0.5, "confidence": 0.5, "source": "prior", "memory_ids": []}
+{"src": "datacenter", "dst": "construction jobs", "sign": 1, "strength": 0.9, "confidence": 0.9, "source": "prior", "memory_ids": []}
+{"src": "construction jobs", "dst": "local business", "sign": 1, "strength": 0.3, "confidence": 0.4, "source": "prior", "memory_ids": []}
+{"src": "datacenter", "dst": "permanent jobs", "sign": 1, "strength": 0.4, "confidence": 0.6, "source": "prior", "memory_ids": []}
+{"src": "datacenter", "dst": "tax revenue", "sign": 1, "strength": 0.7, "confidence": 0.6, "source": "prior", "memory_ids": []}
+{"src": "datacenter", "dst": "noise", "sign": 1, "strength": 0.5, "confidence": 0.5, "source": "prior", "memory_ids": []}
+{"src": "noise", "dst": "property values", "sign": -1, "strength": 0.4, "confidence": 0.4, "source": "prior", "memory_ids": []}
+{"src": "datacenter", "dst": "open land", "sign": -1, "strength": 0.6, "confidence": 0.7, "source": "prior", "memory_ids": []}
+{"src": "datacenter", "dst": "community benefits", "sign": 1, "strength": 0.4, "confidence": 0.3, "source": "prior", "memory_ids": []}

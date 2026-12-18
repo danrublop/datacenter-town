@@ -1,0 +1,31 @@
+Variables: 
+!<INPUT 0>! -- Persona name
+!<INPUT 1>! -- Persona's current arena
+!<INPUT 2>! -- Persona's current sector
+!<INPUT 3>! -- Persona name
+!<INPUT 4>! -- target sector
+!<INPUT 5>! -- Persona's sector's all arenas (minus no access)
+!<INPUT 6>! -- Curr action seq
+!<INPUT 7>! -- Persona name
+!<INPUT 8>! -- Persona's current sector
+Stony Brook copy of v1/action_location_object_vMar11.txt: same inputs, examples use this
+town's rooms (homes have no separate kitchen: the stove and fridge are in the living room),
+and no "never go into other people's rooms" line (the town rules cover that).
+<commentblockmarker>###</commentblockmarker>
+Sam Kim is in bedroom in Kim house.
+Sam Kim is going to Kim house that has the following areas: {living room, bathroom, bedroom, backyard}
+Stay in the current area if the activity can be done there.
+For cooking breakfast, Sam Kim should go to the following area in Kim house:
+Answer: {living room}
+---
+Sam Kim is in living room in Kim house.
+Sam Kim is going to Seawolf Cafe that has the following areas: {cafe}
+Stay in the current area if the activity can be done there.
+For getting coffee, Sam Kim should go to the following area in Seawolf Cafe:
+Answer: {cafe}
+---
+
+!<INPUT 0>! is going to !<INPUT 1>! that has the following areas: {!<INPUT 2>!}
+* Stay in the current area if the activity can be done there. 
+!<INPUT 3>! is !<INPUT 4>!. For !<INPUT 5>!, !<INPUT 6>! should go to the following area in !<INPUT 7>! (MUST pick one of {!<INPUT 8>!}):
+Answer: {

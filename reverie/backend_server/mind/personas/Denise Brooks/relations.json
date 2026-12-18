@@ -1,0 +1,42 @@
+{
+  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, institutional trust, stakes, messenger trust, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
+  "people": {
+    "Aisha Rahman": {
+      "trust": 0.5,
+      "closeness": 0.0
+    },
+    "Elena Chen": {
+      "trust": 0.5,
+      "closeness": 0.0
+    },
+    "Luis Hernandez": {
+      "trust": 0.5,
+      "closeness": 0.0
+    },
+    "Marcus Williams": {
+      "trust": 0.5,
+      "closeness": 0.0
+    },
+    "Maya Okonkwo": {
+      "trust": 0.5,
+      "closeness": 0.0
+    },
+    "Rachel Nguyen": {
+      "trust": 0.5,
+      "closeness": 0.0
+    },
+    "Tom Whitaker": {
+      "trust": 0.5,
+      "closeness": 0.0
+    }
+  },
+  "messengers": {
+    "council": 0.6,
+    "developer": 0.5,
+    "newspaper": 0.55,
+    "neighbours": 0.7,
+    "experts": 0.5,
+    "advocates": 0.4,
+    "union": 0.5
+  }
+}

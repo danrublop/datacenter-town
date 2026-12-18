@@ -10,6 +10,19 @@ from utils import *
 from llm.client import chat_completion, get_embedding_vector, extract_json_output
 
 
+# Local models (Qwen3 says never decode greedily): at most 3 tries, retries vary the answer
+# instead of repeating it. Cloud runs (the old map's research setup) keep the original 5 / as set.
+LOCAL = globals().get("llm_provider") == "ollama"
+MAX_TRIES = 3 if LOCAL else 5
+RETRY_TEMPERATURE = 0.7 if LOCAL else 0
+
+
+def plain(text):
+  """Chat models (e.g. Qwen3) add markdown bold the original prompts never expected; it
+  leaks into actions and descriptions, so strip it before any parser sees the text."""
+  return (text or "").replace("**", "")
+
+
 def temp_sleep(seconds=0.1):
   time.sleep(seconds)
 
@@ -37,11 +50,13 @@ def GPT4_request(prompt):
     return "ChatGPT ERROR"
 
 
-def ChatGPT_request(prompt, temperature=None):
+def ChatGPT_request(prompt, temperature=None, think=False):
   # temperature=None leaves the chat_completion default in place, which is what
   # every caller that passes a gpt_param dict has always relied on.
   try:
     kwargs = {} if temperature is None else {"temperature": temperature}
+    if think:
+      kwargs["think"] = True
     return chat_completion(_user_messages(prompt), model=chat_model, **kwargs)
   except Exception as e:
     print(f"ChatGPT ERROR: {e}")
@@ -65,9 +80,9 @@ def GPT4_safe_generate_response(prompt,
     print("CHAT GPT PROMPT")
     print(prompt)
 
-  for i in range(repeat):
+  for i in range(min(repeat, MAX_TRIES)):
     try:
-      curr_gpt_response = extract_json_output(GPT4_request(prompt).strip())
+      curr_gpt_response = extract_json_output(plain(GPT4_request(prompt)).strip())
       if func_validate(curr_gpt_response, prompt=prompt):
         return func_clean_up(curr_gpt_response, prompt=prompt)
       if verbose:
@@ -99,10 +114,10 @@ def ChatGPT_safe_generate_response(prompt,
     print("CHAT GPT PROMPT")
     print(prompt)
 
-  for i in range(repeat):
+  for i in range(min(repeat, MAX_TRIES)):
     try:
       curr_gpt_response = extract_json_output(
-                            ChatGPT_request(prompt, temperature).strip())
+                            plain(ChatGPT_request(prompt, temperature)).strip())
       if func_validate(curr_gpt_response, prompt=prompt):
         return func_clean_up(curr_gpt_response, prompt=prompt)
       if verbose:
@@ -120,14 +135,15 @@ def ChatGPT_safe_generate_response_OLD(prompt,
                                        fail_safe_response="error",
                                        func_validate=None,
                                        func_clean_up=None,
-                                       verbose=False):
+                                       verbose=False,
+                                       think=False):
   if verbose:
     print("CHAT GPT PROMPT")
     print(prompt)
 
-  for i in range(repeat):
+  for i in range(min(repeat, MAX_TRIES)):
     try:
-      curr_gpt_response = ChatGPT_request(prompt).strip()
+      curr_gpt_response = plain(ChatGPT_request(prompt, think=think)).strip()
       if func_validate(curr_gpt_response, prompt=prompt):
         return func_clean_up(curr_gpt_response, prompt=prompt)
       if verbose:
@@ -187,8 +203,12 @@ def safe_generate_response(prompt,
   if verbose:
     print(prompt)
 
-  for i in range(repeat):
-    curr_gpt_response = GPT_request(prompt, gpt_parameter)
+  for i in range(min(repeat, MAX_TRIES)):
+    # The same prompt at temperature 0 gives the same answer, so a retry is only worth
+    # making with some randomness.
+    param = gpt_parameter if i == 0 else {**gpt_parameter,
+                                          "temperature": max(gpt_parameter.get("temperature", 0), RETRY_TEMPERATURE)}
+    curr_gpt_response = plain(GPT_request(prompt, param))
     if func_validate(curr_gpt_response, prompt=prompt):
       return func_clean_up(curr_gpt_response, prompt=prompt)
     if verbose:

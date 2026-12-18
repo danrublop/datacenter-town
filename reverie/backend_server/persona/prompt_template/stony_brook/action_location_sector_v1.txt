@@ -1,0 +1,36 @@
+Variables: 
+!<INPUT 0>! -- Persona name
+!<INPUT 1>! -- Maze all possible sectors
+!<INPUT 2>! -- Persona name
+!<INPUT 3>! -- Persona living sector
+!<INPUT 4>! -- Persona living sector arenas
+!<INPUT 5>! -- Persona name
+!<INPUT 6>! -- Persona current sector
+!<INPUT 7>! -- Persona current sector arenas
+!<INPUT 8>! -- curr action description
+!<INPUT 9>! -- Persona name
+Stony Brook copy of v1/action_location_sector_v1.txt: same inputs, examples from this town.
+The example resident is made up so no real resident is steered.
+<commentblockmarker>###</commentblockmarker>
+Task -- choose an appropriate area  from the area options for a task at hand. 
+
+Sam Kim lives in {Kim house} that has living room, bathroom, bedroom, backyard.
+Sam Kim is currently in {Kim house} that has living room, bathroom, bedroom, backyard. 
+Area options: {Kim house, Emma Clark Library, Brooks Supply, Lake park, West park, Town square, Seawolf Cafe, Setauket Market, Rec center}.
+* Stay in the current area if the activity can be done there. Only go out if the activity needs to take place in another place.
+* Must be one of the "Area options," verbatim.
+For taking a walk, Sam Kim should go to the following area: {Lake park}
+---
+Sam Kim lives in {Kim house} that has living room, bathroom, bedroom, backyard.
+Sam Kim is currently in {Emma Clark Library} that has reading room.
+Area options: {Kim house, Emma Clark Library, Brooks Supply, Lake park, West park, Town square, Seawolf Cafe, Setauket Market, Rec center}. 
+* Stay in the current area if the activity can be done there. Only go out if the activity needs to take place in another place.
+* Must be one of the "Area options," verbatim.
+For getting a coffee, Sam Kim should go to the following area: {Seawolf Cafe}
+---
+!<INPUT 0>! lives in {!<INPUT 1>!} that has !<INPUT 2>!.
+!<INPUT 3>! is currently in {!<INPUT 4>!} that has !<INPUT 5>!. !<INPUT 6>!
+Area options: {!<INPUT 7>!}. 
+* Stay in the current area if the activity can be done there. Only go out if the activity needs to take place in another place.
+* Must be one of the "Area options," verbatim.
+!<INPUT 8>! is !<INPUT 9>!. For !<INPUT 10>!, !<INPUT 11>! should go to the following area: {

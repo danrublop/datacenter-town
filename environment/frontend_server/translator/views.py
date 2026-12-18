@@ -97,6 +97,7 @@ def demo(request, sim_code, step, play_speed="2"):
     all_movement[int_key] = raw_all_movement[str(int_key)]
 
   context = {"sim_code": sim_code,
+             "maze": _maze_of(sim_code),
              "step": step,
              "persona_names": persona_names,
              "persona_init_pos": json.dumps(persona_init_pos), 
@@ -112,6 +113,15 @@ def demo(request, sim_code, step, play_speed="2"):
 
 def UIST_Demo(request): 
   return demo(request, "March20_the_ville_n25_UIST_RUN-step-1-141", 2160, play_speed="3")
+
+
+def _maze_of(sim_code):
+  """The town a run is in (reverie/meta.json), so the map view draws the right one."""
+  try:
+    with open(f"storage/{sim_code}/reverie/meta.json") as f:
+      return json.load(f).get("maze_name") or "the_ville"
+  except (OSError, ValueError):
+    return "the_ville"
 
 
 def home(request):
@@ -162,6 +172,7 @@ def home(request):
         persona_init_pos += [[key, val["x"], val["y"]]]
 
   context = {"sim_code": sim_code,
+             "maze": _maze_of(sim_code),
              "step": step, 
              "persona_names": persona_names,
              "persona_init_pos": persona_init_pos,
@@ -222,6 +233,7 @@ def replay(request, sim_code, step):
       status=404)
 
   context = {"sim_code": sim_code,
+             "maze": _maze_of(sim_code),
              "step": step,
              "persona_names": persona_names,
              "persona_init_pos": persona_init_pos,
@@ -268,6 +280,7 @@ def replay_persona_state(request, sim_code, step, persona_name):
       a_mem_thought += [node_details]
   
   context = {"sim_code": sim_code,
+             "maze": _maze_of(sim_code),
              "step": step,
              "persona_name": persona_name, 
              "persona_name_underscore": persona_name_underscore, 

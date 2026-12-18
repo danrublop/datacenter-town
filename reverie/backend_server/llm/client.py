@@ -5,6 +5,7 @@ Supports:
   - openai
   - anthropic
   - openai_compatible (Together, OpenRouter, local servers via base_url)
+  - ollama (local models through Ollama's own API, with a per-call think switch)
 """
 import re
 import time
@@ -68,10 +69,13 @@ def chat_completion(messages,
                     temperature: float = 0.7,
                     max_tokens: int = 1024,
                     stop=None,
-                    provider: Optional[str] = None) -> str:
+                    provider: Optional[str] = None,
+                    think: bool = False) -> str:
   """
   messages: list of {"role": "system"|"user"|"assistant", "content": str}
   Returns assistant text content.
+  think: let a reasoning model (e.g. Qwen3 on the "ollama" provider) reason before it
+  answers. Off by default; the reasoning is never part of the returned text.
   """
   provider = (provider or globals().get("llm_provider", "openai")).lower()
   # Staging runs use a cheaper model for every chat call (run_env.py).
@@ -84,6 +88,8 @@ def chat_completion(messages,
   try:
     if provider == "anthropic":
       out, tokens = _anthropic_chat(messages, model, temperature, max_tokens, stop)
+    elif provider == "ollama":
+      out, tokens = _ollama_chat(messages, model, temperature, max_tokens, stop, think)
     elif provider == "openai_compatible":
       out, tokens = _openai_chat(
         messages, model, temperature, max_tokens, stop,
@@ -101,8 +107,8 @@ def chat_completion(messages,
     _trace_llm(messages, out, provider, model, temperature, max_tokens, stop,
                tokens, dt, operation=operation)
     log.info("chat_completion ok provider=%s model=%s %.2fs out_chars=%s "
-             "tokens_in=%s tokens_out=%s", provider, model, dt, len(out or ""),
-             tokens[0], tokens[1])
+             "tokens_in=%s tokens_out=%s%s", provider, model, dt, len(out or ""),
+             tokens[0], tokens[1], " think" if think else "")
     return out
   except Exception as e:
     dt = time.time() - t0
@@ -131,6 +137,36 @@ def _openai_chat(messages, model, temperature, max_tokens, stop, api_key, base_u
   tokens = (getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0),
             getattr(details, "cached_tokens", 0) or 0)
   return resp.choices[0].message.content or "", tokens
+
+
+THINK_BUDGET = 4000   # extra tokens a reasoning model may spend thinking before it answers
+
+
+last_thinking = ""   # the latest Ollama call's reasoning, for callers that keep it (the desk log)
+
+
+def _ollama_chat(messages, model, temperature, max_tokens, stop, think):
+  """Ollama's own chat API, which (unlike its OpenAI-style one) can turn a model's thinking
+  on or off per call. The reasoning comes back separately and is dropped here."""
+  import json as _json, urllib.request
+  base = (globals().get("ollama_base_url") or "http://localhost:11434").rstrip("/")
+  # Qwen3's model card: never decode greedily (it loops and repeats); these are its settings.
+  options = {"temperature": max(temperature or 0, 0.6 if think else 0.7), "top_p": 0.95 if think else 0.8,
+             "top_k": 20, "num_predict": max_tokens + (THINK_BUDGET if think else 0),
+             "num_ctx": 8192}   # default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
+  if stop:
+    options["stop"] = stop if isinstance(stop, list) else [stop]
+  body = {"model": model, "messages": messages, "stream": False, "think": think, "options": options,
+          "keep_alive": "2h"}   # stay loaded, so the prompt cache survives between steps
+  req = urllib.request.Request(base + "/api/chat", _json.dumps(body).encode(),
+                               {"Content-Type": "application/json"})
+  r = _json.load(urllib.request.urlopen(req, timeout=900))
+  global last_thinking
+  content, last_thinking = r["message"].get("content") or "", r["message"].get("thinking") or ""
+  if r.get("done_reason") == "length" or not content.strip():
+    log.warning("ollama answer cut off or empty: done_reason=%s think=%s eval=%s",
+                r.get("done_reason"), think, r.get("eval_count"))
+  return content, (r.get("prompt_eval_count", 0), r.get("eval_count", 0), 0)
 
 
 def _anthropic_chat(messages, model, temperature, max_tokens, stop):

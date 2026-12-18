@@ -44,6 +44,10 @@ from llm import usage
 import run_env
 import whisper_plan
 from whisper_trace import WhisperTrace
+from town_rules import EncounterLog, TownRules, RuleLog, facts_for_maze
+from mind_bridge import DeskHook, MindBridge
+from llm import chat_completion, get_embedding_vector
+import llm.client as llm_client
 
 log = get_logger("reverie")
 
@@ -118,6 +122,13 @@ class ReverieServer:
     # (e.g., "double_studio") to instantiate Maze. 
     # e.g., Maze("double_studio")
     self.maze = Maze(reverie_meta['maze_name'])
+    # v2 maps ship a rules.txt: the agents are told the rules, nothing enforces them,
+    # and each break is logged to rule_breaks.jsonl. None on the old map.
+    self.town_rules = TownRules.for_maze(reverie_meta['maze_name'])
+    self.rule_log = RuleLog(f"{sim_folder}/rule_breaks.jsonl") if self.town_rules else None
+    self.encounter_log = EncounterLog(f"{sim_folder}/encounters.jsonl") if self.town_rules else None
+    # v2 maps also give each resident a mind (mind/, mind_bridge.py); made on first use.
+    self._minds = None
     
     # <step> denotes the number of steps that our game has taken. A step here
     # literally translates to the number of moves our personas made in terms
@@ -252,6 +263,8 @@ class ReverieServer:
     for persona_name, persona in self.personas.items(): 
       save_folder = f"{sim_folder}/personas/{persona_name}/bootstrap_memory"
       persona.save(save_folder)
+    if self.minds():
+      self.minds().save()
 
     # Snapshot agent state + outcomes marker for experiment tracking.
     if getattr(self, "experiment_logger", None):
@@ -376,6 +389,61 @@ class ReverieServer:
       usage.context.update(caller)
     return delivered
 
+
+  def minds(self):
+    """The residents' v2 minds, or None on a map without town rules (the old map)."""
+    if self.town_rules and self._minds is None:
+      self._minds = MindBridge(list(self.personas), f"{fs_storage}/{self.sim_code}",
+                               facts_for_maze(self.maze.maze_name))
+      # Moments that matter (meeting someone, the start of the day) go to the resident's
+      # own desk, thinking on; routine prompts stay as they are, thinking off.
+      def ask(prompt, think=True):
+        was = usage.context.get("source")
+        usage.context["source"] = "desk"
+        try:
+          text = chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=200, think=think)
+          why = llm_client.last_thinking if think else ""
+          return f"<think>{why}</think>{text}" if why else text   # the desk keeps its reasoning in desk.jsonl
+        finally:
+          usage.context["source"] = was
+      hook = DeskHook(self._minds, ask, get_embedding_vector, ask_fast=lambda prompt: ask(prompt, think=False))
+      hook.maze = self.maze
+      for persona in self.personas.values():
+        persona.desk_hook = hook
+    return self._minds
+
+  def update_minds(self, conversations):
+    """After this step's conversations, every resident in one reviews it privately with its
+    own model (the sim's chat model) and updates its own mind. The private thoughts it had
+    while talking go in with it. Billed apart from the step; a failure is logged and the run
+    goes on."""
+    minds = self.minds()
+    if not minds or not conversations:
+      return
+    caller = dict(usage.context)
+
+    def ask(name, prompt):
+      usage.context.update(persona=name, source="mind_review", step=self.step)
+      return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=900, think=True)
+
+    try:
+      for conversation in conversations:
+        names = conversation.get("speakers") or []
+        thoughts = {n: [t for _, t in getattr(self.personas[n].scratch, "chat_thoughts", [])]
+                    for n in names if n in self.personas}
+        try:
+          reviews = minds.after_conversation(conversation, self.curr_time, ask, thoughts)
+          log.info("Mind review: %s", {n: r.get("stance") for n, r in reviews.items()})
+        except Exception:
+          log.exception("Mind review failed for %s", names)
+        for n in names:
+          if n in self.personas:
+            self.personas[n].scratch.chat_thoughts = []
+            hook = getattr(self.personas[n], "desk_hook", None)
+            if hook:   # its notes (trust, beliefs, how it changed) show the review straight away
+              hook.sync_notes(self.personas[n])
+    finally:
+      usage.context.update(caller)
 
   def trace_whispers(self):
     """
@@ -625,6 +693,8 @@ class ReverieServer:
           step_t0 = time.time()
           log.info("Step %s begin | game_time=%s | agents=%s",
                    self.step, self.curr_time, list(self.personas.keys()))
+          if self.minds():   # each resident's prompts carry their current inner life
+            self.minds().refresh_notes(self.personas)
           for persona_name, persona in self.personas.items(): 
             # <next_tile> is a x,y coordinate. e.g., (58, 9)
             # <pronunciatio> is an emoji. e.g., "\ud83d\udca4"
@@ -638,6 +708,9 @@ class ReverieServer:
               self.maze, self.personas, self.personas_tile[persona_name], 
               self.curr_time)
             agent_dt = time.time() - agent_t0
+            if self.town_rules:
+              self.rule_log.update(persona_name, self.maze.access_tile(next_tile)["sector"],
+                                   self.curr_time, self.town_rules)
             usage.context["persona"] = None
             movements["persona"][persona_name] = {}
             movements["persona"][persona_name]["movement"] = next_tile
@@ -659,6 +732,12 @@ class ReverieServer:
               "  agent=%s (%.2fs) tile=%s act=%s%s",
               persona_name, agent_dt, next_tile,
               (description or "")[:120], chat_note)
+
+          if self.encounter_log:
+            self.encounter_log.update(
+              {n: (m["movement"], self.maze.access_tile(m["movement"])["sector"],
+                   self.personas[n].scratch.chatting_with) for n, m in movements["persona"].items()},
+              self.curr_time)
 
           # Include the meta information about the current stage in the 
           # movements dictionary. 
@@ -685,6 +764,9 @@ class ReverieServer:
                     "y": m["movement"][1]}
              for name, m in movements["persona"].items()})
 
+          # Listeners' minds hear this step's conversations (before
+          # trace_whispers takes them off the logger's list).
+          self.update_minds(list(self.experiment_logger.new_conversations))
           # Before delivering: a conversation this step happened before any
           # whisper sent this step, so it can't have carried it.
           self.trace_whispers()

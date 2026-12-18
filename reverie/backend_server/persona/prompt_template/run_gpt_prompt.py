@@ -5,6 +5,7 @@ File: run_gpt_prompt.py
 Description: Defines all run gpt prompt functions. These functions directly
 interface with the safe_generate_response function.
 """
+import os
 import re
 import datetime
 import sys
@@ -15,6 +16,94 @@ sys.path.append('../../')
 from global_methods import *
 from persona.prompt_template.gpt_structure import *
 from persona.prompt_template.print_prompt import *
+from town_rules import map_for_world, rules_for_world
+
+def wake_hour(gpt_response):
+  """The hour in "6am" (a completion) or "Tom's wake up hour is 6am." (a chat answer)."""
+  return int(re.search(r"\b(\d{1,2})(?::\d\d)?\s*(?:am|a\.m\.)?", gpt_response.strip().lower()).group(1))
+
+
+def subtasks(gpt_response):
+  """[[task, minutes]] from "1) Kelly is ... (duration in minutes: 30, ...)" as the prompt's
+  examples show, or a chat model's "1. Kelly is ... (Duration: 30 minutes, ...)"."""
+  cr = []
+  for i in (j.strip() for j in gpt_response.split("\n")):
+    d = re.search(r"\(\s*duration[^\d]*(\d+)", i, re.I)
+    if not d:
+      continue
+    task = re.sub(r"^\d+\s*[\).]\s*", "", i[:d.start()].strip())
+    task = re.sub(r"^\S+\s+is\s+", "", task).strip().rstrip(".")
+    if task:
+      cr += [[task, int(d.group(1))]]
+  return cr
+
+
+def triple_rest(gpt_response, prompt):
+  """The (predicate, object) of an event triple. The prompt ends "Output: (<subject>," for a
+  completion model to continue; a chat model writes the whole "(subject, verb, object)".
+  Either way, return what follows the subject."""
+  subject = prompt.rsplit("Output: (", 1)[-1].strip().rstrip(",").strip().lower() if prompt else ""
+  cr = gpt_response.strip().lstrip("(")
+  cr = [i.strip() for i in cr.split(")")[0].split(",")]
+  if len(cr) == 3 and cr[0].lower() == subject:
+    cr = cr[1:]
+  return cr
+
+
+SCHEDULE_LINE = re.compile(r"^\s*(\d{1,2}:\d\d)\s*~\s*(\d{1,2}:\d\d)\s*--\s*(.+?)\s*$")
+
+
+def revised_schedule_lines(prompt, gpt_response):
+  """[(start, end, action)] of a revised schedule. The prompt lists the schedule so far and
+  ends mid-line ("12:06 ~") for a completion model to continue; a chat model often writes
+  the whole schedule again, with a preamble. Lines that aren't schedule lines are ignored."""
+  given = prompt.split("The revised schedule:")[-1].strip().split("\n")
+  partial = given[-1].strip() if given and given[-1].strip().endswith("~") else None
+  head = [m.groups() for m in map(SCHEDULE_LINE.match, given) if m]
+  lines = gpt_response.strip().split("\n")
+  if partial and lines and not SCHEDULE_LINE.match(lines[0].strip()):   # a completion: finishes "12:06 ~"
+    lines[0] = partial + " " + lines[0].strip()
+  tail = [m.groups() for m in map(SCHEDULE_LINE.match, lines) if m]
+  if head and tail and tail[0][0] == head[0][0]:   # it restated the schedule from the start
+    return tail
+  return head + tail
+
+
+TIME_OF_DAY = re.compile(r"\b\d{1,2}(:\d\d)?\s*(am|pm|a\.m\.|p\.m\.)", re.I)
+
+
+def plan_items(gpt_response):
+  """The items of a broad day plan. The prompt ends "1) wake up ... at 6:00 am, 2)" for a
+  completion model to continue on one line; a chat model writes a numbered list on new lines,
+  often restarting at 1) and adding a preamble. Items are the numbered pieces that say a time
+  of day (the prompt asks for one), so preambles and comments drop out."""
+  pieces = re.split(r"(?:^|\n|[,;]\s*)\s*\(?\d{1,2}[\).](?:\s+|$)", gpt_response.strip())
+  items = [p.strip().split("\n")[0].strip().strip("*").strip().rstrip(",.;").strip() for p in pieces]
+  items = [p for p in items if p and TIME_OF_DAY.search(p) and len(p) < 160
+           and not p.lower().startswith("wake up and complete the morning routine")]
+  return items[:12]
+
+
+META = re.compile(r"^(it (looks|seems)|here is|here's|based on|i can|i'm|sure|note:|it appears)", re.I)
+
+
+def town_template(path, world):
+  """The map's own copy of a prompt template, if it has one: persona/prompt_template/<map>/<file>.
+  Those copies use examples from that town, so a model is not shown places or rooms that don't
+  exist there (the originals' examples are Hobbs Cafe, kitchens, Oak Hill College...)."""
+  name = map_for_world(world)
+  own = name and os.path.join(os.path.dirname(path), "..", name, os.path.basename(path))
+  return own if own and os.path.exists(own) else path
+
+
+def with_town_rules(prompt, world):
+  """On a map that ships a rules.txt (the v2 Stony Brook town), put the town's rules in
+  front of the prompt and drop the hard-coded "never go into other people's rooms" line:
+  the rules are customs a resident may choose to break. Maps without rules.txt are unchanged."""
+  rules = rules_for_world(world)
+  if not rules: return prompt
+  kept = [l for l in prompt.split("\n") if "other people's rooms" not in l]
+  return rules + "\n" + "\n".join(kept)
 
 def get_random_alphanumeric(i=6, j=6): 
   """
@@ -54,8 +143,9 @@ def run_gpt_prompt_wake_up_hour(persona, test_input=None, verbose=False):
     return prompt_input
 
   def __func_clean_up(gpt_response, prompt=""):
-    cr = int(gpt_response.strip().lower().split("am")[0])
-    return cr
+    # "6am" from a completion model; a chat model writes a sentence ("Tom's wake up hour
+    # is 6am."): take the first hour in it.
+    return wake_hour(gpt_response)
   
   def __func_validate(gpt_response, prompt=""): 
     try: __func_clean_up(gpt_response, prompt="")
@@ -66,7 +156,7 @@ def run_gpt_prompt_wake_up_hour(persona, test_input=None, verbose=False):
     fs = 8
     return fs
 
-  gpt_param = {"engine": "text-davinci-002", "max_tokens": 5, 
+  gpt_param = {"engine": "text-davinci-002", "max_tokens": 20, 
              "temperature": 0.8, "top_p": 1, "stream": False,
              "frequency_penalty": 0, "presence_penalty": 0, "stop": ["\n"]}
   prompt_template = "persona/prompt_template/v2/wake_up_hour_v1.txt"
@@ -111,20 +201,12 @@ def run_gpt_prompt_daily_plan(persona,
     return prompt_input
 
   def __func_clean_up(gpt_response, prompt=""):
-    cr = []
-    _cr = gpt_response.split(")")
-    for i in _cr: 
-      if i[-1].isdigit(): 
-        i = i[:-1].strip()
-        if i[-1] == "." or i[-1] == ",": 
-          cr += [i[:-1].strip()]
-    return cr
+    return plan_items(gpt_response)
 
   def __func_validate(gpt_response, prompt=""):
-    try: __func_clean_up(gpt_response, prompt="")
+    try: return len(__func_clean_up(gpt_response, prompt="")) > 0
     except: 
       return False
-    return True
 
   def get_fail_safe(): 
     fs = ['wake up and complete the morning routine at 6:00 am', 
@@ -138,12 +220,13 @@ def run_gpt_prompt_daily_plan(persona,
 
 
   
-  gpt_param = {"engine": "text-davinci-003", "max_tokens": 500, 
+  gpt_param = {"engine": "text-davinci-003", "max_tokens": 800, 
                "temperature": 1, "top_p": 1, "stream": False,
                "frequency_penalty": 0, "presence_penalty": 0, "stop": None}
   prompt_template = "persona/prompt_template/v2/daily_planning_v6.txt"
   prompt_input = create_prompt_input(persona, wake_up_hour, test_input)
   prompt = generate_prompt(prompt_input, prompt_template)
+  prompt = with_town_rules(prompt, persona.scratch.living_area.split(":")[0])
   fail_safe = get_fail_safe()
 
   output = safe_generate_response(prompt, gpt_param, 5, fail_safe,
@@ -224,14 +307,18 @@ def run_gpt_prompt_generate_hourly_schedule(persona,
     cr = re.sub(r"^\[[^\]]*\]\s*Activity:\s*", "", cr)
     cr = re.sub(rf"^{re.escape(persona.scratch.get_str_firstname())} is\s+",
                 "", cr)
+    # Wordier models write several sentences and get cut off mid-word by
+    # max_tokens; one hour's activity is the first sentence.
+    cr = re.split(r"(?<=[.!?])\s+", cr)[0].strip()
     if cr[-1] == ".":
       cr = cr[:-1]
     return cr
 
   def __func_validate(gpt_response, prompt=""):
-    try: __func_clean_up(gpt_response, prompt="")
+    try: cr = __func_clean_up(gpt_response, prompt="")
     except: return False
-    return True
+    # a chat model sometimes comments on the schedule instead of continuing it
+    return bool(cr) and not META.search(cr) and "schedule" not in cr.lower()
 
   def get_fail_safe():
     fs = "asleep"
@@ -271,7 +358,7 @@ def run_gpt_prompt_generate_hourly_schedule(persona,
   # # ChatGPT Plugin ===========================================================
 
 
-  gpt_param = {"engine": "text-davinci-003", "max_tokens": 50, 
+  gpt_param = {"engine": "text-davinci-003", "max_tokens": 80, 
                "temperature": 0.5, "top_p": 1, "stream": False,
                "frequency_penalty": 0, "presence_penalty": 0, "stop": ["\n"]}
   prompt_template = "persona/prompt_template/v2/generate_hourly_schedule_v2.txt"
@@ -282,6 +369,7 @@ def run_gpt_prompt_generate_hourly_schedule(persona,
                                      intermission2,
                                      test_input)
   prompt = generate_prompt(prompt_input, prompt_template)
+  prompt = with_town_rules(prompt, persona.scratch.living_area.split(":")[0])
   fail_safe = get_fail_safe()
   
   output = safe_generate_response(prompt, gpt_param, 5, fail_safe,
@@ -372,23 +460,9 @@ def run_gpt_prompt_task_decomp(persona,
     # is bare task text. Chat models return the whole list (repeating the stub
     # and often separating items with blank lines), so strip "N) <Name> is"
     # wherever it appears and skip lines that are not subtasks.
-    temp = [i.strip() for i in gpt_response.split("\n")]
-    _cr = []
-    cr = []
-    for i in temp:
-      if "(duration in minutes:" not in i:
-        continue
-      m = re.match(r"^\d+\)\s*\S+\s+is\s+(.*)$", i)
-      _cr += [m.group(1) if m else i]
-    for count, i in enumerate(_cr): 
-      k = [j.strip() for j in i.split("(duration in minutes:")]
-      task = k[0]
-      if task[-1] == ".": 
-        task = task[:-1]
-      # First number after "duration in minutes:". Some models leave out
-      # ", minutes left: N", which left "120)" for int() to choke on.
-      duration = int(re.match(r"\s*(\d+)", k[1]).group(1))
-      cr += [[task, duration]]
+    # "1) Kelly is ... (duration in minutes: 30, ...)" as the examples show, or a chat
+    # model's "1. Kelly is ... (Duration: 30 minutes, ...)". First number after "duration".
+    cr = subtasks(gpt_response)
 
     total_expected_min = int(prompt.split("(total duration in minutes")[-1]
                                    .split("):")[0].strip())
@@ -568,7 +642,9 @@ def run_gpt_prompt_action_sector(action_description,
 
 
   def __func_clean_up(gpt_response, prompt=""):
-    cleaned_response = gpt_response.split("}")[0]
+    # Some models (e.g. local Qwen) repeat the prompt's "Answer: {" before the name; keep the name.
+    cleaned_response = gpt_response.split("}")[0].split("{")[-1]
+    cleaned_response = cleaned_response.replace("Answer:", "").strip()
     return cleaned_response
 
   def __func_validate(gpt_response, prompt=""): 
@@ -620,9 +696,11 @@ def run_gpt_prompt_action_sector(action_description,
   gpt_param = {"engine": "text-davinci-002", "max_tokens": 15, 
                "temperature": 0, "top_p": 1, "stream": False,
                "frequency_penalty": 0, "presence_penalty": 0, "stop": None}
-  prompt_template = "persona/prompt_template/v1/action_location_sector_v1.txt"
+  prompt_template = town_template("persona/prompt_template/v1/action_location_sector_v1.txt",
+                                  maze.access_tile(persona.scratch.curr_tile)["world"])
   prompt_input = create_prompt_input(action_description, persona, maze)
   prompt = generate_prompt(prompt_input, prompt_template)
+  prompt = with_town_rules(prompt, maze.access_tile(persona.scratch.curr_tile)["world"])
 
   fail_safe = get_fail_safe()
   output = safe_generate_response(prompt, gpt_param, 5, fail_safe,
@@ -698,7 +776,9 @@ def run_gpt_prompt_action_arena(action_description,
     return prompt_input
 
   def __func_clean_up(gpt_response, prompt=""):
-    cleaned_response = gpt_response.split("}")[0]
+    # Some models (e.g. local Qwen) repeat the prompt's "Answer: {" before the name; keep the name.
+    cleaned_response = gpt_response.split("}")[0].split("{")[-1]
+    cleaned_response = cleaned_response.replace("Answer:", "").strip()
     return cleaned_response
 
   def __func_validate(gpt_response, prompt=""): 
@@ -717,18 +797,21 @@ def run_gpt_prompt_action_arena(action_description,
   gpt_param = {"engine": "text-davinci-003", "max_tokens": 15, 
                "temperature": 0, "top_p": 1, "stream": False,
                "frequency_penalty": 0, "presence_penalty": 0, "stop": None}
-  prompt_template = "persona/prompt_template/v1/action_location_object_vMar11.txt"
+  prompt_template = town_template("persona/prompt_template/v1/action_location_object_vMar11.txt", act_world)
   prompt_input = create_prompt_input(action_description, persona, maze, act_world, act_sector)
   prompt = generate_prompt(prompt_input, prompt_template)
+  prompt = with_town_rules(prompt, act_world)
 
   fail_safe = get_fail_safe()
   output = safe_generate_response(prompt, gpt_param, 5, fail_safe,
                                    __func_validate, __func_clean_up)
   print (output)
-  # y = f"{act_world}:{act_sector}"
-  # x = [i.strip() for i in persona.s_mem.get_str_accessible_sector_arenas(y).split(",")]
-  # if output not in x: 
-  #   output = random.choice(x)
+  # A room the place doesn't have (e.g. a model copying "kitchen" from the examples)
+  # would crash the step: match it ignoring case, else use the place's first room.
+  y = f"{act_world}:{act_sector}"
+  x = [i.strip() for i in persona.s_mem.get_str_accessible_sector_arenas(y).split(",") if i.strip()]
+  if x and output not in x:
+    output = next((i for i in x if i.lower() == str(output).strip().lower()), x[0])
 
   if debug or verbose: 
     print_run_prompts(prompt_template, persona, gpt_param, 
@@ -898,9 +981,7 @@ def run_gpt_prompt_event_triple(action_description, persona, verbose=False):
     return prompt_input
   
   def __func_clean_up(gpt_response, prompt=""):
-    cr = gpt_response.strip()
-    cr = [i.strip() for i in cr.split(")")[0].split(",")]
-    return cr
+    return triple_rest(gpt_response, prompt)
 
   def __func_validate(gpt_response, prompt=""): 
     try: 
@@ -1065,9 +1146,7 @@ def run_gpt_prompt_act_obj_event_triple(act_game_object, act_obj_desc, persona, 
     return prompt_input
   
   def __func_clean_up(gpt_response, prompt=""):
-    cr = gpt_response.strip()
-    cr = [i.strip() for i in cr.split(")")[0].split(",")]
-    return cr
+    return triple_rest(gpt_response, prompt)
 
   def __func_validate(gpt_response, prompt=""): 
     try: 
@@ -1155,18 +1234,8 @@ def run_gpt_prompt_new_decomp_schedule(persona,
     return prompt_input
   
   def __func_clean_up(gpt_response, prompt=""):
-    new_schedule = prompt + " " + gpt_response.strip()
-    new_schedule = new_schedule.split("The revised schedule:")[-1].strip()
-    new_schedule = new_schedule.split("\n")
-
-    ret_temp = []
-    for i in new_schedule: 
-      ret_temp += [i.split(" -- ")]
-
     ret = []
-    for time_str, action in ret_temp:
-      start_time = time_str.split(" ~ ")[0].strip()
-      end_time = time_str.split(" ~ ")[1].strip()
+    for start_time, end_time, action in revised_schedule_lines(prompt, gpt_response):
       delta = datetime.datetime.strptime(end_time, "%H:%M") - datetime.datetime.strptime(start_time, "%H:%M")
       delta_min = int(delta.total_seconds()/60)
       if delta_min < 0: delta_min = 0
@@ -1418,25 +1487,23 @@ def run_gpt_prompt_decide_to_react(persona, target_persona, retrieved,test_input
     return prompt_input
   
   def __func_validate(gpt_response, prompt=""): 
-    try: 
-      if gpt_response.split("Answer: Option")[-1].strip().lower() in ["3", "2", "1"]: 
-        return True
-      return False     
-    except:
-      return False 
+    return __func_clean_up(gpt_response) in ["3", "2", "1"]
 
   def __func_clean_up(gpt_response, prompt=""):
-    return gpt_response.split("Answer: Option")[-1].strip().lower() 
+    # the last "Option N" it settles on (a chat model may bold it or add text after)
+    picks = re.findall(r"Option\s*\**\s*([123])", gpt_response)
+    return picks[-1] if picks else ""
 
   def get_fail_safe(): 
     fs = "3"
     return fs
 
 
-  gpt_param = {"engine": "text-davinci-003", "max_tokens": 20, 
+  gpt_param = {"engine": "text-davinci-003", "max_tokens": 250, 
                "temperature": 0, "top_p": 1, "stream": False,
                "frequency_penalty": 0, "presence_penalty": 0, "stop": None}
-  prompt_template = "persona/prompt_template/v2/decide_to_react_v1.txt"
+  prompt_template = town_template("persona/prompt_template/v2/decide_to_react_v1.txt",
+                                  persona.scratch.living_area.split(":")[0])
   prompt_input = create_prompt_input(persona, target_persona, retrieved,
                                      test_input)
   prompt = generate_prompt(prompt_input, prompt_template)
@@ -2687,7 +2754,9 @@ def run_gpt_prompt_planning_thought_on_convo(persona, all_utt, test_input=None, 
     return prompt_input
   
   def __func_clean_up(gpt_response, prompt=""):
-    return gpt_response.split('"')[0].strip()
+    cr = gpt_response.split('"')[0].strip()
+    whole = re.match(r"(.*[.!?])", cr, re.S)   # drop a last sentence cut off by the length limit
+    return whole.group(1).strip() if whole else cr
 
   def __func_validate(gpt_response, prompt=""): 
     try: 
@@ -2699,7 +2768,7 @@ def run_gpt_prompt_planning_thought_on_convo(persona, all_utt, test_input=None, 
   def get_fail_safe(): 
     return "..."
 
-  gpt_param = {"engine": "text-davinci-003", "max_tokens": 50, 
+  gpt_param = {"engine": "text-davinci-003", "max_tokens": 120, 
                "temperature": 0, "top_p": 1, "stream": False,
                "frequency_penalty": 0, "presence_penalty": 0, "stop": None}
   prompt_template = "persona/prompt_template/v2/planning_thought_on_convo_v1.txt"
@@ -2841,6 +2910,25 @@ def extract_first_json_dict(data_str):
         return None
 
 
+def chat_turn(answer, name):
+  """One conversation turn's JSON -> ({utterance, end[, move]}, private thought, move).
+  Stony Brook adds a private thought and "keep talking or leave" (only leaving ends it);
+  the original format is utterance first, then the end flag."""
+  vals = list(answer.values())
+  thought = next((v for k, v in answer.items() if "private thought" in k), None)
+  move = next((v for k, v in answer.items() if "keep talking or leave" in k), None)
+  ended = next((v for k, v in answer.items() if "conversation end" in k),
+               vals[1] if len(vals) > 1 else "false")
+  said = [v for k, v in answer.items()
+          if not any(t in k for t in ("private thought", "keep talking or leave", "conversation end"))]
+  out = {"utterance": answer[name] if name in answer else (said or vals)[0]}
+  if move is not None:
+    out["end"] = "leave" in str(move).lower()
+  else:
+    out["end"] = not ("f" in str(ended) or "F" in str(ended))
+  return out, thought, move
+
+
 def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retrieved, curr_context, curr_chat, test_input=None, verbose=False): 
   def create_prompt_input(maze, init_persona, target_persona, retrieved, curr_context, curr_chat, test_input=None):
     persona = init_persona
@@ -2885,15 +2973,14 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
 
   def __chat_func_clean_up(gpt_response, prompt=""): 
     gpt_response = extract_first_json_dict(gpt_response)
+    name = init_persona.scratch.name
 
-    cleaned_dict = dict()
-    cleaned = []
-    for key, val in gpt_response.items(): 
-      cleaned += [val]
-    cleaned_dict["utterance"] = cleaned[0]
-    cleaned_dict["end"] = True
-    if "f" in str(cleaned[1]) or "F" in str(cleaned[1]): 
-      cleaned_dict["end"] = False
+    cleaned_dict, thought, move = chat_turn(gpt_response, name)
+    if thought:
+      # Never said aloud: kept on the speaker for its review after the conversation.
+      if not hasattr(init_persona.scratch, "chat_thoughts"):
+        init_persona.scratch.chat_thoughts = []
+      init_persona.scratch.chat_thoughts.append((target_persona.scratch.name, str(thought)))
 
     return cleaned_dict
 
@@ -2918,14 +3005,17 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
     return cleaned_dict
 
   print ("11")
-  prompt_template = "persona/prompt_template/v3_ChatGPT/iterative_convo_v1.txt" 
+  prompt_template = town_template("persona/prompt_template/v3_ChatGPT/iterative_convo_v1.txt",
+                                  maze.access_tile(init_persona.scratch.curr_tile)["world"])
   prompt_input = create_prompt_input(maze, init_persona, target_persona, retrieved, curr_context, curr_chat) 
   print ("22")
   prompt = generate_prompt(prompt_input, prompt_template)
   print (prompt)
   fail_safe = get_fail_safe() 
+  # Stony Brook on a local reasoning model: each turn is thought through, not recited.
+  think = LOCAL and "stony_brook" in prompt_template
   output = ChatGPT_safe_generate_response_OLD(prompt, 3, fail_safe,
-                        __chat_func_validate, __chat_func_clean_up, verbose)
+                        __chat_func_validate, __chat_func_clean_up, verbose, think=think)
   print (output)
   
   gpt_param = {"engine": "text-davinci-003", "max_tokens": 50, 
@@ -3219,3 +3309,9 @@ def run_gpt_prompt_datacenter_stance(persona, statements, test_input=None,
 
 
 
+
+
+# Dev only: replay routine answers instead of asking the model again (see dev_replay.py).
+if globals().get("dev_replay"):
+  from dev_replay import install
+  DEV_REPLAY = install(globals(), f"{fs_storage}/_dev_replay.json")

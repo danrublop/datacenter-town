@@ -304,6 +304,12 @@ def generate_convo_summary(persona, convo):
 
 
 def generate_decide_to_talk(init_persona, target_persona, retrieved): 
+  # v2 (Stony Brook): the resident decides for itself at its desk (mind_bridge.DeskHook).
+  hook = getattr(init_persona, "desk_hook", None)
+  if hook:
+    chose = hook.decide_talk(init_persona, target_persona)
+    if chose is not None:
+      return chose
   x =run_gpt_prompt_decide_to_talk(init_persona, target_persona, retrieved)[0]
   if debug: print ("GNS FUNCTION: <generate_decide_to_talk>")
 
@@ -476,10 +482,16 @@ def _long_term_planning(persona, new_day):
   # We start by creating the wake up hour for the persona. 
   wake_up_hour = generate_wake_up_hour(persona)
 
+  # v2 (Stony Brook): the resident thinks its day over at its desk; what it plans goes into
+  # its daily plan requirement, which the planning below builds on.
+  hook = getattr(persona, "desk_hook", None)
+
   # When it is a new day, we start by creating the daily_req of the persona.
   # Note that the daily_req is a list of strings that describe the persona's
   # day in broad strokes.
   if new_day == "First day": 
+    if hook:
+      hook.morning(persona)
     # Bootstrapping the daily plan for the start of then generation:
     # if this is the start of generation (so there is no previous day's 
     # daily requirement, or if we are on a new day, we want to create a new
@@ -488,6 +500,8 @@ def _long_term_planning(persona, new_day):
                                                           wake_up_hour)
   elif new_day == "New day":
     revise_identity(persona)
+    if hook:   # after revise_identity, which rewrites the plan requirement
+      hook.morning(persona)
 
     # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - TODO
     # We need to create a new daily_req here...
@@ -741,6 +755,8 @@ def _should_react(persona, retrieved, personas):
     if (target_persona.name in init_persona.scratch.chatting_with_buffer): 
       if init_persona.scratch.chatting_with_buffer[target_persona.name] > 0: 
         return False
+    if target_persona.scratch.chatting_with_buffer.get(init_persona.name, 0) > 0:
+      return False   # v2: they just chose not to talk to you
 
     if generate_decide_to_talk(init_persona, target_persona, retrieved): 
 
@@ -949,6 +965,23 @@ def _wait_react(persona, reaction_mode):
     act_pronunciatio, act_obj_description, act_obj_pronunciatio, act_obj_event)
 
 
+def _go_react(persona, place, minutes=30):
+  """v2: the resident chose at its desk to go somewhere: walk there and spend a while. The
+  day's schedule is left as it is; afterwards the resident picks it up at the current time
+  (no rewrite, so no model call and no nested "on the way to" text)."""
+  p = persona
+  world = next(iter(p.s_mem.tree))
+  arenas = p.s_mem.tree[world].get(place) or {}
+  arena = next(iter(arenas), None)
+  if arena is None:
+    return
+  obj = next(iter(arenas[arena]), None)
+  address = f"{world}:{place}:{arena}" + (f":{obj}" if obj else "")
+  act = f"spending some time at {place}"
+  p.scratch.add_new_action(address, minutes, act, "🚶", (p.name, "is", act),
+                           None, None, None, None, None, None, (None, None, None))
+
+
 def plan(persona, maze, personas, new_day, retrieved): 
   """
   Main cognitive function of the chain. It takes the retrieved memory and 
@@ -978,6 +1011,8 @@ def plan(persona, maze, personas, new_day, retrieved):
   # PART 2: If the current action has expired, we want to create a new plan.
   if persona.scratch.act_check_finished(): 
     _determine_action(persona, maze)
+    if getattr(persona, "desk_hook", None):
+      persona.desk_hook.free_time(persona)   # v2: open time in its day? it picks where to spend it
 
   # PART 3: If you perceived an event that needs to be responded to (saw 
   # another persona), and retrieved relevant information. 
@@ -1006,6 +1041,14 @@ def plan(persona, maze, personas, new_day, retrieved):
         _chat_react(maze, persona, focused_event, reaction_mode, personas)
       elif reaction_mode[:4] == "wait": 
         _wait_react(persona, reaction_mode)
+
+  # v2: somewhere the resident chose to go at its desk (waking up, or instead of talking).
+  go = getattr(persona.scratch, "desk_go", None)
+  if go:
+    persona.scratch.desk_go = None
+    sc = persona.scratch
+    if sc.act_event[1] != "chat with" and "sleep" not in (sc.act_description or "") and sc.curr_time.hour < 23:
+      _go_react(persona, go)
       # elif reaction_mode == "do other things": 
       #   _chat_react(persona, focused_event, reaction_mode, personas)
 

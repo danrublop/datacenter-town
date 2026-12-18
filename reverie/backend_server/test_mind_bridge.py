@@ -1,0 +1,304 @@
+"""python3 test_mind_bridge.py   (no LLM: each resident's review is faked)"""
+import json, os, tempfile
+from mind.governor import stance_word
+from mind_bridge import MindBridge
+
+NAMES = ["Tom Whitaker", "Maya Okonkwo"]
+CONV = {"step": 3, "time": "February 13, 2023, 09:00:00", "speakers": NAMES,
+        "utterances": [["Maya Okonkwo", "It'll bring real permanent jobs to town."],
+                       ["Tom Whitaker", "And noise. The noise will wreck my property value."]]}
+MEM = "conversation@February 13, 2023, 09:00:00"
+REVIEWS = {
+  "Tom Whitaker": {
+    "thoughts": "She's selling her startup's future, not the town's.",
+    "heard": [{"speaker": "Maya Okonkwo", "claim": "brings permanent jobs", "topic": "jobs_tax", "side": "for",
+               "convinced": 0, "why": "a few techs, not jobs for people here"}],
+    "my_reasons": [{"number": 1, "counts": 0.95, "why": "saying it out loud made it feel more real"}],
+    "causes": [], "trust": [{"name": "Maya Okonkwo", "trust": 0.35, "why": "she brushed off the noise"}],
+    "i_said": ["the noise would wreck property values"],
+    "stance": -0.85, "why": "still against, more so"},
+  "Maya Okonkwo": {
+    "thoughts": "He has a point about noise, I hadn't thought about homes that close.",
+    "heard": [{"speaker": "Tom Whitaker", "claim": "noise hurts property values", "topic": "noise_property",
+               "polarity": -1, "convinced": 0.4, "why": "homes near the site would be hit"},
+              {"speaker": "Tom Whitaker", "claim": "bad topic", "topic": "weather", "polarity": 1, "convinced": 1}],
+    "my_reasons": [{"number": 99, "counts": 0.1, "why": "no such reason"}],
+    "causes": [{"from": "noise", "to": "property values", "sign": -1, "sure": 0.6, "why": "makes sense"},
+               {"from": "sound barriers", "to": "noise", "sign": -1, "sure": 0.9, "why": "not in the graph"}],
+    "trust": [], "i_said": ["it would bring permanent jobs"],
+    "stance": 0.55, "why": "still for, but noise needs a fix"}}
+
+
+def bridge():
+  return MindBridge(NAMES, tempfile.mkdtemp())
+
+
+def ask_from(reviews, calls=None):
+  def ask(name, prompt):
+    if calls is not None:
+      calls.append((name, prompt))
+    return "Sure, here it is:\n```json\n" + json.dumps(reviews[name]) + "\n```"
+  return ask
+
+
+def test_note_reads_like_the_person():
+  n = bridge().note("Tom Whitaker")
+  assert "Inner life" in n and "datacenter" in n and "against" in n and "In your own words" in n
+  assert bridge().note("Someone Else") == ""
+
+
+def test_each_resident_reviews_with_its_own_prompt():
+  calls = []
+  bridge().after_conversation(CONV, None, ask_from(REVIEWS, calls),
+                              {"Tom Whitaker": ["she would say that"]})
+  assert [n for n, _ in calls] == NAMES
+  tom_prompt = dict(calls)["Tom Whitaker"]
+  assert "You, Tom Whitaker, just talked with Maya Okonkwo" in tom_prompt
+  assert "she would say that" in tom_prompt and "she would say that" not in dict(calls)["Maya Okonkwo"]
+  assert "1. " in tom_prompt and "trust them" in tom_prompt
+
+
+def test_their_own_decisions_are_applied():
+  b = bridge()
+  tom, maya = b.govs["Tom Whitaker"], b.govs["Maya Okonkwo"]
+  first_reason = tom.p.arguments[0]
+  n_tom, n_maya = len(tom.p.arguments), len(maya.p.arguments)
+  b.after_conversation(CONV, None, ask_from(REVIEWS))
+  assert tom.stance() == -0.85 and maya.stance() == 0.55            # the stance they gave themselves
+  assert len(tom.p.arguments) == n_tom                              # he dismissed her point
+  assert tom.p.arguments[0].strength == 0.95 and tom.p.arguments[0].claim == first_reason.claim
+  assert tom.p.relations.people["Maya Okonkwo"]["trust"] == 0.35
+  took = maya.p.arguments[n_maya:]
+  assert len(took) == 1 and took[0].strength == 0.4 and took[0].source_person == "Tom Whitaker"
+  assert took[0].memory_ids == (MEM,)
+  link = maya.p.causal.links[("noise", "property values")]
+  assert link.confidence == 0.6 and link.source == "self"
+  assert ("sound barriers", "noise") not in maya.p.causal.links     # unknown node refused
+  assert "the noise would wreck property values" in b.note("Tom Whitaker")   # what he said, back in his prompts
+
+
+def test_reasons_are_logged_and_bad_items_skipped():
+  b = bridge()
+  b.after_conversation(CONV, None, ask_from(REVIEWS))
+  tom_log, maya_log = b.govs["Tom Whitaker"].log, b.govs["Maya Okonkwo"].log
+  assert any(e["action"] == "heard" and "dismissed: a few techs" in e["reason"] for e in tom_log)
+  assert any(e["action"] == "think" for e in tom_log)
+  assert any(e["action"] == "stance" and e["reason"] == "still against, more so" for e in tom_log)
+  bad = [e for e in maya_log if not e["ok"]]
+  assert {e["action"] for e in bad} == {"heard", "reweigh", "cause"}  # bad topic, no reason 99, unknown node
+
+
+def test_loose_answers_still_count():
+  """What Qwen3 actually sent for Maya: other field names, reasons by their words, trust as a number."""
+  b = bridge()
+  maya = b.govs["Maya Okonkwo"]
+  first, n = maya.p.arguments[0], len(maya.p.arguments)
+  loose = {"heard": [{"speaker": "Tom", "argument": "Noise will hurt property values", "side": "against",
+                      "convinced": 0.3, "why": "fair point"}],
+           "my_reasons": [{"reason": first.claim, "counts": 0.5, "why": "less sure"}],
+           "trust": 0.6, "stance": 0.6, "why": "still for it"}
+  b.after_conversation(CONV, None, ask_from({**REVIEWS, "Maya Okonkwo": loose}))
+  assert maya.p.arguments[n].topic == "noise_property" and maya.p.arguments[n].strength == 0.3
+  assert maya.p.arguments[0].strength == 0.5 and maya.stance() == 0.6
+
+
+def test_fixed_layers_cannot_be_touched():
+  b = bridge()
+  tom = b.govs["Tom Whitaker"]
+  before = (tom.p.identity, dict(tom.p.disposition.big_five), dict(tom.p.disposition.values))
+  evil = dict(REVIEWS["Tom Whitaker"], identity={"name": "Bob"}, big_five={"O": 1.0}, values={"green": 1.0})
+  b.after_conversation(CONV, None, ask_from({**REVIEWS, "Tom Whitaker": evil}))
+  assert (tom.p.identity, tom.p.disposition.big_five, tom.p.disposition.values) == before
+
+
+def test_same_conversation_reviewed_once_and_garbage_changes_nothing():
+  b, calls = bridge(), []
+  b.after_conversation(CONV, None, ask_from(REVIEWS, calls))
+  b.after_conversation(dict(CONV), None, ask_from(REVIEWS, calls))
+  assert len(calls) == 2
+  c = bridge()
+  before = {n: g.stance() for n, g in c.govs.items()}
+  c.after_conversation(CONV, None, lambda name, prompt: "I'd rather not say.")
+  assert {n: g.stance() for n, g in c.govs.items()} == before
+
+
+def test_save_and_resume():
+  b = bridge()
+  b.after_conversation(CONV, None, ask_from(REVIEWS))
+  b.save()
+  sim = os.path.dirname(b.folder)
+  assert os.path.exists(os.path.join(b.folder, "Tom Whitaker", "mind_log.jsonl"))
+  assert len(open(os.path.join(b.folder, "stances.jsonl")).read().splitlines()) == 1
+  again = MindBridge(NAMES, sim)
+  assert again.govs["Tom Whitaker"].stance() == -0.85
+  assert again.govs["Maya Okonkwo"].p.causal.links[("noise", "property values")].confidence == 0.6
+
+
+class _Node:
+  def __init__(self, i, text, hours):
+    from datetime import datetime, timedelta
+    self.node_id, self.description, self.embedding_key = f"node_{i}", text, text
+    self.created, self.poignancy = datetime(2023, 2, 13, 9) - timedelta(hours=hours), 6
+
+
+def _persona(name, act="Stony Brook:Town square:square:bench", doing="sitting on a bench"):
+  from datetime import datetime
+  from types import SimpleNamespace as NS
+  nodes = [_Node(1, "Maya pushed the jobs argument", 2), _Node(2, "watered the garden", 20)]
+  vec = lambda t: [t.count("Maya"), t.count("garden"), 0.1]
+  am = NS(seq_event=nodes, seq_thought=[], seq_chat=[], embeddings={n.embedding_key: vec(n.description) for n in nodes})
+  sc = NS(name=name, act_address=act, act_description=doing, curr_time=datetime(2023, 2, 13, 9),
+          daily_plan_req="tends to errands.", chatting_with_buffer={})
+  return NS(scratch=sc, a_mem=am)
+
+
+def test_desk_hook_decides_and_plans():
+  from mind_bridge import DeskHook
+  b = bridge()
+  embed = lambda t: [t.count("Maya"), t.count("garden"), 0.1]
+  script = iter(["read people/Maya Okonkwo.md", "talk Maya Okonkwo",     # meeting: he chooses to talk
+                 "continue",                                             # meeting again: he doesn't
+                 "plan: raise the noise at the meeting", "continue",      # morning
+                 "continue"])                                            # next morning: no new plan
+  pages = []
+  hook = DeskHook(b, lambda p: pages.append(p) or next(script), embed)
+  tom, maya = _persona("Tom Whitaker"), _persona("Maya Okonkwo")
+  assert hook.decide_talk(tom, maya) is True
+  assert "Maya Okonkwo is right here with you now, sitting on a bench." in pages[0] and "Maya pushed the jobs argument" in pages[0]
+  assert hook.decide_talk(tom, maya) is False
+  assert tom.scratch.chatting_with_buffer["Maya Okonkwo"] > 0   # won't ask again next step
+  hook.morning(tom)
+  assert tom.scratch.daily_plan_req == "tends to errands. Your own plan for today: raise the noise at the meeting."
+  hook.morning(tom)   # nothing new planned: back to the base, no stale plan
+  assert tom.scratch.daily_plan_req == "tends to errands."
+  rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "desk.jsonl"))]
+  assert [r["kind"] for r in rows] == ["meet", "meet", "morning", "morning"]
+  assert rows[0]["action"] == ["talk", "Maya Okonkwo"]
+  assert hook.decide_talk(_persona("Someone Else"), maya) is None   # no mind: fall back to the original
+
+
+def test_desk_go_sets_where_to_walk():
+  from types import SimpleNamespace as NS
+  from mind_bridge import DeskHook
+  embed = lambda t: [t.count("Maya"), 0.1, 0.1]
+  script = iter(["go seawolf cafe", "go the moon", "go Lake park"])
+  pages = []
+  hook = DeskHook(bridge(), lambda p: pages.append(p) or next(script), embed)
+  tom, maya = _persona("Tom Whitaker"), _persona("Maya Okonkwo")
+  tom.s_mem = NS(tree={"Stony Brook": {"Seawolf Cafe": {}, "Lake park": {}}})
+  assert hook.decide_talk(tom, maya) is False
+  assert tom.scratch.desk_go == "Seawolf Cafe"          # matched to the real name; plan.py walks him there
+  assert "Places you know" not in pages[0]                # meeting page: no place list
+  hook.decide_talk(tom, maya)                            # a place that doesn't exist is refused...
+  assert "no place called the moon" in pages[2] and tom.scratch.desk_go == "Lake park"   # ...so he picks again
+
+
+def test_free_time_choice():
+  from datetime import timedelta
+  from types import SimpleNamespace as NS
+  from mind_bridge import DeskHook
+  used = []
+  hook = DeskHook(bridge(), lambda p: used.append("think") or "continue", lambda t: [0.1, 0.1, 0.1],
+                  ask_fast=lambda p: used.append("fast") or "go Lake park")
+  tom = _persona("Tom Whitaker", doing="relaxing (reading the paper)")
+  tom.s_mem = NS(tree={"Stony Brook": {"Lake park": {}}})
+  hook.free_time(tom)
+  assert used == ["fast"] and tom.scratch.desk_go == "Lake park"     # quick, no thinking; walks there
+  tom.scratch.desk_go = None
+  hook.free_time(tom)
+  assert used == ["fast"]                                             # not again within the hour
+  tom.scratch.curr_time += timedelta(minutes=61)
+  tom.scratch.act_description = "fixing the fence"
+  assert hook.free_time(tom) is None and used == ["fast"]             # not free time
+
+
+def test_review_dedupes_and_counts_alias():
+  b = bridge()
+  conv = {"time": "2023-02-13T09:00:00", "speakers": ["Tom Whitaker", "Maya Okonkwo"],
+          "utterances": [["Maya Okonkwo", "It brings jobs."], ["Tom Whitaker", "Noise."]]}
+  heard = {"heard": [{"speaker": "Maya Okonkwo", "claim": "it brings jobs", "topic": "jobs_tax", "side": "for",
+                      "convinced": 0.2}], "my_reasons": [{"number": 1, "count": 0.33}]}
+  tom = b.govs["Tom Whitaker"].p
+  n = len(tom.arguments)
+  b.after_conversation(conv, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
+  conv2 = dict(conv, time="2023-02-13T10:00:00", utterances=[["Maya Okonkwo", "Jobs, again."], ["Tom Whitaker", "No."]])
+  heard["heard"][0]["convinced"] = 0.4
+  b.after_conversation(conv2, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
+  assert len(tom.arguments) == n + 1 and tom.arguments[-1].strength == 0.4   # same point again: updated, not added
+  assert tom.arguments[0].strength == 0.33                                    # "count" read as "counts"
+  assert "(for it, heard from Maya Okonkwo)" in b.note("Tom Whitaker") or "(against it" in b.note("Tom Whitaker")
+
+
+def test_go_and_talk_checks():
+  from mind.desk import Desk, talks_to
+  assert talks_to("Maya Okonkwo about the jobs", "Maya Okonkwo") and talks_to("maya", "Maya Okonkwo")
+  assert not talks_to("Tom", "Maya Okonkwo")
+  check = Desk.check_outer
+  s = {"people": ["Maya Okonkwo"], "places": ["Town square", "Lake park"], "sector": "Town square"}
+  assert check(None, "talk", "Maya Okonkwo about noise", s) is None
+  assert "already at Town square" in check(None, "go", "town square", s)
+  assert check(None, "go", "Lake park", s) is None
+  from mind_bridge import DeskHook
+  assert DeskHook.FREE.search("relaxing at home") and not DeskHook.FREE.search("having breakfast")
+
+
+def test_where_you_are_is_your_tile():
+  from types import SimpleNamespace as NS
+  from mind_bridge import DeskHook
+  hook = DeskHook(bridge(), lambda p: "continue", lambda t: [0.1, 0.1, 0.1])
+  tom = _persona("Tom Whitaker", act="Stony Brook:Setauket Market:counter:counter", doing="walking to the market")
+  tom.scratch.curr_tile = (5, 5)
+  hook.maze = NS(access_tile=lambda t: {"world": "Stony Brook", "sector": "Town square", "arena": "square"})
+  s = hook._situation(tom, "x")
+  assert s["sector"] == "Town square" and s["place"] == "Town square, square"   # not where he's heading
+  assert not DeskHook.FREE.search("walking to the market to run an errand")
+
+
+def test_meeting_page_is_neutral():
+  from types import SimpleNamespace as NS
+  from mind_bridge import DeskHook
+  pages = []
+  hook = DeskHook(bridge(), lambda p: pages.append(p) or "continue", lambda t: [0.1, 0.1, 0.1])
+  tom, maya = _persona("Tom Whitaker"), _persona("Maya Okonkwo", doing="spending some time at Brooks Supply")
+  tom.s_mem = NS(tree={"Stony Brook": {"Brooks Supply": {}, "Lake park": {}}})
+  hook.decide_talk(tom, maya)
+  assert "Maya Okonkwo is right here with you now, spending some time." in pages[0]
+  assert "Brooks Supply" not in pages[0] and "Places you know" not in pages[0]
+
+
+def test_stance_in_words_and_facts_in_note():
+  b = MindBridge(NAMES, tempfile.mkdtemp(), facts="It is only a proposal.")
+  tom = b.govs["Tom Whitaker"]
+  before = tom.stance()
+  p = b.review_prompt("Tom Whitaker", ["Maya Okonkwo"], "Maya: hi")
+  assert "It is only a proposal." in p and f"{before:+.2f}" not in p      # facts shown, number not
+  r = dict(REVIEWS["Tom Whitaker"])
+  r["stance"] = stance_word(before)                                       # same word: exact number kept
+  b.after_conversation(CONV, None, ask_from({"Tom Whitaker": r, "Maya Okonkwo": REVIEWS["Maya Okonkwo"]}))
+  assert tom.stance() == round(before, 4)
+  r = dict(r, stance="leaning against, she made me think")                # a different word: its value
+  tom.self_review(r, ("m",))
+  assert tom.stance() == -0.3
+  assert stance_word("still strongly for it") == "strongly for" and stance_word(0.7) == "for"
+
+
+def test_big_jump_gets_a_second_thought():
+  b = bridge()
+  maya = b.govs["Maya Okonkwo"]
+  before = round(maya.stance(), 4)                                         # +0.70: "for"
+  asked = []
+  def ask(name, prompt):
+    asked.append(prompt)
+    if "big move for one talk" in prompt:
+      return '{"stance": "leaning for", "why": "too far; he only raised costs"}'
+    r = dict(REVIEWS[name]); r["stance"] = "leaning against" if name == "Maya Okonkwo" else "strongly against"
+    return json.dumps(r)
+  b.after_conversation(CONV, None, ask)
+  assert sum("big move for one talk" in p for p in asked) == 1             # only Maya's jump asked again
+  assert maya.stance() == 0.3 and before != 0.3                            # her second answer stands
+
+
+if __name__ == "__main__":
+  tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
+  for t in tests: t()
+  print(f"{len(tests)} passed")

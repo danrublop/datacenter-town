@@ -1,0 +1,252 @@
+# Stony Brook dev town. Edit and run: python3 scripts/town/build_town.py
+# Coordinates are tiles (x right, y down). Move a place by changing x/y.
+# Roads are smooth curves through their points (`loop = true` closes the curve).
+# Buildings: walls with a two-row back wall and a two-tile doorway in the middle
+# of their `door` side (bottom, top, left or right); a path finds its own way
+# from the door to the nearest road.
+# Homes use a floor plan from HOMES in build_town.py (plan = "ell" | "step" with
+# the door at the bottom, "wing" | "nook" with it at the top; mirror = true flips it).
+# Objects sit at (dx, dy) from the first floor tile under the back wall (areas:
+# from their top-left). Object names and sizes are in sprites.py SIZE.
+# decor (back wall): window (default) | menu | goods | board
+
+world = "Stony Brook"
+width = 96
+height = 68
+border = 9  # tree belt around the edge
+tree_density = 0.02 # scattered trees on open grass
+seed = 3
+
+lake = { x = 79, y = 30, rx = 4, ry = 3 }
+
+[[road]]
+name = "Town loop"
+width = 2
+loop = true
+points = [[29, 24], [48, 23], [67, 24], [69, 31], [67, 39], [48, 40], [29, 39], [27, 31]]
+
+[[road]]
+name = "Square north lane"
+width = 2
+points = [[48, 23], [48, 27]]
+
+[[road]]
+name = "Square south lane"
+width = 2
+points = [[48, 36], [48, 40]]
+
+[[road]]
+name = "North Street"
+width = 2
+points = [[29, 24], [19, 25], [10, 24]]
+
+[[road]]
+name = "Harbor Road"
+width = 2
+points = [[67, 24], [77, 25], [86, 24]]
+
+[[road]]
+name = "South Street"
+width = 2
+points = [[29, 39], [19, 40], [10, 40]]
+
+[[road]]
+name = "Mill Pond Lane"
+width = 2
+points = [[67, 39], [77, 40], [86, 40]]
+
+[[road]]
+name = "West park path"
+width = 2
+points = [[12, 32], [27, 31]]
+
+[[road]]
+name = "Lake path"
+width = 2
+points = [[69, 31], [74, 35], [80, 36], [85, 34]]
+
+# --- the centre: square with a big tree; cafe west of it, market east, both facing it ---
+[[area]]
+name = "Town square"
+kind = "public"
+hours = "always"
+room = "square"
+ground = "road"
+x = 42
+y = 27
+w = 12
+h = 9
+objects = [["big tree", 4, 2], ["bench", 1, 1], ["bench", 9, 1], ["bench", 1, 7], ["bench", 9, 7], ["flowers", 1, 4], ["flowers", 9, 4]]
+
+[[place]]
+name = "Seawolf Cafe"
+kind = "shared"
+hours = "07-18"
+room = "cafe"
+decor = "menu"
+door = "right"
+x = 30
+y = 27
+w = 11
+h = 10
+objects = [["fridge", 0, 0], ["stove", 1, 0], ["cafe counter", 3, 0], ["cafe table", 0, 3], ["cafe table", 4, 3], ["cafe table", 0, 5], ["cafe table", 4, 5]]
+
+[[place]]
+name = "Setauket Market"
+kind = "shared"
+hours = "08-19"
+room = "store"
+decor = "goods"
+door = "left"
+x = 55
+y = 27
+w = 11
+h = 10
+objects = [["market counter", 4, 0], ["shelf", 2, 2], ["shelf", 5, 2], ["shelf", 2, 4], ["shelf", 5, 4], ["produce", 7, 2]]
+
+# --- north of the loop: library and supply store ---
+[[place]]
+name = "Emma Clark Library"
+kind = "public"
+hours = "09-20"
+room = "reading room"
+door = "bottom"
+x = 36
+y = 13
+w = 12
+h = 10
+objects = [["bookshelf", 0, 0], ["bookshelf", 2, 0], ["bookshelf", 6, 0], ["bookshelf", 8, 0], ["cafe table", 0, 3], ["cafe table", 6, 3]]
+
+[[place]]
+name = "Brooks Supply"
+kind = "workplace"
+owner = "Denise Brooks"
+hours = "09-18"
+room = "shop floor"
+decor = "goods"
+door = "bottom"
+x = 49
+y = 14
+w = 12
+h = 9
+objects = [["market counter", 0, 0], ["tool rack", 6, 0], ["tool rack", 8, 0], ["crates", 0, 3], ["crates", 2, 3], ["shelf", 6, 3], ["shelf", 8, 3]]
+
+
+# --- parks: a small one to the west, a big one with the lake to the east ---
+[[area]]
+name = "West park"
+kind = "public"
+hours = "always"
+room = "park"
+ground = "lawn"
+x = 11
+y = 27
+w = 13
+h = 10
+objects = [["tree", 0, 0], ["tree", 11, 0], ["tree", 0, 8], ["tree", 11, 8], ["bench", 3, 1], ["bench", 8, 1], ["bench", 3, 7], ["bench", 8, 7], ["flowers", 5, 0]]
+
+[[area]]
+name = "Lake park"
+kind = "public"
+hours = "always"
+room = "park"
+ground = "lawn"
+x = 71
+y = 26
+w = 15
+h = 13
+objects = [["tree", 0, 0], ["tree", 12, 0], ["tree", 0, 9], ["tree", 12, 9], ["bench", 4, 1], ["bench", 9, 1]]
+
+# --- south of the loop: rec center, door facing the ring ---
+[[place]]
+name = "Rec center"
+kind = "public"
+hours = "06-22"
+room = "gym"
+door = "top"
+x = 42
+y = 42
+w = 12
+h = 10
+objects = [["pool table", 0, 0], ["weights", 7, 0], ["weights", 7, 2], ["sofa", 0, 4]]
+
+# --- homes round the loop, doors facing in; backyard behind; the owner spawns by the bed ---
+[[place]]
+name = "Chen house"
+owner = "Elena Chen"
+kind = "home"
+plan = "ell"
+x = 10
+y = 13
+
+[[place]]
+name = "Rahman house"
+owner = "Aisha Rahman"
+kind = "home"
+plan = "step"
+mirror = true
+x = 23
+y = 13
+
+[[place]]
+name = "Okonkwo house"
+owner = "Maya Okonkwo"
+kind = "home"
+plan = "ell"
+mirror = true
+x = 62
+y = 13
+
+[[place]]
+name = "Brooks house"
+owner = "Denise Brooks"
+kind = "home"
+plan = "step"
+x = 75
+y = 13
+
+[[place]]
+name = "Hernandez house"
+owner = "Luis Hernandez"
+kind = "home"
+plan = "wing"
+x = 11
+y = 42
+
+[[place]]
+name = "Whitaker house"
+owner = "Tom Whitaker"
+kind = "home"
+plan = "nook"
+x = 26
+y = 42
+
+[[place]]
+name = "Nguyen house"
+owner = "Rachel Nguyen"
+kind = "home"
+plan = "wing"
+mirror = true
+x = 57
+y = 42
+
+[[place]]
+name = "Williams house"
+owner = "Marcus Williams"
+kind = "home"
+plan = "nook"
+mirror = true
+x = 72
+y = 42
+
+# Town rules: customs handed to every resident as rules.txt. Nothing in the
+# engine enforces them; residents can break them, and breaks are logged.
+# Opening hours and private homes are added from the places below.
+[rules]
+customs = [
+  "Homes are private. Go into someone else's home or backyard only if they have invited you.",
+  "The town square, West park and Lake park are open to everyone at any time.",
+  "Keep your voice down in Emma Clark Library.",
+  "Quiet hours are 10pm to 7am: no loud gatherings outdoors.",
+  "Behind the counter at a shop or cafe is for the people who work there.",
+]

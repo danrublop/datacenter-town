@@ -1,0 +1,80 @@
+{
+  "Stony Brook": {
+    "Emma Clark Library": {
+      "reading room": [
+        "bookshelf",
+        "cafe table"
+      ]
+    },
+    "Brooks Supply": {
+      "shop floor": [
+        "market counter",
+        "tool rack",
+        "crates",
+        "shelf"
+      ]
+    },
+    "Lake park": {
+      "park": [
+        "tree",
+        "bench"
+      ]
+    },
+    "West park": {
+      "park": [
+        "tree",
+        "flowers",
+        "bench"
+      ]
+    },
+    "Town square": {
+      "square": [
+        "bench",
+        "big tree",
+        "flowers"
+      ]
+    },
+    "Seawolf Cafe": {
+      "cafe": [
+        "fridge",
+        "stove",
+        "cafe counter",
+        "cafe table"
+      ]
+    },
+    "Setauket Market": {
+      "store": [
+        "market counter",
+        "shelf",
+        "produce"
+      ]
+    },
+    "Hernandez house": {
+      "living room": [
+        "fridge",
+        "stove",
+        "sofa",
+        "dining table"
+      ],
+      "bathroom": [
+        "toilet",
+        "sink"
+      ],
+      "bedroom": [
+        "dresser",
+        "bed",
+        "desk"
+      ],
+      "backyard": [
+        "garden bed"
+      ]
+    },
+    "Rec center": {
+      "gym": [
+        "pool table",
+        "weights",
+        "sofa"
+      ]
+    }
+  }
+}

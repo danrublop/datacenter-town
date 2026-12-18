@@ -1,0 +1,360 @@
+"""Connects each resident's v2 mind (mind/) to the running sim.
+
+Only on maps that ship a rules.txt (the Stony Brook town); the old map runs as before.
+
+  - Every step, each resident's prompt identity (scratch.get_str_iss) gets a short
+    "inner life" note from their mind: their own words, where they stand on the
+    datacenter and why, and what they expect it to cause.
+  - After each conversation, every resident in it reviews it privately with its own
+    model (SELF_REVIEW): what it took in or dismissed, which of its reasons now count
+    more or less, any cause it now believes, who it trusts more or less, what it said,
+    and where it stands, each with its own reason. The governor applies that as given
+    (mind/governor.py self_review); the resident is in control of its own beliefs.
+  - Minds are saved with the sim (<sim>/minds/<name>/) and every change is logged
+    with its cause (<sim>/minds/<name>/mind_log.jsonl); stances go to
+    <sim>/minds/stances.jsonl after each conversation.
+"""
+import functools
+import json
+import os
+import re
+
+from mind.causal import OUTCOMES, ROOT, expected_impact
+from mind.engine import gamma
+from mind.desk import Desk, talks_to
+from mind.folder import MindFolder
+from mind.governor import Governor, stance_word
+from mind.layers import SELF, TOPICS, Persona
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SEED_DIR = os.path.join(HERE, "mind", "personas")
+
+SELF_REVIEW = """{note}
+
+Your reasons right now, numbered, with how much each counts for you (0 to 1):
+{reasons}
+What you believe causes what:
+{causes}
+How much you trust them (0 to 1): {trust}
+
+You, {name}, just talked with {others}.{thoughts}
+The conversation:
+{transcript}
+
+Go over it privately and honestly, as yourself. Nobody else will ever see this.
+You do not have to be persuaded, and you do not have to be fair or polite here.
+Change a belief only if you really would. What you said yourself is not evidence for you; count only
+what the other person said, and only as far as you believe it.
+
+Answer with JSON only, in this shape (the values here are only an example of the form):
+{{"thoughts": "<what you honestly make of the talk, in your own words>",
+ "heard": [{{"speaker": "Sam Ortiz", "claim": "the cooling towers use well water", "topic": "<one of the topics>",
+            "side": "against", "convinced": 0.3, "why": "<why it does or doesn't count for you>"}}],
+ "my_reasons": [{{"number": 1, "counts": 0.4, "why": "<why>"}}],
+ "causes": [{{"from": "<X>", "to": "<Y>", "effect": "more", "sure": 0.6, "why": "<why>"}}],
+ "trust": [{{"name": "Sam Ortiz", "trust": 0.55, "why": "<why>"}}],
+ "i_said": ["<a position you took>"],
+ "stance": "<one of: strongly against, against, leaning against, undecided, leaning for, for, strongly for>",
+ "why": "<why you now stand where you do>"}}
+"side" is "for" or "against" the datacenter. "convinced" is 0 to 1: how much their point now counts
+for you (0 = you dismiss it). "effect" is "more" if more of the first means more of the second, "less"
+if it means less. topic is one of {topics}. List only reasons, causes and trust that actually changed;
+use empty lists if nothing did. Write your own thoughts, not the example's.
+In causes, X and Y must be copied from: {nodes}"""
+
+
+STEPS = ["strongly against", "against", "leaning against", "undecided", "leaning for", "for", "strongly for"]
+
+SECOND_THOUGHT = """{note}
+
+Here is what you just wrote, privately, about a conversation:
+{review}
+
+Before it, you were {old} the datacenter. Now you put yourself at {new}. That is a big move for one talk.
+Read your reasons again. Is that really where you are now? You may keep it or change it; it's up to you.
+
+Answer with JSON only: {{"stance": "<one of: strongly against, against, leaning against, undecided, leaning for, for, strongly for>", "why": "<why>"}}"""
+
+
+def _lean(s):
+    w = stance_word(s)
+    return "are undecided" if w == "undecided" else f"are {w} it"
+
+
+class MindBridge:
+    def __init__(self, names, sim_folder, facts=""):
+        self.facts = facts   # the map's facts.txt: what is actually known, so guesses aren't taken as fact
+        self.folder = os.path.join(sim_folder, "minds")
+        self.govs = {}
+        for name in names:
+            saved, seed = os.path.join(self.folder, name), os.path.join(SEED_DIR, name)
+            src = saved if os.path.exists(os.path.join(saved, "identity.json")) else seed
+            if os.path.exists(os.path.join(src, "identity.json")):
+                self.govs[name] = Governor(Persona.load(src))
+        self.seen = set()
+
+    # --- what the resident's prompts see -----------------------------------
+    def note(self, name):
+        g = self.govs.get(name)
+        if not g:
+            return ""
+        p, w = g.p, g.p.weights
+        lines = ["Inner life (this is who you are and what you currently believe):"]
+        words = p.identity.self_description or {}
+        if words.get("actual"):
+            lines.append(f"In your own words: {words['actual']}")
+        if words.get("aspire"):
+            lines.append(f"Who you want to be: {words['aspire']}")
+        lines.append(f"On the proposed datacenter you {_lean(g.stance())}.")
+        reasons = sorted(p.arguments, key=lambda a: -abs(a.strength * gamma(a, w)))
+        reasons = [a for a in reasons if a.source_role != SELF][:3]
+        if reasons:
+            lines.append("Your main reasons: " + "; ".join(
+                f"{a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'} it"
+                f"{'' if a.source_person in (None, p.identity.name) else f', heard from {a.source_person}'})"
+                for a in reasons))
+        said = [x for h in p.stance_history if h["kind"] == "said" for x in h["said"]][-3:]
+        if said:
+            lines.append("What you've said lately: " + "; ".join(said))
+        impact = expected_impact(p.causal, w.stakes_weight, p.disposition.values)
+        top = sorted(impact.items(), key=lambda kv: -abs(kv[1][2]))[:3]
+        if top:
+            lines.append("What you expect it to do: " + "; ".join(
+                f"{'raise' if e > 0 else 'lower'} {name_}"
+                f"{' (which matters a lot to you)' if c > 0.6 else ''}" for name_, (e, c, _) in top if e))
+        if self.facts:
+            lines.append(self.facts)
+        return "\n".join(lines)
+
+    def refresh_notes(self, personas):
+        for name, persona in personas.items():
+            persona.scratch.mind_note = self.note(name)
+
+    # --- conversations -----------------------------------------------------
+    def nodes(self):
+        return sorted({ROOT, *OUTCOMES, *(n for g in self.govs.values() for l in g.p.causal.links.values()
+                                          for n in (l.src, l.dst))})
+
+    def review_prompt(self, name, others, transcript, thoughts=()):
+        p = self.govs[name].p
+        reasons = "\n".join(f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}, "
+                            f"counts {a.strength:.2f}{'' if a.source_person in (None, name) else ', from ' + a.source_person})"
+                            for i, a in enumerate(p.arguments, 1)) or "(none yet)"
+        causes = "\n".join(f"- more {l.src} means {'more' if l.sign > 0 else 'less'} {l.dst} (sure {l.confidence:.2f})"
+                           for l in p.causal.links.values()) or "(none)"
+        trust = ", ".join(f"{o} {p.relations.people.get(o, {}).get('trust', 0.5):.2f}" for o in others)
+        thought = ("\nWhat you privately thought during it:\n" + "\n".join(f"- {t}" for t in thoughts)) if thoughts else ""
+        return SELF_REVIEW.format(note=self.note(name), reasons=reasons, causes=causes, trust=trust, name=name,
+                                  others=" and ".join(others), thoughts=thought, transcript=transcript,
+                                  topics=", ".join(TOPICS), nodes=", ".join(self.nodes()))
+
+    def after_conversation(self, conv, now, ask, thoughts=None):
+        """conv: an experiment_logger conversation row. ask(name, prompt) -> that resident's own
+        model's answer. thoughts: {name: [private thoughts during the conversation]}.
+        Returns {name: the review it gave}."""
+        speakers = [s for s in conv.get("speakers") or [] if s in self.govs]
+        key = (conv.get("step"), tuple(sorted(conv.get("speakers") or [])),
+               json.dumps(conv.get("utterances"), ensure_ascii=False))
+        if len(speakers) < 2 or key in self.seen:
+            return {}
+        self.seen.add(key)
+        transcript = "\n".join(f"{u[0]}: {u[1]}" for u in conv.get("utterances") or [] if len(u) >= 2)
+        if not transcript:
+            return {}
+        mem, stamp, nodes = f"conversation@{conv.get('time')}", conv.get("time") or str(now), self.nodes()
+        prompts = {n: self.review_prompt(n, [o for o in speakers if o != n], transcript, (thoughts or {}).get(n, ()))
+                   for n in speakers}   # all built first, so nobody's review sees another's
+        reviews = {}
+        for name in speakers:
+            g = self.govs[name]
+            g.now = stamp
+            raw = ask(name, prompts[name])
+            reviews[name] = self.parse(raw)
+            if not reviews[name]:
+                g._log("review", "L3", "unreadable", None, (raw or "")[:800], [mem], ok=False,
+                       reason="no JSON object in the answer")
+            self.second_thought(name, reviews[name], ask, raw)
+            g.self_review(reviews[name], nodes, [mem])
+        self.log_stances(stamp, conv)
+        return reviews
+
+    def second_thought(self, name, review, ask, raw):
+        """A jump of 2+ steps on the stance scale gets one follow-up in their own voice; their answer stands."""
+        g, s = self.govs[name], review.get("stance") if isinstance(review, dict) else None
+        new, old = stance_word(s) if isinstance(s, str) else None, stance_word(g.stance())
+        if new is None or abs(STEPS.index(new) - STEPS.index(old)) < 2:
+            return
+        prompt = SECOND_THOUGHT.format(note=self.note(name), review=(raw or "").strip()[:2500], old=old, new=new)
+        again = self.parse(ask(name, prompt))
+        g._log("second_thought", "L3", "datacenter", old, again.get("stance"), [], reason=str(again.get("why", ""))[:300])
+        if stance_word(again.get("stance")) if isinstance(again.get("stance"), str) else None:
+            review["stance"], review["why"] = again["stance"], again.get("why", review.get("why"))
+
+    @staticmethod
+    def parse(raw):
+        """The first JSON object in the answer, or {} (then nothing changes)."""
+        text = (raw or "").strip()
+        start, end = text.find("{"), text.rfind("}")
+        try:
+            data = json.loads(text[start:end + 1]) if 0 <= start < end else {}
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    # --- saving ------------------------------------------------------------
+    def log_stances(self, stamp, conv=None):
+        os.makedirs(self.folder, exist_ok=True)
+        row = {"time": stamp, "after": conv.get("speakers") if conv else None,
+               "stance": {n: round(g.stance(), 4) for n, g in self.govs.items()}}
+        with open(os.path.join(self.folder, "stances.jsonl"), "a") as f:
+            f.write(json.dumps(row) + "\n")
+
+    def save(self):
+        for name, g in self.govs.items():
+            d = os.path.join(self.folder, name)
+            g.p.save(d)
+            with open(os.path.join(d, "mind_log.jsonl"), "a") as f:
+                for entry in g.log:
+                    f.write(json.dumps(entry) + "\n")
+            g.log = []
+
+
+# --- the desk at moments that matter (stage 2) -----------------------------------------
+def memories_of(persona):
+    """The resident's memory stream (events, thoughts, chats) in the shape recall.py uses."""
+    am, out, seen = persona.a_mem, [], set()
+    for n in am.seq_event + am.seq_thought + am.seq_chat:
+        vec = am.embeddings.get(n.embedding_key)
+        if vec and n.node_id not in seen:
+            seen.add(n.node_id)
+            out.append({"id": n.node_id, "text": n.description, "created": n.created,
+                        "importance": n.poignancy or 5, "vec": vec})
+    return out
+
+
+class DeskHook:
+    """Called from the original cognitive loop (persona/cognitive_modules/plan.py) at the
+    moments that matter, so the resident decides for itself: whether to talk to someone it
+    meets, and how it means to spend its day. ask(prompt) is the resident's own model with
+    thinking on, ask_fast the same model with thinking off (see Desk.moment); embed(text)
+    is the sim's embedding model. Every moment is saved, with what
+    the resident read, wrote and chose, to minds/<name>/desk.jsonl."""
+
+    DECLINE_COOLDOWN = 60   # steps (10 game-minutes) before it reconsiders talking to the same person
+    MORNING_STEPS = 8   # planning a day takes more thought than deciding whether to say hello
+
+    def __init__(self, bridge, ask, embed, ask_fast=None):
+        # ponytail: the same cues and claims come back every moment; cache by text, bounded
+        self.bridge, self.ask, self.embed, self.ask_fast = bridge, ask, functools.lru_cache(4096)(embed), ask_fast
+
+    @functools.lru_cache(None)
+    def places(self, world):
+        """places.json of the map whose world this is (hours, owners), or {} if there is none."""
+        from town_rules import _assets_dir, map_for_world
+        name = map_for_world(world) if world else None
+        path = name and os.path.join(_assets_dir(), name, "places.json")
+        return json.load(open(path)) if path and os.path.exists(path) else {}
+
+    def sync_notes(self, persona):
+        name = persona.scratch.name
+        if name in self.bridge.govs:
+            self._desk(name, persona).folder.sync()
+
+    def _desk(self, name, persona):
+        g, d = self.bridge.govs[name], os.path.join(self.bridge.folder, name)
+        past = os.path.join(d, "mind_log.jsonl")
+        rows = [json.loads(l) for l in open(past)] if os.path.exists(past) else []
+        return Desk(MindFolder(os.path.join(d, "notes"), g, rows), memories_of(persona), self.embed)
+
+    maze = None   # reverie.py sets it, so "where you are" is the tile you stand on
+
+    def _situation(self, persona, event, people=(), sees=()):
+        addr = (persona.scratch.act_address or "").split(":")   # where it's heading / what it's doing
+        tile = getattr(persona.scratch, "curr_tile", None)
+        if self.maze is not None and tile:
+            at = self.maze.access_tile(tile)
+            addr = [at.get("world", ""), at.get("sector", ""), at.get("arena", "")]
+        place = ", ".join(x for x in addr[1:3] if x) or "somewhere in town"
+        now = persona.scratch.curr_time
+        tree = getattr(getattr(persona, "s_mem", None), "tree", None) or {}
+        world = (getattr(persona.scratch, "living_area", "") or "").split(":")[0]
+        hours = {n: p.get("hours") for n, p in self.places(world).items()}
+        places = sorted(next(iter(tree.values()), {}))   # the places it knows of, for "go"
+        shown = [f"{n} (open {hours[n]})" if hours.get(n) not in (None, "always") else n for n in places]
+        return {"now": now, "time": now.strftime("%-I:%M %p, %A %B %-d"), "place": place,
+                "sees": list(sees) or list(people), "people": list(people), "event": event, "places": places,
+                "places_shown": shown, "sector": addr[1] if len(addr) > 1 else None}
+
+    def _moment(self, kind, persona, s, max_inner=None, fast=False):
+        name = persona.scratch.name
+        if name not in self.bridge.govs:
+            return None
+        if fast and self.ask_fast:   # every call quick, thinking off
+            out = self._desk(name, persona).moment(self.ask_fast, s, None, max_inner)
+            for row in out["trace"]:
+                row["think"] = False
+        else:
+            out = self._desk(name, persona).moment(self.ask, s, self.ask_fast, max_inner)
+        verb, arg = out["action"]
+        if verb == "go":   # plan.py walks it there (_go_react)
+            persona.scratch.desk_go = next((p for p in s["places"] if p.lower() == arg.strip(" .").lower()), None)
+        os.makedirs(os.path.join(self.bridge.folder, name), exist_ok=True)
+        with open(os.path.join(self.bridge.folder, name, "desk.jsonl"), "a") as f:
+            f.write(json.dumps({"t": str(s["now"]), "kind": kind, "event": s["event"], "action": out["action"],
+                                "trace": out["trace"]}, default=str) + "\n")
+        return out
+
+    def decide_talk(self, persona, target):
+        """True if the resident, having thought it over, chooses to talk to `target`."""
+        other = target.scratch.name
+        doing = (target.scratch.act_description or "").replace("**", "").strip()
+        s = self._situation(persona, "", people=[other])
+        # A neutral page: what they're doing, not where they're headed (a named place reads as a
+        # suggestion to go there), and no list of places; `go` still works if it wants to leave.
+        for place in s["places"]:
+            doing = re.sub(rf"\s*\b(at|to|in|into|toward|towards|from)\s+(the\s+)?{re.escape(place)}", "", doing, flags=re.I)
+        doing = doing.strip(" ,;")
+        s["event"], s["show_places"] = f"{other} is right here with you now{', ' + doing if doing else ''}.", False
+        out = self._moment("meet", persona, s)
+        if out is None:
+            return None
+        verb, arg = out["action"]
+        talk = verb == "talk" and talks_to(arg, other)
+        if not talk:   # decided against it: the original's countdown stops it asking again every step
+            persona.scratch.chatting_with_buffer[other] = self.DECLINE_COOLDOWN
+        return talk
+
+    FREE = re.compile(r"\b(free time|spare time|relax\w*|leisure|take a break|taking a break|on (a|her|his) break"
+                      r"|unwind\w*|stroll\w*|hang(ing)? out|wander\w*|walk(ing)? around)\b", re.I)
+    FREE_EVERY_MIN = 60   # at most one free-time choice an hour
+
+    def free_time(self, persona):
+        """When the day's schedule leaves open time ("relaxing", "running errands"), the resident
+        decides where to spend it: a quick desk moment, thinking off. A `go` walks it there."""
+        sc = persona.scratch
+        if not self.FREE.search(sc.act_description or ""):
+            return None
+        last = getattr(sc, "desk_free_at", None)
+        if last and (sc.curr_time - last).total_seconds() < self.FREE_EVERY_MIN * 60:
+            return None
+        sc.desk_free_at = sc.curr_time
+        return self._moment("free", persona, self._situation(
+            persona, f"You have some free time ({sc.act_description}). Where do you want to spend it?"),
+            max_inner=2, fast=True)
+
+    def morning(self, persona):
+        """The resident thinks its day over on waking; what it plans goes into the day's
+        plan requirement, which the original planner builds the schedule from."""
+        sc = persona.scratch
+        base = sc.daily_plan_req.split(" Your own plan for today:")[0]   # yesterday's own plan out
+        notes = os.path.join(self.bridge.folder, sc.name, "notes", "plans.md")
+        plans = lambda: [l[2:].split(": ", 1)[-1] for l in
+                         (open(notes).read().splitlines() if os.path.exists(notes) else []) if l.startswith("- ")]
+        before = len(plans())
+        out = self._moment("morning", persona, self._situation(
+            persona, "A new day is starting. Think about what you want to do with it."),
+                           self.MORNING_STEPS)
+        if out is None:
+            return
+        today = plans()[before:][-2:]   # only what it planned this morning
+        sc.daily_plan_req = base + (f" Your own plan for today: {'; '.join(today)}." if today else "")

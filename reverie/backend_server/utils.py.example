@@ -17,6 +17,9 @@ anthropic_api_key = ""
 # Together / OpenRouter / local OpenAI-compatible endpoint
 openai_compatible_base_url = ""
 openai_compatible_api_key = ""
+# Or llm_provider = "ollama" for local models (e.g. chat_model = "qwen3:8b"); its own API
+# lets reasoning models think only on calls that ask for it.
+ollama_base_url = "http://localhost:11434"
 
 key_owner = "<Your Name>"
 
@@ -69,3 +72,7 @@ cognitive_checkpoint_every_n_steps = 0
 # Keep the highest-ranked candidates for each scored retrieval. Selected
 # memories are always among these because retrieval itself selects from the top.
 cognitive_trace_retrieval_candidate_limit = 50
+
+# Dev only: replay routine planner answers (schedule, task breakdown, rooms, importance) per
+# resident instead of asking the model again, saved across runs. Never for research runs.
+dev_replay = False
