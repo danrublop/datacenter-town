@@ -127,10 +127,11 @@ class MindFolder:
 
     def _safe(self, rel):
         rel = rel.strip().strip("`'\"")
-        full = os.path.normpath(os.path.join(self.path, rel))
-        if not full.startswith(os.path.normpath(self.path) + os.sep):
+        base = os.path.realpath(self.path)
+        full = os.path.realpath(os.path.join(base, rel))
+        if not full.startswith(base + os.sep):
             raise ValueError(f"{rel}: outside your mind")
-        return rel, full
+        return os.path.relpath(full, base), full   # normalised, so "diary/../me.md" is checked as "me.md"
 
     def read(self, rel):
         rel, full = self._safe(rel)

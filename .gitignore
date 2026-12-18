@@ -119,3 +119,4 @@ environment/frontend_server/temp_storage/curr_sim_code.json
 
 # Local tool for restoring a copied run's missing logs from its cognition trace; not shared.
 scripts/rebuild_logs_from_trace.py
+data/

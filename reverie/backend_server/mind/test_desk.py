@@ -142,6 +142,17 @@ def test_thinks_when_it_matters():
     assert [t["think"] for t in out["trace"]] == [True, True, False, False]
 
 
+def test_write_cannot_escape_through_dotdot():
+    import tempfile
+    f = tom()
+    for bad in ("diary/../me.md", "people/../../x.md", "../plans.md"):
+        try:
+            f.write(bad, "hi"); assert False, bad
+        except ValueError:
+            pass
+    assert f.write("diary/./today.md", "ok") == "diary/today.md"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests: t()
