@@ -73,10 +73,10 @@ class Replay:
                 return [self.store[key], None, None, None, None]
             self.misses += 1
             out = fn(*args, **kwargs)
-            fail_safe = isinstance(out[1], (list, tuple)) and len(out[1]) == 5 and out[0] == out[1][4]
-            if not fail_safe:   # a fallback default is not a routine worth keeping
-                self.store[key] = out[0]
-                self.save()
+            # A fallback is kept too: Qwen runs some breakdowns past their length cap, and asking again
+            # each day only repeats five failing calls (about 7 minutes per task) for the same fallback.
+            self.store[key] = out[0]
+            self.save()
             return out
         return replayed
 
