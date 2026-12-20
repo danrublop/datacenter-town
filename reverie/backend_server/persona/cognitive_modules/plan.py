@@ -765,7 +765,7 @@ def _should_react(persona, retrieved, personas):
         or "sleeping" in init_persona.scratch.act_description): 
       return False
 
-    if init_persona.scratch.curr_time.hour == 23: 
+    if init_persona.scratch.curr_time.hour == 23 or init_persona.scratch.curr_time.hour < 6:   # night
       return False
 
     if "<waiting>" in target_persona.scratch.act_address: 
@@ -802,7 +802,7 @@ def _should_react(persona, retrieved, personas):
       return False
 
     # return False
-    if init_persona.scratch.curr_time.hour == 23: 
+    if init_persona.scratch.curr_time.hour == 23 or init_persona.scratch.curr_time.hour < 6:   # night
       return False
 
     if "waiting" in target_persona.scratch.act_description: 

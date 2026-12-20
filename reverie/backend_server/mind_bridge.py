@@ -608,5 +608,6 @@ class DeskHook:
                            self.MORNING_STEPS)
         if out is None:
             return
+        sc.desk_go = None   # planned at midnight: the schedule built from the plan moves it, not a walk now
         today = plans()[before:][-2:]   # only what it planned this morning
         sc.daily_plan_req = base + (f" Your own plan for today: {'; '.join(today)}." if today else "")
