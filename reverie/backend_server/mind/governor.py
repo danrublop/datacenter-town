@@ -19,7 +19,7 @@ import re
 from dataclasses import replace
 
 from .causal import Link, causal_log_odds
-from .engine import public_stance, stance
+from .engine import public_stance, reading, stance
 from .layers import OTHER, SEED, TOPICS, Argument, Fact
 
 MAX_TRUST_STEP = 0.1  # per interaction
@@ -98,6 +98,13 @@ class Governor:
         w = self.p.weights
         causal = causal_log_odds(self.p.causal, w.stakes_weight, self.p.disposition.values, topic)
         return stance(self.p.arguments, w, topic, causal)
+
+    def reading(self):
+        """Where they stand as a distribution (engine.reading), plus the last stance they said they felt."""
+        w = self.p.weights
+        out = reading(self.p.arguments, w, causal_log_odds(self.p.causal, w.stakes_weight, self.p.disposition.values))
+        felt = [h["word"] for h in self.p.stance_history if h["kind"] == "felt"]
+        return {**out, "felt": felt[-1] if felt else None}
 
     # --- perception inputs -------------------------------------------------
     def hear(self, arg):

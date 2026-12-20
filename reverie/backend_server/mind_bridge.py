@@ -188,7 +188,8 @@ class MindBridge:
     def log_stances(self, stamp, conv=None):
         os.makedirs(self.folder, exist_ok=True)
         row = {"time": stamp, "after": conv.get("speakers") if conv else None,
-               "stance": {n: round(g.stance(), 4) for n, g in self.govs.items()}}
+               "stance": {n: round(g.stance(), 4) for n, g in self.govs.items()},
+               "reading": {n: g.reading() for n, g in self.govs.items()}}   # distributions (engine.reading)
         with open(os.path.join(self.folder, "stances.jsonl"), "a") as f:
             f.write(json.dumps(row) + "\n")
 

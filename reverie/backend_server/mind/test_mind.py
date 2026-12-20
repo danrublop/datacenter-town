@@ -48,6 +48,21 @@ def test_l0_is_immutable():
     assert g.log[0]["ok"] is False and g.log[0]["causes"] == ["m9"]
 
 
+def test_reading_is_a_distribution():
+    from mind.engine import reading
+    w = make().weights
+    torn = [Argument("water", "c", -1, 1.0, SEED), Argument("jobs_tax", "c", +1, 1.0, SEED)]
+    cold = [Argument("water", "c", -1, 0.05, SEED), Argument("jobs_tax", "c", +1, 0.05, SEED)]
+    firm = [Argument("water", "c", -1, 1.0, SEED), Argument("bills", "c", -1, 1.0, SEED)]
+    t, c, f = reading(torn, w), reading(cold, w), reading(firm, w)
+    for r in (t, c, f):
+        assert abs(sum(r["steps"].values()) - 1) < 1e-3 and abs(sum(r["gallup"].values()) - 1) < 1e-3
+    assert t["stance"] == c["stance"] == 0 and max(t["steps"], key=t["steps"].get) == "undecided"
+    assert t["ambivalence"] > c["ambivalence"]                       # torn is not the same as indifferent
+    assert f["p_for"] < 0.2 and f["gallup"]["Strongly oppose"] > f["gallup"]["Strongly favor"]
+    assert f["stance"] == round(stance(firm, w), 4)                  # same number as the point stance
+
+
 def test_stance_signs_and_bounds():
     w = make().weights
     assert stance([], w) == 0.0

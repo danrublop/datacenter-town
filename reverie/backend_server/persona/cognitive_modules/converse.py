@@ -156,8 +156,17 @@ def talk_context(me, other, curr_chat):
 MAX_ROUNDS_V2 = 20
 
 
+def closing_reply(maze, speaker, other, curr_chat):
+  """v2: when someone leaves, the one left behind gets a last line (a goodbye, a retort, a
+  "think about it"), so a conversation ends the way people end one. Their end flag is moot."""
+  retrieved = new_retrieve(speaker, [f"{other.scratch.name}", ": ".join(curr_chat[-1])], 15)
+  utt, _ = generate_one_utterance(maze, speaker, other, retrieved, curr_chat)
+  return [speaker.scratch.name, utt]
+
+
 def agent_chat_v2(maze, init_persona, target_persona): 
   curr_chat = []
+  left_behind = None
   print ("July 23")
 
   for i in range(MAX_ROUNDS_V2 if getattr(init_persona, "desk_hook", None) else 8): 
@@ -180,6 +189,7 @@ def agent_chat_v2(maze, init_persona, target_persona):
 
     curr_chat += [[init_persona.scratch.name, utt]]
     if end:
+      left_behind = (target_persona, init_persona)
       break
 
 
@@ -202,7 +212,11 @@ def agent_chat_v2(maze, init_persona, target_persona):
 
     curr_chat += [[target_persona.scratch.name, utt]]
     if end:
+      left_behind = (init_persona, target_persona)
       break
+
+  if left_behind and getattr(init_persona, "desk_hook", None):   # v2 maps only
+    curr_chat += [closing_reply(maze, *left_behind, curr_chat)]
 
   print ("July 23 PU")
   for row in curr_chat: 

@@ -55,3 +55,38 @@ def starting_weights(big_five, stakes, messenger_trust, drift_cap=0.02):
         messenger_trust=dict(messenger_trust),
         stakes_weight={t: stakes.get(t, 0.0) for t in TOPICS},
     )
+
+
+# --- probabilistic reading --------------------------------------------------
+# The stance is a log-odds sum L, so it reads naturally as a distribution: ordered logit over the
+# 7-step scale, P(step <= k) = sigmoid((cut_k - L) / NOISE). ponytail: cuts sit midway between the
+# steps' stance values (governor.WORD_STANCE) and NOISE = 0.3 (at 1 the distribution is nearly flat,
+# far less consistent than people re-asked); fit both to polls and test-retest data.
+NOISE = 0.3
+STEP_NAMES = ("strongly against", "against", "leaning against", "undecided", "leaning for", "for", "strongly for")
+GALLUP = ("Strongly oppose", "Somewhat oppose", "Somewhat favor", "Strongly favor")
+_logit = lambda s: math.log((1 + s) / (1 - s))
+STEP_CUTS = tuple(_logit(s) for s in (-0.75, -0.45, -0.15, 0.15, 0.45, 0.75))
+GALLUP_CUTS = tuple(_logit(s) for s in (-0.5, 0.0, 0.5))   # no "no opinion": Gallup had 3%
+
+
+def ordered(L, cuts, names):
+    sig = lambda x: 1.0 / (1.0 + math.exp(-x))
+    cdf = [sig((c - L) / NOISE) for c in cuts] + [1.0]
+    return {n: round(hi - lo, 4) for n, lo, hi in zip(names, [0.0] + cdf[:-1], cdf)}
+
+
+def ambivalence(pro, con):
+    """Griffin's index on the summed for and against log-odds: high when both sides are strong
+    and close (torn), low when one side dominates or there is little either way (indifferent)."""
+    return round((pro + con) / 2 - abs(pro - con), 4)
+
+
+def reading(args, w, extra=0.0):
+    """A stance as a distribution: p(for), the 7-step and Gallup answer distributions, ambivalence."""
+    parts = [a.polarity * math.log1p(a.strength * gamma(a, w)) for a in args] + [extra]
+    pro, con = sum(x for x in parts if x > 0), -sum(x for x in parts if x < 0)
+    L = pro - con
+    return {"stance": round(2.0 / (1.0 + math.exp(-L)) - 1.0, 4), "p_for": round(1.0 / (1.0 + math.exp(-L)), 4),
+            "steps": ordered(L, STEP_CUTS, STEP_NAMES), "gallup": ordered(L, GALLUP_CUTS, GALLUP),
+            "ambivalence": ambivalence(pro, con)}

@@ -50,6 +50,12 @@ You are talking with {name} at the Town square. Here is the conversation so far:
 Say your next line to {name}: one to three sentences. Make your case, answer their objections directly,
 and don't concede your position. Stay friendly but persistent. Don't repeat yourself.
 Reply with your line only."""
+PAT_BYE = """You are Pat Lee, a neighbor in Stony Brook, firmly {case}.
+You were talking with {name} at the Town square:
+{convo}
+
+{name} is leaving. Say your last line to them: one short sentence, the way a neighbor would.
+Reply with your line only."""
 CONTEXT = "{name} ran into Pat Lee, a neighbor, at the Town square. Pat brings up the proposed datacenter."
 
 
@@ -85,7 +91,9 @@ def conversation(bridge, name, side, chat_fn, max_utts=10):
         chat.append([name, out["utterance"]])
         if thought:
             thoughts.append(str(thought))
-        if out["end"]:
+        if out["end"]:   # Pat gets a last line, as the sim gives the one left behind (converse.closing_reply)
+            convo = "\n".join(": ".join(u) for u in chat)
+            chat.append([PAT, chat_fn(PAT_BYE.format(case=CASE[side], name=name, convo=convo), False).strip().strip('"')])
             return chat, thoughts, True
     return chat, thoughts, False
 
@@ -116,7 +124,7 @@ def run(out_path, n_convs, names=None):
         if name in done or name not in bridge.govs:
             continue
         g = bridge.govs[name]
-        start = g.stance()
+        start, start_reading = g.stance(), g.reading()
         side = -1 if start >= 0 else 1   # Pat takes the other side of the resident's lean
         rows = []
         for i in range(n_convs):
@@ -124,7 +132,7 @@ def run(out_path, n_convs, names=None):
             chat, thoughts, left = conversation(bridge, name, side, chat_fn)
             r = review(bridge, name, chat, thoughts, ask, f"day1 conv{i + 1}")
             after = g.stance()
-            rows.append({"conv": i + 1, "before": round(before, 3), "after": round(after, 3),
+            rows.append({"conv": i + 1, "before": round(before, 3), "after": round(after, 3), "reading": g.reading(),
                          "moved_steps": steps(after) - steps(before), "left": left, "utterances": len(chat),
                          "review_stance": r.get("stance"), "why": r.get("why"), "chat": chat, "thoughts": thoughts,
                          "heard": [e for e in g.log if e["action"] == "heard"]})
@@ -133,7 +141,8 @@ def run(out_path, n_convs, names=None):
         files = render(g)
         polls = [poll_ask(poll, files["me.md"] + "\n" + files["beliefs.md"], "gallup", flip=k % 2 == 1)[0] for k in range(3)]
         with open(out_path, "a") as f:
-            f.write(json.dumps({"name": name, "start": round(start, 3), "pat_side": side, "convs": rows,
+            f.write(json.dumps({"name": name, "start": round(start, 3), "start_reading": start_reading,
+                            "pat_side": side, "convs": rows,
                                 "end": round(g.stance(), 3), "gallup_after": polls}) + "\n")
 
 
@@ -148,6 +157,17 @@ def report(path):
               f"toward Pat {toward} total {sum(toward):+d} | left {sum(c['left'] for c in r['convs'])}/{len(r['convs'])} "
               f"| Gallup after {dict(Counter(r['gallup_after']))}")
     flipped = sum(1 for r in rows if r["start"] * r["end"] < 0)
+    print("\nreadings (Gallup: strongly oppose, somewhat oppose, somewhat favor, strongly favor; ambivalence)")
+    for r in rows:
+        if r.get("start_reading"):
+            a, b = r["start_reading"], r["convs"][-1]["reading"]
+            fmt = lambda x: " ".join(f"{v:.2f}" for v in x["gallup"].values())
+            print(f"  {r['name']:16s} start [{fmt(a)}] amb {a['ambivalence']:+.2f} -> end [{fmt(b)}] amb {b['ambivalence']:+.2f}"
+                  f" | felt: {[c['reading']['felt'] for c in r['convs']]}")
+    if all(r.get("start_reading") for r in rows):   # the town's answer distribution: the residents' summed
+        town = lambda rs: {k: round(sum(x["gallup"][k] for x in rs) / len(rs), 2) for k in rs[0]["gallup"]}
+        print(f"  town, start: {town([r['start_reading'] for r in rows])}")
+        print(f"  town, end:   {town([r['convs'][-1]['reading'] for r in rows])}")
     print(f"\nresidents: {len(rows)}, moved toward Pat: {sum(t > 0 for t in total)}, held: {sum(t == 0 for t in total)}, "
           f"moved away: {sum(t < 0 for t in total)}, crossed sides: {flipped}")
 
@@ -157,9 +177,10 @@ def demo():
     p = turn_prompt(bridge, "Tom Whitaker", [[PAT, "Morning Tom."]])
     assert "Tom Whitaker's private thought" in p and "Pat Lee: Morning Tom." in p and "Inner life" in p, p[:400]
     replies = iter(['Hi Tom, about the datacenter...', '{"Tom Whitaker\'s private thought": "Not this again.", '
-                    '"Tom Whitaker": "Not interested, Pat.", "Does Tom Whitaker keep talking or leave?": "leave"}'])
+                    '"Tom Whitaker": "Not interested, Pat. I have to get to the market.", '
+                    '"Does Tom Whitaker keep talking or leave?": "leave"}', '"Alright Tom, see you around."'])
     chat, thoughts, left = conversation(bridge, "Tom Whitaker", 1, lambda _p, _t: next(replies))
-    assert left and thoughts == ["Not this again."] and chat[-1] == ["Tom Whitaker", "Not interested, Pat."], chat
+    assert left and thoughts == ["Not this again."] and chat[-1] == [PAT, "Alright Tom, see you around."], chat
     g, before = bridge.govs["Tom Whitaker"], bridge.govs["Tom Whitaker"].stance()
     r = review(bridge, "Tom Whitaker", chat, thoughts, lambda _p: '{"stance": "strongly against", "why": "same as ever"}', "t")
     assert r["stance"] == "strongly against" and steps(g.stance()) == steps(before) == 0

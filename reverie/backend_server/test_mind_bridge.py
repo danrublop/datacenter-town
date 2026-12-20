@@ -298,6 +298,24 @@ def test_a_point_counts_only_if_they_said_it():
   assert sum(e["reason"] == "not something they said" for e in maya.log) == 2
 
 
+def test_the_one_left_behind_gets_a_last_line():
+  from types import SimpleNamespace as NS
+  import persona.cognitive_modules.converse as cv
+  said = iter([("We need those jobs.", False), ("I've heard enough, Maya. I need to get home.", True),
+               ("Fair enough, Tom. Think about it.", True)])
+  saved = cv.new_retrieve, cv.generate_summarize_agent_relationship, cv.generate_one_utterance
+  cv.new_retrieve, cv.generate_summarize_agent_relationship = (lambda *a, **k: {}), (lambda *a: "neighbors")
+  cv.generate_one_utterance = lambda maze, sp, other, r, chat: next(said)
+  try:
+    maya = NS(scratch=NS(name="Maya Okonkwo", act_description="walking"), desk_hook=object())
+    tom = NS(scratch=NS(name="Tom Whitaker", act_description="walking"))
+    chat = cv.agent_chat_v2(None, maya, tom)
+  finally:
+    cv.new_retrieve, cv.generate_summarize_agent_relationship, cv.generate_one_utterance = saved
+  assert chat == [["Maya Okonkwo", "We need those jobs."], ["Tom Whitaker", "I've heard enough, Maya. I need to get home."],
+                  ["Maya Okonkwo", "Fair enough, Tom. Think about it."]]
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()
