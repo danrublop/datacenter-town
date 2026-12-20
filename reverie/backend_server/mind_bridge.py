@@ -21,7 +21,7 @@ import json
 import os
 import re
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
@@ -32,6 +32,7 @@ from mind.governor import Governor, stance_word
 from mind.layers import SEED, SELF, TOPICS, Persona
 from mind.recall import QUERY, cosine, search
 from mind import emotion, turn
+from sim_logging import get_logger
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEED_DIR = os.path.join(HERE, "mind", "personas")
@@ -253,6 +254,8 @@ class MindBridge:
             am = persona.a_mem
             for n in sorted(am.seq_event + am.seq_thought + am.seq_chat, key=lambda n: n.created):
                 vec = am.embeddings.get(n.embedding_key)
+                if n.type == "event" and ":" in (getattr(n, "subject", "") or ""):   # an object's state ("fridge is being fixed")
+                    continue
                 if vec and n.node_id not in g.nodes:
                     g.add_memory(n.node_id, n.description, vec, n.created, n.poignancy,
                                  [p for p in people if p != name],
@@ -498,7 +501,32 @@ class DeskHook:
         left = emotion.carried(level, (now - t).total_seconds() / 60, self.bridge.govs[name].p.weights.reactivity, half)
         return emotion.ANGER_UPTAKE if left >= emotion.STIRRED_AT else 1.0
 
-    def turn_memories(self, persona, retrieved):
+    def turn_memories(self, persona, retrieved, other=None, curr_chat=None):
+        """What a turn prompt carries from memory: the newest reflection on the person it's talking to, then the
+        TURN_MEMORIES its graph brings up most for the line just heard (or the person, to open): memories,
+        reflections and topic summaries alike, by spreading activation. The rest as pointers under their topic
+        names, reachable through cues and search. Without a graph, the original retrieval (_retrieved_memories)."""
+        name = persona.scratch.name
+        g = self.bridge.graphs.get(name)
+        if g is None or self.embed is None or not other:
+            return self._retrieved_memories(persona, retrieved)
+        heard = next((b for a, b in reversed(curr_chat or []) if a != name), None)
+        act, _ = g.activate(self.embed(QUERY + (heard or f"{other}, and what we last talked about")))
+        mine = self.latest_reflection(g, other)
+        ranked = [i for i, a in sorted(act.items(), key=lambda x: -x[1])
+                  if g.nodes[i]["kind"] in ("memory", "summary") and g.nodes[i].get("text")
+                  and not (mine and i == mine["id"])]
+        out = f"- What you made of {other} when you last thought it over: {mine['text']}\n" if mine else ""
+        out += "".join(f"- {g.nodes[i]['text']}\n" for i in ranked[:self.TURN_MEMORIES])
+        rest = ranked[self.TURN_MEMORIES:]
+        if rest:
+            names = Counter(g.nodes[c]["name"] for c in (g.cluster_of(i) for i in rest) if c and g.nodes[c].get("name"))
+            named = [f"{k} ({v})" for k, v in names.most_common(3)]
+            out += (f"- (and {len(rest)} more memories, less close to this moment"
+                    f"{', about ' + ', '.join(named) if named else ''})\n")
+        return out
+
+    def _retrieved_memories(self, persona, retrieved):
         """The memories a turn prompt carries. converse.py retrieves up to 15 per focal point (45 in all, with
         repeats); the prompt gets the TURN_MEMORIES most relevant, each focal point's best in turn, and the rest
         as pointers: how many, under their topic names. They stay reachable through cues and search."""
@@ -589,10 +617,65 @@ class DeskHook:
             persona, f"You have some free time ({sc.act_description}). Where do you want to spend it?"),
             max_inner=2, fast=True)
 
+    REFLECT_PROMPT = """You are {name}. {day} is over. Today you talked with {other}.
+
+What you made of {other} the last time you thought it over{when}:
+{prev}
+
+Today's conversations with {other}:
+{talks}
+Think it over honestly, in your own words, as yourself: what was new today, whether either of you gave
+any ground, what still bothers you, how you see {other} now, and what you want to say or ask them next
+time. Build on what you thought before; don't just restate the argument. Three to five sentences, nothing else."""
+
     def nightly(self, persona):
-        """Called on a new day, before the morning: the resident's memory graph settles overnight."""
+        """Called on a new day, before the morning: the resident thinks over each person it talked to
+        yesterday (reflect), then its memory graph settles overnight."""
         if persona.scratch.name in self.bridge.govs:
+            self.reflect(persona)
             self.bridge.nightly(persona.scratch.name, self.ask_fast or self.ask, persona.scratch.curr_time)
+
+    def latest_reflection(self, g, other):
+        """The resident's newest reflection on a person, or None."""
+        rs = [n for n in g.nodes.values() if n.get("reflects_on") == other]
+        return max(rs, key=lambda n: n.get("created") or "") if rs else None
+
+    def reflect(self, persona):
+        """For each person it talked to yesterday: the resident's own first-person reflection, built on its
+        last one about them. A memory in its graph (linked from those talks and the last reflection), so recall
+        finds it like any other; the turn prompt always carries the newest one about the person it's talking to."""
+        name, now = persona.scratch.name, persona.scratch.curr_time
+        g = self.bridge.graphs.get(name)
+        if g is None or self.embed is None:
+            return
+        day = now.date() - timedelta(days=1)
+        talks = {}
+        for n in reversed(persona.a_mem.seq_chat):   # oldest first
+            if n.created.date() == day and n.filling:
+                talks.setdefault(n.object, []).append(n)
+        for other, nodes in talks.items():
+            prev = self.latest_reflection(g, other)
+            prompt = self.REFLECT_PROMPT.format(
+                name=name, other=other, day=day.strftime("%A %B %d"),
+                when=f" ({prev['created'][:10]})" if prev else "",
+                prev=prev["text"] if prev else "(You haven't thought it over before.)",
+                talks="".join(f"At {c.created.strftime('%I:%M %p').lstrip('0')}:\n" +
+                              "".join(f'{a}: "{b}"\n' for a, b in c.filling) for c in nodes))
+            try:
+                text = strip_thinking(self.ask(prompt)).strip()
+            except Exception:   # a model failure never stops the run; no reflection tonight
+                get_logger("mind").exception("reflect failed for %s on %s", name, other)
+                continue
+            if not text:
+                continue
+            rid = f"reflection:{other}:{day}"
+            g.add_memory(rid, text, self.embed(text), now, 8, [other],
+                         [c.node_id for c in nodes] + ([prev["id"]] if prev else []), "inferred")
+            if rid in g.nodes:
+                g.nodes[rid].update(reflects_on=other, id=rid)
+            os.makedirs(os.path.join(self.bridge.folder, name), exist_ok=True)
+            with open(os.path.join(self.bridge.folder, name, "graph_log.jsonl"), "a") as f:
+                f.write(json.dumps({"t": str(now), "action": "reflect", "on": other, "id": rid, "text": text}) + "\n")
 
     def morning(self, persona):
         """The resident thinks its day over on waking; what it plans goes into the day's

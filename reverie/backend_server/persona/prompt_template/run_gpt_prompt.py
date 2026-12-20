@@ -2967,7 +2967,7 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
                              + "".join(f'{row[0]}: "{row[1]}"\n' for row in last.filling))
     if hook:   # v2: the most relevant few, the rest as pointers (mind_bridge.DeskHook.turn_memories)
       try:
-        retrieved_str = hook.turn_memories(init_persona, retrieved)
+        retrieved_str = hook.turn_memories(init_persona, retrieved, target_persona.scratch.name, curr_chat)
       except Exception:   # a mind failure never stops the run: the original list instead
         get_logger("mind").exception("turn_memories failed for %s", init_persona.scratch.name)
 

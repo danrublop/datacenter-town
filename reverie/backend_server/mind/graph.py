@@ -58,7 +58,7 @@ RENAME_BELOW = 0.7     # ...and is named again only if its members overlap yeste
 NAME_PROMPT = """You are {name}. These memories of yours seem to go together:
 {memories}
 
-In your own words, what are they about for you? Keep who said what and how sure anyone was ("Luis thinks...",
+In your own words, what are they about for you? Keep who said what and how sure anyone was ("she thinks...",
 "maybe"); don't turn what someone claimed into fact. Answer with exactly two lines:
 Name: <what you'd call this, a few words, the way you'd think of it>
 Summary: <what it comes down to for you, one or two short sentences>"""

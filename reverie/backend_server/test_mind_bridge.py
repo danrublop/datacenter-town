@@ -604,10 +604,28 @@ def test_nightly_hook_logs():
   b = bridge()
   for i in range(3):
     b.graphs["Tom Whitaker"].add_memory(f"m{i}", "noise again", [1, 0, 0.01 * i])
-  hook = DeskHook(b, lambda p: "unused", lambda t: [1, 0, 0], ask_fast=lambda p: "Name: the noise\nSummary: It never stops.")
-  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 6))))
+  asked = []
+  hook = DeskHook(b, lambda p: asked.append(p) or "She gave ground on the numbers. Next time I'll ask who pays.",
+                  lambda t: [1, 0, 0], ask_fast=lambda p: "Name: the noise\nSummary: It never stops.")
+  chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[
+    ["Maya Okonkwo", "You're right, numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
+  old = NS(node_id="c0", object="Maya Okonkwo", created=datetime(2023, 2, 12, 11), filling=[["Tom Whitaker", "No."]])
+  tom = NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat, old]))
+  b.graphs["Tom Whitaker"].add_memory("c1", "talking with Maya about the numbers", [1, 0, 0.5])   # ingested each step
+  hook.nightly(tom)
   rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
+  assert rows[0]["action"] == "reflect" and rows[0]["on"] == "Maya Okonkwo"      # reflects first, on yesterday only
+  assert len(asked) == 1 and "numbers aren't published" in asked[0] and '"No."' not in asked[0]
   assert [r["action"] for r in rows][-2:] == ["name", "fade"] and rows[-2]["name"] == "the noise"
+  g = b.graphs["Tom Whitaker"]
+  r = g.nodes["reflection:Maya Okonkwo:2023-02-13"]
+  assert {o for o, k, _ in g.neighbors(r["id"], "from")} >= {"c1"}             # linked to the talk it reflects on
+  mem = hook.turn_memories(tom, {}, "Maya Okonkwo", [["Maya Okonkwo", "Morning, Tom."]])
+  assert mem.startswith("- What you made of Maya Okonkwo when you last thought it over: She gave ground")
+  assert "noise again" in mem                                                   # and what the graph brings up
+  tom.scratch.curr_time = datetime(2023, 2, 15, 0); chat.created = datetime(2023, 2, 14, 9)
+  hook.nightly(tom)                                                             # the next night builds on it
+  assert "She gave ground on the numbers" in asked[-1]
 
 
 def test_stakes_in_note_and_graph():
