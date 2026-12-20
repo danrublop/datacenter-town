@@ -53,7 +53,12 @@ HALF_LIFE_MIN = 60    # irritation: game minutes to fall halfway back to baselin
 STAKE_HALF_LIFE_MIN = 150   # stake-linked anger, anxiety or sadness: 120-180 min (section 5; Sentipolis uses 120)
 LINE_HALF = 3         # GUESS: turns heard for arousal to fall halfway back inside one conversation, where game time
                       # stands still; without it arousal could only ratchet up during a talk
-STIRRED_AT, HEATED_AT = 0.4, 0.7
+# Set by distribution (research report section 5: a normal day >= 80-85% calm, 10-15% stirred, <= 3-5% heated),
+# by mind/heat_check.py with mind/classify.py on the 244 turns of data/stability/*.jsonl, Dec 2026: 0.3 / 0.65 gave
+# 84.4% calm, 13.5% stirred, 2.0% heated (0.4 / 0.7 gave 91.4 / 7.8 / 0.8). Those turns have no stake term (it needs
+# embeddings), so heated is kept low to leave room for stake hits. The hand labels of the same lines read 83% calm,
+# 16% stirred, 0.4% heated. Rerun heat_check.py with stakes, and on real meeting transcripts, before trusting them.
+STIRRED_AT, HEATED_AT = 0.3, 0.65
 SKIP_AT_HEATED, SKIP_AT_MAX = 0.3, 0.8   # P(skip the inner loop) at HEATED_AT and at 1.0 (section 1.9, change 2)
 SADNESS_WEIGHT = 0.5  # sadness is low-arousal and should rarely reach heated (section 1.3, 1.9)
 ANGER_UPTAKE = 0.5    # weight of the provoker's points while angry at them (section 1.9 change 3, section 5;

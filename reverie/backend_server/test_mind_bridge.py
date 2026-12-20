@@ -713,7 +713,7 @@ def test_calm_stirred_heated_turns():
   assert row["cues"] == ["My house is all I have"] and "jobs" not in prompt.split("Comes to mind:")[1].split("\n")[0]
   # the same talk calming down: arousal falls line by line though game time stands still
   states = []
-  for _ in range(6):
+  for _ in range(10):
     hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "See you."]], TURN_PROMPT)
     states.append(_turn_rows(b)[-1]["budget"]["state"])
   assert states[0] == "heated" and states[-1] == "calm" and states.index("calm") > states.index("stirred")

@@ -6,12 +6,15 @@ with them (plan Part 5b).
            SamLowe/roberta-base-go_emotions-onnx, on CPU. 28 multi-label scores (sigmoid), kept raw in "raw";
            mapped onto emotion.LABELS by GoEmotions' own Ekman mapping (annoyance and disapproval stay in the
            anger family: they carry the tone of public comment; research report section 3.2).
-  arousal  the larger of (research report section 3.5)
-             - label prior x probability, over the 28 labels (anger 0.8, fear 0.75, disgust 0.65, annoyance or
-               disapproval 0.45, surprise 0.5, sadness 0.3, joy 0.5, neutral 0.1, each family's other labels
-               at the family's prior), and
+  arousal  the larger of (research report section 3.5, revised by mind/heat_check.py)
+             - label prior x probability summed over the NEGATIVE families' labels (anger 0.8, annoyance or
+               disapproval 0.45, disgust 0.65, fear and nervousness 0.75, the sadness family 0.3), capped at 1.
+               The report also gave joy 0.5, surprise 0.5 and neutral 0.1; on the hand-labelled check set those
+               made agreeable debate lines ("I agree that...", approval) read hotter than sharp ones (rank
+               correlation with the labels -0.08 with them, 0.39 without), so heat here means negative arousal.
              - NRC VAD v2.1 mean arousal of the line's polar terms (|score| >= 0.333, the lexicon README's
-               polar subset; multi-word terms matched first), times LEX_WEIGHT, floored at 0.
+               polar subset; multi-word terms matched first), times LEX_WEIGHT, floored at 0. On the check set
+               lexicon arousal alone barely tracks the labels (rank correlation 0.01), so it is weighted down.
   valence  NRC VAD mean valence of the polar terms, with its sign checked against the label (a negative-family
            label with a positive lexicon mean is flipped; no polar terms -> the label's sign x 0.5).
 
@@ -48,7 +51,8 @@ PRIOR = {"anger": 0.8, "fear": 0.75, "disgust": 0.65, "surprise": 0.5, "sadness"
 PRIOR_GO = {g: {"annoyance": 0.45, "disapproval": 0.45}.get(g, PRIOR[EKMAN[g]]) for g in GO}
 NEGATIVE = ("anger", "disgust", "fear", "sadness")
 POLAR = 0.333       # the NRC README's polar cut: terms nearer 0 are "neutralish" and dilute every mean toward 0
-LEX_WEIGHT = 1.0    # set in heat_check.py's validation (see heat_labels.json)
+LEX_WEIGHT = 0.5    # heat_check.py: lexicon arousal adds nothing measurable on the check set; kept, weighted down
+HOT = [g for g in GO if EKMAN[g] in NEGATIVE]
 
 
 @functools.lru_cache(None)
@@ -112,7 +116,7 @@ def score(line):
     va = [v for _, v, _ in terms if abs(v) >= POLAR]
     ar = [a for _, _, a in terms if abs(a) >= POLAR]
     lex_v, lex_a = (sum(va) / len(va) if va else None), (sum(ar) / len(ar) if ar else 0.0)
-    arousal = max(max(PRIOR_GO[g] * p for g, p in raw.items()), LEX_WEIGHT * max(0.0, lex_a))
+    arousal = max(min(1.0, sum(PRIOR_GO[g] * raw[g] for g in HOT)), LEX_WEIGHT * max(0.0, lex_a))
     sign = -1 if label in NEGATIVE else 1 if label == "joy" else 0
     if lex_v is None:
         valence = 0.5 * sign

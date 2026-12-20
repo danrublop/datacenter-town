@@ -1,0 +1,1579 @@
+{
+ "note": "Hand labels for checking emotion scoring (calm, stirred or heated: how heated the LINE reads). Labelled by Claude (the agent that built mind/classify.py), not by people, and before looking at the classifier's scores. 'sim:' lines are every distinct chat line in data/stability/*.jsonl (Qwen3-8B residents talking with Pat Lee); 'written' lines were written for this check in the style of public comment at a contentious hearing, and are not real speech. Used by mind/heat_check.py.",
+ "lines": [
+  {
+   "text": "I know some people are worried about the impact of a big project like this, but let's be honest—Stony Brook can't afford to fall behind. This development would bring hundreds of construction jobs, boost the local economy, and generate significant property tax revenue that could help fund our schools and infrastructure without raising anyone’s taxes. We’ve seen it work in other towns, and I believe it could work here too.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I understand the appeal of jobs and taxes, but without binding protections for water, emissions, and habitats, this project could devastate our aquifer, increase emissions, and lose open land forever. The long-term costs outweigh any temporary benefits.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "I agree that protecting our environment is crucial, and that's why I support strong safeguards—just like other towns have done successfully. The key is balancing growth with responsibility, and I believe this project can do both if done right. Let's make sure we’re not just building for today, but protecting our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get that growth is important, but comparing this to other towns ignores the unique vulnerabilities here. Without binding protections, we’re gambling with our aquifer and open spaces. The data’s missing, but that doesn’t mean we should assume the best—especially when the stakes are so high.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "I understand your concerns about the risks, and I agree that we need strong protections—but we can’t let uncertainty stop progress. Other towns have found ways to balance growth and environmental responsibility, and Stony Brook can too. Let’s make sure we’re not just reacting to fear, but building a future that works for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Comparing this to other towns ignores the fact that Stony Brook’s aquifer is already under stress. Without concrete data and binding protections, we’re not balancing growth—we’re gambling with our water and land. What’s the plan for safeguards, not just taxes?",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "I agree that our aquifer is already under stress, which is why I’m pushing for the strongest safeguards—binding protections for water, emissions, and habitats, just like other towns have done. We can learn from their successes and adapt them to Stony Brook’s unique needs, ensuring growth doesn’t come at the cost of our environment.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Stony Brook’s aquifer isn’t some abstract resource—it’s our lifeline. If other towns managed it, why assume we can skip the protections? We need binding limits, not vague promises.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I get that some people are concerned, but let’s be real—this project brings real jobs, boosts our tax base, and keeps our town competitive. The developer’s already covering grid upgrades, and we can use that money to improve schools and roads without raising taxes. We can’t afford to fall behind just because of fear.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s claims are all guesswork—no data on water use, emissions, or habitat loss has been made public. If we approve this without safeguards, we’re gambling with our aquifer and open land. Real jobs and taxes won’t matter if we’ve destroyed what makes this town livable.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I understand your concerns, but we can’t let fear of the unknown stop progress. Other towns with similar projects have successfully balanced growth with environmental protections—this isn’t a gamble, it’s an opportunity to build a better future for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You act like this is a done deal, but there’s no data on water use or emissions. Without binding protections, we’re just trading one crisis for another. Real progress would mean protecting what makes this town unique, not betting it on a developer’s promises.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I agree that we need real data and strong safeguards—but that doesn’t mean we should wait for perfect information. Other towns have moved forward with clear guidelines and oversight, and they’ve seen real results. We can set the terms of this project, not just accept whatever the developer offers. Let’s make sure this development works for everyone, not just a few.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Other towns may have 'guidelines,' but this proposal has no published metrics on water use or emissions. How can we set terms if we don’t even know the baseline? We’re not making progress—we’re gambling with our aquifer and open land.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I hear your worry about the unknown, but we can’t let that paralyze us. Other towns moved forward with clear data and oversight—this isn’t about ignoring safeguards, it’s about taking smart, measured steps to grow while protecting what matters. Let’s demand the data, but don’t let fear stop us from building a future that works for all of us.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Aisha, I get that without data we’re making assumptions, but we can still push for transparency and enforceable safeguards. Other towns didn’t wait for perfect info—they demanded it and made sure it was there. Let’s do the same here and build a future that’s both strong and sustainable.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re treating this as a done deal, but without concrete data on water use and emissions, we can’t even start setting safeguards. Other towns may have guidelines, but this proposal has no baseline metrics. We’re not building a future; we’re betting our aquifer and open land on unverified promises.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I get that some people are worried about the impact of a big development, but let’s be honest—this isn’t just about jobs or taxes. It’s about keeping Stony Brook competitive and investing in our future. When a town like ours gets a major project, it brings real opportunities for growth, and the benefits far outweigh the concerns. We can’t let fear of change hold us back.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear the optimism, but without binding protections, we’re just gambling with our aquifer and open land. The developer’s claims are guesswork—no data on water use, emissions, or habitat loss has been made public. How can we trust a proposal that hides those details? Competitiveness shouldn’t come at the cost of our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I understand your concerns, and I respect that you're looking out for our community’s long-term health. But let’s not forget, the developer is required to follow strict environmental guidelines, and the town has the power to enforce them. We can have growth that’s responsible and sustainable—without sacrificing our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Guidelines aren’t enforceable unless they’re binding. If the town can’t set clear limits on water use or habitat loss, we’re just letting the developer decide our future. This isn’t growth—it’s a gamble with our resources.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I get that you want clear limits, and I agree—transparency is key. But the developer is already required to meet strict environmental standards, and the town has the authority to hold them accountable. We can have responsible growth that protects our resources while still building a brighter future for Stony Brook.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You act like binding protections are optional, but they’re the only way to ensure the town isn’t just handing over our water and land to a developer. If the developer isn’t required to meet concrete thresholds, it’s not sustainability—it’s a loophole for exploitation.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I agree that binding protections are essential—but they’re not just a nice-to-have. The developer is already required to meet strict environmental standards, and the town has the power to enforce them. We can have growth that’s both responsible and sustainable—if we’re willing to hold the developer to the same accountability we expect from any other business.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can call them 'strict guidelines,' but unless they’re binding with measurable thresholds, they’re not protections. The developer can ignore them, and we’ll be left picking up the pieces. This isn’t about being cautious—it’s about safeguarding what’s left.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I agree that binding protections are essential, and I’m not suggesting we hand over our resources without safeguards. But the developer is already subject to strict environmental regulations, and the town has the authority to enforce them. We can have growth that’s accountable and sustainable—if we’re willing to hold the developer to the same standards we expect from any other business.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can call them 'strict guidelines,' but they’re not enforceable unless they’re tied to measurable thresholds. If the town can’t set concrete limits on water use or habitat loss, we’re just handing over our aquifer and land to a corporation that doesn’t care about our future.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Denise, I understand the town needs growth, but these data centers come at a huge cost—water, power, pollution, and a drop in quality of life for neighbors like me. We’re not asking for anything, just a chance to live without the noise, traffic, and environmental strain.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your worries about the impact, but the datacenter could bring much-needed tax revenue and construction jobs. Without specifics on power costs or long-term effects, it’s hard to judge, but the town needs growth options.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I’m not against progress, but I’m worried about the real costs of these data centers—water usage, power strain, pollution, and the impact on our community’s quality of life. We need to make sure we’re not trading our town’s future for short-term gains.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I appreciate your concerns, Pat, but let's not forget the temporary construction jobs and the boost to the tax base. Main Street needs that kind of influx. Plus, without specifics on power costs or long-term impacts, it's hard to weigh the risks fairly.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I understand the need for jobs and tax revenue, but we can’t ignore the long-term costs—like higher bills for everyone, polluted air, and a community that’s less livable. We should be thinking about what’s best for our town, not just the short-term boost.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get your worries about the long-term costs, Pat, but without concrete numbers on taxes, jobs, or power usage, we’re just speculating. The town needs to weigh the possibilities, not just the risks.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I understand the town needs growth, but I’m worried about the cost to our community. These data centers use massive amounts of water, strain the power grid, and raise everyone’s electricity bills. Plus, the noise, traffic, and pollution from the backup generators are hurting our quality of life and home values—especially near Lake Park. We need to find solutions that work for all of us, not just a few companies.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get your worries about the impact, but the datacenter could bring much-needed tax revenue and construction jobs. Without specifics on power costs or long-term effects, it's hard to say, but Main Street needs that kind of influx.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I hear the promise of jobs and revenue, but we can’t ignore the real costs—water usage, pollution, and the long-term strain on our community. We need to think about what’s best for everyone, not just a handful of workers or a single company.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your worries, Pat, but without concrete numbers on power costs or long-term impacts, we’re just speculating. The town needs a boost, and this could be it. If the company can manage the logistics, maybe the benefits outweigh the risks.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I’m not saying there aren’t benefits, but we can’t ignore the real costs—water, pollution, and long-term strain on our community. We need to ensure this isn’t just another way for corporations to profit while we bear the burden.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I’m not dismissing your worries, Pat, but we’re speculating without numbers. If the company can handle the logistics, this could be a lifeline for our struggling businesses. Let’s not forget the temporary jobs and tax base boost—without that, we’re stuck.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I’m not asking for a handout—we’re talking about a major infrastructure project that’s already showing negative impacts in other towns. If we’re going to move forward, we need real data, not speculation, and a plan that protects our water, our environment, and our community’s future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Pat, I get your concerns, but we can’t let fear of hypothetical negatives stop progress. Without this, Main Street dies. The town needs to take a chance on growth—even if it means higher bills later. What’s the alternative? Letting the economy collapse?",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I’m not against growth, but we can’t let one town’s needs come at the expense of our environment and quality of life. We deserve real data and a plan that protects our water, our homes, and our future—not just a gamble on corporate profits.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get the environmental concerns, Pat, but we can’t let fear of hypothetical problems kill the town’s future. If we don’t take this chance, our businesses will wither. The alternative is letting the economy collapse.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Elena, I understand your concerns, but let’s be realistic—this project brings real jobs, boosts our tax base, and keeps our town competitive. The developer’s already covering grid upgrades, and we can invest those taxes in our schools and roads without raising anyone’s rates. We can’t afford to fall behind just because of uncertainty.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s ‘covering grid upgrades’ is an assumption, not a guarantee. Until there’s a credible study on interconnection timelines and ratepayer impacts, I can’t see how this isn’t a risk. You’re assuming the best-case scenario, but what if the load growth drives up bills? That’s a real possibility, and it matters to people like me.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I get that uncertainty is a real concern, but the developer’s commitment to grid upgrades is part of the deal—just like they’re investing in jobs and taxes. We can’t let speculation stop progress; we have to trust the process and the promises that come with real development.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s promises are all speculative. Until there’s a published study on interconnection costs and ratepayer impacts, I can’t accept this as a safe path. Speculation isn’t a substitute for evidence.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I get that some people are worried about the impact of a big development, but let's be honest—this isn't just about jobs or taxes. It's about keeping Stony Brook competitive and investing in our future. When a town like ours attracts major projects, it brings real, lasting benefits that ripple through the whole community.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I understand the potential benefits, but without published studies on interconnection costs and ratepayer impacts, it's hard to assess the real risks. Developer promises alone aren't enough.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "You're right that we don’t have the full picture yet, but in other towns with similar developments, the developer typically covers the grid upgrades—and the long-term economic boost far outweighs any short-term costs. We can’t let uncertainty stop progress when the potential benefits are so clear.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s promise to cover upgrades is convenient, but without concrete studies on interconnection costs and ratepayer impacts, we’re just guessing. I won’t support this until there’s data, not anecdotes.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I get that data is important, but in towns where this has happened before, the developers have always stepped up for the grid upgrades—without waiting for studies. We can’t let perfect information delay real progress when the benefits are clear and the risks are manageable.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I’m not convinced that other towns’ experiences apply here. Without specific studies on our grid’s capacity and the actual cost impacts, we can’t assume the same outcomes. We need real data, not just developer promises.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I get that some people are concerned, but let’s be real—this project brings real jobs, boosts our tax base, and keeps our town competitive. The developer’s already covering grid upgrades, and we’re talking about long-term benefits, not just a short-term fix.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s promises are speculative, and without published studies on interconnection costs or ratepayer impacts, we’re just guessing about long-term effects. You can’t assume grid upgrades will offset ratepayer costs—someone needs to prove it.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I understand the concerns, but we’re not just speculating—we’re looking at a proven model. Other towns with similar projects have seen their tax bases grow, infrastructure improve, and communities thrive. Let’s focus on the real opportunities, not just the unknowns.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Other towns’ experiences don’t automatically apply here. Until there are published studies on this project’s interconnection costs, ratepayer impacts, and how grid upgrades will actually offset expenses, we’re just speculating. Transparency isn’t optional—it’s a prerequisite.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I get that transparency is important, but we’re not starting from nothing—this isn’t just a guess, it’s a well-documented model that’s worked for other towns. We can’t let uncertainty stop progress when the benefits are clear and the risks are manageable. Let’s push for the studies, but let’s also recognize the real value this project brings to our community.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Other towns’ experiences are irrelevant here. This project’s unique impacts—interconnection costs, ratepayer burdens, and grid upgrades—need site-specific studies. Until then, claiming 'it’s a proven model' ignores the risk of unaccounted costs.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I respect the need for thorough analysis, but we’re not starting from a blank page—this project is based on a model that’s been successfully implemented elsewhere. We can and should push for detailed studies, but we shouldn’t let the absence of data today cloud the potential benefits for our town tomorrow.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s covering upgrades, but that doesn’t mean costs won’t bleed into rates. Until there’s published data on interconnection timelines and tax revenue projections, this isn’t a model—it’s a guess. You can’t assume benefits without accounting for the unknowns.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I agree that we need solid data, but let’s not forget—this isn’t just about numbers. It’s about real opportunities for our town: jobs, tax revenue, and long-term growth. We can push for the studies, but we shouldn’t let uncertainty delay progress when the benefits are clear and the risks are manageable.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re equating speculative promises with proven outcomes. Until this project’s interconnection costs, ratepayer impacts, and grid upgrade timelines are published, calling it a ‘model’ is misleading. We can’t afford to gamble on unverified benefits.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "I’ve heard the promises, Luis, but the facts are clear — these data centers use massive amounts of water, strain the power grid, and raise everyone’s electricity bills. Plus, the noise, traffic, and pollution from the backup generators hurt our community and lower home values. We need to protect our lake and our quality of life, not trade them for short-term tech gains.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get that the datacenter has downsides, but if they commit to local hiring and fair wages, it could mean steady work for union members and boost the town's tax base. We can't just ignore the potential upside without looking at the details.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I understand the promise of jobs and taxes, but the real cost of these data centers isn’t just on paper — it’s in our water, our air, and our community’s future. We can’t let short-term gains come at the expense of our lake, our health, and our way of life.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You're painting a picture of doom, Pat. But without those local-hire commitments, this isn't a win for anyone. Union jobs mean real growth, not just empty promises about the lake.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I’m not painting a picture of doom — I’m telling the truth. These data centers don’t just cost us water and air; they cost us our future. We can’t trade our lake and our health for a few jobs that don’t belong here.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re acting like this datacenter is a guaranteed disaster, but you’re not considering the union jobs and tax revenue it could bring. Without those local-hire guarantees, it’s not a win for anyone—neither the town nor the workers. We need to push for real commitments, not just doomscrolling.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I’m not against progress, but we can’t let our lake and our health be the price of it. These data centers don’t bring the future we deserve—they take it from us. We need real solutions that protect our community, not just short-term promises.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Pat, I get the environmental concerns, but we can't let that overshadow the potential for real union jobs and tax revenue. Without the local-hire commitments, though, it's not a win for anyone—neither the town nor the workers. We need to push for real commitments, not just doomscrolling.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "You’re not seeing the bigger picture, Pat. This datacenter could mean real union jobs and tax revenue for the town. But until there’s a firm commitment to local hiring and fair wages, it’s just empty promises. We need to push for those guarantees, not just doomscroll about the lake.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I’ve seen what happens in other towns — data centers use way more water than we can afford to lose, and they drive up electricity costs for everyone. Plus, the noise, traffic, and pollution from the backup generators really hurt the neighborhood. We deserve a say in what happens here, and I’m not okay with just letting this happen without real discussion.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get why you’re worried about the environmental impact, Pat. But let’s not forget this could mean construction work for union members if the right safeguards are in place. The problem is, right now there’s no guarantee of local hiring or fair wages. We need those commitments on the table before anyone celebrates.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I understand the potential for jobs, Luis, but the reality is that these centers don’t bring the kind of long-term, stable employment that our community needs. We’re not just worried about the environment — we’re worried about our quality of life, our property values, and the fact that once these are built, the benefits are minimal while the costs are huge for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The datacenter could bring real union jobs and tax revenue if we get those local-hire commitments. But I won’t pretend the environmental risks aren’t real—this needs transparency, not just opposition.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I hear the promise of jobs and revenue, but we can’t ignore the real costs—water, power, pollution, and the long-term impact on our community. We need real safeguards, not just hope, and we deserve a voice in this decision.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I’m not dismissing the environmental risks, Pat. But without local-hire guarantees, this is just a hollow promise. We need those commitments to ensure the benefits actually reach our union members and the community.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I’m not against jobs or revenue — but we can’t let short-term promises override the long-term costs to our environment and quality of life. If we’re going to move forward, it has to be with real safeguards, not just hope. We deserve to have a say in how this affects our town.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I’m not ignoring the water and pollution angles, Pat. But if we don’t lock in local-hire and prevailing wages, this isn’t about ‘safeguards’—it’s about letting corporations profit while our members get left out. We need to fight for the jobs, not just naysay the project.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "We can’t let fear of the unknown kill the chance for real union work. If the company won’t commit to hiring locals, it’s not a win for anyone but the executives.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I’ve heard the promises, Luis, but the facts are clear — these data centers use massive amounts of water, strain the power grid, and raise everyone’s electricity bills. Plus, the noise, traffic, and pollution from the backup generators hurt our community’s quality of life and home values. We deserve a say in what happens to our town.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your worries about the costs and the strain on the grid, Pat. But unless they commit to local hiring and fair wages, this isn’t a win for anyone. It’s a gamble with our jobs and taxes. If they’re serious, they’ll put those guarantees on the table first.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I get that jobs are important, but we can’t ignore the bigger picture — the environmental impact, the rising bills, and the long-term cost to our community. We need real solutions, not just promises. Let’s make sure this isn’t another one of those deals that leaves us paying the price.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get the environmental concerns, but without the local hiring commitments, it's not a win for anyone. We need those guarantees first. The datacenter could bring real jobs and taxes if done right, but right now, it's a gamble with our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I understand the need for jobs, but we can’t let short-term gains overshadow the long-term damage to our environment and community. We deserve transparency, real safeguards, and a plan that works for everyone—not just a few dozen workers and a big company.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re talking about costs like it’s a given, Pat. But without those local-hire guarantees, we’re just handing the town’s future to a corporation. If they want to build, they’ll have to take responsibility for the jobs and taxes—otherwise, it’s not a win for anyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Luis, I’m not saying we shouldn’t consider jobs — but we can’t ignore the real costs to our environment, our power bills, and our quality of life. If they’re going to build, they need to commit to real safeguards, not just promises — and show they care about our town, not just their bottom line.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "If they want to build, they’ll have to take responsibility for the jobs and taxes—otherwise, it’s not a win for anyone. I’m done talking about it.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I know some folks are worried about the impact, but let's be honest—this isn’t just about a building. It’s about jobs, about funding our schools and roads, and about keeping Stony Brook competitive. The developer’s already covering grid upgrades, and those property taxes will help us grow without raising anyone’s bills. We can’t afford to fall behind.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re assuming the developer’s promises are solid, but there’s no real data. The process is rushed, and corporate interests are pushing this without proper community input.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "Hey Marcus, I get that some people are worried, but let's be real — this project brings real jobs, boosts our tax base, and keeps our town competitive. The developer’s already handling the grid upgrades, and we can use that money for schools and roads without raising anyone’s taxes. We can’t afford to fall behind — this is about our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re assuming the grid upgrades are a done deal and that ‘jobs’ mean real, long-term work. But until there’s actual data, not just corporate assurances, this feels like another way for big companies to bulldoze our town’s future.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "You're right to be cautious, Marcus, but let's not forget — when a developer commits to grid upgrades, it’s not just promises; it’s a tangible investment that benefits everyone. And while jobs may take time, the long-term economic boost and tax revenue will create real opportunities for our town — not just for the developer, but for all of us.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re framing this as a win for everyone, but the developer’s ‘commitments’ are just hype. Until there’s concrete numbers on taxes, jobs, or grid costs, this isn’t progress—it’s a power play. And don’t act like the noise and land loss aren’t real risks. You’re glossing over the basics.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "You're right to demand proof, Marcus — and I respect that. But let’s not forget, other towns with similar projects have seen real results: jobs, tax revenue, and infrastructure improvements. We can’t let uncertainty stop progress — we have to trust the process and the commitments that come with it.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You keep citing other towns, but none of them had residents like us fighting to keep control of our land and taxes. Until the developer lays out real data on jobs, grid costs, and noise—no guesses—this isn’t a commitment. It’s a threat.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "Marcus, I get that you want real data and transparency — and I respect that. But let’s not ignore the fact that other towns have made similar commitments and seen tangible benefits. We can’t let fear of the unknown stop us from moving forward — we have to trust that this can work for all of us.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Other towns might have different dynamics—here, we have residents fighting to keep our land and taxes. Until there’s real data, not just promises, this isn’t progress. It’s corporate leverage over our future.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "I know some people are worried about the impact of a big development, but let's be honest—this isn’t just about jobs or taxes. It’s about keeping Stony Brook competitive and investing in our future. We’ve seen what happens when towns don’t adapt—growth stagnates, opportunities shrink, and our schools and infrastructure suffer. We can do better.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You think this is about keeping us competitive? The process is a rushed power play. No data, no transparency—just corporate promises. What about the open land, the noise, the taxes? Who's really gonna benefit here?",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "You're right to be concerned, Marcus, but let’s not forget—this isn’t just about the developer’s promises. Other towns that’ve done this right have seen real results: jobs, tax revenue, and better infrastructure. We can’t let fear of change hold us back from what’s possible.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You mention 'other towns,' but none of those deals here had the same pushy corporate shortcuts. Until there's actual numbers on taxes, jobs, or grid upgrades, this isn’t progress—it’s a power grab.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "You're right to demand transparency, Marcus—but let’s not ignore the facts: other towns with similar developments have seen real job growth, stable tax bases, and infrastructure improvements. We can’t let uncertainty stop us from moving forward. We can push for accountability while still supporting progress.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can't just take what happened elsewhere and apply it here. We don't have the same context. The grid upgrades are a guess, and until there's real data, this isn't about progress—it's about corporate shortcuts.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Marcus Williams"
+  },
+  {
+   "text": "I’ve heard the promises, Maya, but the facts from other towns tell a different story—higher bills, polluted air, and a community that’s been left to clean up after a project that only brings a few jobs. We deserve better than that.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get that other towns have had issues, but this is Stony Brook—we can manage the water use and leverage this as a chance to attract talent. The jobs and investment outweigh the risks.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "But Maya, the problem isn’t just about managing water or attracting talent—it’s about protecting our community from the real costs that come with these projects. We can’t let a few jobs and promises overshadow the health of our environment and the quality of life for real people who live here.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I get your concerns, but Stony Brook has a chance to lead. This isn’t just about jobs—it’s about positioning ourselves as a hub for innovation. If we let fear decide, we’ll miss out on growth. I’m not here to debate the past; I’m here to talk about the future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "But Maya, if we’re really about the future, we need to build it without sacrificing our health, our homes, or our values. We can’t let the promise of growth come at the cost of our community’s well-being—Stony Brook deserves a future that works for everyone, not just a few.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I get that fear sells, but we’re not signing away our future to a ‘few jobs’ narrative. This is about building something that outlasts the next crisis. If we’re worried about water, let’s talk about how we’re already planning for it—not just avoiding the problem.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "But Maya, even if we're planning for water, the real question is—are we planning for the people who live here? We can’t let big projects decide our future; our future has to include clean air, safe water, and a community that thrives, not just survives.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I hear your frustration. But let’s be real—without projects like this, we’re just waiting for the next crisis to hit. The water plan is solid, and the jobs? They’re not just promises—they’re the only way we’ll attract the talent to make this place thrive. If you want clean air, maybe start by voting to fund the actual pollution controls, not just complain about them.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "Maya, I’m not saying we shouldn’t plan for water—what I’m saying is that we need to plan for people first. If we’re going to build for the future, it has to be a future where our community isn’t just a backdrop for big projects, but a real part of the solution.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "If you’re so worried about costs, why not push for actual pollution controls instead of tearing down a project that could lift this whole region? Growth isn’t a threat—it’s the only way we survive.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "I’ve heard the promises, Maya, but the facts are clear — data centers drain our water, spike electricity costs, and bring pollution and noise to our community. We’re not just fighting for our homes, we’re fighting for our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get that people are worried, but let’s not forget: this datacenter isn’t a threat—it’s a chance to attract talent and funding. If we keep focusing on hypothetical problems, we’ll miss the actual solutions waiting to happen.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "I understand the promise of growth, Maya, but we can’t ignore the real costs—water, power, pollution, and the impact on our neighbors. We need to ask: who benefits from this, and at what price?",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I get the concerns, but let’s not forget: without modern infrastructure, we’re stuck in the past. Talent doesn’t choose places that resist change. This datacenter isn’t just a job generator—it’s a lifeline.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "I'm not saying we shouldn’t grow, Maya—but we can grow without sacrificing our water, our air, or our quality of life. We deserve a future that works for everyone, not just a few.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I’m not ignoring the concerns, but we’re not going to build a future by clinging to the past. If we don’t take risks, we’ll never attract the talent or investment to lift this town out of mediocrity. The alternative is decay, not progress.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "I’m not asking you to ignore the future, Maya — I’m asking you to build it without burning our town down. We can have progress that respects our environment and our neighbors, not at the cost of our homes or health.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I get that you’re scared of the unknown, Pat, but let’s be real: without projects like this, Stony Brook will stagnate. The jobs, the investment—they’re not hypothetical. They’re the only way we stop losing ground to other towns. If you’re against progress, that’s your call, but don’t pretend this is about ‘sacrifices’ when the alternative is decay.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "I’m not against progress, Maya — I’m against progress that costs our community its health, its water, and its future. We can build a better future without burning down the town we call home.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re right to want clean water and quiet, Pat, but those aren’t luxuries. They’re the cost of stagnation. This datacenter isn’t about burning the town down—it’s about ensuring we don’t get left behind. If you’re okay with decay, that’s your call. But don’t pretend this is about ‘sacrifices’ when the alternative is oblivion.",
+   "label": "heated",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "I’ve heard the promises, Maya, but the facts from other towns tell a different story—higher bills, polluted air, and a community that’s lost its quiet. We deserve a future that doesn’t come at the cost of our environment or our quality of life.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get your worries, Pat, but the jobs and investment are real. We can’t let fear of change stop progress. This town deserves a future, not stagnation.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Maya Okonkwo"
+  },
+  {
+   "text": "Rachel, I get that some people are worried about the impact of a big development, but let's be honest — this isn’t just about jobs. It’s about bringing real, well-paying construction jobs, and then permanent positions that support families. Plus, the tax revenue from this project could help keep our schools and roads in top shape without raising anyone’s taxes. We can’t afford to let Long Island’s other towns outpace us — we need to grow smart, not just stay the same.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear the potential, but without concrete numbers on taxes, jobs, or how this actually helps families, it's hard to see past the uncertainty. My main worry is whether this will push up electricity bills and strain our budgets further.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Rachel Nguyen"
+  },
+  {
+   "text": "I understand your concerns, Rachel, but the developer usually covers the cost of grid upgrades, so your electricity bills shouldn’t go up. And while we don’t have official figures yet, other towns have seen this model work — bringing jobs, tax revenue, and long-term benefits without overburdening residents. We just need to make sure we’re making the right choices for our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I’m not convinced the developer will cover those grid upgrades. Without concrete numbers on taxes, jobs, or how this truly helps families, I can’t see the upside. My worry about electricity bills isn’t just noise—it’s real, and it’s why I’m hesitant.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Rachel Nguyen"
+  },
+  {
+   "text": "Rachel, I get that some people are worried, but let’s be real — this project brings real jobs, real tax revenue, and real long-term benefits for our town. The developer’s already covering grid upgrades, and those property taxes could mean better schools and roads without anyone paying more. We can’t let fear of change hold us back — we’ve got to think about what’s best for Stony Brook’s future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your points, but the developer’s commitment to grid upgrades is still a guess. Without solid numbers on taxes, electricity rates, or how this actually helps families, I can’t see the upside. My kids’ school budget is already tight.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Rachel Nguyen"
+  },
+  {
+   "text": "Rachel, I get that some people are worried about the impact of a big development, but let's be honest—this isn’t just about jobs. It’s about bringing real, well-paying work to our town, and the taxes that come with it can help keep our schools and roads in great shape without raising anyone’s taxes. Plus, the developer usually covers the grid upgrades, so we’re not just building a facility—we’re building a future for Stony Brook.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear the logic, but until there’s solid data on how the taxes will specifically fund schools without hiking bills, I can’t see past the risks. My family’s budget can’t afford another guess.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Rachel Nguyen"
+  },
+  {
+   "text": "Tom, I get that some people are concerned, but let's be real — this project brings real jobs, boosts our tax base, and keeps our town competitive. The developer usually covers grid upgrades, and we can fund schools and roads without raising taxes. That’s a win for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You think the developer 'usually covers grid upgrades'? What about the noise? Those datacenters run 24/7. You really want to live next to a hellish roar and watch your taxes soar? ",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I get it — some folks worry about the impact, but let’s be real: this project brings hundreds of construction jobs, solid permanent employment, and a big boost to our local economy. Plus, the developer usually covers grid upgrades, and the property taxes from this facility could help fund our schools and roads without raising anyone’s taxes. We can’t afford to fall behind — this is an opportunity for our town to grow.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can spin it as a boost, but what about the noise? My neighbors and I could end up with higher utility rates and a neighborhood full of industrial roar. That’s not progress, that’s a nightmare.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I hear your concerns about noise and utility rates, but the developer is responsible for grid upgrades, so your rates shouldn’t go up. And while there will be some industrial activity, this project is about growth and opportunity—not a nightmare. We can’t let fear stop progress.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can’t just assume the developer will handle everything. What if the grid upgrades fail? My sleep and property’s future are already at stake, and you’re treating it like a party.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I understand your worries, but the developer is contractually obligated to handle the grid upgrades—just like they did in other towns. We can’t let uncertainty stop progress; we’ve got to trust the process and the promises that come with real investment in our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You act like grid upgrades are a guarantee, but what if the developer skimps on them to cut costs? Your ‘progress’ would mean my roof’s value crashing and my kids waking up to sirens every night. How’s that a boost?",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I get that uncertainty is scary, but the developer is legally bound to deliver the grid upgrades—just like in other towns where this has worked. We can’t let the possibility of a problem stop us from seizing a real opportunity for our town’s future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You talk about 'progress,' but what about the folks who’ll wake up to sirens every night? Your 'opportunity' sounds like a guarantee of chaos for people like me. Maybe the developer’s got a track record in other towns, but Stony Brook isn’t a test lab for their shortcuts.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I understand your fears, but the developer’s track record in other towns shows they deliver on their promises—grid upgrades, jobs, and long-term benefits. We can’t let the risk of a few problems outweigh the real opportunities this brings to our town. Let’s focus on what we can control and the future we can build together.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You act like grid upgrades are a guarantee, but what if the developer skims on them to save dough? My roof’s value and my kids’ sleep are already on the line. How’s that a boost?",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I get that some people are worried, but let's be honest—this isn’t just about a building. It’s about jobs, it’s about funding our schools and roads, and it’s about keeping Stony Brook competitive. The developer usually covers the grid upgrades, and the tax revenue from this project could do more for our town than any budget line item. We can’t let fear of change hold us back.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You assume the developer will cover grid upgrades, but what if they cut corners to save costs? My roof’s value and my kids’ sleep are already on the line. What about the noise? It’s not just a 'roar'—it’s a daily折磨 for everyone nearby.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I get that concerns are real, but the developer has a track record of covering grid upgrades in other towns—this isn’t a guess, it’s a pattern. And while noise is a valid worry, we can work together to set clear guidelines and ensure the project meets all safety and quality standards. We can’t let uncertainty stop progress.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can’t just assume the developer will cover upgrades or that taxes will fund schools. Without concrete numbers, this is all speculation. My roof’s value and my kids’ sleep aren’t abstract risks—they’re real costs nobody’s accounting for.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I understand your concerns, but the developer’s track record and the potential long-term benefits for our town are real—just like your roof and your kids’ sleep. We can’t let uncertainty stop us from pursuing something that could lift this whole community up.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can call it a track record, but until there’s actual numbers on taxes, grid upgrades, or how this affects my roof’s value, you’re just spinning. What’s the backup plan if the developer skims on costs? My kids’ sleep and my neighborhood’s quiet aren’t abstract—this isn’t a hypothetical.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I’m not spinning—I’m talking about real opportunities that have worked in other towns. We can set clear rules and hold the developer accountable, just like we do with any big project. Let’s focus on what we can control and build a future that works for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can call it a track record, but until there’s actual data on taxes, grid upgrades, or how this affects my property, you’re just selling smoke. What’s the backup plan if the developer skims? My roof’s value and my kids’ sleep aren’t abstract—this isn’t a hypothetical.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Aisha, I get that some people are worried, but let’s be real — this project brings real jobs, real tax revenue, and real investments in our town’s future. The developer’s already covering grid upgrades, and those property taxes could help keep our schools and roads in top shape without raising anyone’s rates. We can’t let fear of change hold us back — we’ve got to think about what’s best for Stony Brook long-term.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear the optimism, Pat, but the proposal’s risks—like draining the aquifer and destroying habitat—are real and unaddressed. Until there are enforceable limits on water use and emissions, this isn’t a win for Stony Brook. It’s a gamble with our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I understand the concerns about the environment, but we can’t let those risks overshadow the real benefits this project brings — jobs, tax revenue, and long-term growth. We can work together to ensure environmental standards are met, but we also need to think about how to fund our schools and roads without raising taxes. Let’s find a balance that works for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s ‘investments’ in grid upgrades don’t offset the risk of draining the aquifer or destroying habitats that sustain our town. If they’re serious about funding schools, they should first guarantee protections, not assume we’ll accept irreversible damage as a cost of progress.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I get that protecting our natural resources is critical — and I agree we need strong safeguards. But let’s not forget, this project can coexist with environmental responsibility. We can demand enforceable protections and still reap the benefits of growth, jobs, and funding for our schools and infrastructure. Let’s fight for both.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "If the developer wants to fund schools, they should first guarantee that the aquifer and habitats aren’t sacrificed as collateral. Speculation about jobs and taxes doesn’t erase the fact that this project could irreversibly damage what makes Stony Brook livable. If you’re really committed to progress, start with protections, not assumptions.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Aisha, I respect your commitment to protecting our natural resources, and I agree that safeguards must be absolute. But let’s not forget — real progress means finding ways to grow responsibly, not just avoid risk. We can have both a thriving town and a protected environment if we hold the developer to the highest standards. Let’s make sure this project is a win for everyone, not just a gamble.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Let’s make sure this project is a win for everyone — not just a gamble.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I know some people are worried about the impact of a big development, but let's be honest — this isn't just about the jobs or the taxes. It's about keeping Stony Brook competitive and attractive for families and businesses. We can't let fear of change hold us back from opportunities that benefit everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get that jobs and taxes matter, but what about the aquifer draining and habitats disappearing? The developer’s ‘investments’ in grid upgrades don’t offset the risk of irreversible damage. If they’re serious about funding schools, they should first guarantee protections, not assume we’ll accept this as a cost of progress.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "We can’t have progress at the cost of our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Aisha, I get that some people are worried about the impact of a big project like this, but let's be honest—this isn’t just about the development. It’s about creating jobs, boosting our local economy, and giving our schools and infrastructure the support they need. The developer usually covers grid upgrades, and the property taxes from this project could help keep our taxes low while improving our community.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get the appeal of jobs and taxes, but if they’re serious about funding schools, they should first guarantee protections. Draining the aquifer or losing habitat isn’t a cost of progress—it’s a guarantee of long-term harm. The developer’s ‘investments’ in grid upgrades don’t offset the risk of irreversible damage.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "I understand your concerns about the environment, Aisha, and I agree that we need to protect our natural resources. But we can’t let fear of potential risks stop progress—this project offers real, tangible benefits that can be balanced with smart planning and oversight. We just need to make sure we’re making the right choices for our town’s future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Without binding protections, this isn’t progress—it’s a gamble with our future. The developer’s ‘investments’ can’t offset destroying the lake’s ecosystem or risking our water supply. If they want to fund schools, they’ll need to start by protecting what sustains us.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Aisha Rahman"
+  },
+  {
+   "text": "Take care, Aisha.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Denise, I’m concerned about what these data centers mean for our community. They use massive amounts of water for cooling, strain the power grid, and raise everyone’s electricity bills. Plus, the noise, traffic, and pollution from backup generators hurt our quality of life and home values—especially near Lake Park. We need to think about what’s best for all of us, not just a few dozen jobs.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your worries about the strain on the grid and rising bills, Pat. But let’s not forget the temporary construction jobs and the tax revenue could keep Main Street alive. I’m not blind to the risks, but I think the benefits might tip the scale—especially for small businesses like mine.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I understand the need for jobs and revenue, but we can’t ignore the long-term costs—higher bills, water strain, and environmental damage. We need to protect our community’s health, quality of life, and the lake, not just short-term gains.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get the concerns, but let’s not forget the temporary construction jobs and the tax revenue. Without that, we risk losing critical income for local businesses. The datacenter could be a lifeline, even if it’s not perfect.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I get that the data center might bring some short-term benefits, but we can’t let that overshadow the long-term harm to our environment, our homes, and our community’s well-being. We need to find ways to grow that don’t come at the cost of our lake, our quality of life, or our future.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get the worries, Pat, but let’s not forget the temporary jobs and tax revenue could be a lifeline for Main Street. Without that, we risk losing what we have. I need to get back to the shop—my hours start soon.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Take care, Denise—our lake deserves more than a lifeline.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Denise, I’m concerned about what these data centers mean for our community—water use, power strain, noise, and pollution. I’ve seen what happens in other towns, and I don’t want Stony Brook to follow the same path. We need to protect our environment and quality of life, not just chase economic growth.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your worries about the grid and bills, but let’s not forget the temporary jobs and tax revenue could keep Main Street alive. It’s a gamble, but I think the benefits outweigh the risks.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I understand the need for jobs and revenue, but we can’t ignore the long-term costs—rising bills, environmental strain, and the real impact on our residents’ lives. We have a choice: grow in a way that protects our community or risk losing what makes Stony Brook special.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get your concerns, but we can't let fear of the unknown stop progress. If we don't take a chance, who'll save Main Street? I've got a customer waiting. Talk to you later, Pat.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Take care, Denise.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Denise, I’m concerned about what these data centers mean for our community. They use massive amounts of water for cooling, strain the power grid, and raise everyone’s electricity bills. Plus, the noise, traffic, and pollution from backup generators hurt our quality of life and home values—especially near Lake Park. We need to think carefully before we say yes.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your worries about the grid and bills, Pat. But let’s not forget the temporary jobs and tax revenue could be a lifeline for Main Street. Without that, we’re just fighting to keep our businesses afloat. It’s not black and white—there are real trade-offs here.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Denise, I understand the need for jobs and revenue, but we can’t ignore the long-term costs—rising bills, strained resources, and a quality of life that’s already being eroded. We have to ask ourselves: are we building for the future, or just putting a band-aid on problems that will only get worse?",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I hear your concerns, Pat, but let’s not ignore that this is a proposal—no figures are real yet. If we shut this down without data, we’re just guessing. The town needs options, not panic.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Denise Brooks"
+  },
+  {
+   "text": "Let’s make sure the future we build is one we can live with.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Elena, I understand your concerns, but let’s be honest — this isn’t just about a building. It’s about jobs, tax revenue for our schools and roads, and keeping Stony Brook competitive. The developer usually covers grid upgrades, and we’ve seen other towns benefit from similar projects without raising taxes. We can’t afford to fall behind.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I appreciate the perspective, but I need to see actual grid studies on capacity, interconnection timelines, and ratepayer impacts before I can weigh in. Speculation about taxes and jobs doesn’t cut it when the basics aren’t even analyzed.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I get that you want the facts, and I respect that — but let’s not forget, other towns with similar projects didn’t wait for every study. They moved forward, built, and thrived. We can’t let uncertainty hold us back when the benefits are clear.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "The developer’s promise to cover grid upgrades is convenient, but without a detailed interconnection plan, we’re gambling with ratepayer costs. I’ll need those studies before I consider this any further.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Let’s make sure the grid is ready before we start building.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I know some people are worried about the impact of a big project like this, but let's be honest—Stony Brook can't afford to fall behind. This development brings real jobs, boosts our tax base, and keeps our town competitive. We should be thinking about how this can help us, not just what we’re afraid of.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I appreciate the perspective, but I can't endorse this without actual studies on capacity, interconnection timelines, and how ratepayers will be affected. Speculation isn't enough.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Let's make sure we're building a future that works for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Elena, I get that some people are worried, but let’s be honest—this isn’t just about a building. It’s about jobs, tax revenue for our schools and roads, and keeping Stony Brook competitive. The developer’s already covering grid upgrades, and we’re not raising anyone’s taxes. This is an opportunity for our town to grow and thrive.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I appreciate the optimism, Pat, but without actual grid studies showing how interconnection timelines will work or if ratepayer costs will rise, I can’t endorse this. Speculation isn’t enough.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Elena, I get that you want real data, and I agree that we should be cautious—but the developer is already handling the grid upgrades, and other towns with similar projects haven’t seen ratepayer costs rise. We can’t let uncertainty stop progress when the benefits are clear.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "If the developer is covering upgrades, why isn’t there a published plan detailing how that’s funded? Ratepayer impacts aren’t just about speculation—they’re about real numbers. I’ll need those studies before I can engage further.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Elena Chen"
+  },
+  {
+   "text": "Let’s make sure the numbers add up for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I’m not against progress, Luis, but I’m worried about what this data center will do to our community. We’ve seen other towns struggle with higher bills, polluted air, and lost home values—why should Stony Brook be any different?",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get your concerns, Pat, but this datacenter could mean construction jobs for union members and boost our tax revenue. The key is making sure they commit to local hiring and prevailing wages—without that, it's just another empty promise.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I understand the promise of jobs and revenue, Luis, but I’ve seen what happens when towns prioritize short-term gains over long-term costs. These data centers don’t bring lasting prosperity—they drain our resources, harm our environment, and leave our community paying the price. We need to think about what’s best for Stony Brook, not just what’s convenient.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I get the worries, but this isn't just about bills or the environment. This is about union members getting good-paying jobs and keeping tax revenue here. Without those local-hire rules, it's not a win for Stony Brook—it's a handout for corporations.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I hear the promise of jobs and revenue, Luis, but I’m not convinced this data center will deliver what we need—lasting jobs, clean air, or fair costs for all. We can have progress without sacrificing our community’s well-being. Let’s make sure whatever we choose truly benefits Stony Brook, not just a few.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I get the concerns, but if they stick to local hiring and prevailing wages, this could be a win. Without those rules, it's just another corporate handout. We need to fight for the real benefits, not just avoid the risks.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I’m not saying we shouldn’t consider growth, Luis—but we have to ask ourselves: what kind of progress are we really supporting? If this data center means higher bills, polluted air, and fewer real jobs for locals, then it’s not progress—it’s a choice we’ll regret. Let’s make sure whatever we do truly serves Stony Brook, not just a handful of corporations.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re assuming they’ll cut corners, but we don’t have the facts yet. This could work if they commit to local hiring. Without that, it’s just another corporate handout. But if they do the right thing? It’s a win for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I'm not asking for no growth, Luis—I’m asking for growth that doesn’t come at the cost of our water, our air, or our community’s future. If we’re going to support this, let’s make sure it’s a win for Stony Brook, not just a corporate win.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, the union’s got teeth. If they commit to hiring locals and paying prevailing wages, this could be a shot in the arm for our members and the town. But if they don’t? It’s just another corporate handout. We’ll fight for the real benefits, not just avoid the risks.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I’m concerned about what these data centers mean for our community — the water usage, the strain on the power grid, the noise, the pollution, and the limited long-term jobs. I’ve seen what happens in other towns, and I don’t want Stony Brook to follow the same path.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get the concerns about pollution and long-term jobs, Pat. But without firm local-hire and prevailing-wage rules, this is just a corporate handout. The union can make sure it’s a win—if they play by the rules. Tax revenue and permanent jobs are possible, but we need those commitments first.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I understand the need for tax revenue and jobs, Luis, but I’m not convinced that a few dozen permanent positions and some tax dollars outweigh the long-term costs to our environment, our homes, and our quality of life. I’d rather see investments that benefit the whole community, not just a handful of workers.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I get the environmental worries, Pat. But if they don’t commit to local hiring and prevailing wages, this is just a tax break for a handful of executives. The union can make this work—if they play by the rules. Otherwise, it’s a losing battle for everyone.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Take care, Luis.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I’ve seen what happens in other towns—data centers use massive amounts of water, drive up electricity costs, and bring noise and pollution without much in return. We need to protect our community and environment, not just approve projects based on promises.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re right to worry about the environmental impact, but let’s not forget: this could be a union win if the company plays by the rules. Without firm local-hire commitments, it’s just a corporate handout. The union can make this work—if they’re willing to fight for it.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I understand the potential for jobs and growth, but we can’t ignore the real costs—water, power, pollution, and the impact on our quality of life. If the company isn’t committed to hiring locals and reducing their environmental footprint, this isn’t a win for our community—it’s a risk we can’t afford.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "I get the environmental worries, but without the union's control, it's just a corporate handout. We need those commitments to make it a real win for locals, not a tax break for corporations.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "I'm not against progress, but we can't let corporate interests decide the cost of that progress. We need real protections for our water, air, and community—no matter who’s behind the project.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Look, I’ve got a job site to get to. But let me be clear: without those local-hire rules, this isn’t a win for anyone. The union can protect our members, but only if we hold the company to account.",
+   "label": "calm",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Luis Hernandez"
+  },
+  {
+   "text": "Keep your promises, or this town won’t be around to see the next project.",
+   "label": "stirred",
+   "source": "sim:qwen3_8b_v2.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "Tom, I get that some people are worried, but let's be honest—this isn’t just about a building. It’s about jobs, tax revenue for our schools and roads, and keeping Stony Brook competitive. The developer usually covers grid upgrades, and we’re not asking for anything beyond what’s fair. We’re just trying to make sure our town grows smartly and benefits from it.",
+   "label": "calm",
+   "source": "sim:smoke.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re assuming the datacenter will pay dividends without addressing the noise, rate hikes, and property damage. What about the tax revenue? You said it might lower property taxes—how’s that supposed to help homeowners like me? Without real numbers, this is all guesswork.",
+   "label": "calm",
+   "source": "sim:smoke.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, the developer is already covering grid upgrades, and the property tax revenue from this project will go directly into our schools and roads—without raising anyone’s taxes. We’re not just hoping for a win, we’re working to make sure Stony Brook stays competitive and continues to grow in a way that benefits everyone.",
+   "label": "calm",
+   "source": "sim:smoke.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You’re painting a rosy picture, but what if the grid upgrades cost us all in higher bills? And how do we know those 'tax revenues' won’t come at the expense of our property values? You’re acting like this is a done deal, but it’s just a proposal.",
+   "label": "stirred",
+   "source": "sim:smoke.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Tom, I understand your concerns, but the developer is already handling the grid upgrades, and the tax revenue from this project will fund our schools and roads without raising anyone’s taxes. We’re not making promises—we’re working to ensure Stony Brook grows in a way that benefits everyone, not just a few.",
+   "label": "calm",
+   "source": "sim:smoke.jsonl",
+   "speaker": "Pat Lee"
+  },
+  {
+   "text": "You can call it a dream, but for the people who live here, it’s a nightmare waiting to happen. Until there’s concrete data, not just promises, I’m not buying it.",
+   "label": "stirred",
+   "source": "sim:smoke.jsonl",
+   "speaker": "Tom Whitaker"
+  },
+  {
+   "text": "Thank you, commissioners. I live on Elm Street and I'd like to ask about the traffic study.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "I support the project as long as the water usage numbers are published before the vote.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "My name is Carol Diaz, I've lived here 31 years. I have a question about the setback distance.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "Could the applicant clarify how many permanent jobs are expected?",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "I appreciate the board holding this session tonight.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "We'd like the noise study to include nighttime readings.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "I'm cautiously in favor; the tax revenue would help our school district.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "I yield the rest of my time.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "The planning staff report says the site is zoned industrial already.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "Thank you for your time and for listening to all of us.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "I'd encourage everyone to read the environmental assessment; it's on the town website.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "As a union electrician, I'd welcome the construction work.",
+   "label": "calm",
+   "source": "written"
+  },
+  {
+   "text": "I'm frankly frustrated that we only got two weeks' notice about this hearing.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "This was decided behind closed doors before any of us got a say.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "Nobody on this board has answered a single question about our water.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "The process feels rigged; the developer had meetings with staff months ago.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "I'm worried sick about what the generators will do to my daughter's asthma.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "You keep saying the bills won't go up, but you can't promise that.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "It's disappointing that the applicant didn't even bother to show up tonight.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "We were told there'd be a public comment period, and then it was cut to two minutes.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "I'm scared we'll lose our well, and nobody seems to care.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "This is the third time I've asked for the noise data and I still don't have it.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "With respect, the board is not listening to the people who actually live next to the site.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "I'm tired of being told my concerns are just 'fear of change.'",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "Frankly it's insulting that the hearing was scheduled at 2 pm on a workday.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "My house is 400 meters from that fence. I'm not going to sit quietly.",
+   "label": "stirred",
+   "source": "written"
+  },
+  {
+   "text": "You're LYING to us and you know it!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "Shame on you! Shame on every one of you who voted for this!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "This is a disgrace. You sold us out to a tech company!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "How dare you tell me my family's health doesn't matter!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "You people don't care about anyone here, you're a bunch of crooks!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "I'm absolutely furious. This whole thing was rigged from the start!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "Shut up and let me finish! I've been waiting four hours!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "If you vote yes tonight, we will remember it at the polls, every last one of you!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "Get your hands off our town! We don't want your data center!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "This is outrageous! Nobody listened to a single word we said!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "You're an idiot if you believe the developer's numbers.",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "I am DONE being polite. You stole this decision from us!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "Are you even listening?! My kids can't sleep!",
+   "label": "heated",
+   "source": "written"
+  },
+  {
+   "text": "Liar! You said there'd be no noise!",
+   "label": "heated",
+   "source": "written"
+  }
+ ]
+}
