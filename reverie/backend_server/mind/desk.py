@@ -17,7 +17,7 @@ because small models follow them far more reliably.
 import re
 
 from .folder import MindFolder, personality_words, values_words
-from .recall import comes_to_mind, search
+from .recall import QUERY, comes_to_mind, search
 
 INNER, OUTER = ("read", "search", "write", "reflect", "plan"), ("talk", "go", "continue")
 COMMANDS = """read <file>              look at one of your notes
@@ -71,7 +71,7 @@ class Desk:
         """s: situation {"now" (datetime), "time", "place", "sees": [...], "event": str, "people": [...]}."""
         p, gov = self.folder.gov.p, self.folder.gov
         cue = " ".join([s.get("event", ""), *s.get("sees", [])]).strip()
-        mind = comes_to_mind(self.memories, self.embed(cue) if cue else None, s["now"], self.beliefs(), graph=self.graph)
+        mind = comes_to_mind(self.memories, self.embed(QUERY + cue) if cue else None, s["now"], self.beliefs(), graph=self.graph)
         plan = self.folder.read("plans.md").strip().splitlines()[-3:] if "plans.md" in self.folder.files() else []
         lines = [f"You are {p.identity.name}. It is {s['time']}. You are at {s['place']}.",
                  f"You see: {', '.join(s.get('sees') or ['no one in particular'])}."]
@@ -103,7 +103,7 @@ class Desk:
         if verb == "read":
             return self.folder.read(arg)
         if verb == "search":
-            hits = search(self.memories, self.embed(arg), 4)
+            hits = search(self.memories, self.embed(QUERY + arg), 4)
             return "\n".join(f"- {m['text']}" for m in hits) or "Nothing comes back."
         if verb == "write":
             if ":" not in arg:

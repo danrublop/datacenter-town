@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 from mind.cold_poll import ask as poll_ask, mind_text
 from mind.governor import stance_word
 from mind.engine import STEP_NAMES
-from mind_bridge import DeskHook, MindBridge, size
+from mind_bridge import DeskHook, MindBridge, line_scorer, size
 from persona.prompt_template.gpt_structure import generate_prompt
 from persona.prompt_template.run_gpt_prompt import chat_turn, extract_first_json_dict
 from town_rules import facts_for_maze
@@ -122,14 +122,15 @@ def remember(hook, me, chat, conv):
         g.add_memory(f"pat:{conv}:{k}", text, hook.embed(text), me.scratch.curr_time, 6, [PAT])
 
 
-def review(bridge, name, chat, thoughts, ask, stamp):
-    """MindBridge.after_conversation's per-resident step (Pat has no mind, so it is called directly)."""
+def review(bridge, name, chat, thoughts, ask, stamp, uptake=None):
+    """MindBridge.after_conversation's per-resident step (Pat has no mind, so it is called directly).
+    uptake: {PAT: DeskHook.uptake(...)} when emotion is on."""
     g = bridge.govs[name]
     g.now = stamp
     prompt = bridge.review_prompt(name, [PAT], "\n".join(f"{a}: {b}" for a, b in chat), thoughts)
     g._log("prompt", "L5", "review", None, size(prompt), [f"conversation@{stamp}"])
     r = bridge.parse(ask(prompt))
-    g.self_review(r, bridge.nodes(), [f"conversation@{stamp}"], {PAT: [b for a, b in chat if a == PAT]})
+    g.self_review(r, bridge.nodes(), [f"conversation@{stamp}"], {PAT: [b for a, b in chat if a == PAT]}, uptake)
     return r
 
 
@@ -148,7 +149,8 @@ def run(out_path, n_convs, names=None, emotion_on=False):
     all_names = sorted(os.listdir(os.path.join(HERE, "personas")))
     bridge = MindBridge(all_names, tempfile.mkdtemp(), facts_for_maze("stony_brook"),   # empty sim folder: seeds
                         embed=get_embedding_vector)
-    hook = DeskHook(bridge, ask, get_embedding_vector, ask_fast=ask_fast, emotion_on=emotion_on)
+    hook = DeskHook(bridge, ask, get_embedding_vector, ask_fast=ask_fast, score=line_scorer(emotion_on),
+                    emotion_on=emotion_on)
     for name in names or all_names:
         if name in done or name not in bridge.govs:
             continue
@@ -161,7 +163,8 @@ def run(out_path, n_convs, names=None, emotion_on=False):
         for i in range(n_convs):
             before, counts = g.stance(), list(hook.turn_counts)
             chat, thoughts, left, sizes = conversation(hook, me, side, chat_fn)
-            r = review(bridge, name, chat, thoughts, ask, f"day1 conv{i + 1}")
+            r = review(bridge, name, chat, thoughts, ask, f"day1 conv{i + 1}",
+                       {PAT: hook.uptake(name, PAT, me.scratch.curr_time)} if emotion_on else None)
             remember(hook, me, chat, i + 1)
             me.scratch.curr_time += timedelta(hours=2)   # the next conversation, later that day
             after = g.stance()

@@ -11,9 +11,12 @@ its causal model is about (L4), joined by stored links that are made when a memo
     touches      stake -> the reasons and causes it bears on     (the identity's personal stakes, step 5)
     in           memory -> topic cluster                       (nearest cluster, or a new one; step 4)
     from         summary -> the memories it sums up            (the resident's own words, nightly)
+    next         memory -> the next memory of the same day     (so one moment brings back what came after)
 
-Nightly (nightly_clusters), the clusters touched that day merge or split, and the resident's own
-model names each changed cluster and sums it up in two lines; the summary is a new node.
+Each memory records how it was learned (source: saw, told, inferred) where the stream says (event, chat, thought).
+Nightly (nightly_clusters), all of the resident's memories are clustered afresh and matched to yesterday's
+clusters, so names stay; the resident's own model names each cluster of 3 or more whose members changed
+a lot, and sums it up in two lines (a new summary node). Clusters no longer matched are kept, retired.
 
 Links have a weight. Recall spreads activation along them (activate, step 2); a memory the
 resident opens is strengthened with the links that brought it up (use), and links never used
@@ -45,15 +48,19 @@ FADE = 0.02            # a link unused all day loses this share at night...
 FLOOR = 0.05           # ...but never drops below this, and is never deleted
 # ponytail: topic clusters (step 4), uncalibrated; memory pairs run median 0.59 / p90 0.76 (see above),
 # and a centroid sits closer to its members than they do to each other. Refit on step 7's runs.
-CLUSTER_AT = 0.7       # a new memory joins the nearest cluster whose centre is this close, else starts one
-MERGE_AT = 0.85        # touched clusters whose centres are this close merge
-MIN_SPLIT = 4          # a touched cluster this big splits in two if its two halves are less alike than CLUSTER_AT
+CLUSTER_AT = 0.7       # a new memory joins the nearest cluster whose centre is this close, else starts one;
+                       # nightly, clusters are cut where average-linkage similarity falls below it
+MIN_NAMED = 3          # a cluster is named only once it has this many memories
+SAME_CLUSTER = 0.5     # a nightly cluster sharing this much (Jaccard) with one of yesterday's takes its place and name
+RENAME_BELOW = 0.7     # ...and is named again only if its members overlap yesterday's less than this
 NAME_PROMPT = """You are {name}. These memories of yours seem to go together:
 {memories}
 
-In your own words, what are they about for you? Answer with exactly two lines:
+In your own words, what are they about for you? Keep who said what and how sure anyone was ("Luis thinks...",
+"maybe"); don't turn what someone claimed into fact. Answer with exactly two lines:
 Name: <what you'd call this, a few words, the way you'd think of it>
 Summary: <what it comes down to for you, one or two short sentences>"""
+SOURCE = {"event": "saw", "chat": "told", "thought": "inferred"}   # memory stream node type -> how it was learned
 
 
 class MemoryGraph:
@@ -72,12 +79,17 @@ class MemoryGraph:
         if src != dst and src in self.nodes and dst in self.nodes:
             self.links.setdefault((src, dst, kind), round(weight, 4))
 
-    def add_memory(self, mid, text, vec, created=None, importance=5, people=(), sources=()):
-        """A new memory and its links. people: names it might mention; sources: memory ids it was drawn from."""
+    def add_memory(self, mid, text, vec, created=None, importance=5, people=(), sources=(), source=None):
+        """A new memory and its links. people: names it might mention; sources: memory ids it was drawn from;
+        source: how it was learned (saw, told, inferred), if known."""
         if mid in self.nodes or (importance or 0) < MIN_IMPORTANCE:
             return False
         ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n["vec"]]
-        self.add(mid, "memory", text, vec, created=str(created) if created else None, importance=importance)
+        prev = ids[-1] if ids else None   # memories come in time order (ingest sorts each step's by creation)
+        self.add(mid, "memory", text, vec, created=str(created) if created else None, importance=importance,
+                 source=source)
+        if prev and created and str(self.nodes[prev].get("created") or "")[:10] == str(created)[:10]:
+            self.link(prev, mid, "next")
         if ids:   # ponytail: one numpy pass over all earlier memories per new one; an ANN index if runs get huge
             m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(vec)
             sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
@@ -99,7 +111,8 @@ class MemoryGraph:
 
     # --- topic clusters (step 4) ---------------------------------------------------
     def clusters(self):
-        return [c for c, n in self.nodes.items() if n["kind"] == "cluster" and not n.get("merged_into")]
+        return [c for c, n in self.nodes.items() if n["kind"] == "cluster" and not n.get("merged_into")
+                and not n.get("retired")]
 
     def members(self, cid):
         return [s for (s, d, k), w in self.links.items() if d == cid and k == "in" and w > 0]
@@ -113,6 +126,7 @@ class MemoryGraph:
     def cluster_of(self, nid):
         """The live cluster a memory is in, or None. ponytail: a scan of all links; index them if slow."""
         return next((d for (s, d, k), w in self.links.items() if s == nid and k == "in" and w > 0
+                     and d in self.nodes and self.nodes[d]["kind"] == "cluster" and not self.nodes[d].get("retired")
                      and not self.nodes[d].get("merged_into")), None)
 
     def _centre(self, cid):
@@ -121,12 +135,13 @@ class MemoryGraph:
 
     def _move(self, mid, src, dst):
         """Out of one cluster, into another: the old link is kept at weight 0, for the record."""
-        self.links[(mid, src, "in")] = 0.0
+        if src:
+            self.links[(mid, src, "in")] = 0.0
         self.links[(mid, dst, "in")] = 1.0
 
     def _new_cluster(self, vec):
         cid = f"cluster:{sum(n['kind'] == 'cluster' for n in self.nodes.values()) + 1}"
-        return self.add(cid, "cluster", "", vec, size=0, name=None, touched=True)
+        return self.add(cid, "cluster", "", vec, size=0, name=None)
 
     def _join(self, mid, vec):
         live = self.clusters()
@@ -135,44 +150,45 @@ class MemoryGraph:
         self.link(mid, cid, "in")
         c = self.nodes[cid]
         c["vec"] = ((np.array(c["vec"]) * c["size"] + np.array(vec)) / (c["size"] + 1)).round(6).tolist()
-        c["size"], c["touched"] = c["size"] + 1, True
+        c["size"] += 1
 
     def nightly_clusters(self, name_fn, resident, when=None):
-        """Merge or split the clusters touched today, then have the resident (name_fn(prompt) -> its own
-        model's answer) name each changed cluster and sum it up. Returns the changes, for the log."""
-        log, changed = [], {c for c in self.clusters() if self.nodes[c].get("touched")}
-        for a in sorted(changed):
-            for b in self.clusters():
-                if a == b or self.nodes[a].get("merged_into") or self.nodes[b].get("merged_into"):
-                    continue
-                if cosine(self.nodes[a]["vec"], self.nodes[b]["vec"]) >= MERGE_AT:
-                    keep, gone = sorted((a, b), key=lambda c: -self.nodes[c]["size"])
-                    for m in self.members(gone):
-                        self._move(m, gone, keep)
-                    self.nodes[gone]["merged_into"] = keep
-                    self._centre(keep)
-                    changed.add(keep)
-                    log.append({"action": "merge", "into": keep, "from": gone, "size": self.nodes[keep]["size"]})
-        for c in sorted(x for x in changed if not self.nodes[x].get("merged_into")):
-            ms = self.members(c)
-            if len(ms) < MIN_SPLIT:
-                continue
-            # two-means seeded with the two members furthest apart; split if the halves wouldn't join each other
-            vecs = {m: self.nodes[m]["vec"] for m in ms}
-            x, y = min(((p, q) for p in ms for q in ms if p < q), key=lambda pq: cosine(vecs[pq[0]], vecs[pq[1]]))
-            far = [m for m in ms if cosine(vecs[m], vecs[y]) > cosine(vecs[m], vecs[x])]
-            near = [m for m in ms if m not in far]
-            if min(len(far), len(near)) < 2 or cosine(np.mean([vecs[m] for m in far], axis=0),
-                                                      np.mean([vecs[m] for m in near], axis=0)) >= CLUSTER_AT:
-                continue
-            new = self._new_cluster(vecs[y])
-            for m in far:
-                self._move(m, c, new)
-            self._centre(c), self._centre(new)
-            changed.add(new)
-            log.append({"action": "split", "cluster": c, "new": new, "sizes": [self.nodes[c]["size"], self.nodes[new]["size"]]})
-        for c in sorted(x for x in changed if not self.nodes[x].get("merged_into")):
-            self.nodes[c]["touched"] = False
+        """Cluster all of the resident's memories afresh (average linkage on cosine, cut at CLUSTER_AT; Zep found
+        online clusters drift from a full run), match each new cluster to the live one it overlaps most (Jaccard
+        >= SAME_CLUSTER: it keeps that id and name), retire live clusters left unmatched (kept, add-only), and have
+        the resident (name_fn(prompt) -> its own model's answer) name and sum up each cluster of MIN_NAMED or more
+        that is new, unnamed, or whose members overlap yesterday's less than RENAME_BELOW. Returns the log."""
+        from scipy.cluster.hierarchy import fcluster, linkage
+        ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n.get("vec")]
+        if not ids:
+            return []
+        cut = fcluster(linkage(np.array([self.nodes[i]["vec"] for i in ids]), "average", metric="cosine"),
+                       1 - CLUSTER_AT, "distance") if len(ids) > 1 else [1]
+        groups = {}
+        for i, c in zip(ids, cut):
+            groups.setdefault(c, set()).add(i)
+        old = {c: set(self.members(c)) for c in self.clusters()}
+        jac = lambda a, b: len(a & b) / len(a | b)
+        log, kept, rename = [], set(), []
+        for ms in sorted(groups.values(), key=len, reverse=True):
+            best = max(((jac(ms, o), c) for c, o in old.items() if c not in kept), default=(0, None))
+            cid = best[1] if best[0] >= SAME_CLUSTER else self._new_cluster(None)
+            kept.add(cid)
+            for m in ms:
+                home = self.cluster_of(m)
+                if home != cid:
+                    self._move(m, home, cid)
+            self._centre(cid)
+            if len(ms) >= MIN_NAMED and (not self.nodes[cid].get("name") or best[0] < RENAME_BELOW):
+                rename.append(cid)
+            if best[0] < 1:
+                log.append({"action": "cluster", "cluster": cid, "size": len(ms), "was": best[1],
+                            "overlap": round(best[0], 3)})
+        for c in old:
+            if c not in kept:
+                self.nodes[c]["retired"] = str(when)
+                log.append({"action": "retire", "cluster": c})
+        for c in rename:
             ms = sorted(self.members(c), key=lambda m: -(self.nodes[m].get("importance") or 0))[:8]
             raw = name_fn(NAME_PROMPT.format(name=resident, memories="\n".join(f"- {self.nodes[m]['text']}" for m in ms)))
             got = dict(re.findall(r"^\W*(name|summary)\W*:\s*(.+)$", raw or "", re.I | re.M))
@@ -219,10 +235,12 @@ class MemoryGraph:
                 if nid in (s, d) and (kind is None or k == kind)]
 
     def activate(self, cue_vec, seeds=SEEDS, hops=HOPS):
-        """Spreading activation. The nodes most like the cue start at their similarity; each hop
-        passes activation * link weight * SPREAD to neighbours (either direction), a node keeping
-        the best it gets. Returns ({id: activation}, {id: [link keys on the path that reached it]})."""
-        ids = [i for i, n in self.nodes.items() if n.get("vec")]
+        """Spreading activation (ACT-R / SYNAPSE style). The memories most like the cue start at their
+        similarity (only memories: a cluster centre or a reason would flood its neighbours); each hop, a node
+        passes what it got * link weight * SPREAD / its number of links (fan) to each neighbour (either direction,
+        never straight back), and what arrives from several sources adds up (convergence), capped at 1.
+        Returns ({id: activation}, {id: [link keys on the strongest path that reached it]})."""
+        ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n.get("vec")]
         if not ids or not cue_vec:
             return {}, {}
         m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(cue_vec)
@@ -234,24 +252,31 @@ class MemoryGraph:
             if w > 0:
                 adj.setdefault(key[0], []).append((key[1], key, w))
                 adj.setdefault(key[1], []).append((key[0], key, w))
-        frontier = dict(act)
+        frontier, came = dict(act), {}
         for _ in range(hops):
-            nxt = {}
+            nxt, best, got = {}, {}, {}
             for nid, a in frontier.items():
-                for o, key, w in adj.get(nid, ()):
-                    b = a * min(w, 1.0) * SPREAD
-                    if b > act.get(o, 0):
-                        act[o], via[o], nxt[o] = b, via[nid] + [key], b
-            frontier = nxt
+                out = adj.get(nid, ())
+                for o, key, w in out:
+                    if o in came.get(nid, ()):   # never straight back to where it came from
+                        continue
+                    b = a * min(w, 1.0) * SPREAD / len(out)
+                    nxt[o] = nxt.get(o, 0.0) + b
+                    got.setdefault(o, set()).add(nid)
+                    if b > best.get(o, 0.0) and via.get(o) != []:   # a seed's own path stays empty
+                        best[o], via[o] = b, via[nid] + [key]
+            for o, b in nxt.items():
+                act[o] = min(1.0, act.get(o, 0.0) + b)
+            frontier, came = nxt, got
         return act, via
 
     # --- use and fading (add-only: weights change, nothing is removed) ----------
     def use(self, nid, path=(), when=None):
-        """The resident opened this memory: it and the links that brought it up get stronger."""
+        """The resident opened this memory: the time goes into its recency (recall.base_level), and the links
+        that brought it up get stronger."""
         n = self.nodes[nid]
-        n["uses"] = n.get("uses", 0) + 1
         if when is not None:
-            n["last_used"] = str(when)
+            n["opened"] = n.get("opened", []) + [str(when)]
         for key in path:
             if key in self.links and self.links[key] > 0:
                 self.links[key] = round(self.links[key] + LEARN * (1 - self.links[key]), 4)
@@ -310,7 +335,8 @@ def from_saved_run(sim, name, embed, people):
         vec = vecs.get(n["embedding_key"]) or embed(n["description"])
         g.add_memory(nid, n["description"], vec, n["created"], n["poignancy"],
                      [p for p in people if p != name],
-                     [x for x in n.get("filling") or () if isinstance(x, str)])   # a chat's filling is its transcript
+                     [x for x in n.get("filling") or () if isinstance(x, str)],   # a chat's filling is its transcript
+                     SOURCE.get(n.get("type")))
     return g
 
 
@@ -358,12 +384,32 @@ def demo():
     assert g.links[("m2", "m1", "similar")] < sim_w and g.links[("m3", "m1", "from")] < 1   # unused: weaker
     w = g.links[("m3", "m1", "from")]
     g.use("m3", via["m3"], when="2023-02-14 09:00:00")
-    assert g.links[("m3", "m1", "from")] > w and g.nodes["m3"]["uses"] == 1     # opened: stronger
+    assert g.links[("m3", "m1", "from")] > w and g.nodes["m3"]["opened"] == ["2023-02-14 09:00:00"]   # stronger
     g.fade()
     assert g.links[("m3", "m1", "from")] > w                                     # used today: not faded
     for _ in range(500):
         g.fade()
     assert len(g.links) == len(h.links) and min(g.links.values()) >= FLOOR   # faded, never deleted
+    s = MemoryGraph()   # spreading: memory-only seeds, fan normalization, convergence adds up
+    s.add("cluster:1", "cluster", "", vec(0, 1, 0))                           # a centre right on the cue
+    for i, v in (("a", vec(0, 1, 0)), ("b", vec(0, 0.9, 0.1)), ("c", vec(1, 0, 0)), ("d", vec(0.9, 0, 0.1))):
+        s.add(i, "memory", i, v)
+    s.add("person:Maya", "person", "Maya")
+    for x, y in (("c", "a"), ("c", "b"), ("d", "a"), ("a", "person:Maya")):
+        s.link(x, y, "from")
+    for k in range(10):                                                       # Maya is in ten other memories
+        s.add(f"o{k}", "memory", "o", vec(1, 0, 0))
+        s.link(f"o{k}", "person:Maya", "about")
+    act, _ = s.activate(vec(0, 1, 0), seeds=2)
+    assert "cluster:1" not in act or act["cluster:1"] < act["a"]             # the centre took no seed slot
+    assert act["c"] > act["d"] > 0                                            # linked to both cued memories
+    assert act["o0"] < act["d"] / 10                                          # a hub passes on a share
+    t = MemoryGraph()   # next links within a day; how a memory was learned
+    t.add_memory("x1", "first", vec(1, 0, 0), "2023-02-13 09:00:00", source="told")
+    t.add_memory("x2", "second", vec(0, 1, 0), "2023-02-13 09:05:00", source="saw")
+    t.add_memory("x3", "next day", vec(0, 0, 1), "2023-02-14 08:00:00")
+    assert ("x1", "x2", "next") in t.links and ("x2", "x3", "next") not in t.links
+    assert t.nodes["x1"]["source"] == "told"
     print("ok")
 
 

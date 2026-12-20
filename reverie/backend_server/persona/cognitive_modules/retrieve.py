@@ -191,7 +191,7 @@ def extract_relevance(persona, nodes, focal_pt):
     relevance_out: A dictionary whose keys are the node.node_id and whose values
                  are the float that represents the relevance score. 
   """
-  focal_embedding = get_embedding(focal_pt)
+  focal_embedding = get_embedding("search_query: " + focal_pt)   # a search (llm.client: nomic task prefixes)
 
   relevance_out = dict()
   for count, node in enumerate(nodes): 

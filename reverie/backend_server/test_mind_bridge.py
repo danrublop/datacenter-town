@@ -423,7 +423,8 @@ def test_memory_graph_grows_each_step_and_is_saved():
   from types import SimpleNamespace as NS
   def node(i, text, vec, kind_list, poignancy=5, filling=()):
     n = NS(node_id=f"node_{i}", description=text, embedding_key=text, created=datetime(2023, 2, 13, 9, i),
-           poignancy=poignancy, filling=list(filling))
+           poignancy=poignancy, filling=list(filling), type="chat" if kind_list is ch else "event" if kind_list is ev
+           else "thought")
     kind_list.append(n)
     return text, vec
   ev, th, ch = [], [], []
@@ -439,6 +440,7 @@ def test_memory_graph_grows_each_step_and_is_saved():
   assert {"node_1", "node_3"} <= set(g.nodes) and "node_2" not in g.nodes          # idle bench left out
   assert ("node_1", "person:Maya Okonkwo", "about") in g.links and ("node_3", "node_1", "from") in g.links
   assert any(k == "bears_on" for _, k, _ in g.neighbors("node_3"))                 # noise memory -> his noise reason
+  assert g.nodes["node_1"]["source"] == "told" and g.nodes["node_3"]["source"] == "inferred"   # chat, thought
   n = len(g.nodes)
   b.ingest(town, embed)
   assert len(g.nodes) == n                                                       # nothing twice
@@ -489,7 +491,7 @@ def test_turn_cue_open_then_say():
   assert "trucks' noise kept me up" in head and "Tom Whitaker was about to say: Not with my house that close." in head
   assert tail == " {json}" and think is None                 # the JSON turn (chat_turn) is unchanged
   g = b.graphs["Tom Whitaker"]
-  assert g.nodes["m1"]["uses"] == g.nodes["m2"]["uses"] == 1 and "uses" not in g.nodes["m3"]   # opened: stronger
+  assert len(g.nodes["m1"]["opened"]) == len(g.nodes["m2"]["opened"]) == 1 and "opened" not in g.nodes["m3"]
   row = _turn_rows(b)[0]
   assert row["fired"] and row["steps"] == 2 and row["valid"] == 2 and row["ended_with"] == "say"
 
@@ -572,35 +574,27 @@ def test_topic_clusters_and_nightly_naming():
   v = lambda *xs: list(xs)
   g.add_memory("j1", "Luis says the union needs the work", v(1, 0, 0, 0), importance=6)
   g.add_memory("j2", "Two years of patchy jobs for the crew", v(0.95, 0.2, 0, 0))
+  g.add_memory("j3", "Luis thinks the site might hire locally", v(0.9, 0.1, 0.1, 0))
   g.add_memory("w1", "The well water tasted off", v(0, 0, 1, 0))
-  assert g.cluster_of("j1") == g.cluster_of("j2") != g.cluster_of("w1")       # online: nearest, or a new one
-  g.add_memory("w2", "Cooling towers and the aquifer", v(0, 0, 0.6, 0.8))     # too far: its own cluster...
-  assert g.cluster_of("w2") not in (g.cluster_of("w1"), g.cluster_of("j1"))
-  g.nodes[g.cluster_of("w2")]["vec"] = v(0, 0, 0.9, 0.3)                      # ...which has drifted close to w1's
-  answers = iter(["Name: Will this mean real work for us?\nSummary: The crew needs it.\nI want a fair deal.",
-                  "<think>hmm</think>Name: the water\nSummary: Our well and their towers.",
-                  "I don't know."])
+  g.add_memory("w2", "Cooling towers and the aquifer", v(0, 0, 0.6, 0.8))     # online: too far, its own cluster
+  assert g.cluster_of("j1") == g.cluster_of("j2") == g.cluster_of("j3") != g.cluster_of("w1") != g.cluster_of("w2")
+  jobs_id = g.cluster_of("j1")
+  answers = iter(["Name: Will this mean real work for us?\nSummary: Luis thinks the crew needs it.\nI want a fair deal."])
   prompts = []
   log = g.nightly_clusters(lambda p: prompts.append(p) or next(answers), "Luis Hernandez", "2023-02-14")
-  water = g.cluster_of("w1")
-  assert g.cluster_of("w2") == water and any(e["action"] == "merge" for e in log)   # merged...
-  assert ("w2", [c for c in g.nodes if g.nodes[c].get("merged_into")][0], "in") in g.links    # ...old link kept (0)
-  jobs = g.nodes[g.cluster_of("j1")]
-  assert jobs["name"] == "Will this mean real work for us?" and "You are Luis Hernandez" in prompts[0]
-  summ = [i for i, n in g.nodes.items() if n["kind"] == "summary" and n["cluster"] == g.cluster_of("j1")][0]
-  assert g.nodes[summ]["text"].startswith("The crew needs it.") and ("summary" not in g.nodes[summ]["text"].lower())
-  assert {o for o, k, _ in g.neighbors(summ, "from")} == {"j1", "j2"}               # linked to its sources
-  assert not any(g.nodes[c].get("touched") for c in g.clusters())
-  assert g.nightly_clusters(lambda p: 1 / 0, "Luis Hernandez") == []              # nothing touched: no calls
-  for i in range(4):                                                              # a spread-out cluster splits
-    g.add_memory(f"s{i}", f"mixed {i}", v(1, 0, 0, 0) if i % 2 else v(0, 0.3, 0, 1))
-  g.nodes[g.cluster_of("j1")]["touched"] = True
-  for m in ("j1", "j2", "s0", "s1", "s2", "s3"):
-    if g.cluster_of(m) != g.cluster_of("j1"):
-      g._move(m, g.cluster_of(m), g.cluster_of("j1"))
-  g._centre(g.cluster_of("j1"))
-  log = g.nightly_clusters(lambda p: "Name: x\nSummary: y", "Luis Hernandez")
-  assert any(e["action"] == "split" for e in log) and g.cluster_of("s0") != g.cluster_of("s1")
+  assert g.cluster_of("j1") == jobs_id                                          # the full re-cluster kept its id
+  assert len(prompts) == 1 and "You are Luis Hernandez" in prompts[0] and "who said what" in prompts[0]
+  jobs = g.nodes[jobs_id]                                                       # 3 members: named; the water ones not
+  assert jobs["name"] == "Will this mean real work for us?"
+  assert not any(g.nodes[c].get("name") for c in g.clusters() if c != jobs_id)
+  summ = [i for i, n in g.nodes.items() if n["kind"] == "summary" and n["cluster"] == jobs_id][0]
+  assert g.nodes[summ]["text"].startswith("Luis thinks the crew needs it.")
+  assert {o for o, k, _ in g.neighbors(summ, "from")} == {"j1", "j2", "j3"}       # linked to its sources
+  assert g.nightly_clusters(lambda p: 1 / 0, "Luis Hernandez") == []              # nothing changed: no calls
+  for i in range(3):                                                              # a new topic grows
+    g.add_memory(f"n{i}", f"the hum at night {i}", v(0, 1, 0, 0.05 * i))
+  log = g.nightly_clusters(lambda p: "Name: the noise\nSummary: It hums.", "Luis Hernandez", "2023-02-15")
+  assert g.nodes[g.cluster_of("n0")]["name"] == "the noise" and g.nodes[jobs_id]["name"].startswith("Will this")
 
 
 def test_nightly_hook_logs():
@@ -608,16 +602,17 @@ def test_nightly_hook_logs():
   from types import SimpleNamespace as NS
   from mind_bridge import DeskHook
   b = bridge()
-  b.graphs["Tom Whitaker"].add_memory("m1", "noise again", [1, 0, 0])
+  for i in range(3):
+    b.graphs["Tom Whitaker"].add_memory(f"m{i}", "noise again", [1, 0, 0.01 * i])
   hook = DeskHook(b, lambda p: "unused", lambda t: [1, 0, 0], ask_fast=lambda p: "Name: the noise\nSummary: It never stops.")
   hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 6))))
   rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
-  assert [r["action"] for r in rows] == ["name", "fade"] and rows[0]["name"] == "the noise"
+  assert [r["action"] for r in rows][-2:] == ["name", "fade"] and rows[-2]["name"] == "the noise"
 
 
 def test_stakes_in_note_and_graph():
   b = bridge()
-  assert "What's at stake for you, in your own words: The house is most of what I have saved" in b.note("Tom Whitaker")
+  assert "What's at stake for you: The house is most of what I have saved" in b.note("Tom Whitaker")
   g = b.graphs["Tom Whitaker"]
   g.sync_mind(b.govs["Tom Whitaker"], lambda t: [1, 0, 0])
   assert {o for o, k, _ in g.neighbors("stake:2", "touches")} == {
@@ -738,3 +733,20 @@ if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()
   print(f"{len(tests)} passed")
+
+
+def test_points_from_someone_it_is_angry_at_weigh_less():
+  b, hook, tom, asked = _felt_setup(iter(["say: No."] * 5))
+  line = "You're lying, Tom! Your house house is worth NOTHING and the jobs matter more!"
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", line]], TURN_PROMPT)
+  assert hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.5
+  conv = {"time": "t", "speakers": NAMES, "utterances": [["Maya Okonkwo", line], ["Tom Whitaker", "No."]]}
+  point = {"heard": [{"speaker": "Maya", "claim": "jobs matter more", "side": "for", "convinced": 0.4,
+                      "line": "the jobs matter more"}]}
+  tom_gov = b.govs["Tom Whitaker"]
+  b.after_conversation(conv, tom.scratch.curr_time, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
+  assert tom_gov.p.arguments[-1].strength == 0.2                         # 0.4 x 0.5: still worked up at her
+  hook.emotion_on = False                                                # emotion off: as the resident gave it
+  b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Bye."]]), tom.scratch.curr_time,
+                       lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
+  assert tom_gov.p.arguments[-1].strength == 0.4

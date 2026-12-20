@@ -45,7 +45,7 @@ import run_env
 import whisper_plan
 from whisper_trace import WhisperTrace
 from town_rules import EncounterLog, TownRules, RuleLog, facts_for_maze
-from mind_bridge import DeskHook, MindBridge
+from mind_bridge import DeskHook, MindBridge, line_scorer
 from llm import chat_completion, get_embedding_vector
 import llm.client as llm_client
 
@@ -406,8 +406,9 @@ class ReverieServer:
           return f"<think>{why}</think>{text}" if why else text   # the desk keeps its reasoning in desk.jsonl
         finally:
           usage.context["source"] = was
+      feel = globals().get("emotion", False)   # utils.py: emotion = True turns emotion on
       hook = DeskHook(self._minds, ask, get_embedding_vector, ask_fast=lambda prompt: ask(prompt, think=False),
-                      emotion_on=globals().get("emotion", False))   # utils.py: emotion = True turns emotion on
+                      score=line_scorer(feel), emotion_on=feel)
       hook.maze = self.maze
       for persona in self.personas.values():
         persona.desk_hook = hook

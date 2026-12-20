@@ -99,8 +99,8 @@ def test_recall_spreads_along_the_graph():
     from mind.graph import MemoryGraph
     mems = [mem("a", "Maya talked about jobs at the market", 30),
             mem("b", "noise at night again near the property", 30),   # drawn from a: linked, not similar
-            mem("c", "bought coffee", 1),
-            mem("d", "watered the garden", 2)]
+            mem("c", "bought coffee", 20),    # mundane and a little fresher (ACT-R recency: 20 h vs 30 h)
+            mem("d", "watered the garden", 25)]
     g = MemoryGraph()
     g.add_memory("a", mems[0]["text"], mems[0]["vec"])
     g.add_memory("b", mems[1]["text"], mems[1]["vec"], sources=["a"])
@@ -110,7 +110,7 @@ def test_recall_spreads_along_the_graph():
     got = comes_to_mind(mems, cue, NOW, n=2, graph=g)
     assert [m["id"] for m in got] == ["a", "b"] and got[1]["why"] == "association"
     _, via = g.activate(cue)
-    g.use("b", via["b"], when=NOW)   # opened: more important and fresh now
+    g.use("b", via["b"], when=NOW)   # opened: fresh again (its base level counts the open)
     assert comes_to_mind(mems, None, NOW, n=1, graph=g)[0]["id"] == "b"
 
 

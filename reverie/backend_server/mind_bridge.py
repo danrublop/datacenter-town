@@ -27,7 +27,7 @@ from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
 from mind.desk import Desk, strip_thinking, talks_to
 from mind.folder import MindFolder
-from mind.graph import REASON_AT, MemoryGraph
+from mind.graph import REASON_AT, SOURCE, MemoryGraph
 from mind.governor import Governor, stance_word
 from mind.layers import SEED, SELF, TOPICS, Persona
 from mind.recall import QUERY, cosine, search
@@ -124,7 +124,8 @@ class MindBridge:
                 f"{'' if a.source_person in (None, p.identity.name) else f', heard from {a.source_person}'})"
                 for a in reasons))
         if p.identity.stakes:
-            lines.append("What's at stake for you, in your own words: " + " ".join(st["text"] for st in p.identity.stakes))
+            # always here, never cued: stakes (like identity) are not in the retrieval competition
+            lines.append("What's at stake for you: " + " ".join(st["text"] for st in p.identity.stakes))
         said = [x for h in p.stance_history if h["kind"] == "said" for x in h["said"]][-3:]
         if said:
             lines.append("What you've said lately: " + "; ".join(said))
@@ -217,12 +218,15 @@ class MindBridge:
             g = self.govs[name]
             g.now = stamp
             g._log("prompt", "L5", "review", None, size(prompts[name]), [mem])
+            hook = getattr(self, "hook", None)
+            uptake = ({o: hook.uptake(name, o, now) for o in speakers if o != name}
+                      if hook and hook.emotion_on and isinstance(now, datetime) else None)
             raw = ask(name, prompts[name])
             reviews[name] = self.parse(raw)
             if not reviews[name]:
                 g._log("review", "L3", "unreadable", None, (raw or "")[:800], [mem], ok=False,
                        reason="no JSON object in the answer")
-            g.self_review(reviews[name], nodes, [mem], heard_lines)
+            g.self_review(reviews[name], nodes, [mem], heard_lines, uptake)
         self.log_stances(stamp, conv)
         return reviews
 
@@ -252,11 +256,11 @@ class MindBridge:
                 if vec and n.node_id not in g.nodes:
                     g.add_memory(n.node_id, n.description, vec, n.created, n.poignancy,
                                  [p for p in people if p != name],
-                                 [x for x in (n.filling or ()) if isinstance(x, str)])
+                                 [x for x in (n.filling or ()) if isinstance(x, str)], SOURCE.get(n.type))
 
     def nightly(self, name, ask, when=None):
-        """Overnight: the topic clusters touched today merge or split and are named by the resident's
-        own model (ask(prompt) -> its answer); unused links fade. Logged to minds/<name>/graph_log.jsonl."""
+        """Overnight: the resident's memories are clustered afresh (names kept where clusters persist) and
+        changed clusters are named by the resident's own model (ask(prompt) -> its answer); unused links fade. Logged to minds/<name>/graph_log.jsonl."""
         g = self.graphs.get(name)
         if g is None:
             return []
@@ -288,6 +292,17 @@ class MindBridge:
                 for entry in g.log:
                     f.write(json.dumps(entry) + "\n")
             g.log = []
+
+
+def line_scorer(emotion_on):
+    """mind/classify.py's scorer when emotion is on, loaded now so a missing model or lexicon stops the run at the
+    start with its install steps (not mid-run, where a failing turn falls back to the plain one); None when off,
+    so an emotion-off run never needs the classifier."""
+    if not emotion_on:
+        return None
+    from mind import classify
+    classify.score("Good morning.")
+    return classify.score
 
 
 # --- the desk at moments that matter (stage 2) -----------------------------------------
@@ -417,7 +432,7 @@ class DeskHook:
         heard = curr_chat[-1][1] if curr_chat and curr_chat[-1][0] != name else ""
         if g is None or not heard:
             return prompt, None
-        vec, now = self.embed(heard), persona.scratch.curr_time
+        vec, now = self.embed(QUERY + heard), persona.scratch.curr_time
         if self.emotion_on:
             b, felt = self._feel(name, other, curr_chat, heard, vec, now, g)
         else:   # emotion off (the default): every turn is calm and nothing is scored

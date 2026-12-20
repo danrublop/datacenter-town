@@ -13,6 +13,7 @@ asgiref>=3.5.2,<3.8
 django-cors-headers==2.5.3
 django-storages==1.9.1
 numpy>=1.26
+scipy>=1.10   # mind/graph.py: nightly re-cluster (average linkage)
 openai>=1.40.0
 anthropic>=0.34.0
 selenium>=4.8

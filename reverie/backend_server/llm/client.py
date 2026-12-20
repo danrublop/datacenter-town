@@ -204,10 +204,17 @@ def _anthropic_chat(messages, model, temperature, max_tokens, stop):
   return "".join(parts), tokens
 
 
+# nomic-embed-text wants a task prefix on every input (model card): stored text is a document; cues and
+# searches say so themselves (mind.recall.QUERY). Vectors saved by runs before this are unprefixed.
+NOMIC_TASKS = ("search_document: ", "search_query: ", "clustering: ", "classification: ")
+
+
 def get_embedding_vector(text: str, model: Optional[str] = None) -> List[float]:
   provider = globals().get("embedding_provider", "openai").lower()
   model = _embedding_model_name(model)
   text = (text or "this is blank").replace("\n", " ")
+  if "nomic" in model.lower() and not text.startswith(NOMIC_TASKS):
+    text = "search_document: " + text
   t0 = time.time()
 
   if provider == "anthropic":
