@@ -16,6 +16,10 @@ from persona.prompt_template.run_gpt_prompt import *
 from persona.cognitive_modules.retrieve import *
 from persona.cognitive_modules.converse import *
 from experiment_logger import get_experiment_logger
+import utils as _utils
+# Steps before the same two can chat again (800 = 2h13m at 10 s/step, the original).
+# Dev sandboxes lower it in utils.py so two residents meet often.
+CHAT_COOLDOWN = getattr(_utils, "chat_cooldown_steps", 800)
 from sim_logging import get_logger
 from sim_logging import get_logger
 
@@ -927,13 +931,13 @@ def _chat_react(maze, persona, focused_event, reaction_mode, personas):
       act_event = (p.name, "chat with", target_persona.name)
       chatting_with = target_persona.name
       chatting_with_buffer = {}
-      chatting_with_buffer[target_persona.name] = 800
+      chatting_with_buffer[target_persona.name] = CHAT_COOLDOWN
     elif role == "target": 
       act_address = f"<persona> {init_persona.name}"
       act_event = (p.name, "chat with", init_persona.name)
       chatting_with = init_persona.name
       chatting_with_buffer = {}
-      chatting_with_buffer[init_persona.name] = 800
+      chatting_with_buffer[init_persona.name] = CHAT_COOLDOWN
 
     act_pronunciatio = "💬" 
     act_obj_description = None
