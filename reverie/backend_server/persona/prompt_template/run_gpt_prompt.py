@@ -2958,6 +2958,13 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
       for v in vals: 
         retrieved_str += f"- {v.description}\n"
     hook = getattr(init_persona, "desk_hook", None)
+    if hook:   # v2: their last talk, however long ago, in their own words (the original keeps a one-line gist for 8 hours)
+      last = next((i for i in persona.a_mem.seq_chat if i.object == target_persona.scratch.name), None)
+      if last:
+        h = int((persona.scratch.curr_time - last.created).total_seconds() // 3600)
+        ago = f"{h // 24} days ago" if h >= 48 else "yesterday" if h >= 24 else f"{h} hours ago" if h else "earlier today"
+        prev_convo_insert = (f"The last time {persona.scratch.name} and {target_persona.scratch.name} talked ({ago}):\n"
+                             + "".join(f'{row[0]}: "{row[1]}"\n' for row in last.filling))
     if hook:   # v2: the most relevant few, the rest as pointers (mind_bridge.DeskHook.turn_memories)
       try:
         retrieved_str = hook.turn_memories(init_persona, retrieved)

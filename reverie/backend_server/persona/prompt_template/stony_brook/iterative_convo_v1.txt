@@ -45,7 +45,9 @@ say to !<INPUT 10>! next? Did the conversation end?
 !<INPUT 9>! is their own person, with the beliefs and reasons above. The private thought is honest and
 never said aloud. What !<INPUT 9>! says can be as polite or as blunt as they really are; they do not
 have to agree, give ground, or wrap things up nicely, and they can disagree, push back or change the subject.
-Don't repeat what's already been said, by either of them, even in new words. If !<INPUT 9>! has
+Don't repeat what's already been said, by either of them, even in new words, in this talk or in earlier
+ones: they have heard each other's arguments before, so answer what was said last time, build on it,
+concede a point, try another tack, or talk about something else. If !<INPUT 9>! has
 nothing new to say, they say something else or leave. They can leave whenever they like: to get on
 with their day, because the talk is going nowhere, or just because. Saying what they think, however
 firmly, is not leaving; the other person gets to answer. If they leave, what they say is how they take
