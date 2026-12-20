@@ -268,7 +268,8 @@ class DeskHook:
         g, d = self.bridge.govs[name], os.path.join(self.bridge.folder, name)
         past = os.path.join(d, "mind_log.jsonl")
         rows = [json.loads(l) for l in open(past)] if os.path.exists(past) else []
-        return Desk(MindFolder(os.path.join(d, "notes"), g, rows), memories_of(persona), self.embed)
+        return Desk(MindFolder(os.path.join(d, "notes"), g, rows), memories_of(persona), self.embed,
+                    graph=self.bridge.graphs.get(name))
 
     maze = None   # reverie.py sets it, so "where you are" is the tile you stand on
 

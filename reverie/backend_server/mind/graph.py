@@ -9,8 +9,9 @@ its causal model is about (L4), joined by stored links that are made when a memo
     from         thought -> the memories it was drawn from     (the memory stream's "filling")
     causes       cause node -> cause node                      (copied from the causal graph)
 
-Links have a weight, so later steps can strengthen what gets used and let the rest fade.
-Nothing is ever deleted. Stored as plain JSON lines (<sim>/minds/<name>/graph.jsonl).
+Links have a weight. Recall spreads activation along them (activate, step 2); a memory the
+resident opens is strengthened with the links that brought it up (use), and links never used
+fade a little each night (fade). Nothing is ever deleted. Stored as plain JSON lines (<sim>/minds/<name>/graph.jsonl).
 
     python -m mind.graph build <sim folder>      build each resident's graph from a saved run and show it (writes nothing)
     python -m mind.graph demo
@@ -29,12 +30,20 @@ K_SIMILAR = 3          # links to the nearest earlier memories
 SIMILAR_AT = 0.8
 REASON_AT = 0.55
 MIN_IMPORTANCE = 2     # "bench is idle" (poignancy 1) stays in the memory stream, not in the graph
+# ponytail: uncalibrated first guesses for recall (step 2); fit them when step 7's multi-day runs exist.
+SEEDS = 3              # nodes most like the cue start active
+HOPS = 2               # activation spreads this many links out
+SPREAD = 0.5           # share of activation passed along a link of weight 1
+LEARN = 0.2            # a link that brought up an opened memory moves this far toward 1
+FADE = 0.02            # a link unused all day loses this share at night...
+FLOOR = 0.05           # ...but never drops below this, and is never deleted
 
 
 class MemoryGraph:
     def __init__(self):
         self.nodes = {}   # id -> {"kind", "text", "vec", ...}
         self.links = {}   # (src, dst, kind) -> weight
+        self.used = set()  # links strengthened since the last fade (not saved: a resumed day fades them too)
 
     # --- building --------------------------------------------------------------
     def add(self, nid, kind, text="", vec=None, **meta):
@@ -88,6 +97,55 @@ class MemoryGraph:
         """[(other id, link kind, weight)] in either direction."""
         return [(d if s == nid else s, k, w) for (s, d, k), w in self.links.items()
                 if nid in (s, d) and (kind is None or k == kind)]
+
+    def activate(self, cue_vec, seeds=SEEDS, hops=HOPS):
+        """Spreading activation. The nodes most like the cue start at their similarity; each hop
+        passes activation * link weight * SPREAD to neighbours (either direction), a node keeping
+        the best it gets. Returns ({id: activation}, {id: [link keys on the path that reached it]})."""
+        ids = [i for i, n in self.nodes.items() if n.get("vec")]
+        if not ids or not cue_vec:
+            return {}, {}
+        m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(cue_vec)
+        sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
+        act = {ids[j]: float(sims[j]) for j in np.argsort(-sims)[:seeds] if sims[j] > 0}
+        via = {i: [] for i in act}
+        adj = {}
+        for key, w in self.links.items():
+            if w > 0:
+                adj.setdefault(key[0], []).append((key[1], key, w))
+                adj.setdefault(key[1], []).append((key[0], key, w))
+        frontier = dict(act)
+        for _ in range(hops):
+            nxt = {}
+            for nid, a in frontier.items():
+                for o, key, w in adj.get(nid, ()):
+                    b = a * min(w, 1.0) * SPREAD
+                    if b > act.get(o, 0):
+                        act[o], via[o], nxt[o] = b, via[nid] + [key], b
+            frontier = nxt
+        return act, via
+
+    # --- use and fading (add-only: weights change, nothing is removed) ----------
+    def use(self, nid, path=(), when=None):
+        """The resident opened this memory: it and the links that brought it up get stronger."""
+        n = self.nodes[nid]
+        n["uses"] = n.get("uses", 0) + 1
+        if when is not None:
+            n["last_used"] = str(when)
+        for key in path:
+            if key in self.links and self.links[key] > 0:
+                self.links[key] = round(self.links[key] + LEARN * (1 - self.links[key]), 4)
+                self.used.add(key)
+
+    def fade(self):
+        """Nightly: links not used since the last fade weaken a little, down to FLOOR. Causal links are
+        the resident's causal model's (causal.py), not memory, and don't fade. Returns how many faded."""
+        n = 0
+        for key, w in self.links.items():
+            if key not in self.used and key[2] != "causes" and w > FLOOR:
+                self.links[key], n = round(max(FLOOR, w * (1 - FADE)), 4), n + 1
+        self.used = set()
+        return n
 
     # --- saving ----------------------------------------------------------------
     def save(self, path):
@@ -173,6 +231,19 @@ def demo():
     g.save(p)
     h = MemoryGraph.load(p)
     assert h.nodes == g.nodes and h.links == g.links
+    act, via = g.activate(vec(0, 1, 0))   # a jobs cue: m1, m2 directly; m3 (drawn from m1) by spreading
+    assert act["m1"] > act["m3"] > 0 and via["m3"] == [("m3", "m1", "from")]
+    sim_w = g.links[("m2", "m1", "similar")]
+    g.fade()
+    assert g.links[("m2", "m1", "similar")] < sim_w and g.links[("m3", "m1", "from")] < 1   # unused: weaker
+    w = g.links[("m3", "m1", "from")]
+    g.use("m3", via["m3"], when="2023-02-14 09:00:00")
+    assert g.links[("m3", "m1", "from")] > w and g.nodes["m3"]["uses"] == 1     # opened: stronger
+    g.fade()
+    assert g.links[("m3", "m1", "from")] > w                                     # used today: not faded
+    for _ in range(500):
+        g.fade()
+    assert len(g.links) == len(h.links) and min(g.links.values()) >= FLOOR   # faded, never deleted
     print("ok")
 
 

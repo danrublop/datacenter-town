@@ -93,6 +93,27 @@ def test_recall_cue_recency_beliefs_association():
     assert comes_to_mind(mems, embed("garden garden"), NOW, beliefs=[(embed("noise property"), 1.0)], n=1)[0]["id"] == 5
 
 
+def test_recall_spreads_along_the_graph():
+    """A cue about Maya's jobs pitch brings up what Tom wrote after it (stored 'from' link), even
+    though that memory shares no words with the cue; without the graph it stays down."""
+    from mind.graph import MemoryGraph
+    mems = [mem("a", "Maya talked about jobs at the market", 30),
+            mem("b", "noise at night again near the property", 30),   # drawn from a: linked, not similar
+            mem("c", "bought coffee", 1),
+            mem("d", "watered the garden", 2)]
+    g = MemoryGraph()
+    g.add_memory("a", mems[0]["text"], mems[0]["vec"])
+    g.add_memory("b", mems[1]["text"], mems[1]["vec"], sources=["a"])
+    g.add_memory("c", mems[2]["text"], mems[2]["vec"])
+    cue = embed("Maya jobs")
+    assert [m["id"] for m in comes_to_mind(mems, cue, NOW, n=2)][:2] != ["a", "b"]
+    got = comes_to_mind(mems, cue, NOW, n=2, graph=g)
+    assert [m["id"] for m in got] == ["a", "b"] and got[1]["why"] == "association"
+    _, via = g.activate(cue)
+    g.use("b", via["b"], when=NOW)   # opened: more important and fresh now
+    assert comes_to_mind(mems, None, NOW, n=1, graph=g)[0]["id"] == "b"
+
+
 def test_moment_thinks_then_acts():
     f = tom()
     desk = Desk(f, [mem(1, "Maya talked about jobs at the market", 2)], embed)

@@ -57,8 +57,9 @@ def parse(answer):
 
 
 class Desk:
-    def __init__(self, folder: MindFolder, memories, embed, max_inner=4):
+    def __init__(self, folder: MindFolder, memories, embed, max_inner=4, graph=None):
         self.folder, self.memories, self.embed, self.max_inner = folder, memories, embed, max_inner
+        self.graph = graph   # the resident's MemoryGraph: recall spreads along its links
         self._belief_vecs = None
 
     def beliefs(self):
@@ -70,7 +71,7 @@ class Desk:
         """s: situation {"now" (datetime), "time", "place", "sees": [...], "event": str, "people": [...]}."""
         p, gov = self.folder.gov.p, self.folder.gov
         cue = " ".join([s.get("event", ""), *s.get("sees", [])]).strip()
-        mind = comes_to_mind(self.memories, self.embed(cue) if cue else None, s["now"], self.beliefs())
+        mind = comes_to_mind(self.memories, self.embed(cue) if cue else None, s["now"], self.beliefs(), graph=self.graph)
         plan = self.folder.read("plans.md").strip().splitlines()[-3:] if "plans.md" in self.folder.files() else []
         lines = [f"You are {p.identity.name}. It is {s['time']}. You are at {s['place']}.",
                  f"You see: {', '.join(s.get('sees') or ['no one in particular'])}."]
