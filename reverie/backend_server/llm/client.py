@@ -230,7 +230,7 @@ def get_embedding_vector(text: str, model: Optional[str] = None) -> List[float]:
     else:
       client = _openai_client(api_key=globals().get("openai_api_key"))
 
-    resp = client.embeddings.create(input=[text], model=model)
+    resp = client.embeddings.create(input=[text], model=model, timeout=60)  # a hung Ollama embed otherwise stalls a run ~10 min per try
     vec = resp.data[0].embedding
     dt = time.time() - t0
     input_tokens = getattr(resp.usage, "prompt_tokens", 0)
