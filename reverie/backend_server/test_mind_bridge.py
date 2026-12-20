@@ -289,6 +289,29 @@ def test_typical_review_moves_a_stance_as_much_as_people_move():
   assert all(moves["Tom Whitaker", k] < moves["Rachel Nguyen", k] for k in (2, 3)), moves   # anchored: less
 
 
+def test_review_shows_what_bears_on_the_talk():
+  """Context rule: the review carries the core reasons and those this talk touched; the rest is a count."""
+  from mind.layers import OTHER, Argument
+  words = ("noise", "water", "jobs", "bills")
+  embed = lambda t: [t.lower().count(w) for w in words] + [0.01]
+  b = MindBridge(NAMES, tempfile.mkdtemp(), embed=embed)
+  tom = b.govs["Tom Whitaker"]
+  seeds = len(tom.p.arguments)
+  for k in range(30):   # a month of town talk, heard from others
+    w = words[1 + k % 3]
+    tom.p.arguments.append(Argument("water" if w == "water" else "jobs_tax" if w == "jobs" else "bills",
+                                    f"{w} point number {k}", 1, 0.05, OTHER, f"Person {k}", memory_ids=(f"c{k}",)))
+  tom.p.arguments.append(Argument("noise_property", "the noise at night", -1, 0.05, OTHER, "Ann Lee", memory_ids=("x",)))
+  p = b.review_prompt("Tom Whitaker", ["Maya Okonkwo"], "Maya Okonkwo: The noise will be fine.\nTom Whitaker: No.")
+  shown = [l for l in p.split("bear on this conversation")[1].split("What you believe")[0].splitlines() if l[:1].isdigit()]
+  assert len(shown) < 15 and f"{seeds + 31}. the noise at night" in p     # near what was said, by its real number
+  assert all(f"{i}. " in p for i in range(1, seeds + 1))                    # the seeds, always
+  assert "bills 10" in p.split("Other reasons you hold")[1]                # the rest: a count by topic
+  tom.self_review({"my_reasons": [{"number": seeds + 31, "counts": 0.5}]}, set(), ("m",), {})
+  assert tom.p.arguments[seeds + 30].strength == 0.5                        # the number maps back
+  assert any(e["action"] == "reweigh" for e in tom.log)
+
+
 def test_go_and_talk_checks():
   from mind.desk import Desk, talks_to
   assert talks_to("Maya Okonkwo about the jobs", "Maya Okonkwo") and talks_to("maya", "Maya Okonkwo")
@@ -448,6 +471,23 @@ def test_turn_cue_open_then_say():
   assert g.nodes["m1"]["uses"] == g.nodes["m2"]["uses"] == 1 and "uses" not in g.nodes["m3"]   # opened: stronger
   row = _turn_rows(b)[0]
   assert row["fired"] and row["steps"] == 2 and row["valid"] == 2 and row["ended_with"] == "say"
+
+
+def test_turn_prompt_carries_the_relevant_few():
+  """Context rule: a turn prompt carries the most relevant retrieved memories; the rest are pointers."""
+  from types import SimpleNamespace as NS
+  b, hook, tom, asked = _turn_setup(iter([]))
+  g = b.graphs["Tom Whitaker"]
+  g.nodes[g.cluster_of("m1")]["name"] = "the noise"
+  node = lambda i, text: NS(node_id=i, description=text)
+  retrieved = {"Maya": [node("m3", "Maya talked about jobs")] + [node(f"x{k}", f"filler {k}") for k in range(14)],
+               "noise": [node("m1", "The trucks' noise kept me up all night"), node("m3", "Maya talked about jobs")]
+               + [node(f"y{k}", f"more {k}") for k in range(5)] + [node("m2", "Noise at the old mill")]}
+  text = hook.turn_memories(tom, retrieved)
+  lines = text.splitlines()
+  assert lines[:2] == ["- Maya talked about jobs", "- The trucks' noise kept me up all night"]   # each focal point's best
+  assert len(lines) == hook.TURN_MEMORIES + 1 and text.count("Maya talked about jobs") == 1      # no repeats
+  assert "(and 17 more memories, less close to this moment, about the noise (1))" in lines[-1]
 
 
 def test_turn_invalid_command_and_cap():

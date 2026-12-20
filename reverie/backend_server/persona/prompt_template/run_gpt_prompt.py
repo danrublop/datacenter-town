@@ -2954,6 +2954,9 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
     for key, vals in retrieved.items(): 
       for v in vals: 
         retrieved_str += f"- {v.description}\n"
+    hook = getattr(init_persona, "desk_hook", None)
+    if hook:   # v2: the most relevant few, the rest as pointers (mind_bridge.DeskHook.turn_memories)
+      retrieved_str = hook.turn_memories(init_persona, retrieved)
 
 
     convo_str = ""

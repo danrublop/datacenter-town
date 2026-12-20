@@ -16,6 +16,7 @@ come up as associations. Memories it has opened before count as more important a
 import math
 from datetime import datetime
 
+QUERY = "search_query: "   # nomic-embed-text's task prefix for cues and searches (stored text: llm.client)
 HALF_LIFE_HOURS = 24.0
 WEIGHTS = {"cue": 1.0, "recent": 0.6, "important": 0.5, "belief": 0.8}
 ASSOCIATE_AT = 0.8   # a neighbour this similar to a recalled memory comes up with it

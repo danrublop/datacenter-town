@@ -16,18 +16,20 @@ Only on maps that ship a rules.txt (the Stony Brook town); the old map runs as b
     <sim>/minds/stances.jsonl after each conversation.
 """
 import functools
+import itertools
 import json
 import os
 import re
+from collections import Counter
 
 from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
 from mind.desk import Desk, strip_thinking, talks_to
 from mind.folder import MindFolder
-from mind.graph import MemoryGraph
+from mind.graph import REASON_AT, MemoryGraph
 from mind.governor import Governor, stance_word
-from mind.layers import SELF, TOPICS, Persona
-from mind.recall import cosine, search
+from mind.layers import SEED, SELF, TOPICS, Persona
+from mind.recall import QUERY, cosine, search
 from mind import emotion, turn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,7 +37,7 @@ SEED_DIR = os.path.join(HERE, "mind", "personas")
 
 SELF_REVIEW = """{note}
 
-Your reasons right now, numbered, with how much each counts for you (0 to 1):
+Your reasons that bear on this conversation, numbered, with how much each counts for you (0 to 1):
 {reasons}
 What you believe causes what:
 {causes}
@@ -71,6 +73,15 @@ In causes, X and Y must be copied from: {nodes}"""
 
 
 STEPS = ["strongly against", "against", "leaning against", "undecided", "leaning for", "for", "strongly for"]
+CHARS_PER_TOKEN = 4.37   # measured on this sim's prompts with Qwen3's tokenizer
+CORE_REASONS = 5         # the strongest reasons, always in the review (with the seeds)
+NEAR_REASONS = 8         # at most this many more, the ones closest to what was said
+
+
+def size(text):
+    """A prompt's size, for the logs."""
+    return {"chars": len(text), "tokens": round(len(text) / CHARS_PER_TOKEN)}
+
 
 def _lean(s):
     w = stance_word(s)
@@ -78,8 +89,10 @@ def _lean(s):
 
 
 class MindBridge:
-    def __init__(self, names, sim_folder, facts=""):
+    def __init__(self, names, sim_folder, facts="", embed=None):
         self.facts = facts   # the map's facts.txt: what is actually known, so guesses aren't taken as fact
+        # the sim's embedding model: finds the reasons a conversation touched (review_prompt); None shows the core only
+        self.embed = functools.lru_cache(4096)(embed) if embed else None
         self.folder = os.path.join(sim_folder, "minds")
         self.govs = {}
         for name in names:
@@ -134,11 +147,39 @@ class MindBridge:
         return sorted({ROOT, *OUTCOMES, *(n for g in self.govs.values() for l in g.p.causal.links.values()
                                           for n in (l.src, l.dst))})
 
+    def review_reasons(self, name, others, said):
+        """The reasons a review shows: the core (seeds and the CORE_REASONS strongest), the ones heard from
+        these people, and up to NEAR_REASONS more that are close to what they said (`said`); the rest as a
+        count by topic. Numbers are places in the resident's reason list, so my_reasons maps back."""
+        p = self.govs[name].p
+        args = list(enumerate(p.arguments, 1))
+        strong = sorted((ia for ia in args if ia[1].source_role != SELF),
+                        key=lambda ia: -abs(ia[1].strength * gamma(ia[1], p.weights)))
+        shown = {i for i, a in args if a.source_role == SEED or a.source_person in others}
+        shown |= {i for i, _ in strong[:CORE_REASONS]}
+        if self.embed and said.strip():
+            # ponytail: the query is the last ~1500 characters they said; the embedding model's window is small
+            q, g = self.embed(QUERY + said[-1500:]), self.graphs.get(name)
+            vec = lambda a: ((g.nodes.get(f"reason:{a.claim.strip().lower()}") or {}).get("vec") if g else None) \
+                or self.embed(a.claim)
+            near = sorted(((cosine(q, vec(a)), i) for i, a in args if i not in shown), reverse=True)
+            shown |= {i for sim, i in near[:NEAR_REASONS] if sim >= REASON_AT}
+        lines = [f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}, counts {a.strength:.2f}"
+                 f"{'' if a.source_person in (None, name) else ', from ' + a.source_person})"
+                 for i, a in args if i in shown]
+        rest = {}
+        for i, a in args:
+            if i not in shown:
+                rest[a.topic] = rest.get(a.topic, 0) + 1
+        if rest:
+            lines.append("Other reasons you hold, not about this talk (their numbers stay the same): "
+                         + ", ".join(f"{t} {n}" for t, n in sorted(rest.items(), key=lambda kv: -kv[1])))
+        return "\n".join(lines) or "(none yet)"
+
     def review_prompt(self, name, others, transcript, thoughts=()):
         p = self.govs[name].p
-        reasons = "\n".join(f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}, "
-                            f"counts {a.strength:.2f}{'' if a.source_person in (None, name) else ', from ' + a.source_person})"
-                            for i, a in enumerate(p.arguments, 1)) or "(none yet)"
+        said = "\n".join(l.split(": ", 1)[-1] for l in transcript.splitlines() if not l.startswith(name + ":"))
+        reasons = self.review_reasons(name, others, said)
         causes = "\n".join(f"- more {l.src} means {'more' if l.sign > 0 else 'less'} {l.dst} (sure {l.confidence:.2f})"
                            for l in p.causal.links.values()) or "(none)"
         trust = ", ".join(f"{o} {p.relations.people.get(o, {}).get('trust', 0.5):.2f}" for o in others)
@@ -171,6 +212,7 @@ class MindBridge:
         for name in speakers:
             g = self.govs[name]
             g.now = stamp
+            g._log("prompt", "L5", "review", None, size(prompts[name]), [mem])
             raw = ask(name, prompts[name])
             reviews[name] = self.parse(raw)
             if not reviews[name]:
@@ -264,6 +306,8 @@ class DeskHook:
     the resident read, wrote and chose, to minds/<name>/desk.jsonl."""
 
     DECLINE_COOLDOWN = 60   # steps (10 game-minutes) before it reconsiders talking to the same person
+    TURN_MEMORIES = 5       # retrieved memories a turn prompt carries, most relevant first (the rest as pointers)
+    SHOWN = 3               # memories an inner `open` or `search` brings back (the rest stay reachable)
     MORNING_STEPS = 8   # planning a day takes more thought than deciding whether to say hello
 
     def __init__(self, bridge, ask, embed, ask_fast=None, score=None):
@@ -381,10 +425,32 @@ class DeskHook:
             self.turn_counts[1] += valid
             row.update(cues=[p["label"] for p in ptrs], trace=out["trace"], ended_with=out["verb"],
                        steps=len(out["trace"]), valid=valid, valid_rate_so_far=self.valid_rate())
+        row["prompt"] = size(prompt)
         os.makedirs(os.path.join(self.bridge.folder, name), exist_ok=True)
         with open(os.path.join(self.bridge.folder, name, "turns.jsonl"), "a") as f:
             f.write(json.dumps(row, default=str) + "\n")
         return prompt, None if b["think"] is True else b["think"]
+
+    def turn_memories(self, persona, retrieved):
+        """The memories a turn prompt carries. converse.py retrieves up to 15 per focal point (45 in all, with
+        repeats); the prompt gets the TURN_MEMORIES most relevant, each focal point's best in turn, and the rest
+        as pointers: how many, under their topic names. They stay reachable through cues and search."""
+        ranked, seen = [], set()
+        for row in itertools.zip_longest(*retrieved.values()):
+            for n in row:
+                if n is not None and n.node_id not in seen:
+                    seen.add(n.node_id)
+                    ranked.append(n)
+        out = "".join(f"- {n.description}\n" for n in ranked[:self.TURN_MEMORIES])
+        rest = ranked[self.TURN_MEMORIES:]
+        if rest:
+            g = self.bridge.graphs.get(persona.scratch.name)
+            homes = [g.cluster_of(n.node_id) for n in rest if g and n.node_id in g.nodes]
+            names = Counter(g.nodes[c]["name"] for c in homes if c and g.nodes[c].get("name"))
+            named = [f"{k} ({v})" for k, v in names.most_common(3)]
+            out += (f"- (and {len(rest)} more memories, less close to this moment"
+                    f"{', about ' + ', '.join(named) if named else ''})\n")
+        return out
 
     def valid_rate(self):
         """Share of inner-step answers so far that were a usable command."""
@@ -398,15 +464,18 @@ class DeskHook:
                  next((p for p in ptrs if arg and arg.lower().strip("[] ") in p["label"].lower()), None))
             if p is None:
                 raise ValueError(f"nothing numbered {arg or '?'} came to mind; open one of 1 to {len(ptrs)}")
-            for nid in p["ids"][:5]:
+            shown, more = p["ids"][:self.SHOWN], len(p["ids"]) - self.SHOWN
+            for nid in shown:
                 g.use(nid, via.get(nid, ()), now)
-            return "\n".join(f"- {g.nodes[nid]['text']}" for nid in p["ids"][:5])
+            return "\n".join([f"- {g.nodes[nid]['text']}" for nid in shown] +
+                             [f"(and {more} more like these; search for something in them to bring it back)"] * (more > 0))
         if verb == "search":
             if not arg:
                 raise ValueError("search needs words: search <words>")
             mems = [{"id": i, "text": n["text"], "vec": n["vec"]} for i, n in g.nodes.items()
                     if n["kind"] == "memory" and n.get("vec")]
-            return "\n".join(f"- {m['text']}" for m in search(mems, self.embed(arg), 4)) or "Nothing comes back."
+            return "\n".join(f"- {m['text']}" for m in search(mems, self.embed(QUERY + arg), self.SHOWN)) \
+                or "Nothing comes back."
         if verb == "reflect":   # private, like the turn's own thought: it goes into the review afterwards
             if not hasattr(persona.scratch, "chat_thoughts"):
                 persona.scratch.chat_thoughts = []
