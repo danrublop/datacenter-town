@@ -729,11 +729,6 @@ def test_calm_stirred_heated_turns():
   assert row["budget"]["state"] == "heated" and row["budget"]["search"] == "stake" and row["steps"] == 1
   assert "My house is all I have" in row["trace"][0]["result"]                      # "noise" + the house stake
 
-if __name__ == "__main__":
-  tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
-  for t in tests: t()
-  print(f"{len(tests)} passed")
-
 
 def test_points_from_someone_it_is_angry_at_weigh_less():
   b, hook, tom, asked = _felt_setup(iter(["say: No."] * 5))
@@ -750,3 +745,10 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Bye."]]), tom.scratch.curr_time,
                        lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
   assert tom_gov.p.arguments[-1].strength == 0.4
+
+
+if __name__ == "__main__":
+  tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
+  for t in tests: t()
+  print(f"{len(tests)} passed")
+
