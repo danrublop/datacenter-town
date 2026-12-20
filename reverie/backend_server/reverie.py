@@ -695,6 +695,7 @@ class ReverieServer:
                    self.step, self.curr_time, list(self.personas.keys()))
           if self.minds():   # each resident's prompts carry their current inner life
             self.minds().refresh_notes(self.personas)
+            self.minds().ingest(self.personas, get_embedding_vector)   # and its memory graph grows
           for persona_name, persona in self.personas.items(): 
             # <next_tile> is a x,y coordinate. e.g., (58, 9)
             # <pronunciatio> is an emoji. e.g., "\ud83d\udca4"

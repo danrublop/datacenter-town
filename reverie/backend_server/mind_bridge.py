@@ -24,6 +24,7 @@ from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
 from mind.desk import Desk, talks_to
 from mind.folder import MindFolder
+from mind.graph import MemoryGraph
 from mind.governor import Governor, stance_word
 from mind.layers import SELF, TOPICS, Persona
 
@@ -83,6 +84,7 @@ class MindBridge:
             src = saved if os.path.exists(os.path.join(saved, "identity.json")) else seed
             if os.path.exists(os.path.join(src, "identity.json")):
                 self.govs[name] = Governor(Persona.load(src))
+        self.graphs = {n: MemoryGraph.load(os.path.join(self.folder, n, "graph.jsonl")) for n in self.govs}
         self.seen = set()
 
     # --- what the resident's prompts see -----------------------------------
@@ -184,6 +186,23 @@ class MindBridge:
             return {}
         return data if isinstance(data, dict) else {}
 
+    # --- memory graph (mind/graph.py) --------------------------------------
+    def ingest(self, personas, embed):
+        """Each step: new reasons and causes, and new memories from each resident's stream, into its graph."""
+        people = sorted(personas)
+        for name, g in self.graphs.items():
+            persona = personas.get(name)
+            if persona is None:
+                continue
+            g.sync_mind(self.govs[name], embed)
+            am = persona.a_mem
+            for n in sorted(am.seq_event + am.seq_thought + am.seq_chat, key=lambda n: n.created):
+                vec = am.embeddings.get(n.embedding_key)
+                if vec and n.node_id not in g.nodes:
+                    g.add_memory(n.node_id, n.description, vec, n.created, n.poignancy,
+                                 [p for p in people if p != name],
+                                 [x for x in (n.filling or ()) if isinstance(x, str)])
+
     # --- saving ------------------------------------------------------------
     def log_stances(self, stamp, conv=None):
         os.makedirs(self.folder, exist_ok=True)
@@ -197,6 +216,7 @@ class MindBridge:
         for name, g in self.govs.items():
             d = os.path.join(self.folder, name)
             g.p.save(d)
+            self.graphs[name].save(os.path.join(d, "graph.jsonl"))
             with open(os.path.join(d, "mind_log.jsonl"), "a") as f:
                 for entry in g.log:
                     f.write(json.dumps(entry) + "\n")

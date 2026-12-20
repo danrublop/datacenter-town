@@ -1,0 +1,181 @@
+"""A resident's memory graph (step 1 of reports/Memory graph and emotion plan.md).
+
+One graph per resident: its memories, the people in them, its reasons (L3) and the things
+its causal model is about (L4), joined by stored links that are made when a memory is written:
+
+    similar      memory -> its k nearest earlier memories       (embedding similarity)
+    about        memory -> person                              (named in it, or its subject)
+    bears_on     memory -> reason it is close to               (similarity; the side comes later, from reviews)
+    from         thought -> the memories it was drawn from     (the memory stream's "filling")
+    causes       cause node -> cause node                      (copied from the causal graph)
+
+Links have a weight, so later steps can strengthen what gets used and let the rest fade.
+Nothing is ever deleted. Stored as plain JSON lines (<sim>/minds/<name>/graph.jsonl).
+
+    python -m mind.graph build <sim folder>      build each resident's graph from a saved run and show it (writes nothing)
+    python -m mind.graph demo
+"""
+import json
+import os
+import re
+
+import numpy as np
+
+from .recall import cosine
+
+K_SIMILAR = 3          # links to the nearest earlier memories
+# ponytail: thresholds read off one replayed run (nomic-embed-text): memory pairs median 0.59, p90 0.76;
+# memory vs reason median 0.42, mundane max 0.48, on-topic lines ~0.6. Refit on longer runs.
+SIMILAR_AT = 0.8
+REASON_AT = 0.55
+MIN_IMPORTANCE = 2     # "bench is idle" (poignancy 1) stays in the memory stream, not in the graph
+
+
+class MemoryGraph:
+    def __init__(self):
+        self.nodes = {}   # id -> {"kind", "text", "vec", ...}
+        self.links = {}   # (src, dst, kind) -> weight
+
+    # --- building --------------------------------------------------------------
+    def add(self, nid, kind, text="", vec=None, **meta):
+        if nid not in self.nodes:
+            self.nodes[nid] = {"kind": kind, "text": text, "vec": vec, **meta}
+        return nid
+
+    def link(self, src, dst, kind, weight=1.0):
+        if src != dst and src in self.nodes and dst in self.nodes:
+            self.links.setdefault((src, dst, kind), round(weight, 4))
+
+    def add_memory(self, mid, text, vec, created=None, importance=5, people=(), sources=()):
+        """A new memory and its links. people: names it might mention; sources: memory ids it was drawn from."""
+        if mid in self.nodes or (importance or 0) < MIN_IMPORTANCE:
+            return False
+        ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n["vec"]]
+        self.add(mid, "memory", text, vec, created=str(created) if created else None, importance=importance)
+        if ids:   # ponytail: one numpy pass over all earlier memories per new one; an ANN index if runs get huge
+            m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(vec)
+            sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
+            for j in np.argsort(-sims)[:K_SIMILAR]:
+                if sims[j] >= SIMILAR_AT:
+                    self.link(mid, ids[j], "similar", float(sims[j]))
+        for name in people:
+            if mentions(text, name):
+                self.link(mid, self.add(f"person:{name}", "person", name), "about")
+        for rid, n in self.nodes.items():
+            if n["kind"] == "reason" and n["vec"]:
+                sim = cosine(vec, n["vec"])
+                if sim >= REASON_AT:
+                    self.link(mid, rid, "bears_on", sim)
+        for s in sources:
+            self.link(mid, s, "from")
+        return True
+
+    def sync_mind(self, gov, embed):
+        """Reason and cause nodes from the resident's mind (new ones only; reasons are add-only too)."""
+        for a in gov.p.arguments:
+            rid = f"reason:{a.claim.strip().lower()}"
+            if rid not in self.nodes:
+                self.add(rid, "reason", a.claim, embed(a.claim), side="for" if a.polarity > 0 else "against",
+                         topic=a.topic)
+                if a.source_person and a.source_person != gov.p.identity.name:
+                    self.link(rid, self.add(f"person:{a.source_person}", "person", a.source_person), "about")
+        for l in gov.p.causal.links.values():
+            src, dst = (self.add(f"cause:{x}", "cause", x) for x in (l.src, l.dst))
+            self.link(src, dst, "causes", l.strength * l.confidence)
+
+    # --- reading ---------------------------------------------------------------
+    def neighbors(self, nid, kind=None):
+        """[(other id, link kind, weight)] in either direction."""
+        return [(d if s == nid else s, k, w) for (s, d, k), w in self.links.items()
+                if nid in (s, d) and (kind is None or k == kind)]
+
+    # --- saving ----------------------------------------------------------------
+    def save(self, path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            for nid, n in self.nodes.items():
+                f.write(json.dumps({"node": nid, **n}) + "\n")
+            for (s, d, k), w in self.links.items():
+                f.write(json.dumps({"link": [s, d, k], "w": w}) + "\n")
+
+    @classmethod
+    def load(cls, path):
+        g = cls()
+        if os.path.exists(path):
+            for line in open(path):
+                r = json.loads(line)
+                if "node" in r:
+                    g.nodes[r.pop("node")] = r
+                else:
+                    g.links[tuple(r["link"])] = r["w"]
+        return g
+
+
+def mentions(text, name):
+    """Whether a memory names this person: the full name, or the first name as a word."""
+    t = text.lower()
+    return name.lower() in t or bool(re.search(rf"\b{re.escape(name.split()[0].lower())}\b", t))
+
+
+def from_saved_run(sim, name, embed, people):
+    """Build a resident's graph from a saved run's memory stream and its mind (seed mind if none was saved)."""
+    from .governor import Governor
+    from .layers import Persona
+    am = os.path.join(sim, "personas", name, "bootstrap_memory", "associative_memory")
+    nodes, vecs = json.load(open(os.path.join(am, "nodes.json"))), json.load(open(os.path.join(am, "embeddings.json")))
+    mind = os.path.join(sim, "minds", name)
+    if not os.path.exists(os.path.join(mind, "identity.json")):
+        mind = os.path.join(os.path.dirname(os.path.abspath(__file__)), "personas", name)
+    g = MemoryGraph()
+    g.sync_mind(Governor(Persona.load(mind)), embed)
+    for nid, n in sorted(nodes.items(), key=lambda kv: kv[1]["node_count"]):
+        vec = vecs.get(n["embedding_key"]) or embed(n["description"])
+        g.add_memory(nid, n["description"], vec, n["created"], n["poignancy"],
+                     [p for p in people if p != name],
+                     [x for x in n.get("filling") or () if isinstance(x, str)])   # a chat's filling is its transcript
+    return g
+
+
+def build(sim):
+    from llm.client import get_embedding_vector
+    people = sorted(os.listdir(os.path.join(sim, "personas")))
+    for name in people:
+        g = from_saved_run(sim, name, get_embedding_vector, people)
+        kinds = {}
+        for n in g.nodes.values():
+            kinds[n["kind"]] = kinds.get(n["kind"], 0) + 1
+        lk = {}
+        for (_, _, k) in g.links:
+            lk[k] = lk.get(k, 0) + 1
+        print(f"\n{name}: nodes {kinds}, links {lk}")
+        for rid, n in g.nodes.items():
+            if n["kind"] == "reason":
+                near = sorted(g.neighbors(rid, "bears_on"), key=lambda t: -t[2])[:3]
+                print(f"  reason: {n['text']}  <- " + ("; ".join(f"{g.nodes[o]['text'][:60]} ({w:.2f})" for o, _, w in near)
+                                                      or "(no memories yet)"))
+
+
+def demo():
+    vec = lambda *xs: list(xs)
+    g = MemoryGraph()
+    g.add("reason:noise hurts homes", "reason", "noise hurts homes", vec(1, 0, 0), side="against", topic="noise_property")
+    g.add_memory("m1", "Maya says it brings jobs", vec(0, 1, 0), people=["Maya Okonkwo"])
+    g.add_memory("m2", "Maya Okonkwo talked about jobs again", vec(0, 0.95, 0.1), people=["Maya Okonkwo"])
+    g.add_memory("m3", "The trucks were loud near my house", vec(0.9, 0, 0.2), people=["Maya Okonkwo"], sources=["m1"])
+    assert not g.add_memory("m4", "bench is idle", vec(0, 0, 1), importance=1)
+    assert ("m2", "m1", "similar") in g.links and ("m3", "m1", "similar") not in g.links
+    assert {o for o, _, _ in g.neighbors("person:Maya Okonkwo", "about")} == {"m1", "m2"}
+    assert [o for o, _, _ in g.neighbors("reason:noise hurts homes", "bears_on")] == ["m3"]
+    assert ("m3", "m1", "from") in g.links and not g.add_memory("m1", "again", vec(0, 1, 0))
+    assert mentions("I saw Tom at the market", "Tom Whitaker") and not mentions("tomato soup", "Tom Whitaker")
+    import tempfile
+    p = os.path.join(tempfile.mkdtemp(), "g", "graph.jsonl")
+    g.save(p)
+    h = MemoryGraph.load(p)
+    assert h.nodes == g.nodes and h.links == g.links
+    print("ok")
+
+
+if __name__ == "__main__":
+    import sys
+    {"build": lambda: build(sys.argv[2]), "demo": demo}[sys.argv[1]]()

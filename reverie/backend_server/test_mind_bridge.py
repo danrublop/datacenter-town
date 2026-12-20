@@ -316,6 +316,34 @@ def test_the_one_left_behind_gets_a_last_line():
                   ["Maya Okonkwo", "Fair enough, Tom. Think about it."]]
 
 
+def test_memory_graph_grows_each_step_and_is_saved():
+  from datetime import datetime
+  from types import SimpleNamespace as NS
+  def node(i, text, vec, kind_list, poignancy=5, filling=()):
+    n = NS(node_id=f"node_{i}", description=text, embedding_key=text, created=datetime(2023, 2, 13, 9, i),
+           poignancy=poignancy, filling=list(filling))
+    kind_list.append(n)
+    return text, vec
+  ev, th, ch = [], [], []
+  emb = dict([node(1, "Maya Okonkwo said it would bring jobs", [0, 1, 0], ch),
+              node(2, "bench is idle", [0, 0, 1], ev, poignancy=1),
+              node(3, "Tom worries the noise will hurt his house", [1, 0, 0.1], th, filling=["node_1"])])
+  tom = NS(a_mem=NS(seq_event=ev, seq_thought=th, seq_chat=ch, embeddings=emb))
+  town = {"Tom Whitaker": tom, "Maya Okonkwo": NS(a_mem=NS(seq_event=[], seq_thought=[], seq_chat=[], embeddings={}))}
+  b = bridge()
+  embed = lambda text: [1, 0, 0] if "noise" in text.lower() or "property" in text.lower() else [0, 0.2, 1]
+  b.ingest(town, embed)
+  g = b.graphs["Tom Whitaker"]
+  assert {"node_1", "node_3"} <= set(g.nodes) and "node_2" not in g.nodes          # idle bench left out
+  assert ("node_1", "person:Maya Okonkwo", "about") in g.links and ("node_3", "node_1", "from") in g.links
+  assert any(k == "bears_on" for _, k, _ in g.neighbors("node_3"))                 # noise memory -> his noise reason
+  n = len(g.nodes)
+  b.ingest(town, embed)
+  assert len(g.nodes) == n                                                       # nothing twice
+  b.save()
+  assert MindBridge(NAMES, os.path.dirname(b.folder)).graphs["Tom Whitaker"].links == g.links
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()
