@@ -406,7 +406,8 @@ class ReverieServer:
           return f"<think>{why}</think>{text}" if why else text   # the desk keeps its reasoning in desk.jsonl
         finally:
           usage.context["source"] = was
-      hook = DeskHook(self._minds, ask, get_embedding_vector, ask_fast=lambda prompt: ask(prompt, think=False))
+      hook = DeskHook(self._minds, ask, get_embedding_vector, ask_fast=lambda prompt: ask(prompt, think=False),
+                      emotion_on=globals().get("emotion", False))   # utils.py: emotion = True turns emotion on
       hook.maze = self.maze
       for persona in self.personas.values():
         persona.desk_hook = hook

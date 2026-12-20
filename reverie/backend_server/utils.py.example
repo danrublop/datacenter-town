@@ -23,6 +23,9 @@ ollama_base_url = "http://localhost:11434"
 
 key_owner = "<Your Name>"
 
+# v2 residents' emotion layer (mind/emotion.py): off by default
+emotion = False
+
 # --- Paths (leave as-is for standard checkout) ---
 maze_assets_loc = "../../environment/frontend_server/static_dirs/assets"
 env_matrix = f"{maze_assets_loc}/the_ville/matrix"

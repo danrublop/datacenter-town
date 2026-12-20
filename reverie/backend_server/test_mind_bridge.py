@@ -542,9 +542,22 @@ def test_turn_invalid_command_and_cap():
   assert asked2 == []                                          # a cap of 0: cues shown, no inner steps
 
 
+def test_emotion_is_off_unless_switched_on():
+  b, hook, tom, asked = _turn_setup(iter(["say: Fine."]))
+  scored = []
+  hook.score = lambda line: scored.append(line) or {"arousal": 1.0, "valence": -1.0, "label": "anger"}
+  prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "You're LYING, Tom! The noise is NOTHING!"]],
+                            TURN_PROMPT)
+  row = _turn_rows(b)[-1]
+  assert scored == [] and row["emotion"] is False and row["budget"]["state"] == "calm" and "arousal" not in row
+  assert think is None and "heart" not in prompt and len(asked) == 1   # the turn as before emotion
+  assert hook.felt == {}
+
+
 def test_turn_state_survives_a_resume():
   from mind_bridge import DeskHook
   b, hook, tom, asked = _turn_setup(iter(["say: No."]))
+  hook.emotion_on = True
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine, honestly."]], TURN_PROMPT)
   felt, counts = dict(hook.felt), list(hook.turn_counts)
   assert felt and counts[0] > 0
@@ -663,7 +676,7 @@ def _felt_setup(script):
   g.add_memory("m3", "My house is all I have", embed("house"))
   g.add_memory("m4", "Maya talked about jobs", embed("jobs"))
   asked = []
-  hook = DeskHook(b, lambda p: "unused", embed, ask_fast=lambda p: asked.append(p) or next(script))
+  hook = DeskHook(b, lambda p: "unused", embed, ask_fast=lambda p: asked.append(p) or next(script), emotion_on=True)
   tom = NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 13, 9)))
   return b, hook, tom, asked
 

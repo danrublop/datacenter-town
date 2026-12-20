@@ -316,7 +316,10 @@ class DeskHook:
     SHOWN = 3               # memories an inner `open` or `search` brings back (the rest stay reachable)
     MORNING_STEPS = 8   # planning a day takes more thought than deciding whether to say hello
 
-    def __init__(self, bridge, ask, embed, ask_fast=None, score=None):
+    def __init__(self, bridge, ask, embed, ask_fast=None, score=None, emotion_on=False):
+        # emotion_on: the switch for mind/emotion.py, OFF by default (the sim: `emotion = True` in utils.py; stability:
+        # --emotion). Off, every turn is calm: nothing scored, no felt line, no narrowing; the turn is as before step 6.
+        self.emotion_on = emotion_on
         # ponytail: the same cues and claims come back every moment; cache by text, bounded
         self.bridge, self.ask, self.embed, self.ask_fast = bridge, ask, functools.lru_cache(4096)(embed), ask_fast
         self.turn_counts = [0, 0]   # inner steps taken in conversation turns, and how many were valid commands
@@ -415,28 +418,16 @@ class DeskHook:
         if g is None or not heard:
             return prompt, None
         vec, now = self.embed(heard), persona.scratch.curr_time
-        reactivity = self.bridge.govs[name].p.weights.reactivity
-        scores = [self.score(u[1]) for u in curr_chat[-6:]]
-        stakes = [(cosine(vec, n["vec"]), n.get("weight", 0.5), n["text"]) for n in g.nodes.values()
-                  if n["kind"] == "stake" and n.get("vec")]
-        hit, weight, stake = max([st for st in stakes if st[0] >= emotion.STAKE_AT] or [(0.0, 0.0, "")],
-                                 key=lambda st: st[0] * st[1])
-        level0, t0, half = self.felt.get(name, (0.0, now, emotion.HALF_LIFE_MIN))
-        before = emotion.carried(level0, (now - t0).total_seconds() / 60, reactivity, half, lines=1)
-        label, provoked = scores[-1]["label"], emotion.provocation(heard, name, scores[-1])
-        level, parts = emotion.arousal(reactivity, emotion.room_temperature(scores), hit, weight, provoked, before,
-                                       label)
-        self.felt[name] = (level, now, emotion.half_life(parts, label))
-        b = emotion.budget(level, label, seed=f"{name}|{now}|{heard}")
-        up = emotion.uptake(b["state"], label, provoked)
-        if up != 1.0:
-            self.angry_at[(name, other)] = (level, now, self.felt[name][2])
+        if self.emotion_on:
+            b, felt = self._feel(name, other, curr_chat, heard, vec, now, g)
+        else:   # emotion off (the default): every turn is calm and nothing is scored
+            b, felt = emotion.budget(0.0), {"emotion": False}
+        stake = felt.get("stake", "")
         if b["felt"]:
             prompt = turn.insert(prompt, b["felt"])
         act, via = g.activate(vec)
         top = max((a for nid, a in act.items() if g.nodes[nid]["kind"] == "memory"), default=0.0)
-        row = {"t": str(now), "with": other, "heard": heard, "score": scores[-1], "arousal": level, "parts": parts,
-               "carried": round(before, 3), "stake": stake, "budget": b, "uptake": up, "top": round(top, 4),
+        row = {"t": str(now), "with": other, "heard": heard, **felt, "budget": b, "top": round(top, 4),
                "fired": top >= turn.CUE_AT}
         tied = g.stake_linked() if b["stake_first"] else set()
         ptrs = turn.pointers(g, act, b["max_cues"], tied) if row["fired"] else []
@@ -462,6 +453,27 @@ class DeskHook:
         with open(os.path.join(self.bridge.folder, name, "turns.jsonl"), "a") as f:
             f.write(json.dumps(row, default=str) + "\n")
         return prompt, None if b["think"] is True else b["think"]
+
+    def _feel(self, name, other, curr_chat, heard, vec, now, g):
+        """How stirred the line just heard leaves the resident (mind/emotion.py): (budget, what to log)."""
+        reactivity = self.bridge.govs[name].p.weights.reactivity
+        scores = [self.score(u[1]) for u in curr_chat[-6:]]
+        stakes = [(cosine(vec, n["vec"]), n.get("weight", 0.5), n["text"]) for n in g.nodes.values()
+                  if n["kind"] == "stake" and n.get("vec")]
+        hit, weight, stake = max([st for st in stakes if st[0] >= emotion.STAKE_AT] or [(0.0, 0.0, "")],
+                                 key=lambda st: st[0] * st[1])
+        level0, t0, half = self.felt.get(name, (0.0, now, emotion.HALF_LIFE_MIN))
+        before = emotion.carried(level0, (now - t0).total_seconds() / 60, reactivity, half, lines=1)
+        label, provoked = scores[-1]["label"], emotion.provocation(heard, name, scores[-1])
+        level, parts = emotion.arousal(reactivity, emotion.room_temperature(scores), hit, weight, provoked, before,
+                                       label)
+        self.felt[name] = (level, now, emotion.half_life(parts, label))
+        b = emotion.budget(level, label, seed=f"{name}|{now}|{heard}")
+        up = emotion.uptake(b["state"], label, provoked)
+        if up != 1.0:
+            self.angry_at[(name, other)] = (level, now, self.felt[name][2])
+        return b, {"score": scores[-1], "arousal": level, "parts": parts, "carried": round(before, 3), "stake": stake,
+                   "uptake": up}
 
     def uptake(self, name, speaker, now):
         """emotion.ANGER_UPTAKE while `name` is still worked up at `speaker` (an angry or provoking line from them
