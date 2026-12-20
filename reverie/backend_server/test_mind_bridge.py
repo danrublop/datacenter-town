@@ -639,7 +639,7 @@ def test_arousal_budget_table():
   skipped = next(budget(0.9, seed=i) for i in range(50) if budget(0.9, seed=i)["skipped"])
   assert (skipped["max_inner"], skipped["think"], skipped["max_cues"], skipped["stake_only"]) == (0, False, 1, True)
   # the stake hit ramps from STAKE_AT and scales with reactivity
-  level, parts = arousal(0.5, room=0.4, stake_hit=0.8, stake_weight=0.8, provoked=0.0)
+  level, parts = arousal(0.5, room=0.4, stake_hit=(1 + emotion.STAKE_AT) / 2, stake_weight=0.8, provoked=0.0)
   assert parts == {"baseline": 0.1, "room": 0.2, "stake": 0.2, "provocation": 0.0} and level == 0.5
   assert arousal(0.5, 0, emotion.STAKE_AT, 1.0, 0)[1]["stake"] == 0
   assert arousal(0.5, 0.4, 0.8, 0.8, 0, label="sadness")[1]["room"] == 0.1                # sadness weighs less
@@ -703,7 +703,7 @@ def test_calm_stirred_heated_turns():
   prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", line]], TURN_PROMPT)
   row = _turn_rows(b)[-1]
   assert row["budget"]["state"] == "heated" and row["budget"]["p_skip"] == 0.8 and "You feel angry." in prompt
-  assert row["parts"]["stake"] == round(0.9 * (0.894 - 0.6) / 0.4 * 0.562, 3) and "house" in row["stake"]
+  assert row["parts"]["stake"] == round(0.9 * (0.894 - emotion.STAKE_AT) / (1 - emotion.STAKE_AT) * 0.562, 3) and "house" in row["stake"]
   assert think is (False if row["budget"]["skipped"] else None) and len(asked) == (0 if row["budget"]["skipped"] else 1)
   assert row["cues"] == ["My house is all I have"] and "jobs" not in prompt.split("Comes to mind:")[1].split("\n")[0]
   # the same talk calming down: arousal falls line by line though game time stands still

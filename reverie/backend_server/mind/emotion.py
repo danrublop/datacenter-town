@@ -48,7 +48,7 @@ def stand_in_score(line):
 # directions, not weights: every number is a first guess unless it says otherwise.
 LATEST = 0.6          # room temperature: each older line counts this much less than the next
 BASELINE = 0.2        # resting arousal = BASELINE x reactivity
-STAKE_AT = 0.6        # a line this similar to a stake starts to hit it (on-topic lines run ~0.6 vs reasons, graph.py)
+STAKE_AT = 0.633      # a line this similar to a stake starts to hit it (on-topic lines run ~0.6 vs reasons, graph.py)
 HALF_LIFE_MIN = 60    # irritation: game minutes to fall halfway back to baseline (section 5; Verduyn & Lavrijsen 2015)
 STAKE_HALF_LIFE_MIN = 150   # stake-linked anger, anxiety or sadness: 120-180 min (section 5; Sentipolis uses 120)
 LINE_HALF = 3         # GUESS: turns heard for arousal to fall halfway back inside one conversation, where game time
