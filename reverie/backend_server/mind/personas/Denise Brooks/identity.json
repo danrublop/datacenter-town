@@ -18,7 +18,56 @@
       "aspire": "I would like to be disciplined with my thoughts and time. I would like to make a plan and finish it despite how I'm feeling. I'd like to be thought of as generous, warm, funny, kind, and dependable by those around me.",
       "ought": "I should be a good wife to my husband and mother to my children. I should keep house and schedules while also contributing financially, though my husband should remain the main provider. I ought to be more selfless and less needy.",
       "actual": "I am a well intentioned, loving, goal-oriented person, but sometimes I am dictated by my emotions of the day and that can throw me off track. I am a good mother but wish I was more attentive at times. I am doing my best."
-    }
+    },
+    "stakes": [
+      {
+        "text": "Brooks Supply is how my family gets by: five of us live on what the shop makes.",
+        "weight": 1.0,
+        "topic": "jobs_tax",
+        "place": "Brooks Supply",
+        "to_site_tiles": 27,
+        "reasons": [
+          "A bigger tax base helps keep Main Street alive.",
+          "Temporary construction crews bring customers to local shops."
+        ],
+        "causes": [
+          "construction jobs",
+          "local business"
+        ],
+        "grounded": "self-employed, household of 5 (Twin-2K); owns Brooks Supply (places.json)",
+        "guess": "that the shop is the family's only income"
+      },
+      {
+        "text": "The shop's power bill is already one of my biggest costs every month.",
+        "weight": 0.7,
+        "topic": "bills",
+        "place": "Brooks Supply",
+        "to_site_tiles": 27,
+        "reasons": [
+          "Power bills for the shop could go up."
+        ],
+        "causes": [
+          "grid upgrades",
+          "electric bills"
+        ],
+        "grounded": "self-employed shop owner",
+        "guess": "the size of the bill"
+      },
+      {
+        "text": "Our house is one of the closest in town to Lake park, where they want to build.",
+        "weight": 0.4,
+        "topic": "noise_property",
+        "place": "Brooks house",
+        "to_site_tiles": 18,
+        "reasons": [],
+        "causes": [
+          "noise",
+          "property values"
+        ],
+        "grounded": "Brooks house is the second closest home to Lake park on the map",
+        "guess": "that she minds"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

@@ -28,6 +28,7 @@ class Identity:  # L0: fixed. frozen=True makes any attribute write raise.
     family: str = None
     formative_experiences: tuple = ()
     self_description: dict = None  # the real respondent's own words: aspire / ought / actual self
+    stakes: tuple = ()  # personal stakes, [{text, weight, topic, place, reasons, causes, grounded, guess}] (seed_personas.STAKES)
 
 
 @dataclass
@@ -134,8 +135,8 @@ class Persona:
         with open(os.path.join(d, "relations.json")) as f:
             rel = json.load(f)
         i = ident["identity"]
-        for k in ("traits", "formative_experiences"):
-            i[k] = tuple(i[k])
+        for k in ("traits", "formative_experiences", "stakes"):
+            i[k] = tuple(i.get(k, ()))   # stakes came later: older saves have none
         args, history = [], []
         for r in _jsonl_read(os.path.join(d, "beliefs.jsonl")):
             if r["kind"] == "argument":

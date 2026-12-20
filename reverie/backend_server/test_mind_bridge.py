@@ -456,6 +456,15 @@ def test_nightly_hook_logs():
   assert [r["action"] for r in rows] == ["name", "fade"] and rows[0]["name"] == "the noise"
 
 
+def test_stakes_in_note_and_graph():
+  b = bridge()
+  assert "What's at stake for you, in your own words: The house is most of what I have saved" in b.note("Tom Whitaker")
+  g = b.graphs["Tom Whitaker"]
+  g.sync_mind(b.govs["Tom Whitaker"], lambda t: [1, 0, 0])
+  assert {o for o, k, _ in g.neighbors("stake:2", "touches")} == {
+    "reason:utility rates would go up.", "cause:grid upgrades", "cause:electric bills"}
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()

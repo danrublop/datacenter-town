@@ -104,6 +104,118 @@ PRIORS = {
 }
 
 
+# Personal stakes (plan step 5): 2-4 concrete things each resident stands to gain or lose, consistent with its
+# real Twin-2K-500 respondent (disposition.grounding: age band, employment, household size) and placed on the
+# Stony Brook map (places.json). "grounded" says what comes from data; "guess" says what is invented.
+# reasons: seed-argument claims it bears on (exact text); causes: causal-graph nodes it touches.
+# to_site_tiles: straight-line tiles from the place to the centre of Lake park, where facts.txt puts the
+# proposed site. The map has no scale, so no metres are claimed. weight: how much it matters, 0-1 (GUESS).
+STAKES = {
+    "Aisha Rahman": [
+        {"text": "Lake park is where I run nearly every morning and go to think; the site would sit right beside it.",
+         "weight": 0.8, "topic": "environment", "place": "Lake park", "to_site_tiles": 0,
+         "reasons": ["Emissions and habitat loss are unaddressed in the proposal."], "causes": ["open land"],
+         "grounded": "lives on the map (Rahman house)", "guess": "the morning runs; that the park matters to her"},
+        {"text": "Our house is on the town's water like everyone's, and I have read how other towns' wells dropped after big cooling loads moved in.",
+         "weight": 0.9, "topic": "water", "place": "Rahman house", "to_site_tiles": 53,
+         "reasons": ["Cooling would draw heavily on local water without binding limits."],
+         "causes": ["water use", "aquifer level"],
+         "grounded": "household of 2 (Twin-2K)", "guess": "the town's water supply; what she has read"}],
+    "Denise Brooks": [
+        {"text": "Brooks Supply is how my family gets by: five of us live on what the shop makes.",
+         "weight": 1.0, "topic": "jobs_tax", "place": "Brooks Supply", "to_site_tiles": 27,
+         "reasons": ["A bigger tax base helps keep Main Street alive.",
+                     "Temporary construction crews bring customers to local shops."],
+         "causes": ["construction jobs", "local business"],
+         "grounded": "self-employed, household of 5 (Twin-2K); owns Brooks Supply (places.json)",
+         "guess": "that the shop is the family's only income"},
+        {"text": "The shop's power bill is already one of my biggest costs every month.",
+         "weight": 0.7, "topic": "bills", "place": "Brooks Supply", "to_site_tiles": 27,
+         "reasons": ["Power bills for the shop could go up."], "causes": ["grid upgrades", "electric bills"],
+         "grounded": "self-employed shop owner", "guess": "the size of the bill"},
+        {"text": "Our house is one of the closest in town to Lake park, where they want to build.",
+         "weight": 0.4, "topic": "noise_property", "place": "Brooks house", "to_site_tiles": 18,
+         "reasons": [], "causes": ["noise", "property values"],
+         "grounded": "Brooks house is the second closest home to Lake park on the map", "guess": "that she minds"}],
+    "Elena Chen": [
+        {"text": "Grid planning is my job: if this load is connected without a proper study, I am one of the people who answers for the outages.",
+         "weight": 0.8, "topic": "bills", "place": None, "to_site_tiles": None,
+         "reasons": ["Unstudied load growth could raise ratepayer costs.",
+                     "A large firm load can help fund grid upgrades if interconnection is planned."],
+         "causes": ["power demand", "grid upgrades"],
+         "grounded": "full-time, postgraduate (Twin-2K); utility planner (scratch.json)",
+         "guess": "that she would be accountable for this project"},
+        {"text": "Three of us at home pay the same electric rates I would be planning around.",
+         "weight": 0.5, "topic": "bills", "place": "Chen house", "to_site_tiles": 65,
+         "reasons": ["Unstudied load growth could raise ratepayer costs."], "causes": ["electric bills"],
+         "grounded": "household of 3 (Twin-2K)", "guess": "none beyond that"}],
+    "Luis Hernandez": [
+        {"text": "Five of us live on my wages, and the job my crew is on now ends this spring with nothing big lined up after it.",
+         "weight": 1.0, "topic": "jobs_tax", "place": "Hernandez house", "to_site_tiles": 64,
+         "reasons": ["A big build means construction work for union members."], "causes": ["construction jobs"],
+         "grounded": "employed full-time, household of 5 (Twin-2K); union electrician (scratch.json)",
+         "guess": "that the current job ends in spring with nothing after"},
+        {"text": "If they bring in out-of-town crews at lower pay, it undercuts the rate my local fought for.",
+         "weight": 0.8, "topic": "jobs_tax", "place": None, "to_site_tiles": None,
+         "reasons": ["No firm local-hire or prevailing-wage commitment yet."], "causes": ["construction jobs"],
+         "grounded": "union electrician (scratch.json)", "guess": "the local's history"}],
+    "Marcus Williams": [
+        {"text": "Our house is the closest of anyone's to Lake park; five of us live there.",
+         "weight": 0.6, "topic": "noise_property", "place": "Williams house", "to_site_tiles": 17,
+         "reasons": [], "causes": ["noise", "open land"],
+         "grounded": "household of 5 (Twin-2K); Williams house is the closest home to Lake park on the map",
+         "guess": "that he minds the closeness"},
+        {"text": "I have spent years getting neighbors to come to hearings; if this goes through without a real one, that work counted for nothing.",
+         "weight": 1.0, "topic": "developer", "place": None, "to_site_tiles": None,
+         "reasons": ["The process is rushed and outside corporate power sidelines residents."],
+         "causes": ["community benefits"],
+         "grounded": "community organizer (scratch.json)", "guess": "the years of organizing"},
+        {"text": "Five of us on one household budget can't absorb someone else's grid upgrades on our bill.",
+         "weight": 0.6, "topic": "bills", "place": "Williams house", "to_site_tiles": 17,
+         "reasons": ["Residents may end up paying for the grid upgrades."], "causes": ["grid upgrades", "electric bills"],
+         "grounded": "household of 5 (Twin-2K)", "guess": "that the budget is tight"}],
+    "Maya Okonkwo": [
+        {"text": "My company is self-funded and I'm hiring; a tech reputation here would decide whether I can recruit people or have to move.",
+         "weight": 0.9, "topic": "jobs_tax", "place": None, "to_site_tiles": None,
+         "reasons": ["Modern infrastructure attracts talent and puts the town on the map.",
+                     "It brings high-skill jobs and investment to the region."],
+         "causes": ["permanent jobs"],
+         "grounded": "self-employed (Twin-2K); AI founder (scratch.json)", "guess": "self-funded, hiring, might move"},
+        {"text": "Our house is one of the closer ones to Lake park, on the same water the cooling would draw from.",
+         "weight": 0.4, "topic": "water", "place": "Okonkwo house", "to_site_tiles": 20,
+         "reasons": ["Cooling water use is a real cost to manage."], "causes": ["water use"],
+         "grounded": "household of 2 (Twin-2K); Okonkwo house is the third closest home to Lake park",
+         "guess": "the shared water supply"}],
+    "Rachel Nguyen": [
+        {"text": "I teach at the town's school and my own kids go there; it has been cutting programs for two years.",
+         "weight": 0.8, "topic": "jobs_tax", "place": None, "to_site_tiles": None,
+         "reasons": ["Tax revenue could fund the schools."], "causes": ["tax revenue"],
+         "grounded": "full-time, household of 5 (Twin-2K); teacher and parent (scratch.json)",
+         "guess": "the cuts; that the school is not on the map"},
+        {"text": "Five of us live on a teacher's pay, and some months the electric bill is already hard to cover.",
+         "weight": 0.9, "topic": "bills", "place": "Nguyen house", "to_site_tiles": 24,
+         "reasons": ["Higher electricity rates would squeeze family budgets."], "causes": ["electric bills"],
+         "grounded": "household of 5, employed full-time (Twin-2K)", "guess": "which months are hard"},
+        {"text": "Lake park is where my kids play after school; it is a short walk from our house.",
+         "weight": 0.4, "topic": "noise_property", "place": "Lake park", "to_site_tiles": 0,
+         "reasons": [], "causes": ["noise", "open land"],
+         "grounded": "Nguyen house is near Lake park on the map", "guess": "that the kids play there"}],
+    "Tom Whitaker": [
+        {"text": "The house is most of what I have saved; I am counting on selling it to retire in ten years or so.",
+         "weight": 0.9, "topic": "noise_property", "place": "Whitaker house", "to_site_tiles": 50,
+         "reasons": ["Industrial noise would hurt nearby property values."], "causes": ["property values"],
+         "grounded": "age 52 (50-64 band), long-term homeowner", "guess": "the savings and retirement plan; his house is across town from the site, so the worry is the town's values, not noise at his door"},
+        {"text": "Three of us live on my pay, and the summer electric bills already sting.",
+         "weight": 0.8, "topic": "bills", "place": "Whitaker house", "to_site_tiles": 50,
+         "reasons": ["Utility rates would go up."], "causes": ["grid upgrades", "electric bills"],
+         "grounded": "employed full-time, household of 3 (Twin-2K)", "guess": "the bills"},
+        {"text": "My property tax goes up every year; a break on it would make a real difference.",
+         "weight": 0.4, "topic": "jobs_tax", "place": "Whitaker house", "to_site_tiles": 50,
+         "reasons": ["It might lower property taxes."], "causes": ["tax revenue"],
+         "grounded": "homeowner", "guess": "the yearly rises"}],
+}
+
+
 def causal_prior(name):
     g = CausalGraph.base()
     for src, dst, sign, st, conf in PRIORS.get(name, []):
@@ -146,7 +258,7 @@ def build(name):
     identity = Identity(name=s["name"], age=s["age"], occupation=s["learned"].split(".")[0],
                         background=s["learned"], traits=tuple(t.strip() for t in s["innate"].split(",")),
                         routine=s["lifestyle"], self_description=words,
-                        home=home_of(name))
+                        home=home_of(name), stakes=tuple(STAKES.get(name, ())))
     weights = starting_weights(big_five, stakes, messengers)
     others = [n for n in GUESSES if n != name]
     relations = Relations({n: {"trust": 0.5, "closeness": 0.0} for n in others}, dict(messengers))

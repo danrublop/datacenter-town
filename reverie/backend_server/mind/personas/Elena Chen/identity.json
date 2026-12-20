@@ -18,7 +18,41 @@
       "aspire": "Please describe the type of person you aspire to be. That is, write about the traits and behaviors you would like ideally to possess, your ultimate goals for yourself. Please write at least 3 sentences.",
       "ought": "I aspire to be a person who is deeply empathetic, always striving to understand and support others in meaningful ways. I want to cultivate resilience and adaptability, facing challenges with optimism while maintaining a sense of balance and peace. My ultimate goal is to continuously grow, learning from each experience, and contributing positively to the lives of those around me.",
       "actual": "I\u2019m someone who values curiosity and enjoys learning, often diving into new topics or ideas out of interest. I tend to be thoughtful and reflective, though I can sometimes get caught up in overthinking situations. While I try to be empathetic and understanding, I can be introverted at times, preferring deep, one-on-one connections over larger social gatherings."
-    }
+    },
+    "stakes": [
+      {
+        "text": "Grid planning is my job: if this load is connected without a proper study, I am one of the people who answers for the outages.",
+        "weight": 0.8,
+        "topic": "bills",
+        "place": null,
+        "to_site_tiles": null,
+        "reasons": [
+          "Unstudied load growth could raise ratepayer costs.",
+          "A large firm load can help fund grid upgrades if interconnection is planned."
+        ],
+        "causes": [
+          "power demand",
+          "grid upgrades"
+        ],
+        "grounded": "full-time, postgraduate (Twin-2K); utility planner (scratch.json)",
+        "guess": "that she would be accountable for this project"
+      },
+      {
+        "text": "Three of us at home pay the same electric rates I would be planning around.",
+        "weight": 0.5,
+        "topic": "bills",
+        "place": "Chen house",
+        "to_site_tiles": 65,
+        "reasons": [
+          "Unstudied load growth could raise ratepayer costs."
+        ],
+        "causes": [
+          "electric bills"
+        ],
+        "grounded": "household of 3 (Twin-2K)",
+        "guess": "none beyond that"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

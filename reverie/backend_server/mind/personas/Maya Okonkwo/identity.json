@@ -18,7 +18,40 @@
       "aspire": "To be a well liked and trusted individual.  Someone that is organized, easy to get along with, and enjoys life. To live a mostly stress-free life not worrying about how to pay my bills and being happy and satisfied with what I have.",
       "ought": "A successful person that is responsible and always on- time. Always eager to help others while maintaining a positive attitude. Someone who cares for others as well as myself.",
       "actual": "I'm a trustworthy, caring, and hard-working individual with a very strong personality. I'm always late and very unorganized. Often stressed about money and dissatisfied with life in general."
-    }
+    },
+    "stakes": [
+      {
+        "text": "My company is self-funded and I'm hiring; a tech reputation here would decide whether I can recruit people or have to move.",
+        "weight": 0.9,
+        "topic": "jobs_tax",
+        "place": null,
+        "to_site_tiles": null,
+        "reasons": [
+          "Modern infrastructure attracts talent and puts the town on the map.",
+          "It brings high-skill jobs and investment to the region."
+        ],
+        "causes": [
+          "permanent jobs"
+        ],
+        "grounded": "self-employed (Twin-2K); AI founder (scratch.json)",
+        "guess": "self-funded, hiring, might move"
+      },
+      {
+        "text": "Our house is one of the closer ones to Lake park, on the same water the cooling would draw from.",
+        "weight": 0.4,
+        "topic": "water",
+        "place": "Okonkwo house",
+        "to_site_tiles": 20,
+        "reasons": [
+          "Cooling water use is a real cost to manage."
+        ],
+        "causes": [
+          "water use"
+        ],
+        "grounded": "household of 2 (Twin-2K); Okonkwo house is the third closest home to Lake park",
+        "guess": "the shared water supply"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

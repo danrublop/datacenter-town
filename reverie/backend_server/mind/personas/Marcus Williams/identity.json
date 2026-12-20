@@ -18,7 +18,54 @@
       "aspire": "I aspire to be like Elon Musk to become very rich and respected",
       "ought": "I ought to be like Beyounce, beautiful and independent",
       "actual": "I am a normal person who works"
-    }
+    },
+    "stakes": [
+      {
+        "text": "Our house is the closest of anyone's to Lake park; five of us live there.",
+        "weight": 0.6,
+        "topic": "noise_property",
+        "place": "Williams house",
+        "to_site_tiles": 17,
+        "reasons": [],
+        "causes": [
+          "noise",
+          "open land"
+        ],
+        "grounded": "household of 5 (Twin-2K); Williams house is the closest home to Lake park on the map",
+        "guess": "that he minds the closeness"
+      },
+      {
+        "text": "I have spent years getting neighbors to come to hearings; if this goes through without a real one, that work counted for nothing.",
+        "weight": 1.0,
+        "topic": "developer",
+        "place": null,
+        "to_site_tiles": null,
+        "reasons": [
+          "The process is rushed and outside corporate power sidelines residents."
+        ],
+        "causes": [
+          "community benefits"
+        ],
+        "grounded": "community organizer (scratch.json)",
+        "guess": "the years of organizing"
+      },
+      {
+        "text": "Five of us on one household budget can't absorb someone else's grid upgrades on our bill.",
+        "weight": 0.6,
+        "topic": "bills",
+        "place": "Williams house",
+        "to_site_tiles": 17,
+        "reasons": [
+          "Residents may end up paying for the grid upgrades."
+        ],
+        "causes": [
+          "grid upgrades",
+          "electric bills"
+        ],
+        "grounded": "household of 5 (Twin-2K)",
+        "guess": "that the budget is tight"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

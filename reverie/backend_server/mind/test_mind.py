@@ -241,6 +241,32 @@ def test_causal_graph_saves_and_loads():
     assert q.causal == p.causal and q == p
 
 
+def test_every_resident_has_grounded_placed_stakes():
+    """Each seed resident has 2-4 stakes; each names real reasons and causal nodes, and real places."""
+    import json
+    from mind.seed_personas import PLACES, STAKES
+    seeds = os.path.join(os.path.dirname(os.path.abspath(__file__)), "personas")
+    places = json.load(open(PLACES))
+    for name in sorted(os.listdir(seeds)):
+        p = Persona.load(os.path.join(seeds, name))
+        claims = {a.claim for a in p.arguments}
+        nodes = {n for l in p.causal.links.values() for n in (l.src, l.dst)}
+        assert 2 <= len(p.identity.stakes) <= 4 and list(p.identity.stakes) == STAKES[name], name
+        for st in p.identity.stakes:
+            assert st["reasons"] or st["causes"], (name, st["text"])
+            assert set(st["reasons"]) <= claims, (name, st["reasons"])
+            assert set(st["causes"]) <= nodes, (name, st["causes"])
+            assert st["place"] is None or st["place"] in places, (name, st["place"])
+            assert 0 < st["weight"] <= 1 and st["guess"] and st["grounded"]
+    old = Persona.load(os.path.join(seeds, "Tom Whitaker"))
+    with tempfile.TemporaryDirectory() as d:   # a save from before stakes existed still loads
+        old.save(d)
+        ident = json.load(open(os.path.join(d, "identity.json")))
+        del ident["identity"]["stakes"]
+        json.dump(ident, open(os.path.join(d, "identity.json"), "w"))
+        assert Persona.load(d).identity.stakes == ()
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

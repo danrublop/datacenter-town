@@ -18,7 +18,53 @@
       "aspire": "I aspire to be a person of discipline who is determined to achieve everything I go for. I will create systems and routines to help me to accomplish my goals. I will not give up on myself even when I doubt myself.",
       "ought": "I ought to be more determined and disciplined. I ought to be farther in life. I ought to be more determined to achieve my goals.",
       "actual": "I am a person that lacks consistency. I have a lot of things I want to complete and try in life but I lose my drive and allow doubt to set in."
-    }
+    },
+    "stakes": [
+      {
+        "text": "I teach at the town's school and my own kids go there; it has been cutting programs for two years.",
+        "weight": 0.8,
+        "topic": "jobs_tax",
+        "place": null,
+        "to_site_tiles": null,
+        "reasons": [
+          "Tax revenue could fund the schools."
+        ],
+        "causes": [
+          "tax revenue"
+        ],
+        "grounded": "full-time, household of 5 (Twin-2K); teacher and parent (scratch.json)",
+        "guess": "the cuts; that the school is not on the map"
+      },
+      {
+        "text": "Five of us live on a teacher's pay, and some months the electric bill is already hard to cover.",
+        "weight": 0.9,
+        "topic": "bills",
+        "place": "Nguyen house",
+        "to_site_tiles": 24,
+        "reasons": [
+          "Higher electricity rates would squeeze family budgets."
+        ],
+        "causes": [
+          "electric bills"
+        ],
+        "grounded": "household of 5, employed full-time (Twin-2K)",
+        "guess": "which months are hard"
+      },
+      {
+        "text": "Lake park is where my kids play after school; it is a short walk from our house.",
+        "weight": 0.4,
+        "topic": "noise_property",
+        "place": "Lake park",
+        "to_site_tiles": 0,
+        "reasons": [],
+        "causes": [
+          "noise",
+          "open land"
+        ],
+        "grounded": "Nguyen house is near Lake park on the map",
+        "guess": "that the kids play there"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

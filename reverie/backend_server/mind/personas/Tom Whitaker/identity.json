@@ -18,7 +18,55 @@
       "aspire": "I aspire to be a hardworking employer who has the interest of his employees at heart.  Ready to cooperate. And also ensure teamwork",
       "ought": "I ought to be a successful person in all diverse ways. Being able to help others as well encouraging others.",
       "actual": "I am a hardworking person very active and reliable"
-    }
+    },
+    "stakes": [
+      {
+        "text": "The house is most of what I have saved; I am counting on selling it to retire in ten years or so.",
+        "weight": 0.9,
+        "topic": "noise_property",
+        "place": "Whitaker house",
+        "to_site_tiles": 50,
+        "reasons": [
+          "Industrial noise would hurt nearby property values."
+        ],
+        "causes": [
+          "property values"
+        ],
+        "grounded": "age 52 (50-64 band), long-term homeowner",
+        "guess": "the savings and retirement plan; his house is across town from the site, so the worry is the town's values, not noise at his door"
+      },
+      {
+        "text": "Three of us live on my pay, and the summer electric bills already sting.",
+        "weight": 0.8,
+        "topic": "bills",
+        "place": "Whitaker house",
+        "to_site_tiles": 50,
+        "reasons": [
+          "Utility rates would go up."
+        ],
+        "causes": [
+          "grid upgrades",
+          "electric bills"
+        ],
+        "grounded": "employed full-time, household of 3 (Twin-2K)",
+        "guess": "the bills"
+      },
+      {
+        "text": "My property tax goes up every year; a break on it would make a real difference.",
+        "weight": 0.4,
+        "topic": "jobs_tax",
+        "place": "Whitaker house",
+        "to_site_tiles": 50,
+        "reasons": [
+          "It might lower property taxes."
+        ],
+        "causes": [
+          "tax revenue"
+        ],
+        "grounded": "homeowner",
+        "guess": "the yearly rises"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

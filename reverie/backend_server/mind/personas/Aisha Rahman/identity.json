@@ -18,7 +18,40 @@
       "aspire": "I would like to be a person with compassion and empathy that others feel that they can talk to and turn to when they need help. I would like to be capable and competent at what I do. I would like to maintain a curious mind, and I hope to act on that curiosity to build and explore. I would like to have a good sense of humor about life and spread that to others.",
       "ought": "I should be responsible so that I can take care of myself and others. I should be intelligent and thoughtful so that I can make good decisions and recognize and enjoy opportunities. I should be kind and have awareness of others' struggles.",
       "actual": "I am fairly curious, but not enough so that it motivates me to build many things. Maybe it's hamstrung by laziness. I am generally compassionate and empathetic, and find that people feel comfortable turning to me. I have a decent sense of humor, and I try to make people laugh. I have a good bit of intelligence, and I try to use it to make good decisions and understand life."
-    }
+    },
+    "stakes": [
+      {
+        "text": "Lake park is where I run nearly every morning and go to think; the site would sit right beside it.",
+        "weight": 0.8,
+        "topic": "environment",
+        "place": "Lake park",
+        "to_site_tiles": 0,
+        "reasons": [
+          "Emissions and habitat loss are unaddressed in the proposal."
+        ],
+        "causes": [
+          "open land"
+        ],
+        "grounded": "lives on the map (Rahman house)",
+        "guess": "the morning runs; that the park matters to her"
+      },
+      {
+        "text": "Our house is on the town's water like everyone's, and I have read how other towns' wells dropped after big cooling loads moved in.",
+        "weight": 0.9,
+        "topic": "water",
+        "place": "Rahman house",
+        "to_site_tiles": 53,
+        "reasons": [
+          "Cooling would draw heavily on local water without binding limits."
+        ],
+        "causes": [
+          "water use",
+          "aquifer level"
+        ],
+        "grounded": "household of 2 (Twin-2K)",
+        "guess": "the town's water supply; what she has read"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

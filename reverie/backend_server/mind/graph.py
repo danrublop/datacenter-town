@@ -8,6 +8,7 @@ its causal model is about (L4), joined by stored links that are made when a memo
     bears_on     memory -> reason it is close to               (similarity; the side comes later, from reviews)
     from         thought -> the memories it was drawn from     (the memory stream's "filling")
     causes       cause node -> cause node                      (copied from the causal graph)
+    touches      stake -> the reasons and causes it bears on     (the identity's personal stakes, step 5)
     in           memory -> topic cluster                       (nearest cluster, or a new one; step 4)
     from         summary -> the memories it sums up            (the resident's own words, nightly)
 
@@ -195,6 +196,15 @@ class MemoryGraph:
         for l in gov.p.causal.links.values():
             src, dst = (self.add(f"cause:{x}", "cause", x) for x in (l.src, l.dst))
             self.link(src, dst, "causes", l.strength * l.confidence)
+        for i, st in enumerate(gov.p.identity.stakes, 1):   # personal stakes (step 5): fixed, like the identity
+            sid = f"stake:{i}"
+            if sid not in self.nodes:
+                self.add(sid, "stake", st["text"], embed(st["text"]), weight=st.get("weight", 0.5),
+                         topic=st.get("topic"), place=st.get("place"))
+                for claim in st.get("reasons", ()):
+                    self.link(sid, f"reason:{claim.strip().lower()}", "touches")
+                for c in st.get("causes", ()):
+                    self.link(sid, self.add(f"cause:{c}", "cause", c), "touches")
 
     # --- reading ---------------------------------------------------------------
     def neighbors(self, nid, kind=None):

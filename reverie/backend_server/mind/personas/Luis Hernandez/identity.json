@@ -18,7 +18,39 @@
       "aspire": "Someone who is creative and outspoken, charismatic and engaging to people. Able to achieve financial independence. Able to adapt to any situation.",
       "ought": "Independent not relying on anyone other than myself. Progressive and finding a way no matter what the obstacle. Achieving success and financial gain.",
       "actual": "I feel like I have conceded to the person I am. Became content instead of  striving for more. Coasting through life."
-    }
+    },
+    "stakes": [
+      {
+        "text": "Five of us live on my wages, and the job my crew is on now ends this spring with nothing big lined up after it.",
+        "weight": 1.0,
+        "topic": "jobs_tax",
+        "place": "Hernandez house",
+        "to_site_tiles": 64,
+        "reasons": [
+          "A big build means construction work for union members."
+        ],
+        "causes": [
+          "construction jobs"
+        ],
+        "grounded": "employed full-time, household of 5 (Twin-2K); union electrician (scratch.json)",
+        "guess": "that the current job ends in spring with nothing after"
+      },
+      {
+        "text": "If they bring in out-of-town crews at lower pay, it undercuts the rate my local fought for.",
+        "weight": 0.8,
+        "topic": "jobs_tax",
+        "place": null,
+        "to_site_tiles": null,
+        "reasons": [
+          "No firm local-hire or prevailing-wage commitment yet."
+        ],
+        "causes": [
+          "construction jobs"
+        ],
+        "grounded": "union electrician (scratch.json)",
+        "guess": "the local's history"
+      }
+    ]
   },
   "disposition": {
     "big_five": {

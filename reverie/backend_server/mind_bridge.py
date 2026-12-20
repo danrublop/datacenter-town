@@ -109,6 +109,8 @@ class MindBridge:
                 f"{a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'} it"
                 f"{'' if a.source_person in (None, p.identity.name) else f', heard from {a.source_person}'})"
                 for a in reasons))
+        if p.identity.stakes:
+            lines.append("What's at stake for you, in your own words: " + " ".join(st["text"] for st in p.identity.stakes))
         said = [x for h in p.stance_history if h["kind"] == "said" for x in h["said"]][-3:]
         if said:
             lines.append("What you've said lately: " + "; ".join(said))
