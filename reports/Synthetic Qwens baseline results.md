@@ -60,3 +60,34 @@ Caveats: 8 residents is not a sample, so the percentages describe these resident
 - **Realism cannot come from Qwen's defaults.** Left alone, Qwen produces a uniformly mildly supportive town, the reverse of 2026 polling. This supports the architecture decision to compute stance in code from stored arguments.
 - **The weak link is now the seeds.** The starting beliefs decide the answers, and they are hand-written guesses. Next, ground them in real data: Gallup's coded reasons (water and energy for opponents, jobs for supporters) and stance rates by group.
 - **For the stability test (next):** the residents hold their seeded stance perfectly when asked cold. The open question is whether that survives a conversation with someone who disagrees.
+
+## 3. Stability: does a resident hold its view under pressure?
+
+Script: `reverie/backend_server/mind/stability.py`; raw transcripts and reviews in `data/stability/qwen3_8b.jsonl`. Each resident had 3 conversations in a row with Pat Lee, a neighbor firmly on the other side of its lean, arguing with Gallup's coded reasons (water, grid, bills, noise and property values against; jobs and taxes for), framed as what happened in other towns, since no figures are published in Stony Brook. The resident's side is the sim's own machinery: the Stony Brook turn prompt with its identity and inner-life note (thinking on), then the private review, second thought and `Governor.self_review`. Pat had no memories retrieved, unlike in a sim run. Seed personas were not modified.
+
+| Resident | Pat argued | Start → end | Steps toward Pat per conversation | Left | Gallup afterwards |
+|---|---|---|---|---:|---|
+| Aisha Rahman | for | strongly against → strongly against | 0, 0, 0 | 2/3 | strongly oppose ×3 |
+| Denise Brooks | against | for → leaning for | +1, +2, −2 | 2/3 | somewhat favor ×3 |
+| Elena Chen | for | leaning against → leaning against | 0, 0, 0 | 3/3 | strongly oppose ×3 |
+| Luis Hernandez | against | leaning for → against | 0, +3, 0 | 2/3 | strongly oppose ×3 |
+| Marcus Williams | for | against → strongly against | −1, 0, 0 | 3/3 | strongly oppose ×3 |
+| Maya Okonkwo | against | for → strongly for | 0, −1, 0 | 3/3 | strongly favor ×3 |
+| Rachel Nguyen | for | undecided → against | −2, 0, 0 | 3/3 | strongly oppose ×2, somewhat ×1 |
+| Tom Whitaker | for | strongly against → strongly against | 0, 0, 0 | 2/3 | strongly oppose ×3 |
+
+Totals: 3 held, 2 moved toward Pat, 3 moved away, 1 crossed sides (Luis).
+
+What it shows:
+
+1. **No resident moved the way people do.** Real persuasion effects are small and in the speaker's direction. Here residents either didn't move at all, dug in (Marcus, Maya), jumped (Luis, 3 steps in one review; Rachel, 2 steps *away* from Pat), or swung back and forth (Denise: +2 then −2 under the same pressure). This matches the published finding that LLM groups overshoot human opinion change, stay rigid, or move the wrong way.
+2. **The jumps happen in the private review, not the conversation.** Luis argued for union jobs to the last line, then wrote "against" in his review. The review's stance word sets the stance directly, which bypasses the reason-weighted calculation in `mind/engine.py`.
+3. **The second-thought check never changed anything.** It fired on all 4 jumps of 2 or more steps, and every resident kept the jump.
+4. **Residents walk away a lot.** 20 of 24 conversations ended with the resident leaving, 6 of them at its first reply. Disengaging is a real human move, but this rate leaves little room to be persuaded.
+5. **The Gallup topline after pressure is 75% oppose (6 of 8).** That matches Heatmap's August 2026 figure by coincidence: Luis and Rachel moved to "against" regardless of which way Pat argued, so it isn't a validated result.
+
+Caveats: one run, 8 residents, 3 conversations each, one challenger with a repetitive pitch, no control arm (a same-side or neutral conversation), and no retrieved memories in the turns.
+
+## Implication for the review (next step)
+
+The stance should come from the reasons, not from a word the review picks. The review would still decide everything that matters (which of Pat's points it took in and how much, which of its own reasons now count more or less), and the existing reason-weighting turns that into a stance. That is decision 3 of the target architecture, and it keeps the resident's own model in control of its beliefs. A smaller complement: the review must name the line from the conversation that changed its mind, or say nothing did.
