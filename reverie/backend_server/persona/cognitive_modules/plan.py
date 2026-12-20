@@ -20,6 +20,20 @@ import utils as _utils
 # Steps before the same two can chat again (800 = 2h13m at 10 s/step, the original).
 # Dev sandboxes lower it in utils.py so two residents meet often.
 CHAT_COOLDOWN = getattr(_utils, "chat_cooldown_steps", 800)
+# Dev sandboxes can cap how often the same two chat in one day (None = no cap, the original),
+# so a day ends after a few conversations: chats cost the time, the rest of a day is cached.
+CHATS_PER_DAY = getattr(_utils, "chats_per_day", None)
+
+
+def chats_today(persona, other):
+  """How many times `persona` has chatted with `other` today (newest chats come first)."""
+  today = persona.scratch.curr_time.date()
+  n = 0
+  for node in persona.a_mem.kw_to_chat.get(other.name.lower(), []):
+    if node.created.date() != today:
+      break
+    n += 1
+  return n
 from sim_logging import get_logger
 from sim_logging import get_logger
 
@@ -766,6 +780,9 @@ def _should_react(persona, retrieved, personas):
         return False
     if target_persona.scratch.chatting_with_buffer.get(init_persona.name, 0) > 0:
       return False   # v2: they just chose not to talk to you
+
+    if CHATS_PER_DAY is not None and chats_today(init_persona, target_persona) >= CHATS_PER_DAY:
+      return False
 
     if generate_decide_to_talk(init_persona, target_persona, retrieved): 
 

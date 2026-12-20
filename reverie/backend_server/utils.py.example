@@ -83,3 +83,6 @@ dev_replay = False
 # Steps before the same two residents can chat again (800, the original, = 2h13m at 10 s/step).
 # Lower it in a dev sandbox so two residents meet often; leave it for research runs.
 # chat_cooldown_steps = 800
+# At most this many chats a day between the same two residents (None, the original, = no cap).
+# A dev sandbox caps it so days end after a few conversations; leave it for research runs.
+# chats_per_day = None
