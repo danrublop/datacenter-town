@@ -344,6 +344,69 @@ def test_memory_graph_grows_each_step_and_is_saved():
   assert MindBridge(NAMES, os.path.dirname(b.folder)).graphs["Tom Whitaker"].links == g.links
 
 
+TURN_PROMPT = "Tom and Maya are chatting.\nMaya Okonkwo: the noise will be fine\n---\nTask: what does Tom say?\n\nOutput format: {json}"
+
+
+def _turn_setup(script):
+  """Tom's graph with two noise memories linked to each other and one about jobs; a scripted inner voice."""
+  from datetime import datetime
+  from types import SimpleNamespace as NS
+  from mind_bridge import DeskHook
+  b = bridge()
+  embed = lambda t: [t.lower().count("noise"), t.lower().count("jobs"), 0.01]
+  g = b.graphs["Tom Whitaker"]
+  g.add_memory("m1", "The trucks' noise kept me up all night", embed("noise"))
+  g.add_memory("m2", "Noise at the old mill dropped house prices", embed("noise noise"), sources=["m1"])
+  g.add_memory("m3", "Maya talked about jobs", embed("jobs"))
+  asked = []
+  hook = DeskHook(b, lambda p: "unused", embed, ask_fast=lambda p: asked.append(p) or next(script))
+  tom = NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 13, 9)))
+  return b, hook, tom, asked
+
+
+def _turn_rows(b):
+  return [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "turns.jsonl"))]
+
+
+def test_turn_below_threshold_is_unchanged():
+  b, hook, tom, asked = _turn_setup(iter([]))
+  chat = [["Maya Okonkwo", "Lovely weather today."]]
+  assert hook.turn(tom, "Maya Okonkwo", chat, TURN_PROMPT) == (TURN_PROMPT, None) and asked == []
+  assert hook.turn(tom, "Maya Okonkwo", [], TURN_PROMPT) == (TURN_PROMPT, None)     # nothing heard yet
+  assert _turn_rows(b)[0]["fired"] is False
+
+
+def test_turn_cue_open_then_say():
+  b, hook, tom, asked = _turn_setup(iter(["open 1", "say: Not with my house that close."]))
+  chat = [["Maya Okonkwo", "The noise will be fine, honestly."]]
+  prompt, think = hook.turn(tom, "Maya Okonkwo", chat, TURN_PROMPT)
+  assert ("Comes to mind: [1. The trucks' noise kept me up all night] [2. Noise at the old mill dropped house prices]"
+          in asked[0]) and "jobs" not in asked[0]             # no clusters yet: one pointer per memory
+  assert "> open 1" in asked[1] and "- The trucks' noise kept me up" in asked[1]
+  head, tail = prompt.split("Output format:")
+  assert "trucks' noise kept me up" in head and "Tom Whitaker was about to say: Not with my house that close." in head
+  assert tail == " {json}" and think is None                 # the JSON turn (chat_turn) is unchanged
+  g = b.graphs["Tom Whitaker"]
+  assert g.nodes["m1"]["uses"] == 1 and "uses" not in g.nodes["m3"]   # what it opened got stronger
+  row = _turn_rows(b)[0]
+  assert row["fired"] and row["steps"] == 2 and row["valid"] == 2 and row["ended_with"] == "say"
+
+
+def test_turn_invalid_command_and_cap():
+  b, hook, tom, asked = _turn_setup(iter(["Hmm, I'm not sure.", "open 9", "reflect: she never answers about noise"]))
+  tom.scratch.chat_thoughts = []
+  chat = [["Maya Okonkwo", "Noise? What noise?"]]
+  prompt, _ = hook.turn(tom, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert "That wasn't one of the commands" in asked[1] and "Couldn't: nothing numbered 9" in asked[2]
+  assert tom.scratch.chat_thoughts == [("Maya Okonkwo", "she never answers about noise")]   # into the review
+  row = _turn_rows(b)[0]
+  assert row["steps"] == 3 and row["valid"] == 1 and row["ended_with"] is None   # ran out: answers anyway
+  assert hook.valid_rate() == round(1 / 3, 3)
+  b2, hook2, tom2, asked2 = _turn_setup(iter([]))
+  assert hook2.turn(tom2, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=0)[0].count("Comes to mind") == 1
+  assert asked2 == []                                          # a cap of 0: cues shown, no inner steps
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()

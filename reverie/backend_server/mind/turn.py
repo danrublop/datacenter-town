@@ -1,0 +1,119 @@
+"""Cues and choices inside a conversation turn (step 3 of reports/Memory graph and emotion plan.md).
+
+Each line a resident hears lights up its memory graph (graph.py activate). Only when the strongest
+activation passes CUE_AT does the turn change: the resident is shown pointers, not contents,
+
+    Comes to mind: [1. Will this mean real jobs for us? · 5 memories] [2. Luis said the union ...]
+
+and before it answers it may take a few inner steps, one plain line each, in the desk's style:
+
+    open <number>    search <words>    reflect: <thought>    note: <text>    say: <line>    leave
+
+Answering straight away is always allowed. Inner steps run with thinking off; the turn's own line
+(the usual JSON turn, chat_turn) is then written with thinking on, seeing what it looked at.
+Below the threshold the turn is exactly the old one-shot turn. The harness only offers; what the
+resident opens, thinks and says is its own.
+"""
+import re
+
+from .desk import strip_thinking
+
+# ponytail: from graph.py's one replayed run (nomic-embed-text): memory pairs median 0.59, p90 0.76, so a
+# line must be about as close to a memory as the closest tenth of memory pairs. Refit with step 7's runs.
+CUE_AT = 0.72
+POINTER_AT = CUE_AT / 2   # a memory must be at least this active to be offered (one strong hop from a cue)
+MAX_CUES = 3
+INNER, FINAL = ("open", "search", "reflect", "note"), ("say", "leave")
+COMMANDS = """open <number>          look at what that brings back
+search <words>         try to remember something else
+reflect: <thought>     think it through (private, never said)
+note: <text>           write it down for later
+say: <what you'll say> answer now
+leave                  end the conversation"""
+VERB = re.compile(r"^\s*[-*>`]*\s*(open|search|reflect|note|say|leave)\b[:\s]*(.*)$", re.I)
+
+
+def parse(answer):
+    """(verb, argument) from the first line that is a command, or (None, answer)."""
+    for line in strip_thinking(answer).splitlines():
+        m = VERB.match(line.strip().strip("`"))
+        if m:
+            return m.group(1).lower(), m.group(2).strip().strip("`\"").strip()
+    return None, strip_thinking(answer)[:200]
+
+
+def pointers(graph, act, n=MAX_CUES, first=()):
+    """Active memories grouped under their topic cluster (step 4), or standing alone if they have none.
+    first: ids whose pointers go to the front (stake-linked ones, step 6).
+    Returns [{"label", "ids" (best first), "top"}], at most n."""
+    groups = {}
+    for nid, a in sorted(act.items(), key=lambda kv: -kv[1]):
+        if graph.nodes[nid]["kind"] != "memory" or a < POINTER_AT:
+            continue
+        home = graph.cluster_of(nid) if hasattr(graph, "cluster_of") else None
+        g = groups.setdefault(home or nid, {"ids": [], "top": a, "home": home})
+        g["ids"].append(nid)
+    out = []
+    for key, g in groups.items():
+        name = g["home"] and graph.nodes[g["home"]].get("name")
+        label = name or graph.nodes[g["ids"][0]]["text"]
+        out.append({"label": label if len(label) <= 80 else label[:77] + "...", "ids": g["ids"], "top": g["top"]})
+    first = set(first)
+    out.sort(key=lambda p: (not first.intersection(p["ids"]), -p["top"]))
+    return out[:n]
+
+
+def cue_line(ptrs):
+    count = lambda p: f" · {len(p['ids'])} memories" if len(p["ids"]) > 1 else ""
+    return "Comes to mind: " + " ".join(f"[{i}. {p['label']}{count(p)}]" for i, p in enumerate(ptrs, 1))
+
+
+def page(head, cues, done, name):
+    lines = [head.rstrip(), "", cues, ""]
+    if done:
+        lines += ["What you have done so far, just now:"]
+        for cmd, result in done:
+            lines += [f"> {cmd}", result.strip()[:1200], ""]
+    lines += [f"Before {name} answers, {name} can look into what comes to mind, or just answer.",
+              "Answer with exactly ONE line, one of:", COMMANDS]
+    return "\n".join(lines)
+
+
+def inner_loop(ask_fast, head, cues, do, max_inner, name):
+    """Up to max_inner inner steps. do(verb, arg) runs open/search/reflect/note and returns what the
+    resident gets back (ValueError: couldn't). Returns {"done", "verb" (say/leave/None), "draft", "trace"}."""
+    done, trace = [], []
+    for _ in range(max_inner):
+        answer = ask_fast(page(head, cues, done, name))
+        verb, arg = parse(answer)
+        row = {"answer": strip_thinking(answer)[:300], "verb": verb, "arg": arg, "valid": verb is not None}
+        trace.append(row)
+        if verb in FINAL:
+            return {"done": done, "verb": verb, "draft": arg if verb == "say" else None, "trace": trace}
+        if verb is None:
+            result = "That wasn't one of the commands. Answer with exactly one command line."
+        else:
+            try:
+                result = do(verb, arg)
+            except ValueError as e:
+                result, row["valid"] = f"Couldn't: {e}", False
+        row["result"] = result[:300]
+        done.append((f"{verb or '?'} {arg}".strip(), result))
+    return {"done": done, "verb": None, "draft": None, "trace": trace, "ran_out": bool(trace)}
+
+
+def final_prompt(prompt, cues, out, name):
+    """The usual turn prompt, with what came to mind and what the resident did about it put just
+    before its output format, so the JSON turn (chat_turn) is unchanged."""
+    lines = ["", cues]
+    if out["done"]:
+        lines.append(f"What {name} just did in their head:")
+    for cmd, result in out["done"]:
+        lines += [f"> {cmd}", result.strip()[:1200]]
+    if out["verb"] == "say" and out["draft"]:
+        lines.append(f"{name} was about to say: {out['draft']}")
+    elif out["verb"] == "leave":
+        lines.append(f"{name} had decided to leave.")
+    insert = "\n".join(lines) + "\n\n"
+    at = prompt.rfind("Output format:")
+    return prompt[:at] + insert + prompt[at:] if at >= 0 else prompt + insert

@@ -27,6 +27,8 @@ from mind.folder import MindFolder
 from mind.graph import MemoryGraph
 from mind.governor import Governor, stance_word
 from mind.layers import SELF, TOPICS, Persona
+from mind.recall import search
+from mind import turn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEED_DIR = os.path.join(HERE, "mind", "personas")
@@ -250,6 +252,7 @@ class DeskHook:
     def __init__(self, bridge, ask, embed, ask_fast=None):
         # ponytail: the same cues and claims come back every moment; cache by text, bounded
         self.bridge, self.ask, self.embed, self.ask_fast = bridge, ask, functools.lru_cache(4096)(embed), ask_fast
+        self.turn_counts = [0, 0]   # inner steps taken in conversation turns, and how many were valid commands
 
     @functools.lru_cache(None)
     def places(self, world):
@@ -308,6 +311,72 @@ class DeskHook:
             f.write(json.dumps({"t": str(s["now"]), "kind": kind, "event": s["event"], "action": out["action"],
                                 "trace": out["trace"]}, default=str) + "\n")
         return out
+
+    # --- cues and choices inside a conversation turn (mind/turn.py) --------------------
+    TURN_INNER = 3   # inner steps when a cue fires (step 6's arousal lowers it)
+
+    def turn(self, persona, other, curr_chat, prompt, max_inner=None):
+        """Before a resident answers in conversation: the line it just heard cues its memory graph.
+        Below the threshold nothing changes. Above it, it is offered pointers and may open, search,
+        reflect or note before it answers (thinking off), and the turn prompt it answers from then
+        carries what it looked at. Returns (prompt, think): think None keeps the turn's own setting.
+        Each turn is logged to minds/<name>/turns.jsonl."""
+        name = persona.scratch.name
+        g = self.bridge.graphs.get(name)
+        heard = curr_chat[-1][1] if curr_chat and curr_chat[-1][0] != name else ""
+        if g is None or not heard:
+            return prompt, None
+        act, via = g.activate(self.embed(heard))
+        top = max((a for nid, a in act.items() if g.nodes[nid]["kind"] == "memory"), default=0.0)
+        row = {"t": str(persona.scratch.curr_time), "with": other, "heard": heard, "top": round(top, 4),
+               "fired": top >= turn.CUE_AT}
+        if row["fired"]:
+            ptrs = turn.pointers(g, act)
+            cues = turn.cue_line(ptrs)
+            out = turn.inner_loop(self.ask_fast or self.ask, prompt[:prompt.rfind("Output format:")], cues,
+                                  lambda verb, arg: self._turn_do(persona, other, g, ptrs, via, verb, arg),
+                                  self.TURN_INNER if max_inner is None else max_inner, name)
+            prompt = turn.final_prompt(prompt, cues, out, name)
+            valid = sum(r["valid"] for r in out["trace"])
+            self.turn_counts[0] += len(out["trace"])
+            self.turn_counts[1] += valid
+            row.update(cues=[p["label"] for p in ptrs], trace=out["trace"], ended_with=out["verb"],
+                       steps=len(out["trace"]), valid=valid, valid_rate_so_far=self.valid_rate())
+        os.makedirs(os.path.join(self.bridge.folder, name), exist_ok=True)
+        with open(os.path.join(self.bridge.folder, name, "turns.jsonl"), "a") as f:
+            f.write(json.dumps(row, default=str) + "\n")
+        return prompt, None
+
+    def valid_rate(self):
+        """Share of inner-step answers so far that were a usable command."""
+        return round(self.turn_counts[1] / self.turn_counts[0], 3) if self.turn_counts[0] else None
+
+    def _turn_do(self, persona, other, g, ptrs, via, verb, arg):
+        now = persona.scratch.curr_time
+        if verb == "open":
+            i = re.match(r"\[?(\d+)", arg)
+            p = (ptrs[int(i.group(1)) - 1] if i and 0 < int(i.group(1)) <= len(ptrs) else
+                 next((p for p in ptrs if arg and arg.lower().strip("[] ") in p["label"].lower()), None))
+            if p is None:
+                raise ValueError(f"nothing numbered {arg or '?'} came to mind; open one of 1 to {len(ptrs)}")
+            for nid in p["ids"][:5]:
+                g.use(nid, via.get(nid, ()), now)
+            return "\n".join(f"- {g.nodes[nid]['text']}" for nid in p["ids"][:5])
+        if verb == "search":
+            if not arg:
+                raise ValueError("search needs words: search <words>")
+            mems = [{"id": i, "text": n["text"], "vec": n["vec"]} for i, n in g.nodes.items()
+                    if n["kind"] == "memory" and n.get("vec")]
+            return "\n".join(f"- {m['text']}" for m in search(mems, self.embed(arg), 4)) or "Nothing comes back."
+        if verb == "reflect":   # private, like the turn's own thought: it goes into the review afterwards
+            if not hasattr(persona.scratch, "chat_thoughts"):
+                persona.scratch.chat_thoughts = []
+            persona.scratch.chat_thoughts.append((other, arg))
+            return "(You think it over.)"
+        if verb == "note":
+            d = self._desk(persona.scratch.name, persona)
+            return f"Written to {d.folder.write(f'diary/{now:%m-%d}.md', 'Note: ' + arg, f'{now:%H:%M}')}."
+        raise ValueError(f"unknown command {verb}")
 
     def decide_talk(self, persona, target):
         """True if the resident, having thought it over, chooses to talk to `target`."""

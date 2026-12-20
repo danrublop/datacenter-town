@@ -3014,6 +3014,10 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
   fail_safe = get_fail_safe() 
   # Stony Brook on a local reasoning model: each turn is thought through, not recited.
   think = LOCAL and "stony_brook" in prompt_template
+  hook = getattr(init_persona, "desk_hook", None)
+  if hook and "stony_brook" in prompt_template:   # v2: what the last line cues, and a few inner steps (mind/turn.py)
+    prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
+    think = think if felt_think is None else LOCAL and felt_think
   output = ChatGPT_safe_generate_response_OLD(prompt, 3, fail_safe,
                         __chat_func_validate, __chat_func_clean_up, verbose, think=think)
   print (output)
