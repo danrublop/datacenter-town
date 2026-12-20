@@ -68,23 +68,25 @@ def cue_line(ptrs):
     return "Comes to mind: " + " ".join(f"[{i}. {p['label']}{count(p)}]" for i, p in enumerate(ptrs, 1))
 
 
-def page(head, cues, done, name):
+def page(head, cues, done, name, allowed=INNER):
     lines = [head.rstrip(), "", cues, ""]
     if done:
         lines += ["What you have done so far, just now:"]
         for cmd, result in done:
             lines += [f"> {cmd}", result.strip()[:1200], ""]
     lines += [f"Before {name} answers, {name} can look into what comes to mind, or just answer.",
-              "Answer with exactly ONE line, one of:", COMMANDS]
+              "Answer with exactly ONE line, one of:",
+              "\n".join(l for l in COMMANDS.splitlines() if l.split()[0].rstrip(":") in allowed + FINAL)]
     return "\n".join(lines)
 
 
-def inner_loop(ask_fast, head, cues, do, max_inner, name):
+def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
     """Up to max_inner inner steps. do(verb, arg) runs open/search/reflect/note and returns what the
-    resident gets back (ValueError: couldn't). Returns {"done", "verb" (say/leave/None), "draft", "trace"}."""
+    resident gets back (ValueError: couldn't). allowed: the inner commands offered (arousal can take
+    search away). Returns {"done", "verb" (say/leave/None), "draft", "trace"}."""
     done, trace = [], []
     for _ in range(max_inner):
-        answer = ask_fast(page(head, cues, done, name))
+        answer = ask_fast(page(head, cues, done, name, allowed))
         verb, arg = parse(answer)
         row = {"answer": strip_thinking(answer)[:300], "verb": verb, "arg": arg, "valid": verb is not None}
         trace.append(row)
@@ -92,6 +94,8 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name):
             return {"done": done, "verb": verb, "draft": arg if verb == "say" else None, "trace": trace}
         if verb is None:
             result = "That wasn't one of the commands. Answer with exactly one command line."
+        elif verb not in allowed:
+            result, row["valid"] = f"You're too worked up to {verb} right now.", False
         else:
             try:
                 result = do(verb, arg)
@@ -114,6 +118,10 @@ def final_prompt(prompt, cues, out, name):
         lines.append(f"{name} was about to say: {out['draft']}")
     elif out["verb"] == "leave":
         lines.append(f"{name} had decided to leave.")
-    insert = "\n".join(lines) + "\n\n"
+    return insert(prompt, "\n".join(lines))
+
+
+def insert(prompt, text):
+    """text into the turn prompt just before its output format (or at the end if it has none)."""
     at = prompt.rfind("Output format:")
-    return prompt[:at] + insert + prompt[at:] if at >= 0 else prompt + insert
+    return prompt[:at] + text + "\n\n" + prompt[at:] if at >= 0 else prompt + "\n" + text

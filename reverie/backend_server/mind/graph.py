@@ -5,7 +5,7 @@ its causal model is about (L4), joined by stored links that are made when a memo
 
     similar      memory -> its k nearest earlier memories       (embedding similarity)
     about        memory -> person                              (named in it, or its subject)
-    bears_on     memory -> reason it is close to               (similarity; the side comes later, from reviews)
+    bears_on     memory -> reason or stake it is close to      (similarity; the side comes later, from reviews)
     from         thought -> the memories it was drawn from     (the memory stream's "filling")
     causes       cause node -> cause node                      (copied from the causal graph)
     touches      stake -> the reasons and causes it bears on     (the identity's personal stakes, step 5)
@@ -87,8 +87,8 @@ class MemoryGraph:
         for name in people:
             if mentions(text, name):
                 self.link(mid, self.add(f"person:{name}", "person", name), "about")
-        for rid, n in self.nodes.items():
-            if n["kind"] == "reason" and n["vec"]:
+        for rid, n in self.nodes.items():   # reasons, and personal stakes (step 5), it is close to
+            if n["kind"] in ("reason", "stake") and n["vec"]:
                 sim = cosine(vec, n["vec"])
                 if sim >= REASON_AT:
                     self.link(mid, rid, "bears_on", sim)
@@ -103,6 +103,12 @@ class MemoryGraph:
 
     def members(self, cid):
         return [s for (s, d, k), w in self.links.items() if d == cid and k == "in" and w > 0]
+
+    def stake_linked(self):
+        """Memories tied to a personal stake: close to it, or to a reason the stake touches."""
+        near = {d for (s, d, k), w in self.links.items() if k == "touches" and w > 0} | \
+               {n for n, x in self.nodes.items() if x["kind"] == "stake"}
+        return {s for (s, d, k), w in self.links.items() if k == "bears_on" and w > 0 and d in near}
 
     def cluster_of(self, nid):
         """The live cluster a memory is in, or None. ponytail: a scan of all links; index them if slow."""

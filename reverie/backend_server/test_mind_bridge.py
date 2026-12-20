@@ -465,6 +465,72 @@ def test_stakes_in_note_and_graph():
     "reason:utility rates would go up.", "cause:grid upgrades", "cause:electric bills"}
 
 
+def test_arousal_budget_table():
+  from mind.emotion import arousal, budget, carried, room_temperature, stand_in_score
+  calm, stirred, heated = budget(0.2), budget(0.5), budget(0.8)
+  assert (calm["max_inner"], calm["think"], calm["max_cues"], calm["felt"]) == (3, True, 3, None)
+  assert (stirred["max_inner"], stirred["think"], stirred["max_cues"], stirred["stake_first"]) == (1, 1000, 2, True)
+  assert stirred["felt"] == "This is getting to you."
+  assert (heated["max_inner"], heated["think"], heated["max_cues"], heated["stake_only"]) == (0, False, 1, True)
+  assert heated["felt"] == "You're angry; your heart is pounding."
+  assert budget(0.5, "fear")["search"] and not budget(0.5, "anger")["search"]     # UNVERIFIED difference
+  level, parts = arousal(0.5, room=0.4, stake_hit=0.8, stake_weight=0.5, provoked=0.0)
+  assert parts == {"baseline": 0.1, "room": 0.2, "stake": 0.4, "provocation": 0.0} and level == 0.7
+  assert arousal(0.5, 0, 0, 0, 0, before=0.9)[0] == 0.9                            # carried over...
+  assert abs(carried(0.9, 60, 0.5) - 0.5) < 1e-9 and carried(0.9, 6000, 0.5) < 0.11  # ...and decays to baseline
+  assert room_temperature([{"arousal": 1.0}, {"arousal": 0.0}]) < 0.5               # the latest line counts most
+  assert stand_in_score("You're LYING and it's ridiculous!")["label"] == "anger"
+  assert stand_in_score("See you at the market.")["label"] == "neutral"
+
+
+def _felt_setup(script):
+  """Tom with his stakes in his graph: 'house' lines hit his first stake (his savings in the house)."""
+  from datetime import datetime
+  from types import SimpleNamespace as NS
+  from mind_bridge import DeskHook
+  b = bridge()
+  embed = lambda t: [t.lower().count(w) for w in ("noise", "jobs", "house", "pay", "tax")] + [0.01]
+  g = b.graphs["Tom Whitaker"]
+  g.sync_mind(b.govs["Tom Whitaker"], embed)
+  g.add_memory("m1", "The trucks' noise kept me up all night", embed("noise"))
+  g.add_memory("m3", "My house is all I have", embed("house"))
+  g.add_memory("m4", "Maya talked about jobs", embed("jobs"))
+  asked = []
+  hook = DeskHook(b, lambda p: "unused", embed, ask_fast=lambda p: asked.append(p) or next(script))
+  tom = NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 13, 9)))
+  return b, hook, tom, asked
+
+
+def test_calm_stirred_heated_turns():
+  from datetime import timedelta
+  b, hook, tom, asked = _felt_setup(iter(["say: It won't be fine."]))
+  prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine, honestly."]], TURN_PROMPT)
+  row = _turn_rows(b)[-1]
+  assert row["budget"]["state"] == "calm" and think is None and "heart" not in prompt and len(asked) == 1
+  assert "search <words>" in asked[0]
+
+  b, hook, tom, asked = _felt_setup(iter(["search noise", "say: Fine."]))
+  prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "That's ridiculous, Tom. The noise is nothing."]],
+                            TURN_PROMPT)
+  row = _turn_rows(b)[-1]
+  assert row["budget"]["state"] == "stirred" and row["parts"]["provocation"] > 0 and think == 1000
+  assert "This is getting to you." in prompt.split("Output format:")[0] and len(asked) == 1   # one inner step
+  assert "search <words>" not in asked[0] and "too worked up to search" in prompt and row["valid"] == 0
+
+  b, hook, tom, asked = _felt_setup(iter([]))
+  prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "You're lying, Tom! Your house house is worth "
+                                                                   "NOTHING and the jobs matter more!"]], TURN_PROMPT)
+  row = _turn_rows(b)[-1]
+  assert row["budget"]["state"] == "heated" and think is False and asked == []      # no inner steps, no thinking
+  assert row["parts"]["stake"] == round(0.894 * 0.9, 3) and "You're angry; your heart is pounding." in prompt
+  assert row["cues"] == ["My house is all I have"] and "jobs" not in prompt.split("Comes to mind:")[1].split("\n")[0]
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "See you."]], TURN_PROMPT)
+  assert _turn_rows(b)[-1]["budget"]["state"] == "heated"                           # still worked up, same talk
+  tom.scratch.curr_time += timedelta(hours=4)
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "See you."]], TURN_PROMPT)
+  assert _turn_rows(b)[-1]["budget"]["state"] == "calm"                             # cooled off by later
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()

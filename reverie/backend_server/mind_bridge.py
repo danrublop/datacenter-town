@@ -27,8 +27,8 @@ from mind.folder import MindFolder
 from mind.graph import MemoryGraph
 from mind.governor import Governor, stance_word
 from mind.layers import SELF, TOPICS, Persona
-from mind.recall import search
-from mind import turn
+from mind.recall import cosine, search
+from mind import emotion, turn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEED_DIR = os.path.join(HERE, "mind", "personas")
@@ -265,10 +265,13 @@ class DeskHook:
     DECLINE_COOLDOWN = 60   # steps (10 game-minutes) before it reconsiders talking to the same person
     MORNING_STEPS = 8   # planning a day takes more thought than deciding whether to say hello
 
-    def __init__(self, bridge, ask, embed, ask_fast=None):
+    def __init__(self, bridge, ask, embed, ask_fast=None, score=None):
         # ponytail: the same cues and claims come back every moment; cache by text, bounded
         self.bridge, self.ask, self.embed, self.ask_fast = bridge, ask, functools.lru_cache(4096)(embed), ask_fast
         self.turn_counts = [0, 0]   # inner steps taken in conversation turns, and how many were valid commands
+        # emotion.py: who scores each line said (STAND-IN until a real classifier is plugged in), and each
+        # resident's last arousal and when, so it carries over and decays between conversations
+        self.score, self.felt = functools.lru_cache(4096)(score or emotion.stand_in_score), {}
 
     @functools.lru_cache(None)
     def places(self, world):
@@ -328,30 +331,49 @@ class DeskHook:
                                 "trace": out["trace"]}, default=str) + "\n")
         return out
 
-    # --- cues and choices inside a conversation turn (mind/turn.py) --------------------
-    TURN_INNER = 3   # inner steps when a cue fires (step 6's arousal lowers it)
-
+    # --- cues and choices inside a conversation turn (mind/turn.py, mind/emotion.py) ----
     def turn(self, persona, other, curr_chat, prompt, max_inner=None):
-        """Before a resident answers in conversation: the line it just heard cues its memory graph.
-        Below the threshold nothing changes. Above it, it is offered pointers and may open, search,
-        reflect or note before it answers (thinking off), and the turn prompt it answers from then
-        carries what it looked at. Returns (prompt, think): think None keeps the turn's own setting.
-        Each turn is logged to minds/<name>/turns.jsonl."""
+        """Before a resident answers in conversation: the line it just heard sets how stirred it is
+        (room temperature, a hit on one of its stakes, provocation; mind/emotion.py) and cues its
+        memory graph. Arousal narrows thinking: inner steps, thinking, how many cues, and a felt-state
+        line. Below the cue threshold the turn is unchanged but for that line. Above it, it is offered
+        pointers and may open, search, reflect or note before it answers (thinking off), and the turn
+        prompt it answers from then carries what it looked at. max_inner overrides arousal's cap.
+        Returns (prompt, think): think None keeps the turn's own setting, else False or a thinking
+        budget. Each turn is logged to minds/<name>/turns.jsonl with its arousal and budget."""
         name = persona.scratch.name
         g = self.bridge.graphs.get(name)
         heard = curr_chat[-1][1] if curr_chat and curr_chat[-1][0] != name else ""
         if g is None or not heard:
             return prompt, None
-        act, via = g.activate(self.embed(heard))
+        vec, now = self.embed(heard), persona.scratch.curr_time
+        reactivity = self.bridge.govs[name].p.weights.reactivity
+        scores = [self.score(u[1]) for u in curr_chat[-6:]]
+        stakes = [(cosine(vec, n["vec"]), n.get("weight", 0.5)) for n in g.nodes.values()
+                  if n["kind"] == "stake" and n.get("vec")]
+        hit, weight = max([st for st in stakes if st[0] >= emotion.STAKE_AT] or [(0.0, 0.0)])
+        level0, t0 = self.felt.get(name, (0.0, now))
+        before = emotion.carried(level0, (now - t0).total_seconds() / 60, reactivity)
+        level, parts = emotion.arousal(reactivity, emotion.room_temperature(scores), hit, weight,
+                                       emotion.provocation(heard, name, scores[-1]), before)
+        self.felt[name] = (level, now)
+        b = emotion.budget(level, scores[-1]["label"])
+        if b["felt"]:
+            prompt = turn.insert(prompt, b["felt"])
+        act, via = g.activate(vec)
         top = max((a for nid, a in act.items() if g.nodes[nid]["kind"] == "memory"), default=0.0)
-        row = {"t": str(persona.scratch.curr_time), "with": other, "heard": heard, "top": round(top, 4),
-               "fired": top >= turn.CUE_AT}
-        if row["fired"]:
-            ptrs = turn.pointers(g, act)
+        row = {"t": str(now), "with": other, "heard": heard, "score": scores[-1], "arousal": level, "parts": parts,
+               "carried": round(before, 3), "budget": b, "top": round(top, 4), "fired": top >= turn.CUE_AT}
+        tied = g.stake_linked() if b["stake_first"] else set()
+        ptrs = turn.pointers(g, act, b["max_cues"], tied) if row["fired"] else []
+        if b["stake_only"]:
+            ptrs = [p for p in ptrs if tied.intersection(p["ids"])]
+        if ptrs:
             cues = turn.cue_line(ptrs)
             out = turn.inner_loop(self.ask_fast or self.ask, prompt[:prompt.rfind("Output format:")], cues,
                                   lambda verb, arg: self._turn_do(persona, other, g, ptrs, via, verb, arg),
-                                  self.TURN_INNER if max_inner is None else max_inner, name)
+                                  b["max_inner"] if max_inner is None else max_inner, name,
+                                  turn.INNER if b["search"] else tuple(v for v in turn.INNER if v != "search"))
             prompt = turn.final_prompt(prompt, cues, out, name)
             valid = sum(r["valid"] for r in out["trace"])
             self.turn_counts[0] += len(out["trace"])
@@ -361,7 +383,7 @@ class DeskHook:
         os.makedirs(os.path.join(self.bridge.folder, name), exist_ok=True)
         with open(os.path.join(self.bridge.folder, name, "turns.jsonl"), "a") as f:
             f.write(json.dumps(row, default=str) + "\n")
-        return prompt, None
+        return prompt, None if b["think"] is True else b["think"]
 
     def valid_rate(self):
         """Share of inner-step answers so far that were a usable command."""

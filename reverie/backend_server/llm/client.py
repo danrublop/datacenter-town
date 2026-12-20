@@ -70,12 +70,13 @@ def chat_completion(messages,
                     max_tokens: int = 1024,
                     stop=None,
                     provider: Optional[str] = None,
-                    think: bool = False) -> str:
+                    think=False) -> str:
   """
   messages: list of {"role": "system"|"user"|"assistant", "content": str}
   Returns assistant text content.
   think: let a reasoning model (e.g. Qwen3 on the "ollama" provider) reason before it
-  answers. Off by default; the reasoning is never part of the returned text.
+  answers. Off by default; the reasoning is never part of the returned text. A number instead
+  of True is a smaller thinking budget in tokens (Ollama only; mind/emotion.py, when stirred).
   """
   provider = (provider or globals().get("llm_provider", "openai")).lower()
   # Staging runs use a cheaper model for every chat call (run_env.py).
@@ -152,11 +153,11 @@ def _ollama_chat(messages, model, temperature, max_tokens, stop, think):
   base = (globals().get("ollama_base_url") or "http://localhost:11434").rstrip("/")
   # Qwen3's model card: never decode greedily (it loops and repeats); these are its settings.
   options = {"temperature": max(temperature or 0, 0.6 if think else 0.7), "top_p": 0.95 if think else 0.8,
-             "top_k": 20, "num_predict": max_tokens + (THINK_BUDGET if think else 0),
+             "top_k": 20, "num_predict": max_tokens + (THINK_BUDGET if think is True else int(think or 0)),
              "num_ctx": 8192}   # default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
   if stop:
     options["stop"] = stop if isinstance(stop, list) else [stop]
-  body = {"model": model, "messages": messages, "stream": False, "think": think, "options": options,
+  body = {"model": model, "messages": messages, "stream": False, "think": bool(think), "options": options,
           "keep_alive": "2h"}   # stay loaded, so the prompt cache survives between steps
   req = urllib.request.Request(base + "/api/chat", _json.dumps(body).encode(),
                                {"Content-Type": "application/json"})
