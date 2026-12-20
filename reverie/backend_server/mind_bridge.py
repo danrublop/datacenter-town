@@ -22,7 +22,7 @@ import re
 
 from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
-from mind.desk import Desk, talks_to
+from mind.desk import Desk, strip_thinking, talks_to
 from mind.folder import MindFolder
 from mind.graph import MemoryGraph
 from mind.governor import Governor, stance_word
@@ -204,6 +204,20 @@ class MindBridge:
                     g.add_memory(n.node_id, n.description, vec, n.created, n.poignancy,
                                  [p for p in people if p != name],
                                  [x for x in (n.filling or ()) if isinstance(x, str)])
+
+    def nightly(self, name, ask, when=None):
+        """Overnight: the topic clusters touched today merge or split and are named by the resident's
+        own model (ask(prompt) -> its answer); unused links fade. Logged to minds/<name>/graph_log.jsonl."""
+        g = self.graphs.get(name)
+        if g is None:
+            return []
+        log = g.nightly_clusters(lambda p: strip_thinking(ask(p)), name, when)
+        log.append({"action": "fade", "links": g.fade()})
+        os.makedirs(os.path.join(self.folder, name), exist_ok=True)
+        with open(os.path.join(self.folder, name, "graph_log.jsonl"), "a") as f:
+            for e in log:
+                f.write(json.dumps({"t": str(when), **e}) + "\n")
+        return log
 
     # --- saving ------------------------------------------------------------
     def log_stances(self, stamp, conv=None):
@@ -415,6 +429,11 @@ class DeskHook:
         return self._moment("free", persona, self._situation(
             persona, f"You have some free time ({sc.act_description}). Where do you want to spend it?"),
             max_inner=2, fast=True)
+
+    def nightly(self, persona):
+        """Called on a new day, before the morning: the resident's memory graph settles overnight."""
+        if persona.scratch.name in self.bridge.govs:
+            self.bridge.nightly(persona.scratch.name, self.ask_fast or self.ask, persona.scratch.curr_time)
 
     def morning(self, persona):
         """The resident thinks its day over on waking; what it plans goes into the day's

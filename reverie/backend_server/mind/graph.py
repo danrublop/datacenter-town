@@ -8,6 +8,11 @@ its causal model is about (L4), joined by stored links that are made when a memo
     bears_on     memory -> reason it is close to               (similarity; the side comes later, from reviews)
     from         thought -> the memories it was drawn from     (the memory stream's "filling")
     causes       cause node -> cause node                      (copied from the causal graph)
+    in           memory -> topic cluster                       (nearest cluster, or a new one; step 4)
+    from         summary -> the memories it sums up            (the resident's own words, nightly)
+
+Nightly (nightly_clusters), the clusters touched that day merge or split, and the resident's own
+model names each changed cluster and sums it up in two lines; the summary is a new node.
 
 Links have a weight. Recall spreads activation along them (activate, step 2); a memory the
 resident opens is strengthened with the links that brought it up (use), and links never used
@@ -37,6 +42,17 @@ SPREAD = 0.5           # share of activation passed along a link of weight 1
 LEARN = 0.2            # a link that brought up an opened memory moves this far toward 1
 FADE = 0.02            # a link unused all day loses this share at night...
 FLOOR = 0.05           # ...but never drops below this, and is never deleted
+# ponytail: topic clusters (step 4), uncalibrated; memory pairs run median 0.59 / p90 0.76 (see above),
+# and a centroid sits closer to its members than they do to each other. Refit on step 7's runs.
+CLUSTER_AT = 0.7       # a new memory joins the nearest cluster whose centre is this close, else starts one
+MERGE_AT = 0.85        # touched clusters whose centres are this close merge
+MIN_SPLIT = 4          # a touched cluster this big splits in two if its two halves are less alike than CLUSTER_AT
+NAME_PROMPT = """You are {name}. These memories of yours seem to go together:
+{memories}
+
+In your own words, what are they about for you? Answer with exactly two lines:
+Name: <what you'd call this, a few words, the way you'd think of it>
+Summary: <what it comes down to for you, one or two short sentences>"""
 
 
 class MemoryGraph:
@@ -77,7 +93,95 @@ class MemoryGraph:
                     self.link(mid, rid, "bears_on", sim)
         for s in sources:
             self.link(mid, s, "from")
+        self._join(mid, vec)
         return True
+
+    # --- topic clusters (step 4) ---------------------------------------------------
+    def clusters(self):
+        return [c for c, n in self.nodes.items() if n["kind"] == "cluster" and not n.get("merged_into")]
+
+    def members(self, cid):
+        return [s for (s, d, k), w in self.links.items() if d == cid and k == "in" and w > 0]
+
+    def cluster_of(self, nid):
+        """The live cluster a memory is in, or None. ponytail: a scan of all links; index them if slow."""
+        return next((d for (s, d, k), w in self.links.items() if s == nid and k == "in" and w > 0
+                     and not self.nodes[d].get("merged_into")), None)
+
+    def _centre(self, cid):
+        ms = self.members(cid)
+        self.nodes[cid].update(vec=np.mean([self.nodes[m]["vec"] for m in ms], axis=0).round(6).tolist(), size=len(ms))
+
+    def _move(self, mid, src, dst):
+        """Out of one cluster, into another: the old link is kept at weight 0, for the record."""
+        self.links[(mid, src, "in")] = 0.0
+        self.links[(mid, dst, "in")] = 1.0
+
+    def _new_cluster(self, vec):
+        cid = f"cluster:{sum(n['kind'] == 'cluster' for n in self.nodes.values()) + 1}"
+        return self.add(cid, "cluster", "", vec, size=0, name=None, touched=True)
+
+    def _join(self, mid, vec):
+        live = self.clusters()
+        best = max(((cosine(vec, self.nodes[c]["vec"]), c) for c in live), default=(0, None))
+        cid = best[1] if best[0] >= CLUSTER_AT else self._new_cluster(vec)
+        self.link(mid, cid, "in")
+        c = self.nodes[cid]
+        c["vec"] = ((np.array(c["vec"]) * c["size"] + np.array(vec)) / (c["size"] + 1)).round(6).tolist()
+        c["size"], c["touched"] = c["size"] + 1, True
+
+    def nightly_clusters(self, name_fn, resident, when=None):
+        """Merge or split the clusters touched today, then have the resident (name_fn(prompt) -> its own
+        model's answer) name each changed cluster and sum it up. Returns the changes, for the log."""
+        log, changed = [], {c for c in self.clusters() if self.nodes[c].get("touched")}
+        for a in sorted(changed):
+            for b in self.clusters():
+                if a == b or self.nodes[a].get("merged_into") or self.nodes[b].get("merged_into"):
+                    continue
+                if cosine(self.nodes[a]["vec"], self.nodes[b]["vec"]) >= MERGE_AT:
+                    keep, gone = sorted((a, b), key=lambda c: -self.nodes[c]["size"])
+                    for m in self.members(gone):
+                        self._move(m, gone, keep)
+                    self.nodes[gone]["merged_into"] = keep
+                    self._centre(keep)
+                    changed.add(keep)
+                    log.append({"action": "merge", "into": keep, "from": gone, "size": self.nodes[keep]["size"]})
+        for c in sorted(x for x in changed if not self.nodes[x].get("merged_into")):
+            ms = self.members(c)
+            if len(ms) < MIN_SPLIT:
+                continue
+            # two-means seeded with the two members furthest apart; split if the halves wouldn't join each other
+            vecs = {m: self.nodes[m]["vec"] for m in ms}
+            x, y = min(((p, q) for p in ms for q in ms if p < q), key=lambda pq: cosine(vecs[pq[0]], vecs[pq[1]]))
+            far = [m for m in ms if cosine(vecs[m], vecs[y]) > cosine(vecs[m], vecs[x])]
+            near = [m for m in ms if m not in far]
+            if min(len(far), len(near)) < 2 or cosine(np.mean([vecs[m] for m in far], axis=0),
+                                                      np.mean([vecs[m] for m in near], axis=0)) >= CLUSTER_AT:
+                continue
+            new = self._new_cluster(vecs[y])
+            for m in far:
+                self._move(m, c, new)
+            self._centre(c), self._centre(new)
+            changed.add(new)
+            log.append({"action": "split", "cluster": c, "new": new, "sizes": [self.nodes[c]["size"], self.nodes[new]["size"]]})
+        for c in sorted(x for x in changed if not self.nodes[x].get("merged_into")):
+            self.nodes[c]["touched"] = False
+            ms = sorted(self.members(c), key=lambda m: -(self.nodes[m].get("importance") or 0))[:8]
+            raw = name_fn(NAME_PROMPT.format(name=resident, memories="\n".join(f"- {self.nodes[m]['text']}" for m in ms)))
+            got = dict(re.findall(r"^\W*(name|summary)\W*:\s*(.+)$", raw or "", re.I | re.M))
+            got = {k.lower(): v.strip() for k, v in got.items()}
+            if not got.get("name"):
+                log.append({"action": "name", "cluster": c, "ok": False, "answer": (raw or "")[:300]})
+                continue
+            n = self.nodes[c]
+            n["name"], n["names"] = got["name"], n.get("names", []) + [got["name"]]
+            sid = self.add(f"summary:{c}:{len(n['names'])}", "summary", got.get("summary", ""), None,
+                           created=str(when) if when else None, cluster=c, name=got["name"])
+            for m in ms:
+                self.link(sid, m, "from")
+            log.append({"action": "name", "cluster": c, "ok": True, "name": got["name"], "summary": sid,
+                        "sources": ms})
+        return log
 
     def sync_mind(self, gov, embed):
         """Reason and cause nodes from the resident's mind (new ones only; reasons are add-only too)."""

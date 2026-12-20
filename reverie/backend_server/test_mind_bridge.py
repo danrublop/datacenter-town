@@ -380,14 +380,14 @@ def test_turn_cue_open_then_say():
   b, hook, tom, asked = _turn_setup(iter(["open 1", "say: Not with my house that close."]))
   chat = [["Maya Okonkwo", "The noise will be fine, honestly."]]
   prompt, think = hook.turn(tom, "Maya Okonkwo", chat, TURN_PROMPT)
-  assert ("Comes to mind: [1. The trucks' noise kept me up all night] [2. Noise at the old mill dropped house prices]"
-          in asked[0]) and "jobs" not in asked[0]             # no clusters yet: one pointer per memory
-  assert "> open 1" in asked[1] and "- The trucks' noise kept me up" in asked[1]
+  assert "Comes to mind: [1. The trucks' noise kept me up all night · 2 memories]" in asked[0]   # unnamed cluster
+  assert "jobs" not in asked[0] and "old mill" not in asked[0]          # pointers, not contents
+  assert "> open 1" in asked[1] and "- The trucks' noise kept me up" in asked[1] and "old mill" in asked[1]
   head, tail = prompt.split("Output format:")
   assert "trucks' noise kept me up" in head and "Tom Whitaker was about to say: Not with my house that close." in head
   assert tail == " {json}" and think is None                 # the JSON turn (chat_turn) is unchanged
   g = b.graphs["Tom Whitaker"]
-  assert g.nodes["m1"]["uses"] == 1 and "uses" not in g.nodes["m3"]   # what it opened got stronger
+  assert g.nodes["m1"]["uses"] == g.nodes["m2"]["uses"] == 1 and "uses" not in g.nodes["m3"]   # opened: stronger
   row = _turn_rows(b)[0]
   assert row["fired"] and row["steps"] == 2 and row["valid"] == 2 and row["ended_with"] == "say"
 
@@ -405,6 +405,55 @@ def test_turn_invalid_command_and_cap():
   b2, hook2, tom2, asked2 = _turn_setup(iter([]))
   assert hook2.turn(tom2, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=0)[0].count("Comes to mind") == 1
   assert asked2 == []                                          # a cap of 0: cues shown, no inner steps
+
+
+def test_topic_clusters_and_nightly_naming():
+  from mind.graph import MemoryGraph
+  g = MemoryGraph()
+  v = lambda *xs: list(xs)
+  g.add_memory("j1", "Luis says the union needs the work", v(1, 0, 0, 0), importance=6)
+  g.add_memory("j2", "Two years of patchy jobs for the crew", v(0.95, 0.2, 0, 0))
+  g.add_memory("w1", "The well water tasted off", v(0, 0, 1, 0))
+  assert g.cluster_of("j1") == g.cluster_of("j2") != g.cluster_of("w1")       # online: nearest, or a new one
+  g.add_memory("w2", "Cooling towers and the aquifer", v(0, 0, 0.6, 0.8))     # too far: its own cluster...
+  assert g.cluster_of("w2") not in (g.cluster_of("w1"), g.cluster_of("j1"))
+  g.nodes[g.cluster_of("w2")]["vec"] = v(0, 0, 0.9, 0.3)                      # ...which has drifted close to w1's
+  answers = iter(["Name: Will this mean real work for us?\nSummary: The crew needs it.\nI want a fair deal.",
+                  "<think>hmm</think>Name: the water\nSummary: Our well and their towers.",
+                  "I don't know."])
+  prompts = []
+  log = g.nightly_clusters(lambda p: prompts.append(p) or next(answers), "Luis Hernandez", "2023-02-14")
+  water = g.cluster_of("w1")
+  assert g.cluster_of("w2") == water and any(e["action"] == "merge" for e in log)   # merged...
+  assert ("w2", [c for c in g.nodes if g.nodes[c].get("merged_into")][0], "in") in g.links    # ...old link kept (0)
+  jobs = g.nodes[g.cluster_of("j1")]
+  assert jobs["name"] == "Will this mean real work for us?" and "You are Luis Hernandez" in prompts[0]
+  summ = [i for i, n in g.nodes.items() if n["kind"] == "summary" and n["cluster"] == g.cluster_of("j1")][0]
+  assert g.nodes[summ]["text"].startswith("The crew needs it.") and ("summary" not in g.nodes[summ]["text"].lower())
+  assert {o for o, k, _ in g.neighbors(summ, "from")} == {"j1", "j2"}               # linked to its sources
+  assert not any(g.nodes[c].get("touched") for c in g.clusters())
+  assert g.nightly_clusters(lambda p: 1 / 0, "Luis Hernandez") == []              # nothing touched: no calls
+  for i in range(4):                                                              # a spread-out cluster splits
+    g.add_memory(f"s{i}", f"mixed {i}", v(1, 0, 0, 0) if i % 2 else v(0, 0.3, 0, 1))
+  g.nodes[g.cluster_of("j1")]["touched"] = True
+  for m in ("j1", "j2", "s0", "s1", "s2", "s3"):
+    if g.cluster_of(m) != g.cluster_of("j1"):
+      g._move(m, g.cluster_of(m), g.cluster_of("j1"))
+  g._centre(g.cluster_of("j1"))
+  log = g.nightly_clusters(lambda p: "Name: x\nSummary: y", "Luis Hernandez")
+  assert any(e["action"] == "split" for e in log) and g.cluster_of("s0") != g.cluster_of("s1")
+
+
+def test_nightly_hook_logs():
+  from datetime import datetime
+  from types import SimpleNamespace as NS
+  from mind_bridge import DeskHook
+  b = bridge()
+  b.graphs["Tom Whitaker"].add_memory("m1", "noise again", [1, 0, 0])
+  hook = DeskHook(b, lambda p: "unused", lambda t: [1, 0, 0], ask_fast=lambda p: "Name: the noise\nSummary: It never stops.")
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 6))))
+  rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
+  assert [r["action"] for r in rows] == ["name", "fade"] and rows[0]["name"] == "the noise"
 
 
 if __name__ == "__main__":

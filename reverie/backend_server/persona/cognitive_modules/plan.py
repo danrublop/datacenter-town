@@ -501,6 +501,7 @@ def _long_term_planning(persona, new_day):
   elif new_day == "New day":
     revise_identity(persona)
     if hook:   # after revise_identity, which rewrites the plan requirement
+      hook.nightly(persona)   # its memory graph's topics settle and get named overnight
       hook.morning(persona)
 
     # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - TODO

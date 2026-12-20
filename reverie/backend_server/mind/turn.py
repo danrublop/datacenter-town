@@ -50,7 +50,7 @@ def pointers(graph, act, n=MAX_CUES, first=()):
     for nid, a in sorted(act.items(), key=lambda kv: -kv[1]):
         if graph.nodes[nid]["kind"] != "memory" or a < POINTER_AT:
             continue
-        home = graph.cluster_of(nid) if hasattr(graph, "cluster_of") else None
+        home = graph.cluster_of(nid)
         g = groups.setdefault(home or nid, {"ids": [], "top": a, "home": home})
         g["ids"].append(nid)
     out = []
