@@ -564,22 +564,43 @@ def test_stakes_in_note_and_graph():
 
 
 def test_arousal_budget_table():
-  from mind.emotion import arousal, budget, carried, room_temperature, stand_in_score
-  calm, stirred, heated = budget(0.2), budget(0.5), budget(0.8)
+  from mind import emotion
+  from mind.emotion import arousal, budget, carried, room_temperature, stand_in_score, uptake
+  S, H = emotion.STIRRED_AT, emotion.HEATED_AT
+  calm, stirred = budget(S - 0.01), budget(S + 0.01)
   assert (calm["max_inner"], calm["think"], calm["max_cues"], calm["felt"]) == (3, True, 3, None)
-  assert (stirred["max_inner"], stirred["think"], stirred["max_cues"], stirred["stake_first"]) == (1, True, 2, True)
-  assert stirred["felt"] == "This is getting to you."
-  assert (heated["max_inner"], heated["think"], heated["max_cues"], heated["stake_only"]) == (0, False, 1, True)
-  assert heated["felt"] == "You're angry; your heart is pounding."
-  assert budget(0.5, "fear")["search"] and not budget(0.5, "anger")["search"]     # UNVERIFIED difference
-  level, parts = arousal(0.5, room=0.4, stake_hit=0.8, stake_weight=0.5, provoked=0.0)
-  assert parts == {"baseline": 0.1, "room": 0.2, "stake": 0.4, "provocation": 0.0} and level == 0.7
+  assert (stirred["max_inner"], stirred["think"], stirred["max_cues"], stirred["stake_first"]) == (3, True, 2, True)
+  assert stirred["felt"] == "You feel tense." and budget(S, "fear")["felt"] == "You feel uneasy."   # plain words
+  assert budget(S, "fear")["search"] and not budget(S, "anger")["search"]          # anger stops looking
+  # heated: the inner loop is skipped with a probability from 0.3 (at HEATED_AT) to 0.8 (at 1.0), seeded
+  share = lambda level: sum(budget(level, seed=i)["skipped"] for i in range(2000)) / 2000
+  assert abs(share(H) - 0.3) < 0.04 and abs(share(1.0) - 0.8) < 0.04 and share(H - 0.01) == 0
+  assert budget(0.9, seed=7) == budget(0.9, seed=7)
+  kept = next(budget(0.9, "anger", seed=i) for i in range(50) if not budget(0.9, seed=i)["skipped"])
+  assert (kept["max_inner"], kept["search"], kept["felt"]) == (1, False, "You feel angry.")
+  kept = next(budget(0.9, "fear", seed=i) for i in range(50) if not budget(0.9, "fear", seed=i)["skipped"])
+  assert (kept["max_inner"], kept["search"], kept["felt"]) == (1, "stake", "You feel afraid.")   # threat-aimed
+  skipped = next(budget(0.9, seed=i) for i in range(50) if budget(0.9, seed=i)["skipped"])
+  assert (skipped["max_inner"], skipped["think"], skipped["max_cues"], skipped["stake_only"]) == (0, False, 1, True)
+  # the stake hit ramps from STAKE_AT and scales with reactivity
+  level, parts = arousal(0.5, room=0.4, stake_hit=0.8, stake_weight=0.8, provoked=0.0)
+  assert parts == {"baseline": 0.1, "room": 0.2, "stake": 0.2, "provocation": 0.0} and level == 0.5
+  assert arousal(0.5, 0, emotion.STAKE_AT, 1.0, 0)[1]["stake"] == 0
+  assert arousal(0.5, 0.4, 0.8, 0.8, 0, label="sadness")[1]["room"] == 0.1                # sadness weighs less
   assert arousal(0.5, 0, 0, 0, 0, before=0.9)[0] == 0.9                            # carried over...
   assert abs(carried(0.9, 60, 0.5) - 0.5) < 1e-9 and carried(0.9, 6000, 0.5) < 0.11  # ...and decays to baseline
+  assert abs(carried(0.9, 0, 0.5, lines=emotion.LINE_HALF) - 0.5) < 1e-9            # ...also line by line in a talk
+  assert abs(carried(0.9, 150, 0.5, half_life=emotion.STAKE_HALF_LIFE_MIN) - 0.5) < 1e-9
+  assert emotion.half_life({"stake": 0.2}, "anger") == 150 and emotion.half_life({"stake": 0}, "anger") == 60
   assert room_temperature([{"arousal": 1.0}, {"arousal": 0.0}]) < 0.5               # the latest line counts most
+  sc = lambda a, label="neutral", v=-0.5: {"arousal": a, "label": label, "valence": v}
+  assert emotion.provocation("This was all decided behind closed doors.", "Tom Whitaker", sc(0.2)) == 0.3
+  assert emotion.provocation("Nobody is listening to us, it's rigged.", "Tom Whitaker", sc(0.2, v=0.4)) == 0.0
+  assert emotion.provocation("You're a liar, Tom.", "Tom Whitaker", sc(0.6, "anger")) == 0.6
+  assert emotion.provocation("The noise study is out.", "Tom Whitaker", sc(0.6, "anger")) == 0.0
+  assert uptake("stirred", "anger", 0) == uptake("heated", "neutral", 0.3) == 0.5 and uptake("calm", "anger", 0.3) == 1
   assert stand_in_score("You're LYING and it's ridiculous!")["label"] == "anger"
   assert stand_in_score("See you at the market.")["label"] == "neutral"
-
 
 def _felt_setup(script):
   """Tom with his stakes in his graph: 'house' lines hit his first stake (his savings in the house)."""
@@ -601,33 +622,56 @@ def _felt_setup(script):
 
 def test_calm_stirred_heated_turns():
   from datetime import timedelta
+  from mind import emotion
   b, hook, tom, asked = _felt_setup(iter(["say: It won't be fine."]))
   prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine, honestly."]], TURN_PROMPT)
   row = _turn_rows(b)[-1]
-  assert row["budget"]["state"] == "calm" and think is None and "heart" not in prompt and len(asked) == 1
-  assert "search <words>" in asked[0]
+  assert row["budget"]["state"] == "calm" and think is None and "You feel" not in prompt and len(asked) == 1
+  assert "search <words>" in asked[0] and row["uptake"] == 1.0
 
+  # stirred by a dismissal: thinking and inner steps kept, but an angry resident can't search
   b, hook, tom, asked = _felt_setup(iter(["search noise", "say: Fine."]))
   prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "That's ridiculous, Tom. The noise is nothing."]],
                             TURN_PROMPT)
   row = _turn_rows(b)[-1]
   assert row["budget"]["state"] == "stirred" and row["parts"]["provocation"] > 0 and think is None
-  assert "This is getting to you." in prompt.split("Output format:")[0] and len(asked) == 1   # one inner step
-  assert "search <words>" not in asked[0] and "too worked up to search" in prompt and row["valid"] == 0
+  assert "You feel annoyed." in prompt.split("Output format:")[0] and len(asked) == 2   # a second step after the first
+  assert "search <words>" not in asked[0] and "too worked up to search" in prompt and row["valid"] == 1
+  assert row["uptake"] == hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.5
+  assert hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time + timedelta(hours=3)) == 1.0
+  assert hook.uptake("Tom Whitaker", "Luis Hernandez", tom.scratch.curr_time) == 1.0
 
-  b, hook, tom, asked = _felt_setup(iter([]))
-  prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "You're lying, Tom! Your house house is worth "
-                                                                   "NOTHING and the jobs matter more!"]], TURN_PROMPT)
+  # heated by an insult that hits his house: stake picked by cos x weight, ramped and scaled by reactivity
+  b, hook, tom, asked = _felt_setup(iter(["say: Get out."]))
+  line = "You're lying, Tom! Your house house is worth NOTHING and the jobs matter more!"
+  prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", line]], TURN_PROMPT)
   row = _turn_rows(b)[-1]
-  assert row["budget"]["state"] == "heated" and think is False and asked == []      # no inner steps, no thinking
-  assert row["parts"]["stake"] == round(0.894 * 0.9, 3) and "You're angry; your heart is pounding." in prompt
+  assert row["budget"]["state"] == "heated" and row["budget"]["p_skip"] == 0.8 and "You feel angry." in prompt
+  assert row["parts"]["stake"] == round(0.9 * (0.894 - 0.6) / 0.4 * 0.562, 3) and "house" in row["stake"]
+  assert think is (False if row["budget"]["skipped"] else None) and len(asked) == (0 if row["budget"]["skipped"] else 1)
   assert row["cues"] == ["My house is all I have"] and "jobs" not in prompt.split("Comes to mind:")[1].split("\n")[0]
-  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "See you."]], TURN_PROMPT)
-  assert _turn_rows(b)[-1]["budget"]["state"] == "heated"                           # still worked up, same talk
+  # the same talk calming down: arousal falls line by line though game time stands still
+  states = []
+  for _ in range(6):
+    hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "See you."]], TURN_PROMPT)
+    states.append(_turn_rows(b)[-1]["budget"]["state"])
+  assert states[0] == "heated" and states[-1] == "calm" and states.index("calm") > states.index("stirred")
   tom.scratch.curr_time += timedelta(hours=4)
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "See you."]], TURN_PROMPT)
   assert _turn_rows(b)[-1]["budget"]["state"] == "calm"                             # cooled off by later
 
+  # afraid and heated, loop not skipped: search is allowed but aimed at the stake
+  b, hook, tom, asked = _felt_setup(iter(["search noise", "say: I'm scared."]))
+  saved = emotion.SKIP_AT_HEATED, emotion.SKIP_AT_MAX
+  emotion.SKIP_AT_HEATED = emotion.SKIP_AT_MAX = 0.0
+  try:
+    hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "I'm scared, Tom, terrified! What if your house house floods? "
+                                                     "DANGER!"]], TURN_PROMPT)
+  finally:
+    emotion.SKIP_AT_HEATED, emotion.SKIP_AT_MAX = saved
+  row = _turn_rows(b)[-1]
+  assert row["budget"]["state"] == "heated" and row["budget"]["search"] == "stake" and row["steps"] == 1
+  assert "My house is all I have" in row["trace"][0]["result"]                      # "noise" + the house stake
 
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]

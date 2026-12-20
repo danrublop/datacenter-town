@@ -1,18 +1,21 @@
-"""Emotion, wiring only (step 6 of reports/Memory graph and emotion plan.md).
+"""Emotion (step 6 of reports/Memory graph and emotion plan.md), as harness structure, like a body: it shapes
+what is offered and how much thinking capacity there is, and says plainly how the resident feels. It never
+writes a line or a belief.
 
   room temperature   every line said is scored for arousal (0 calm .. 1 heated), valence (-1 .. 1) and an
                      emotion label by a scorer that is NOT the residents' model (injectable: score(line) ->
-                     {"arousal", "valence", "label"}); the room is the recent lines, weighted toward the latest.
-  arousal            baseline(reactivity) + room x reactivity + stake hit x stake weight + provocation,
-                     never below what was carried over from before, which decays toward baseline between
-                     conversations.
-  budget             arousal narrows thinking (the plan's table): fewer inner steps, less or no thinking,
-                     fewer cues (stake-linked first), and a plain felt-state line. It writes nothing the
-                     resident says; the resident may still choose to stay calm.
+                     {"arousal", "valence", "label"}; the real one is mind/classify.py); the room is the recent
+                     lines, weighted toward the latest.
+  arousal            baseline(reactivity) + room x reactivity + a ramped stake hit + provocation (aimed
+                     insults or dismissal, or a complaint that the process is unfair), never below what was
+                     carried over, which decays per line heard and, between conversations, by game time.
+  budget             stirred narrows what is offered (stake-linked cues first); heated may skip the inner loop;
+                     anger loses search; a plain felt-state line. The resident may still choose to stay calm.
 
-UNCALIBRATED: every constant here is a first guess, to be fitted against real council transcripts (plan 5f).
+Mostly UNCALIBRATED: the constants are first guesses from reports/research/Emotion and persuasion
+calibration.md; STIRRED_AT and HEATED_AT are set by mind/heat_check.py.
 """
-import re
+import random, re
 
 LABELS = ("anger", "fear", "sadness", "disgust", "joy", "surprise", "neutral")
 
@@ -40,14 +43,32 @@ def stand_in_score(line):
     return {"arousal": round(min(1.0, arousal), 3), "valence": _VALENCE[label], "label": label}
 
 
-# --- the resident's arousal (all UNCALIBRATED) ---------------------------------------------------------
+# --- the resident's arousal --------------------------------------------------------------------------
+# Sources: reports/research/Emotion and persuasion calibration.md (section numbers below). The evidence gives
+# directions, not weights: every number is a first guess unless it says otherwise.
 LATEST = 0.6          # room temperature: each older line counts this much less than the next
 BASELINE = 0.2        # resting arousal = BASELINE x reactivity
-STAKE_AT = 0.6        # a line this similar to a stake hits it (on-topic lines run ~0.6 vs reasons, graph.py)
-HALF_LIFE_MIN = 60    # game minutes for carried-over arousal to fall halfway back to baseline
+STAKE_AT = 0.6        # a line this similar to a stake starts to hit it (on-topic lines run ~0.6 vs reasons, graph.py)
+HALF_LIFE_MIN = 60    # irritation: game minutes to fall halfway back to baseline (section 5; Verduyn & Lavrijsen 2015)
+STAKE_HALF_LIFE_MIN = 150   # stake-linked anger, anxiety or sadness: 120-180 min (section 5; Sentipolis uses 120)
+LINE_HALF = 3         # GUESS: turns heard for arousal to fall halfway back inside one conversation, where game time
+                      # stands still; without it arousal could only ratchet up during a talk
 STIRRED_AT, HEATED_AT = 0.4, 0.7
+SKIP_AT_HEATED, SKIP_AT_MAX = 0.3, 0.8   # P(skip the inner loop) at HEATED_AT and at 1.0 (section 1.9, change 2)
+SADNESS_WEIGHT = 0.5  # sadness is low-arousal and should rarely reach heated (section 1.3, 1.9)
+ANGER_UPTAKE = 0.5    # weight of the provoker's points while angry at them (section 1.9 change 3, section 5;
+                      # MacKuen 2010, Weeks 2015; direction only). Read by the review through DeskHook.uptake.
+ANGRY = ("anger", "disgust")   # disgust behaves like anger (section 1.3)
 DISMISSIVE = re.compile(r"\b(whatever|who cares|don't care|get over it|you people|nonsense|ridiculous|"
-                        r"you don't understand|grow up|naive)\b", re.I)
+                        r"you don't understand|grow up|naive|liar|lying|idiot|stupid|shut up|shame on you)\b", re.I)
+# STAND-IN phrase list for the process-unfairness cue (section 1.8: at real data-centre hearings anger is often
+# about process). The phrases find the topic; the scorer's valence decides it is a complaint. Not validated.
+PROCESS = re.compile(r"\b(rigged|behind closed doors|done deal|rubber[- ]stamp\w*|railroad\w*|rushed|"
+                     r"no (?:one|body) (?:is |was )?listen\w*|nobody listen\w*|not listening|never asked us|"
+                     r"without (?:any |proper |real )?(?:public |community )?(?:input|notice|say|hearing)|"
+                     r"no (?:public )?(?:notice|say|input|hearing)|decided (?:already|before)|already decided|"
+                     r"sold (?:us )?out|back ?room|in secret|secret deal|cut (?:it |us )?to two minutes)\b", re.I)
+PROVOKED_MIN = 0.3    # a dismissal or process complaint provokes at least this much
 
 
 def room_temperature(scores):
@@ -59,48 +80,85 @@ def room_temperature(scores):
 
 
 def provocation(line, me, score):
-    """STAND-IN: an angry or dismissive line aimed at the resident (says "you" or its first name)."""
-    aimed = re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line or "", re.I)
-    if not aimed:
-        return 0.0
-    if DISMISSIVE.search(line or ""):
-        return round(max(0.3, score["arousal"]), 3)
-    return score["arousal"] if score["label"] in ("anger", "disgust") else 0.0
+    """An angry or dismissive line aimed at the resident (says "you" or its first name), or a complaint that
+    the process is unfair (aimed or not)."""
+    line = line or ""
+    out = 0.0
+    if PROCESS.search(line) and score["valence"] <= 0:
+        out = max(PROVOKED_MIN, score["arousal"])
+    if re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line, re.I):
+        if DISMISSIVE.search(line):
+            out = max(out, PROVOKED_MIN, score["arousal"])
+        elif score["label"] in ANGRY:
+            out = max(out, score["arousal"])
+    return round(out, 3)
 
 
 def baseline(reactivity):
     return BASELINE * reactivity
 
 
-def carried(level, minutes, reactivity):
-    """What's left of an earlier arousal after `minutes` (toward the resident's baseline)."""
+def carried(level, minutes, reactivity, half_life=HALF_LIFE_MIN, lines=0):
+    """What's left of an earlier arousal after `minutes` and `lines` heard since (toward the resident's baseline)."""
     b = baseline(reactivity)
-    return b + (level - b) * 0.5 ** (max(0.0, minutes) / HALF_LIFE_MIN)
+    return b + (level - b) * 0.5 ** (max(0.0, minutes) / half_life + lines / LINE_HALF)
 
 
-def arousal(reactivity, room, stake_hit, stake_weight, provoked, before=0.0):
-    """(level 0..1, its parts). before: carried-over arousal (already decayed)."""
-    parts = {"baseline": baseline(reactivity), "room": room * reactivity, "stake": stake_hit * stake_weight,
-             "provocation": provoked}
+def stake_term(cos, weight, reactivity):
+    """A stake hit ramps up from STAKE_AT (nothing) to a perfect match (its full weight), scaled by reactivity."""
+    return weight * max(0.0, (cos - STAKE_AT) / (1 - STAKE_AT)) * reactivity
+
+
+def arousal(reactivity, room, stake_hit, stake_weight, provoked, before=0.0, label="neutral"):
+    """(level 0..1, its parts). stake_hit: cosine of the stake picked; before: carried-over arousal (decayed)."""
+    damp = SADNESS_WEIGHT if label == "sadness" else 1.0
+    parts = {"baseline": baseline(reactivity), "room": room * reactivity * damp,
+             "stake": stake_term(stake_hit, stake_weight, reactivity) * damp, "provocation": provoked}
     parts = {k: round(v, 3) for k, v in parts.items()}
     return round(min(1.0, max(sum(parts.values()), before)), 3), parts
 
 
-# --- what arousal does to thinking (the plan's table) ------------------------------------------------
-# UNVERIFIED: anger and anxiety differ (anger raises certainty and quick judgment, anxiety raises
-# information seeking), so an anxious resident keeps `search` when stirred and an angry one loses it.
+def half_life(parts, label):
+    """How slowly this arousal fades once the talk is over: longer when a stake is in it (section 5)."""
+    return STAKE_HALF_LIFE_MIN if parts["stake"] > 0 and label in ANGRY + ("fear", "sadness") else HALF_LIFE_MIN
 
 
-def budget(level, label="neutral"):
-    """{state, max_inner, think (True / a token budget / False), max_cues, stake_first, stake_only, search, felt}."""
-    anxious = label in ("fear", "sadness")
+# --- what arousal does to thinking (section 1.9) -----------------------------------------------------
+# Stirred narrows what is offered (stake-linked cues first), not how much the resident thinks (ELM, Petty et al.
+# 1981; arousal-biased competition). Heated skips the inner loop with a probability rising with arousal (acute
+# stress costs working memory only g ~ -0.2, Shields 2016). Anger loses `search` (Valentino 2008, MacKuen 2010);
+# fear keeps one step of search aimed at the threat (Albertson & Gadarian 2015). The emotion is the label of
+# the line just heard: a stand-in for the resident's own, which nothing here measures.
+FELT = {"anger": ("You feel annoyed.", "You feel angry."), "fear": ("You feel uneasy.", "You feel afraid."),
+        "sadness": ("You feel sad.", "You feel very low."), None: ("You feel tense.", "You feel worked up.")}
+
+
+def p_skip(level):
+    if level < HEATED_AT:
+        return 0.0
+    return SKIP_AT_HEATED + (SKIP_AT_MAX - SKIP_AT_HEATED) * (level - HEATED_AT) / (1 - HEATED_AT)
+
+
+def budget(level, label="neutral", seed=None):
+    """{state, max_inner, think, max_cues, stake_first, stake_only, search, felt, p_skip, skipped}.
+    search: True, False, or "stake" (search allowed, but aimed at the stake or threat). seed: for the heated
+    coin, so a run can be replayed (defaults to the level and label)."""
+    angry = label in ANGRY
+    felt = FELT.get("anger" if angry else label, FELT[None])
     if level >= HEATED_AT:
-        return {"state": "heated", "max_inner": 0, "think": False, "max_cues": 1, "stake_first": True,
-                "stake_only": True, "search": False,
-                "felt": "You're frightened; your heart is pounding." if anxious else "You're angry; your heart is pounding."}
+        p = round(p_skip(level), 3)
+        skipped = random.Random(f"{level}|{label}" if seed is None else seed).random() < p
+        return {"state": "heated", "max_inner": 0 if skipped else 1, "think": not skipped, "max_cues": 1,
+                "stake_first": True, "stake_only": True, "search": False if angry or skipped else "stake",
+                "felt": felt[1], "p_skip": p, "skipped": skipped}
     if level >= STIRRED_AT:
-        return {"state": "stirred", "max_inner": 1, "think": True, "max_cues": 2, "stake_first": True,
-                "stake_only": False, "search": anxious,
-                "felt": "This is making you anxious." if anxious else "This is getting to you."}
+        return {"state": "stirred", "max_inner": 3, "think": True, "max_cues": 2, "stake_first": True,
+                "stake_only": False, "search": not angry, "felt": felt[0], "p_skip": 0.0, "skipped": False}
     return {"state": "calm", "max_inner": 3, "think": True, "max_cues": 3, "stake_first": False, "stake_only": False,
-            "search": True, "felt": None}
+            "search": True, "felt": None, "p_skip": 0.0, "skipped": False}
+
+
+def uptake(state, label, provoked):
+    """ANGER_UPTAKE for the points of a speaker the resident is worked up at (an angry or provoking line while
+    stirred or heated), else 1.0."""
+    return ANGER_UPTAKE if state != "calm" and (label in ANGRY or provoked > 0) else 1.0
