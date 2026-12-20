@@ -22,7 +22,7 @@ BIG_BLOCK = 12   # questions per call; the 40-item pricing block is split
 
 
 def prepare(twin_dir):
-    """people.json (the grounding our residents use) + wave4.jsonl (each person's wave-4 blocks)."""
+    """people.json (the grounding our residents use) + summaries.json (full Twin-2K persona_summary) + wave4.jsonl."""
     import pyarrow.parquet as pq
     from mind.twin_match import load_people
     people = {str(p["pid"]): p for p in load_people(twin_dir)}
@@ -33,8 +33,14 @@ def prepare(twin_dir):
                 if str(r["pid"]) in people:
                     out.write(json.dumps({"pid": str(r["pid"]), "blocks": json.loads(r["wave4_Q_wave4_A"])}) + "\n")
                     n += 1
+    summaries = {}
+    for path in sorted(glob.glob(os.path.join(twin_dir, "persona_chunk_*.parquet"))):
+        for r in pq.read_table(path, columns=["pid", "persona_summary"]).to_pylist():
+            if str(r["pid"]) in people:
+                summaries[str(r["pid"])] = r["persona_summary"]
     json.dump(people, open(os.path.join(twin_dir, "people.json"), "w"))
-    print(f"{len(people)} people with a profile, {n} with wave 4")
+    json.dump(summaries, open(os.path.join(twin_dir, "summaries.json"), "w"))
+    print(f"{len(people)} people with a profile, {len(summaries)} with full summary, {n} with wave 4")
 
 
 def profile(p):
@@ -133,10 +139,17 @@ def population_ranges(rows):
     return {k: (min(v), max(v)) for k, v in vals.items()}
 
 
-def run(twin_dir, n_people, out_path, seed=0):
+def full_profile(summary):
+    return "You are the real person described below.\n\n" + summary.strip()
+
+
+def run(twin_dir, n_people, out_path, seed=0, conds=("profile", "none"), save_raw=False):
     from llm.client import chat_completion
     chat = lambda prompt: chat_completion([{"role": "user", "content": prompt}], max_tokens=600, think=False)
     people = json.load(open(os.path.join(twin_dir, "people.json")))
+    summaries = {}
+    if "full" in conds:
+        summaries = json.load(open(os.path.join(twin_dir, "summaries.json")))
     rows = [json.loads(l) for l in open(os.path.join(twin_dir, "wave4.jsonl"))]
     ranges = population_ranges(rows)
     random.Random(seed).shuffle(rows)
@@ -147,37 +160,60 @@ def run(twin_dir, n_people, out_path, seed=0):
             continue
         p, its = people[r["pid"]], items(r["blocks"])
         result = {"pid": r["pid"], "items": 0}
-        for cond, prof in (("profile", profile(p)), ("none", "")):
-            scores = []
+        cond_profs = []
+        for c in conds:
+            if c == "profile":
+                cond_profs.append(("profile", profile(p)))
+            elif c == "full":
+                cond_profs.append(("full", full_profile(summaries[r["pid"]])))
+            elif c == "none":
+                cond_profs.append(("none", ""))
+            else:
+                raise ValueError(f"unknown condition: {c}")
+        meta = []
+        for idx, (cond, prof) in enumerate(cond_profs):
+            scores, preds = [], []
             qs = [q for _, q, _ in its]
             ans = {}
             for i in range(0, len(qs), BIG_BLOCK):
                 ans.update(ask_block(chat, qs[i:i + BIG_BLOCK], prof))
-            for _, _, item in its:
+            for bname, _, item in its:
                 for key, actual, lo, hi, kind, qid, row in item:
                     lo, hi = (lo, hi) if lo is not None else ranges[key]
-                    s = score(predicted(ans, qid, row), actual, lo, hi)
+                    pred = predicted(ans, qid, row)
+                    s = score(pred, actual, lo, hi)
                     scores.append(s)
-                    if cond == "profile":   # random answers, scored the same way
+                    preds.append(pred)
+                    if idx == 0:
+                        if save_raw:
+                            meta.append({"key": key, "block": bname, "actual": actual, "lo": lo, "hi": hi, "kind": kind})
                         guess = rng.randint(int(lo), int(hi)) if kind == "pos" else rng.uniform(lo, hi)
                         result.setdefault("random", []).append(score(guess, actual, lo, hi))
             result[cond] = [s for s in scores if s is not None]
             result[f"{cond}_missing"] = sum(s is None for s in scores)
-        result["items"] = len(result["profile"]) + result["profile_missing"]
+            if save_raw:
+                result[f"{cond}_scores"] = scores   # aligned with meta (None where missing)
+                result[f"{cond}_preds"] = preds
+        if save_raw:
+            result["meta"] = meta
+        first_cond = conds[0]
+        result["items"] = len(result[first_cond]) + result[f"{first_cond}_missing"]
         with open(out_path, "a") as f:
             f.write(json.dumps(result) + "\n")
-        print(r["pid"], {k: round(sum(result[k]) / max(1, len(result[k])), 3) for k in ("profile", "none", "random")},
-              "missing", result["profile_missing"], result["none_missing"], flush=True)
+        shown = list(conds) + ["random"]
+        print(r["pid"], {k: round(sum(result[k]) / max(1, len(result[k])), 3) for k in shown},
+              "missing", *[result[f"{c}_missing"] for c in conds], flush=True)
 
 
 def report(path):
     rows = [json.loads(l) for l in open(path)]
     mean = lambda xs: sum(xs) / len(xs) if xs else float("nan")
-    for k in ("profile", "none", "random"):
+    conds = [k for k in ("full", "profile", "none", "random") if any(k in r for r in rows)]
+    for k in conds:
         per = [mean(r[k]) for r in rows if r.get(k)]
         print(f"{k:8s} accuracy {mean(per):.3f}  (people {len(per)})")
-    print(f"missing answers: profile {sum(r['profile_missing'] for r in rows)}, none {sum(r['none_missing'] for r in rows)}"
-          f" of {sum(r['items'] for r in rows)} items")
+    miss = [f"{c} {sum(r.get(f'{c}_missing', 0) for r in rows)}" for c in conds if c != "random"]
+    print(f"missing answers: {', '.join(miss)} of {sum(r['items'] for r in rows)} items")
     print("reference: benchmark random 59.2%, GPT-4.1-mini full profile 71.7%, people re-asked 81.7%")
 
 
@@ -199,6 +235,9 @@ if __name__ == "__main__":
     ap.add_argument("path", nargs="?")
     ap.add_argument("--people", type=int, default=50)
     ap.add_argument("--out")
+    ap.add_argument("--conds", default="profile,none", help="comma-separated: profile,full,none")
+    ap.add_argument("--save-raw", action="store_true", help="save raw predictions, aligned scores, and item metadata")
     a = ap.parse_args()
-    {"prepare": lambda: prepare(a.path), "run": lambda: run(a.path, a.people, a.out),
+    conds = tuple(c.strip() for c in a.conds.split(",") if c.strip())
+    {"prepare": lambda: prepare(a.path), "run": lambda: run(a.path, a.people, a.out, conds=conds, save_raw=a.save_raw),
      "report": lambda: report(a.path), "demo": demo}[a.cmd]()
