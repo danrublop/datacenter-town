@@ -226,9 +226,67 @@ def test_review_dedupes_and_counts_alias():
   conv2 = dict(conv, time="2023-02-13T10:00:00", utterances=[["Maya Okonkwo", "Jobs, again."], ["Tom Whitaker", "No."]])
   heard["heard"][0].update(convinced=0.4, line="Jobs, again.")
   b.after_conversation(conv2, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
-  assert len(tom.arguments) == n + 1 and tom.arguments[-1].strength == 0.4   # same point again: updated, not added
+  assert len(tom.arguments) == n + 2 and [a.strength for a in tom.arguments[-2:]] == [0.2, 0.4]   # both kept
   assert tom.arguments[0].strength == 0.33                                    # "count" read as "counts"
   assert "(for it, heard from Maya Okonkwo)" in b.note("Tom Whitaker") or "(against it" in b.note("Tom Whitaker")
+
+
+PAT_LINES = {"Pat Lee": ["The cooling towers will drink our well water dry.", "Bills went up in every town that got one.",
+                         "The hum never stops, day or night."]}
+
+
+def _pat_review(points, trust=0.5, side="against"):
+  return {"heard": [{"speaker": "Pat", "claim": claim, "side": side, "convinced": c, "line": line}
+                    for (claim, line), c in zip([("cooling uses well water", PAT_LINES["Pat Lee"][0]),
+                                                 ("bills go up", PAT_LINES["Pat Lee"][1]),
+                                                 ("constant noise", PAT_LINES["Pat Lee"][2])], points)],
+          "trust": [{"name": "Pat", "trust": trust}]}
+
+
+def test_one_speaker_one_conversation_is_one_piece_of_evidence():
+  import math
+  from mind.layers import OTHER, Argument
+  b = bridge()
+  maya = b.govs["Maya Okonkwo"]
+  n, before = len(maya.p.arguments), maya.stance()
+  review = _pat_review([0.3, 0.5])
+  review["heard"][0]["side"], review["heard"][1]["side"] = "oppose", "con"       # loose sides are read
+  review["heard"].append(dict(review["heard"][0], claim="the wells", convinced=0.2))   # same topic and side: kept too
+  maya.self_review(review, set(), ("c1",), PAT_LINES)
+  took = maya.p.arguments[n:]
+  assert [a.strength for a in took] == [0.3, 0.5, 0.2] and {a.source_person for a in took} == {"Pat Lee"}
+  assert {a.trust for a in took} == {0.5} and "Pat" not in maya.p.relations.people   # stored under the full name
+  assert maya.p.relations.people["Pat Lee"]["trust"] == 0.5
+  one = 0.5 * (1 - 0.7 * 0.5 * 0.8)   # noisy-OR of what she gave, times her trust in Pat
+  alone = _stance_of(maya, maya.p.arguments[:n] + [Argument("water", "x", -1, one, OTHER, "Pat Lee", memory_ids=("c1",))])
+  assert abs(maya.stance() - alone) < 1e-9 and maya.stance() < before
+  maya.self_review(_pat_review([0.3]), set(), ("c2",), PAT_LINES)   # another conversation: more evidence
+  assert maya.stance() < alone
+
+
+def _stance_of(gov, args):
+  from mind.causal import causal_log_odds
+  from mind.engine import stance
+  w = gov.p.weights
+  return stance(args, w, None, causal_log_odds(gov.p.causal, w.stakes_weight, gov.p.disposition.values))
+
+
+def test_typical_review_moves_a_stance_as_much_as_people_move():
+  """Research targets (reports/research/Emotion and persuasion calibration.md 4a): 0.02-0.06 per conversation."""
+  from mind_bridge import MindBridge
+  names = ["Rachel Nguyen", "Tom Whitaker"]
+  b = MindBridge(names, tempfile.mkdtemp())
+  moves = {}
+  for name in names:
+    g = b.govs[name]
+    side = "for" if g.stance() < 0 else "against"
+    for points in ([0.3, 0.5], [0.4, 0.6, 0.7]):
+      g.p.arguments = [a for a in g.p.arguments if a.source_role != "other"]
+      before = g.stance()
+      g.self_review(_pat_review(points, side=side), set(), ("c",), PAT_LINES)
+      moves[name, len(points)] = abs(g.stance() - before)
+  assert all(0.02 <= moves["Rachel Nguyen", k] <= 0.06 for k in (2, 3)), moves   # mid-stance resident
+  assert all(moves["Tom Whitaker", k] < moves["Rachel Nguyen", k] for k in (2, 3)), moves   # anchored: less
 
 
 def test_go_and_talk_checks():

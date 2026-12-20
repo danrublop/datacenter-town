@@ -62,8 +62,9 @@ Answer with JSON only, in this shape (the values here are only an example of the
  "stance": "<how you feel you stand: strongly against, against, leaning against, undecided, leaning for, for, strongly for>",
  "why": "<why you stand there>"}}
 "side" is "for" or "against" the datacenter. "convinced" is 0 to 1: how much their point now counts
-for you (0 = you dismiss it). A point that counts needs "line": what they actually said, copied
-from the conversation; if nothing they said changed anything, use an empty list. "effect" is "more" if more of the first means more of the second, "less"
+for you. 0 means it doesn't count for you at all. Any number above 0, even 0.1, moves you a little toward
+their side, so if you reject a point, give it 0. A point that counts needs "line": what they actually said,
+copied from the conversation; if nothing they said changed anything, use an empty list. "effect" is "more" if more of the first means more of the second, "less"
 if it means less. topic is one of {topics}. List only reasons, causes and trust that actually changed;
 use empty lists if nothing did. Write your own thoughts, not the example's.
 In causes, X and Y must be copied from: {nodes}"""

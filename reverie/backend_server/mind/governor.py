@@ -70,11 +70,30 @@ def quoted(line, said, at=0.6):
     return bool(q) and any(len(q & words(s)) >= at * len(q) for s in said)
 
 
+def full_name(heard_lines, speaker, me):
+    """The name of the person in the conversation `speaker` means ("Pat" -> "Pat Lee"), else `speaker`."""
+    speaker = str(speaker or "").strip()
+    first = speaker.split()[:1]
+    return next((who for who in (heard_lines or {}) if who != me and (who == speaker or who.split()[:1] == first)),
+                speaker)
+
+
 def lines_of(heard_lines, speaker, me):
     """What `speaker` said ("Tom" finds "Tom Whitaker"); never the resident's own lines."""
-    first = str(speaker or "").split()[:1]
-    return [l for who, said in heard_lines.items() if who != me and (who == speaker or who.split()[:1] == first)
-            for l in said]
+    who = full_name(heard_lines, speaker, me)
+    return [] if who == me else list(heard_lines.get(who, ()))
+
+
+SIDES = {"for": 1, "support": 1, "supports": 1, "supporting": 1, "pro": 1, "in favor": 1, "in favour": 1,
+         "favor": 1, "favour": 1, "yes": 1, "1": 1, "+1": 1,
+         "against": -1, "oppose": -1, "opposes": -1, "opposed": -1, "opposing": -1, "con": -1, "anti": -1,
+         "no": -1, "-1": -1}
+
+
+def side_of(side):
+    """+1 / -1 from a side as residents write it ("for", "support", "in favor of it", "con", -1), else None."""
+    t = re.sub(r"\s+(of\s+)?(it|the datacenter|the data center)$", "", str(side).strip().lower().strip(" ."))
+    return SIDES.get(t)
 
 
 class Governor:
@@ -181,19 +200,35 @@ class Governor:
                       the stance itself is computed from the reasons above)
           thoughts:   private text
         heard_lines: {speaker: [their lines]} from the conversation. Given, a point counts only if its
-        "line" quotes something that speaker said (a point must have been heard to be taken in).
+        "line" quotes something that speaker said (a point must have been heard to be taken in), and
+        speakers are stored by the full name in the conversation ("Pat" -> "Pat Lee").
+        Trust is applied first, so each point carries the resident's trust in its speaker from this same
+        review; every point is kept, and the stance counts one speaker's points from one conversation as
+        one piece of evidence (engine.evidence).
         Malformed items are skipped and logged; nothing here judges whether a change is wise."""
         r, mem = review if isinstance(review, dict) else {}, tuple(memory_ids)
         before = round(self.stance(), 4)
         items = lambda k: [x for x in (r.get(k) if isinstance(r.get(k), list) else []) if isinstance(x, dict)]
         why = lambda x: str(x.get("why", ""))[:300]
+        me = self.p.identity.name
         if r.get("thoughts"):
             self._log("think", "L5", "thoughts", None, str(r["thoughts"])[:600], mem)
+        for t in items("trust"):
+            try:
+                name, val = full_name(heard_lines, t["name"], me), round(_clamp(float(t["trust"])), 4)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not name or re.search(r"[/\\]|\.\.", name):   # a name, not a path
+                continue
+            entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
+            if entry["trust"] == val:
+                continue
+            old, entry["trust"] = entry["trust"], val
+            self._log("trust", "L2", name, old, val, mem, reason=why(t))
         for h in items("heard"):
             try:
                 side = h.get("side", h.get("polarity"))
-                pol = {"for": 1, "against": -1}.get(str(side).lower(), None)
-                pol = pol if pol is not None else int(side)
+                pol = side_of(side)
                 claim = h.get("claim") or h.get("argument") or h.get("point")
                 topic = h["topic"] if h.get("topic") in TOPICS else guess_topic(claim)
                 conv = _clamp(float(h.get("convinced", 0)))
@@ -204,18 +239,13 @@ class Governor:
             if conv == 0:
                 self._log("heard", "L3", topic, None, 0, mem, reason=f"dismissed: {why(h)}")
                 continue
-            if heard_lines is not None and not quoted(h.get("line"), lines_of(heard_lines, h.get("speaker"),
-                                                                             self.p.identity.name)):
+            who = full_name(heard_lines, h.get("speaker"), me)
+            if heard_lines is not None and not quoted(h.get("line"), lines_of(heard_lines, who, me)):
                 self._log("heard", "L3", topic, None, None, mem, ok=False, reason="not something they said")
                 continue
-            same = next((i for i, a in enumerate(self.p.arguments) if a.source_role == OTHER and a.topic == topic
-                         and a.polarity == pol and a.source_person == h.get("speaker")), None)
-            if same is not None:   # heard this point from them before: it counts as much as it now does
-                self.p.arguments[same] = replace(self.p.arguments[same], claim=str(claim)[:200],
-                                                 strength=round(conv, 4), t=self.now)
-            else:
-                self.p.arguments.append(Argument(topic, str(claim)[:200], pol, round(conv, 4), OTHER,
-                                                 source_person=h.get("speaker"), memory_ids=mem, t=self.now))
+            trust = self.p.relations.people.get(who, {}).get("trust", 0.5)
+            self.p.arguments.append(Argument(topic, str(claim)[:200], pol, round(conv, 4), OTHER,
+                                             source_person=who or None, memory_ids=mem, t=self.now, trust=trust))
             self._log("heard", "L3", topic, None, round(conv, 4), mem, reason=why(h))
         for m in items("my_reasons"):
             try:
@@ -248,18 +278,6 @@ class Governor:
                 continue
             show = lambda l: None if l is None else [l.sign, l.confidence]
             self._log("cause", "L4", f"{src} -> {dst}", show(old), show(new), mem, reason=why(c))
-        for t in items("trust"):
-            try:
-                name, val = str(t["name"]).strip(), round(_clamp(float(t["trust"])), 4)
-            except (KeyError, TypeError, ValueError):
-                continue
-            if not name or re.search(r"[/\\]|\.\.", name):   # a name, not a path
-                continue
-            entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
-            if entry["trust"] == val:
-                continue
-            old, entry["trust"] = entry["trust"], val
-            self._log("trust", "L2", name, old, val, mem, reason=why(t))
         said = [str(x)[:160] for x in (r.get("i_said") or []) if isinstance(x, str) and x.strip()]
         if said:
             self.p.stance_history.append({"kind": "said", "said": said, "t": self.now, "causes": list(mem)})

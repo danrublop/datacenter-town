@@ -5,10 +5,16 @@ Stance (reports/Sandbox world and persona architecture.md, Belief Engine):
 gamma = anchoring for seed arguments, uptake for arguments heard from others,
 SELF_GAMMA for the resident's own statements (they are not evidence; see GEM
 note in the same report). The model never writes a stance number.
+
+What one speaker said in one conversation is one piece of evidence: the points the resident took in
+from them on one side (same source_person, memory_ids and polarity) combine by noisy-OR of their
+strengths, s = trust * (1 - prod(1 - s_i)), where trust is the resident's own trust in that speaker
+from the same review (Argument.trust; None, as in older saves, counts as 1). Every point stays an
+Argument of its own, for display and for reweighing.
 """
 import math
 
-from .layers import SEED, SELF, TOPICS, Weights
+from .layers import OTHER, SEED, SELF, TOPICS, Weights
 
 SELF_GAMMA = 0.0
 
@@ -21,9 +27,22 @@ def gamma(arg, w):
     return w.uptake
 
 
+def evidence(args, w):
+    """[signed log-odds term] per piece of evidence (see the module note)."""
+    out, groups = [], {}
+    for a in args:
+        if a.source_role == OTHER and a.source_person:
+            groups.setdefault((a.source_person, tuple(a.memory_ids), a.polarity), []).append(a)
+        else:
+            out.append(a.polarity * math.log1p(a.strength * gamma(a, w)))
+    for (_, _, pol), xs in groups.items():
+        s = (1 if xs[0].trust is None else xs[0].trust) * (1 - math.prod(1 - a.strength for a in xs))
+        out.append(pol * math.log1p(s * w.uptake))
+    return out
+
+
 def log_odds(args, w, topic=None):
-    return sum(a.polarity * math.log1p(a.strength * gamma(a, w))
-               for a in args if topic is None or a.topic == topic)
+    return sum(evidence([a for a in args if topic is None or a.topic == topic], w))
 
 
 def stance(args, w, topic=None, extra=0.0):
@@ -47,7 +66,13 @@ def starting_weights(big_five, stakes, messenger_trust, drift_cap=0.02):
     top_stake = max(stakes.values(), default=0.0)
     return Weights(
         anchoring=round(0.5 + 1.5 * (1 - o) + 1.0 * top_stake, 3),  # 0.5..3.0
-        uptake=round(0.5 + 2.0 * o, 3),  # 0.5..2.5
+        # 0.1..0.35. Calibrated to persuasion studies (reports/research/Emotion and persuasion calibration.md
+        # 4a): one engaged conversation moves a stance 0.02-0.06 on -1..1, about 0.2 at most and rarely.
+        # Near S = 0, dS = 0.5 * ln(1 + s * uptake); a typical review (2-3 points at 0.3-0.7 from one speaker,
+        # trust 0.5) gives s = 0.33-0.45, so 0.02-0.06 needs uptake about 0.1-0.35. A fully convinced point
+        # from a fully trusted speaker (s = 1) moves an open mind (0.35) about 0.15. Was 0.5 + 2 * O, which
+        # moved residents 0.1-0.3 per conversation. Still a first guess; fit to DEBATE data.
+        uptake=round(0.1 + 0.25 * o, 3),
         confidence_gate=round(0.8 * (1 - o), 3),  # 0..0.8
         conformity=round(0.6 * a, 3),  # 0..0.6
         reactivity=round(0.3 + 0.7 * n, 3),  # 0.3..1.0
@@ -84,7 +109,7 @@ def ambivalence(pro, con):
 
 def reading(args, w, extra=0.0):
     """A stance as a distribution: p(for), the 7-step and Gallup answer distributions, ambivalence."""
-    parts = [a.polarity * math.log1p(a.strength * gamma(a, w)) for a in args] + [extra]
+    parts = evidence(args, w) + [extra]
     pro, con = sum(x for x in parts if x > 0), -sum(x for x in parts if x < 0)
     L = pro - con
     return {"stance": round(2.0 / (1.0 + math.exp(-L)) - 1.0, 4), "p_for": round(1.0 / (1.0 + math.exp(-L)), 4),

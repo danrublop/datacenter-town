@@ -71,6 +71,7 @@ class Argument:  # L3 record. Also the input shape the judge produces.
     source_type: str = None  # messenger type, used when the person is unknown
     memory_ids: tuple = ()
     t: str = None
+    trust: float = None  # the resident's trust in source_person when it took this in (engine.evidence)
 
 
 @dataclass

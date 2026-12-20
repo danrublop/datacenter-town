@@ -131,7 +131,7 @@
   },
   "weights": {
     "anchoring": 1.887,
-    "uptake": 1.85,
+    "uptake": 0.269,
     "confidence_gate": 0.26,
     "conformity": 0.484,
     "reactivity": 0.562,
