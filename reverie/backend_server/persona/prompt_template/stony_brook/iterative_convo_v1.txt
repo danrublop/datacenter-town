@@ -15,7 +15,8 @@ Variables:
 !<INPUT 13>! -- persona name
 Stony Brook copy of v3_ChatGPT/iterative_convo_v1.txt: same inputs. Adds a private thought
 before the utterance (kept on the speaker, never shown to the other person, and fed into
-its review after the conversation), and reminds the speaker it is its own person.
+its review after the conversation), reminds the speaker it is its own person, and asks for a real
+leave-taking (a reason, a wrap-up or a parting remark) when it leaves.
 <commentblockmarker>###</commentblockmarker>
 Context for the task: 
 
@@ -47,7 +48,10 @@ have to agree, give ground, or wrap things up nicely, and they can disagree, pus
 Don't repeat what's already been said, by either of them, even in new words. If !<INPUT 9>! has
 nothing new to say, they say something else or leave. They can leave whenever they like: to get on
 with their day, because the talk is going nowhere, or just because. Saying what they think, however
-firmly, is not leaving; the other person gets to answer.
+firmly, is not leaving; the other person gets to answer. If they leave, what they say is how they take
+their leave, the way a person really would: say why (they have somewhere to be, they've heard enough,
+they need to think about it, they're too annoyed to go on), wrap up, or make a parting remark, in
+their own manner. Don't just walk off without a word unless that is truly them.
 
 Output format: Output a json of the following format: 
 {

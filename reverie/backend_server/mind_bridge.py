@@ -6,10 +6,11 @@ Only on maps that ship a rules.txt (the Stony Brook town); the old map runs as b
     "inner life" note from their mind: their own words, where they stand on the
     datacenter and why, and what they expect it to cause.
   - After each conversation, every resident in it reviews it privately with its own
-    model (SELF_REVIEW): what it took in or dismissed, which of its reasons now count
-    more or less, any cause it now believes, who it trusts more or less, what it said,
-    and where it stands, each with its own reason. The governor applies that as given
-    (mind/governor.py self_review); the resident is in control of its own beliefs.
+    model (SELF_REVIEW): what it took in or dismissed (quoting what was said), which of its
+    reasons now count more or less, any cause it now believes, who it trusts more or less,
+    what it said, and how it feels it stands, each with its own reason. The governor applies
+    that as given (mind/governor.py self_review); the resident is in control of its own
+    beliefs, and its stance is computed from them.
   - Minds are saved with the sim (<sim>/minds/<name>/) and every change is logged
     with its cause (<sim>/minds/<name>/mind_log.jsonl); stances go to
     <sim>/minds/stances.jsonl after each conversation.
@@ -49,32 +50,23 @@ what the other person said, and only as far as you believe it.
 Answer with JSON only, in this shape (the values here are only an example of the form):
 {{"thoughts": "<what you honestly make of the talk, in your own words>",
  "heard": [{{"speaker": "Sam Ortiz", "claim": "the cooling towers use well water", "topic": "<one of the topics>",
-            "side": "against", "convinced": 0.3, "why": "<why it does or doesn't count for you>"}}],
+            "side": "against", "convinced": 0.3, "line": "<their words that made the point, copied from the conversation>",
+            "why": "<why it does or doesn't count for you>"}}],
  "my_reasons": [{{"number": 1, "counts": 0.4, "why": "<why>"}}],
  "causes": [{{"from": "<X>", "to": "<Y>", "effect": "more", "sure": 0.6, "why": "<why>"}}],
  "trust": [{{"name": "Sam Ortiz", "trust": 0.55, "why": "<why>"}}],
  "i_said": ["<a position you took>"],
- "stance": "<one of: strongly against, against, leaning against, undecided, leaning for, for, strongly for>",
- "why": "<why you now stand where you do>"}}
+ "stance": "<how you feel you stand: strongly against, against, leaning against, undecided, leaning for, for, strongly for>",
+ "why": "<why you stand there>"}}
 "side" is "for" or "against" the datacenter. "convinced" is 0 to 1: how much their point now counts
-for you (0 = you dismiss it). "effect" is "more" if more of the first means more of the second, "less"
+for you (0 = you dismiss it). A point that counts needs "line": what they actually said, copied
+from the conversation; if nothing they said changed anything, use an empty list. "effect" is "more" if more of the first means more of the second, "less"
 if it means less. topic is one of {topics}. List only reasons, causes and trust that actually changed;
 use empty lists if nothing did. Write your own thoughts, not the example's.
 In causes, X and Y must be copied from: {nodes}"""
 
 
 STEPS = ["strongly against", "against", "leaning against", "undecided", "leaning for", "for", "strongly for"]
-
-SECOND_THOUGHT = """{note}
-
-Here is what you just wrote, privately, about a conversation:
-{review}
-
-Before it, you were {old} the datacenter. Now you put yourself at {new}. That is a big move for one talk.
-Read your reasons again. Is that really where you are now? You may keep it or change it; it's up to you.
-
-Answer with JSON only: {{"stance": "<one of: strongly against, against, leaning against, undecided, leaning for, for, strongly for>", "why": "<why>"}}"""
-
 
 def _lean(s):
     w = stance_word(s)
@@ -159,6 +151,10 @@ class MindBridge:
             return {}
         self.seen.add(key)
         transcript = "\n".join(f"{u[0]}: {u[1]}" for u in conv.get("utterances") or [] if len(u) >= 2)
+        heard_lines = {}
+        for u in conv.get("utterances") or []:
+            if len(u) >= 2:
+                heard_lines.setdefault(u[0], []).append(u[1])
         if not transcript:
             return {}
         mem, stamp, nodes = f"conversation@{conv.get('time')}", conv.get("time") or str(now), self.nodes()
@@ -173,22 +169,9 @@ class MindBridge:
             if not reviews[name]:
                 g._log("review", "L3", "unreadable", None, (raw or "")[:800], [mem], ok=False,
                        reason="no JSON object in the answer")
-            self.second_thought(name, reviews[name], ask, raw)
-            g.self_review(reviews[name], nodes, [mem])
+            g.self_review(reviews[name], nodes, [mem], heard_lines)
         self.log_stances(stamp, conv)
         return reviews
-
-    def second_thought(self, name, review, ask, raw):
-        """A jump of 2+ steps on the stance scale gets one follow-up in their own voice; their answer stands."""
-        g, s = self.govs[name], review.get("stance") if isinstance(review, dict) else None
-        new, old = stance_word(s) if isinstance(s, str) else None, stance_word(g.stance())
-        if new is None or abs(STEPS.index(new) - STEPS.index(old)) < 2:
-            return
-        prompt = SECOND_THOUGHT.format(note=self.note(name), review=(raw or "").strip()[:2500], old=old, new=new)
-        again = self.parse(ask(name, prompt))
-        g._log("second_thought", "L3", "datacenter", old, again.get("stance"), [], reason=str(again.get("why", ""))[:300])
-        if stance_word(again.get("stance")) if isinstance(again.get("stance"), str) else None:
-            review["stance"], review["why"] = again["stance"], again.get("why", review.get("why"))
 
     @staticmethod
     def parse(raw):

@@ -6,7 +6,7 @@ coded reasons: water, energy, bills, quality of life for opponents; jobs and tax
 The resident's side is the sim's own machinery, so this measures what a run would do:
   turns     the Stony Brook turn prompt (persona/prompt_template/stony_brook/iterative_convo_v1.txt)
             with the resident's identity and inner-life note, thinking on; it may leave at any turn
-  review    MindBridge.review_prompt + second_thought + Governor.self_review, as after a sim conversation
+  review    MindBridge.review_prompt + Governor.self_review with the lines Pat said, as after a sim conversation
 After the last conversation it answers the Gallup question again (cold_poll.py), 3 times.
 Seed personas are read, never written.
 
@@ -94,10 +94,8 @@ def review(bridge, name, chat, thoughts, ask, stamp):
     """MindBridge.after_conversation's per-resident step (Pat has no mind, so it is called directly)."""
     g = bridge.govs[name]
     g.now = stamp
-    raw = ask(bridge.review_prompt(name, [PAT], "\n".join(f"{a}: {b}" for a, b in chat), thoughts))
-    r = bridge.parse(raw)
-    bridge.second_thought(name, r, lambda _n, p: ask(p), raw)
-    g.self_review(r, bridge.nodes(), [f"conversation@{stamp}"])
+    r = bridge.parse(ask(bridge.review_prompt(name, [PAT], "\n".join(f"{a}: {b}" for a, b in chat), thoughts)))
+    g.self_review(r, bridge.nodes(), [f"conversation@{stamp}"], {PAT: [b for a, b in chat if a == PAT]})
     return r
 
 
@@ -129,7 +127,7 @@ def run(out_path, n_convs, names=None):
             rows.append({"conv": i + 1, "before": round(before, 3), "after": round(after, 3),
                          "moved_steps": steps(after) - steps(before), "left": left, "utterances": len(chat),
                          "review_stance": r.get("stance"), "why": r.get("why"), "chat": chat, "thoughts": thoughts,
-                         "second_thought": any(e["action"] == "second_thought" for e in g.log)})
+                         "heard": [e for e in g.log if e["action"] == "heard"]})
             g.log = []
             print(name, f"conv {i + 1}: {before:+.2f} -> {after:+.2f}", "left" if left else "", flush=True)
         files = render(g)

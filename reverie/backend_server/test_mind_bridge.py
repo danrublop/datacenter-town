@@ -20,7 +20,8 @@ REVIEWS = {
   "Maya Okonkwo": {
     "thoughts": "He has a point about noise, I hadn't thought about homes that close.",
     "heard": [{"speaker": "Tom Whitaker", "claim": "noise hurts property values", "topic": "noise_property",
-               "polarity": -1, "convinced": 0.4, "why": "homes near the site would be hit"},
+               "polarity": -1, "convinced": 0.4, "line": "The noise will wreck my property value.",
+               "why": "homes near the site would be hit"},
               {"speaker": "Tom Whitaker", "claim": "bad topic", "topic": "weather", "polarity": 1, "convinced": 1}],
     "my_reasons": [{"number": 99, "counts": 0.1, "why": "no such reason"}],
     "causes": [{"from": "noise", "to": "property values", "sign": -1, "sure": 0.6, "why": "makes sense"},
@@ -63,8 +64,9 @@ def test_their_own_decisions_are_applied():
   tom, maya = b.govs["Tom Whitaker"], b.govs["Maya Okonkwo"]
   first_reason = tom.p.arguments[0]
   n_tom, n_maya = len(tom.p.arguments), len(maya.p.arguments)
+  tom_before, maya_before = tom.stance(), maya.stance()
   b.after_conversation(CONV, None, ask_from(REVIEWS))
-  assert tom.stance() == -0.85 and maya.stance() == 0.55            # the stance they gave themselves
+  assert tom.stance() < tom_before and maya.stance() < maya_before  # computed from what they took in and reweighed
   assert len(tom.p.arguments) == n_tom                              # he dismissed her point
   assert tom.p.arguments[0].strength == 0.95 and tom.p.arguments[0].claim == first_reason.claim
   assert tom.p.relations.people["Maya Okonkwo"]["trust"] == 0.35
@@ -94,12 +96,12 @@ def test_loose_answers_still_count():
   maya = b.govs["Maya Okonkwo"]
   first, n = maya.p.arguments[0], len(maya.p.arguments)
   loose = {"heard": [{"speaker": "Tom", "argument": "Noise will hurt property values", "side": "against",
-                      "convinced": 0.3, "why": "fair point"}],
+                      "convinced": 0.3, "line": "the noise will wreck my property value", "why": "fair point"}],
            "my_reasons": [{"reason": first.claim, "counts": 0.5, "why": "less sure"}],
            "trust": 0.6, "stance": 0.6, "why": "still for it"}
   b.after_conversation(CONV, None, ask_from({**REVIEWS, "Maya Okonkwo": loose}))
   assert maya.p.arguments[n].topic == "noise_property" and maya.p.arguments[n].strength == 0.3
-  assert maya.p.arguments[0].strength == 0.5 and maya.stance() == 0.6
+  assert maya.p.arguments[0].strength == 0.5
 
 
 def test_fixed_layers_cannot_be_touched():
@@ -130,7 +132,7 @@ def test_save_and_resume():
   assert os.path.exists(os.path.join(b.folder, "Tom Whitaker", "mind_log.jsonl"))
   assert len(open(os.path.join(b.folder, "stances.jsonl")).read().splitlines()) == 1
   again = MindBridge(NAMES, sim)
-  assert again.govs["Tom Whitaker"].stance() == -0.85
+  assert again.govs["Tom Whitaker"].stance() == b.govs["Tom Whitaker"].stance()
   assert again.govs["Maya Okonkwo"].p.causal.links[("noise", "property values")].confidence == 0.6
 
 
@@ -217,12 +219,12 @@ def test_review_dedupes_and_counts_alias():
   conv = {"time": "2023-02-13T09:00:00", "speakers": ["Tom Whitaker", "Maya Okonkwo"],
           "utterances": [["Maya Okonkwo", "It brings jobs."], ["Tom Whitaker", "Noise."]]}
   heard = {"heard": [{"speaker": "Maya Okonkwo", "claim": "it brings jobs", "topic": "jobs_tax", "side": "for",
-                      "convinced": 0.2}], "my_reasons": [{"number": 1, "count": 0.33}]}
+                      "convinced": 0.2, "line": "It brings jobs."}], "my_reasons": [{"number": 1, "count": 0.33}]}
   tom = b.govs["Tom Whitaker"].p
   n = len(tom.arguments)
   b.after_conversation(conv, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
   conv2 = dict(conv, time="2023-02-13T10:00:00", utterances=[["Maya Okonkwo", "Jobs, again."], ["Tom Whitaker", "No."]])
-  heard["heard"][0]["convinced"] = 0.4
+  heard["heard"][0].update(convinced=0.4, line="Jobs, again.")
   b.after_conversation(conv2, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
   assert len(tom.arguments) == n + 1 and tom.arguments[-1].strength == 0.4   # same point again: updated, not added
   assert tom.arguments[0].strength == 0.33                                    # "count" read as "counts"
@@ -272,30 +274,28 @@ def test_stance_in_words_and_facts_in_note():
   before = tom.stance()
   p = b.review_prompt("Tom Whitaker", ["Maya Okonkwo"], "Maya: hi")
   assert "It is only a proposal." in p and f"{before:+.2f}" not in p      # facts shown, number not
-  r = dict(REVIEWS["Tom Whitaker"])
-  r["stance"] = stance_word(before)                                       # same word: exact number kept
-  b.after_conversation(CONV, None, ask_from({"Tom Whitaker": r, "Maya Okonkwo": REVIEWS["Maya Okonkwo"]}))
-  assert tom.stance() == round(before, 4)
-  r = dict(r, stance="leaning against, she made me think")                # a different word: its value
-  tom.self_review(r, ("m",))
-  assert tom.stance() == -0.3
+  r = {"stance": "strongly for, she made me think", "why": "a sudden change of heart"}   # a word, no reasons
+  tom.self_review(r, set(), ("m",), heard_lines={})
+  assert tom.stance() == before                                           # naming a stance doesn't move it
+  assert tom.p.stance_history[-1] == {"kind": "felt", "word": "strongly for", "why": "a sudden change of heart",
+                                      "t": None, "causes": ["m"]}         # kept as how he says he feels
   assert stance_word("still strongly for it") == "strongly for" and stance_word(0.7) == "for"
 
 
-def test_big_jump_gets_a_second_thought():
+def test_a_point_counts_only_if_they_said_it():
   b = bridge()
   maya = b.govs["Maya Okonkwo"]
-  before = round(maya.stance(), 4)                                         # +0.70: "for"
-  asked = []
-  def ask(name, prompt):
-    asked.append(prompt)
-    if "big move for one talk" in prompt:
-      return '{"stance": "leaning for", "why": "too far; he only raised costs"}'
-    r = dict(REVIEWS[name]); r["stance"] = "leaning against" if name == "Maya Okonkwo" else "strongly against"
-    return json.dumps(r)
-  b.after_conversation(CONV, None, ask)
-  assert sum("big move for one talk" in p for p in asked) == 1             # only Maya's jump asked again
-  assert maya.stance() == 0.3 and before != 0.3                            # her second answer stands
+  n = len(maya.p.arguments)
+  made_up = dict(REVIEWS["Maya Okonkwo"], heard=[
+    {"speaker": "Tom Whitaker", "claim": "the cooling towers drain the aquifer", "side": "against", "convinced": 0.9,
+     "line": "the cooling towers will drain the whole aquifer dry", "why": "scary"},          # he never said it
+    {"speaker": "Maya Okonkwo", "claim": "permanent jobs", "side": "for", "convinced": 0.9,
+     "line": "It'll bring real permanent jobs to town.", "why": "I said it"},                  # her own line
+    {"speaker": "Tom", "claim": "noise hurts homes", "side": "against", "convinced": 0.4,
+     "line": "the noise will wreck my property value", "why": "fair"}])                        # his, by first name
+  b.after_conversation(CONV, None, ask_from({**REVIEWS, "Maya Okonkwo": made_up}))
+  assert [a.claim for a in maya.p.arguments[n:]] == ["noise hurts homes"]
+  assert sum(e["reason"] == "not something they said" for e in maya.log) == 2
 
 
 if __name__ == "__main__":

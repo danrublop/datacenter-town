@@ -69,7 +69,8 @@ def test_changes_md_lists_their_reasons():
     f = tom()
     f.gov.now = "Feb 13"
     f.gov.self_review({"trust": [{"name": "Maya Okonkwo", "trust": 0.3, "why": "she brushed off the noise"}],
-                       "stance": -0.9, "why": "more sure now"}, [], ["conversation@x"])
+                       "my_reasons": [{"number": 1, "counts": 0.95, "why": "the noise matters more"}],
+                       "stance": "strongly against", "why": "more sure now"}, [], ["conversation@x"])
     ch = render(f.gov)["changes.md"]
     assert "trust in Maya Okonkwo went from 0.5 to 0.3, because she brushed off the noise" in ch
     assert "my stance went from" in ch and "more sure now" in ch

@@ -63,6 +63,20 @@ def stance_word(s):
                  if re.search(rf"\b{w}\b", t)), None)
 
 
+def quoted(line, said, at=0.6):
+    """Whether `line` quotes one of `said`: at least `at` of its words (4+ letters) are in one line."""
+    words = lambda t: set(re.findall(r"[a-z']{4,}", str(t or "").lower()))
+    q = words(line)
+    return bool(q) and any(len(q & words(s)) >= at * len(q) for s in said)
+
+
+def lines_of(heard_lines, speaker, me):
+    """What `speaker` said ("Tom" finds "Tom Whitaker"); never the resident's own lines."""
+    first = str(speaker or "").split()[:1]
+    return [l for who, said in heard_lines.items() if who != me and (who == speaker or who.split()[:1] == first)
+            for l in said]
+
+
 class Governor:
     def __init__(self, persona, now=None):
         self.p = persona
@@ -78,12 +92,9 @@ class Governor:
         raise Rejected(reason)
 
     def stance(self, topic=None):
-        """Where they stand: the stance the resident last gave for itself, or before it has
-        given one, the summary of its seeded beliefs."""
-        if topic is None:
-            own = [h for h in self.p.stance_history if h["kind"] == "self"]
-            if own:
-                return own[-1]["stance"]
+        """Where they stand: computed from their reasons and causal beliefs (engine.stance). The
+        resident moves it by what it takes in and how much its reasons count, never by naming a
+        number (stability test, reports/Synthetic Qwens baseline results.md)."""
         w = self.p.weights
         causal = causal_log_odds(self.p.causal, w.stakes_weight, self.p.disposition.values, topic)
         return stance(self.p.arguments, w, topic, causal)
@@ -152,15 +163,18 @@ class Governor:
                 return i
         raise ValueError("no such reason")
 
-    def self_review(self, review, nodes, memory_ids=()):
+    def self_review(self, review, nodes, memory_ids=(), heard_lines=None):
         """Apply a resident's private review of a conversation (its own model wrote it):
           heard:      [{speaker, claim, topic, side for/against, convinced 0..1, why}]  convinced 0 = dismissed
           my_reasons: [{number, counts 0..1, why}]   reasons as numbered in its prompt (1-based)
           causes:     [{from, to, effect more/less, sure 0..1, why}]   both ends must be in `nodes`
           trust:      [{name, trust 0..1, why}]
           i_said:     ["position taken", ...]
-          stance:     -1..1, why
+          stance:     a word on the 7-step scale: how it feels it stands (kept as a self-report;
+                      the stance itself is computed from the reasons above)
           thoughts:   private text
+        heard_lines: {speaker: [their lines]} from the conversation. Given, a point counts only if its
+        "line" quotes something that speaker said (a point must have been heard to be taken in).
         Malformed items are skipped and logged; nothing here judges whether a change is wise."""
         r, mem = review if isinstance(review, dict) else {}, tuple(memory_ids)
         before = round(self.stance(), 4)
@@ -182,6 +196,10 @@ class Governor:
                 continue
             if conv == 0:
                 self._log("heard", "L3", topic, None, 0, mem, reason=f"dismissed: {why(h)}")
+                continue
+            if heard_lines is not None and not quoted(h.get("line"), lines_of(heard_lines, h.get("speaker"),
+                                                                             self.p.identity.name)):
+                self._log("heard", "L3", topic, None, None, mem, ok=False, reason="not something they said")
                 continue
             same = next((i for i, a in enumerate(self.p.arguments) if a.source_role == OTHER and a.topic == topic
                          and a.polarity == pol and a.source_person == h.get("speaker")), None)
@@ -238,21 +256,14 @@ class Governor:
         said = [str(x)[:160] for x in (r.get("i_said") or []) if isinstance(x, str) and x.strip()]
         if said:
             self.p.stance_history.append({"kind": "said", "said": said, "t": self.now, "causes": list(mem)})
-        try:   # a word on the 7-step scale, a number, or text that starts with one
-            s = r["stance"]
-            word = stance_word(s) if isinstance(s, str) else None
-            if word is not None:
-                # Same word as now: keep the exact number, so a coarse word never moves it by itself.
-                new = before if stance_word(before) == word else WORD_STANCE[word]
-            else:
-                s = float(s) if not isinstance(s, str) else float(re.match(r"\s*([+-]?\d*\.?\d+)", s).group(1))
-                new = round(max(-1.0, min(1.0, s)), 4)
-        except (KeyError, TypeError, ValueError, AttributeError):
-            return
-        old = before
-        self.p.stance_history.append({"kind": "self", "topic": None, "stance": new, "why": why(r),
-                                      "t": self.now, "causes": list(mem)})
-        self._log("stance", "L3", "datacenter", old, new, mem, reason=why(r))
+        felt = r.get("stance")
+        felt = stance_word(felt) if isinstance(felt, (str, int, float)) and not isinstance(felt, bool) else None
+        if felt:   # how it says it feels; compared with the computed stance, never written into it
+            self.p.stance_history.append({"kind": "felt", "word": felt, "why": why(r), "t": self.now,
+                                          "causes": list(mem)})
+        after = round(self.stance(), 4)
+        if after != before:
+            self._log("stance", "L3", "datacenter", before, after, mem, reason=why(r))
 
     # --- mind actions ------------------------------------------------------
     def note(self, memory_id, importance):
