@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 from mind.cold_poll import ask as poll_ask
 from mind.folder import render
 from mind.governor import stance_word
-from mind_bridge import STEPS, MindBridge
+from mind.engine import STEP_NAMES
+from mind_bridge import MindBridge
 from persona.prompt_template.gpt_structure import generate_prompt
 from persona.prompt_template.run_gpt_prompt import chat_turn, extract_first_json_dict
 from town_rules import facts_for_maze
@@ -108,7 +109,7 @@ def review(bridge, name, chat, thoughts, ask, stamp):
 
 
 def steps(s):
-    return STEPS.index(stance_word(s))
+    return STEP_NAMES.index(stance_word(s))
 
 
 def run(out_path, n_convs, names=None):

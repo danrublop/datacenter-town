@@ -397,6 +397,27 @@ def test_the_one_left_behind_gets_a_last_line():
                   ["Maya Okonkwo", "Fair enough, Tom. Think about it."]]
 
 
+def test_a_failing_mind_hook_falls_back_to_the_plain_turn():
+  from datetime import datetime
+  from types import SimpleNamespace as NS
+  import persona.prompt_template.run_gpt_prompt as rgp
+  def boom(*a, **k):
+    raise ConnectionError("embedding server down")
+  hook = NS(turn=boom, turn_memories=boom)
+  sc = lambda name: NS(name=name, curr_time=datetime(2023, 2, 13, 9), curr_tile=(1, 1), get_str_iss=lambda: name)
+  tom = NS(scratch=sc("Tom Whitaker"), a_mem=NS(seq_chat=[]), desk_hook=hook)
+  maya = NS(scratch=sc("Maya Okonkwo"))
+  maze = NS(access_tile=lambda t: {"world": "Stony Brook", "sector": "Town square", "arena": "square"})
+  seen, saved = [], rgp.ChatGPT_safe_generate_response_OLD
+  rgp.ChatGPT_safe_generate_response_OLD = lambda prompt, *a, **k: seen.append(prompt) or {"utterance": "Hi.", "end": False}
+  try:
+    out = rgp.run_gpt_generate_iterative_chat_utt(maze, tom, maya, {"Maya": [NS(description="Maya likes jobs")]},
+                                                  "They meet.", [["Maya Okonkwo", "Morning, Tom."]])[0]
+  finally:
+    rgp.ChatGPT_safe_generate_response_OLD = saved
+  assert out["utterance"] == "Hi." and "- Maya likes jobs" in seen[0]   # the original turn, unchanged
+
+
 def test_memory_graph_grows_each_step_and_is_saved():
   from datetime import datetime
   from types import SimpleNamespace as NS
@@ -490,6 +511,22 @@ def test_turn_prompt_carries_the_relevant_few():
   assert "(and 17 more memories, less close to this moment, about the noise (1))" in lines[-1]
 
 
+def test_turn_reads_only_exact_commands():
+  """Messy answers an 8B model gives: sentences that start like a command are not one; JSON carries a line."""
+  from mind.turn import parse
+  tom = "Tom Whitaker"
+  assert parse("Note that I disagree with her.", tom)[0] is None
+  assert parse("Leave it, Pat, I'm not interested.", tom)[0] is None
+  assert parse("Say what you want, Maya.", tom)[0] is None and parse("open the noise", tom)[0] is None
+  assert parse("Leave.", tom) == ("leave", "") and parse("leave: I have to open the shop", tom) == ("leave", "I have to open the shop")
+  assert parse("<think>she's dodging</think>\n**say:** Not with my house that close.", tom) == ("say", "Not with my house that close.")
+  assert parse("Open 1 - the trucks", tom) == ("open", "1") and parse("- reflect: she dodges", tom) == ("reflect", "she dodges")
+  turn_json = '{"Tom Whitaker\'s private thought": "Not this again.", "Tom Whitaker": "Not interested, Pat.", ' \
+              '"Does Tom Whitaker keep talking or leave?": "keep talking"}'
+  assert parse(turn_json, tom) == ("say", "Not interested, Pat.")
+  assert parse('```json\n{"command": "open 2"}\n```', tom) == ("open", "2")
+
+
 def test_turn_invalid_command_and_cap():
   b, hook, tom, asked = _turn_setup(iter(["Hmm, I'm not sure.", "open 9", "reflect: she never answers about noise"]))
   tom.scratch.chat_thoughts = []
@@ -503,6 +540,17 @@ def test_turn_invalid_command_and_cap():
   b2, hook2, tom2, asked2 = _turn_setup(iter([]))
   assert hook2.turn(tom2, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=0)[0].count("Comes to mind") == 1
   assert asked2 == []                                          # a cap of 0: cues shown, no inner steps
+
+
+def test_turn_state_survives_a_resume():
+  from mind_bridge import DeskHook
+  b, hook, tom, asked = _turn_setup(iter(["say: No."]))
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine, honestly."]], TURN_PROMPT)
+  felt, counts = dict(hook.felt), list(hook.turn_counts)
+  assert felt and counts[0] > 0
+  b.save()
+  again = DeskHook(MindBridge(NAMES, os.path.dirname(b.folder)), None, lambda t: [1, 0, 0])
+  assert again.felt == felt and again.turn_counts == counts
 
 
 def test_topic_clusters_and_nightly_naming():

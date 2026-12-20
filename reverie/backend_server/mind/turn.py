@@ -14,6 +14,7 @@ Answering straight away is always allowed. Inner steps run with thinking off; th
 Below the threshold the turn is exactly the old one-shot turn. The harness only offers; what the
 resident opens, thinks and says is its own.
 """
+import json
 import re
 
 from .desk import strip_thinking
@@ -30,16 +31,38 @@ reflect: <thought>     think it through (private, never said)
 note: <text>           write it down for later
 say: <what you'll say> answer now
 leave                  end the conversation"""
-VERB = re.compile(r"^\s*[-*>`]*\s*(open|search|reflect|note|say|leave)\b[:\s]*(.*)$", re.I)
+# A command only in its exact form, so ordinary sentences aren't read as one ("Note that I disagree",
+# "Leave it, Pat"): open and a number; search and words; reflect, note and say with a colon; leave alone
+# (or "leave: <why>").
+VERB = re.compile(r"^[-*>`\s]*(?:(open)\s+\[?(\d+)\b.*|(search)(?:\s*:\s*|\s+)(\S.*)"
+                  r"|(reflect|note|say)\s*:\s*(\S.*)|(leave)(?:\s*:\s*(.*)|\W*))$", re.I)
+LINE_KEYS = ("say", "utterance", "line", "answer", "response")
 
 
-def parse(answer):
-    """(verb, argument) from the first line that is a command, or (None, answer)."""
-    for line in strip_thinking(answer).splitlines():
-        m = VERB.match(line.strip().strip("`"))
+def parse(answer, name=None):
+    """(verb, argument) from the first line that is a command, or (None, answer). A JSON answer (the
+    model sometimes answers in the turn's own format) is read for a command, else for a line, as say."""
+    text = strip_thinking(answer)
+    start, end = text.find("{"), text.rfind("}")
+    try:
+        data = json.loads(text[start:end + 1]) if 0 <= start < end else None
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        cmd = next((v for k, v in data.items() if k.lower() in ("command", "action") and isinstance(v, str)), "")
+        line = next((v for k, v in data.items() if (k == name or k.lower() in LINE_KEYS)
+                     and isinstance(v, str) and v.strip()), None)
+        verb, arg = parse(cmd) if cmd else (None, "")
+        if verb:
+            return verb, arg
+        if line:
+            return "say", line.strip()
+    for line in text.splitlines():
+        m = VERB.match(line.strip())
         if m:
-            return m.group(1).lower(), m.group(2).strip().strip("`\"").strip()
-    return None, strip_thinking(answer)[:200]
+            i = next(i for i in range(0, 8, 2) if m.group(i + 1))   # groups come in (verb, argument) pairs
+            return m.group(i + 1).lower(), (m.group(i + 2) or "").strip().strip("`\"* ").strip()
+    return None, text[:200]
 
 
 def pointers(graph, act, n=MAX_CUES, first=()):
@@ -87,7 +110,7 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
     done, trace = [], []
     for _ in range(max_inner):
         answer = ask_fast(page(head, cues, done, name, allowed))
-        verb, arg = parse(answer)
+        verb, arg = parse(answer, name)
         row = {"answer": strip_thinking(answer)[:300], "verb": verb, "arg": arg, "valid": verb is not None}
         trace.append(row)
         if verb in FINAL:

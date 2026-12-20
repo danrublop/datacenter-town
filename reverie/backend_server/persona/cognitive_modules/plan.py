@@ -17,6 +17,7 @@ from persona.cognitive_modules.retrieve import *
 from persona.cognitive_modules.converse import *
 from experiment_logger import get_experiment_logger
 from sim_logging import get_logger
+from sim_logging import get_logger
 
 log = get_logger("plan")
 
@@ -501,7 +502,10 @@ def _long_term_planning(persona, new_day):
   elif new_day == "New day":
     revise_identity(persona)
     if hook:   # after revise_identity, which rewrites the plan requirement
-      hook.nightly(persona)   # its memory graph's topics settle and get named overnight
+      try:
+        hook.nightly(persona)   # its memory graph's topics settle and get named overnight
+      except Exception:   # a model or embedding failure never stops the run; the graph waits for tomorrow
+        get_logger("mind").exception("desk_hook.nightly failed for %s", persona.scratch.name)
       hook.morning(persona)
 
     # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - TODO

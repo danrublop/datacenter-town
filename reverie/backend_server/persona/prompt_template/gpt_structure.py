@@ -56,7 +56,7 @@ def ChatGPT_request(prompt, temperature=None, think=False):
   try:
     kwargs = {} if temperature is None else {"temperature": temperature}
     if think:
-      kwargs["think"] = think   # True, or a thinking budget in tokens (llm.client.chat_completion)
+      kwargs["think"] = think
     return chat_completion(_user_messages(prompt), model=chat_model, **kwargs)
   except Exception as e:
     print(f"ChatGPT ERROR: {e}")

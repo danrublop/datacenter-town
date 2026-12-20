@@ -21,6 +21,7 @@ import json
 import os
 import re
 from collections import Counter
+from datetime import datetime
 
 from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
@@ -72,7 +73,6 @@ use empty lists if nothing did. Write your own thoughts, not the example's.
 In causes, X and Y must be copied from: {nodes}"""
 
 
-STEPS = ["strongly against", "against", "leaning against", "undecided", "leaning for", "for", "strongly for"]
 CHARS_PER_TOKEN = 4.37   # measured on this sim's prompts with Qwen3's tokenizer
 CORE_REASONS = 5         # the strongest reasons, always in the review (with the seeds)
 NEAR_REASONS = 8         # at most this many more, the ones closest to what was said
@@ -159,11 +159,15 @@ class MindBridge:
         shown |= {i for i, _ in strong[:CORE_REASONS]}
         if self.embed and said.strip():
             # ponytail: the query is the last ~1500 characters they said; the embedding model's window is small
-            q, g = self.embed(QUERY + said[-1500:]), self.graphs.get(name)
+            g = self.graphs.get(name)
             vec = lambda a: ((g.nodes.get(f"reason:{a.claim.strip().lower()}") or {}).get("vec") if g else None) \
                 or self.embed(a.claim)
-            near = sorted(((cosine(q, vec(a)), i) for i, a in args if i not in shown), reverse=True)
-            shown |= {i for sim, i in near[:NEAR_REASONS] if sim >= REASON_AT}
+            try:
+                q = self.embed(QUERY + said[-1500:])
+                near = sorted(((cosine(q, vec(a)), i) for i, a in args if i not in shown), reverse=True)
+                shown |= {i for sim, i in near[:NEAR_REASONS] if sim >= REASON_AT}
+            except Exception as e:   # embedding down: the core reasons only, and the review still runs
+                self.govs[name]._log("prompt", "L5", "near reasons", None, None, ok=False, reason=repr(e)[:200])
         lines = [f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}, counts {a.strength:.2f}"
                  f"{'' if a.source_person in (None, name) else ', from ' + a.source_person})"
                  for i, a in args if i in shown]
@@ -274,6 +278,8 @@ class MindBridge:
             f.write(json.dumps(row) + "\n")
 
     def save(self):
+        if getattr(self, "hook", None):   # what resuming needs from the turns (DeskHook.save_state)
+            self.hook.save_state()
         for name, g in self.govs.items():
             d = os.path.join(self.folder, name)
             g.p.save(d)
@@ -318,6 +324,22 @@ class DeskHook:
         # resident's last arousal, when and its half-life, so it carries over and decays between conversations;
         # angry_at: (resident, speaker) -> the same, while angry at that speaker (see uptake)
         self.score, self.felt, self.angry_at = functools.lru_cache(4096)(score or emotion.stand_in_score), {}, {}
+        bridge.hook = self   # MindBridge.save saves what resuming needs from here
+        self.load_state()
+
+    def save_state(self):
+        """Each resident's carried-over arousal and the inner-step counts, so a resumed run goes on from them."""
+        os.makedirs(self.bridge.folder, exist_ok=True)
+        with open(os.path.join(self.bridge.folder, "desk_state.json"), "w") as f:
+            json.dump({"turn_counts": self.turn_counts,
+                       "felt": {n: [v[0], str(v[1]), *v[2:]] for n, v in self.felt.items()}}, f)
+
+    def load_state(self):
+        path = os.path.join(self.bridge.folder, "desk_state.json")
+        if os.path.exists(path):
+            state = json.load(open(path))
+            self.turn_counts = state["turn_counts"]
+            self.felt = {n: (v[0], datetime.fromisoformat(v[1]), *v[2:]) for n, v in state["felt"].items()}
 
     @functools.lru_cache(None)
     def places(self, world):
@@ -385,8 +407,8 @@ class DeskHook:
         line. Below the cue threshold the turn is unchanged but for that line. Above it, it is offered
         pointers and may open, search, reflect or note before it answers (thinking off), and the turn
         prompt it answers from then carries what it looked at. max_inner overrides arousal's cap.
-        Returns (prompt, think): think None keeps the turn's own setting, else False or a thinking
-        budget. Each turn is logged to minds/<name>/turns.jsonl with its arousal and budget."""
+        Returns (prompt, think): think None keeps the turn's own setting, else False (no thinking).
+        Each turn is logged to minds/<name>/turns.jsonl with its arousal and budget."""
         name = persona.scratch.name
         g = self.bridge.graphs.get(name)
         heard = curr_chat[-1][1] if curr_chat and curr_chat[-1][0] != name else ""
@@ -477,9 +499,7 @@ class DeskHook:
     def _turn_do(self, persona, other, g, ptrs, via, verb, arg):
         now = persona.scratch.curr_time
         if verb == "open":
-            i = re.match(r"\[?(\d+)", arg)
-            p = (ptrs[int(i.group(1)) - 1] if i and 0 < int(i.group(1)) <= len(ptrs) else
-                 next((p for p in ptrs if arg and arg.lower().strip("[] ") in p["label"].lower()), None))
+            p = ptrs[int(arg) - 1] if 0 < int(arg) <= len(ptrs) else None   # turn.parse: open takes a number
             if p is None:
                 raise ValueError(f"nothing numbered {arg or '?'} came to mind; open one of 1 to {len(ptrs)}")
             shown, more = p["ids"][:self.SHOWN], len(p["ids"]) - self.SHOWN

@@ -394,7 +394,7 @@ class ReverieServer:
     """The residents' v2 minds, or None on a map without town rules (the old map)."""
     if self.town_rules and self._minds is None:
       self._minds = MindBridge(list(self.personas), f"{fs_storage}/{self.sim_code}",
-                               facts_for_maze(self.maze.maze_name))
+                               facts_for_maze(self.maze.maze_name), embed=get_embedding_vector)
       # Moments that matter (meeting someone, the start of the day) go to the resident's
       # own desk, thinking on; routine prompts stay as they are, thinking off.
       def ask(prompt, think=True):
@@ -695,7 +695,10 @@ class ReverieServer:
                    self.step, self.curr_time, list(self.personas.keys()))
           if self.minds():   # each resident's prompts carry their current inner life
             self.minds().refresh_notes(self.personas)
-            self.minds().ingest(self.personas, get_embedding_vector)   # and its memory graph grows
+            try:
+              self.minds().ingest(self.personas, get_embedding_vector)   # and its memory graph grows
+            except Exception:   # an embedding failure never stops the run; the graph catches up next step
+              log.exception("Memory graph ingest failed at step %s", self.step)
           for persona_name, persona in self.personas.items(): 
             # <next_tile> is a x,y coordinate. e.g., (58, 9)
             # <pronunciatio> is an emoji. e.g., "\ud83d\udca4"

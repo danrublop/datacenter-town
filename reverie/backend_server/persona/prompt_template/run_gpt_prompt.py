@@ -17,6 +17,7 @@ from global_methods import *
 from persona.prompt_template.gpt_structure import *
 from persona.prompt_template.print_prompt import *
 from town_rules import map_for_world, rules_for_world
+from sim_logging import get_logger
 
 def wake_hour(gpt_response):
   """The hour in "6am" (a completion) or "Tom's wake up hour is 6am." (a chat answer)."""
@@ -2956,7 +2957,10 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
         retrieved_str += f"- {v.description}\n"
     hook = getattr(init_persona, "desk_hook", None)
     if hook:   # v2: the most relevant few, the rest as pointers (mind_bridge.DeskHook.turn_memories)
-      retrieved_str = hook.turn_memories(init_persona, retrieved)
+      try:
+        retrieved_str = hook.turn_memories(init_persona, retrieved)
+      except Exception:   # a mind failure never stops the run: the original list instead
+        get_logger("mind").exception("turn_memories failed for %s", init_persona.scratch.name)
 
 
     convo_str = ""
@@ -3019,8 +3023,11 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
   think = LOCAL and "stony_brook" in prompt_template
   hook = getattr(init_persona, "desk_hook", None)
   if hook and "stony_brook" in prompt_template:   # v2: what the last line cues, and a few inner steps (mind/turn.py)
-    prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
-    think = think if felt_think is None else LOCAL and felt_think
+    try:
+      prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
+      think = think if felt_think is None else LOCAL and felt_think
+    except Exception:   # a model or embedding failure never stops the run: the plain turn instead
+      get_logger("mind").exception("desk_hook.turn failed for %s", init_persona.scratch.name)
   output = ChatGPT_safe_generate_response_OLD(prompt, 3, fail_safe,
                         __chat_func_validate, __chat_func_clean_up, verbose, think=think)
   print (output)
