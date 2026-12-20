@@ -1305,6 +1305,8 @@ def run_gpt_prompt_new_decomp_schedule(persona,
                                      test_input)
   prompt = generate_prompt(prompt_input, prompt_template)
   fail_safe = get_fail_safe(main_act_dur, truncated_act_dur)
+  if globals().get("DEV_REPLAY"):   # dev: the fallback already cuts the activity, inserts the chat
+    return fail_safe, [fail_safe, prompt, gpt_param, prompt_input, fail_safe]
   output = safe_generate_response(prompt, gpt_param, 5, fail_safe,
                                    __func_validate, __func_clean_up)
   

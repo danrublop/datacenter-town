@@ -6,8 +6,10 @@ triples, how important an event is. In dev we only want to validate the minds (d
 conversations, self-review), so routine answers are remembered per resident and replayed:
 the same resident at the same hour does what it did last time ("yesterday's routine"), the
 same activity breaks down the same way. Saved across runs, so a second run on the same base
-makes almost no routine calls. Desk moments, conversations, self-review, reflection and the
-daily plan itself stay live.
+makes almost no routine calls. The daily plan is replayed too (the same plan every day: it
+took most of a sandbox's time), and re-planning around a chat uses the original's own
+deterministic fallback (cut the activity, insert the chat) instead of the model. Desk moments,
+conversations, self-review and reflection stay live.
 
 Like Affordable Generative Agents' Lifestyle Policy (Yu et al. 2024), but exact-match.
 ponytail: exact keys; an embedding-similarity match is the upgrade if replays are too rare.
@@ -19,6 +21,8 @@ import os
 # prompt function -> which of its arguments identify "the same routine" (persona is added).
 ROUTINE = {
     "run_gpt_prompt_wake_up_hour": lambda p: (),
+    # ponytail: yesterday's plan every day; key on the day's reflections if plans must change
+    "run_gpt_prompt_daily_plan": lambda p, wake_up_hour, *a, **k: (wake_up_hour,),
     # the same hour of the same day plan: a new plan (its own morning plan included) asks again
     "run_gpt_prompt_generate_hourly_schedule": lambda p, hour, *a, **k: (hour, p.scratch.daily_req),
     "run_gpt_prompt_task_decomp": lambda p, task, duration, *a, **k: (task, duration),
