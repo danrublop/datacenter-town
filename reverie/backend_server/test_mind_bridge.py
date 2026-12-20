@@ -469,7 +469,7 @@ def test_arousal_budget_table():
   from mind.emotion import arousal, budget, carried, room_temperature, stand_in_score
   calm, stirred, heated = budget(0.2), budget(0.5), budget(0.8)
   assert (calm["max_inner"], calm["think"], calm["max_cues"], calm["felt"]) == (3, True, 3, None)
-  assert (stirred["max_inner"], stirred["think"], stirred["max_cues"], stirred["stake_first"]) == (1, 1000, 2, True)
+  assert (stirred["max_inner"], stirred["think"], stirred["max_cues"], stirred["stake_first"]) == (1, True, 2, True)
   assert stirred["felt"] == "This is getting to you."
   assert (heated["max_inner"], heated["think"], heated["max_cues"], heated["stake_only"]) == (0, False, 1, True)
   assert heated["felt"] == "You're angry; your heart is pounding."
@@ -513,7 +513,7 @@ def test_calm_stirred_heated_turns():
   prompt, think = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "That's ridiculous, Tom. The noise is nothing."]],
                             TURN_PROMPT)
   row = _turn_rows(b)[-1]
-  assert row["budget"]["state"] == "stirred" and row["parts"]["provocation"] > 0 and think == 1000
+  assert row["budget"]["state"] == "stirred" and row["parts"]["provocation"] > 0 and think is None
   assert "This is getting to you." in prompt.split("Output format:")[0] and len(asked) == 1   # one inner step
   assert "search <words>" not in asked[0] and "too worked up to search" in prompt and row["valid"] == 0
 

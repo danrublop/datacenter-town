@@ -89,7 +89,6 @@ def arousal(reactivity, room, stake_hit, stake_weight, provoked, before=0.0):
 # --- what arousal does to thinking (the plan's table) ------------------------------------------------
 # UNVERIFIED: anger and anxiety differ (anger raises certainty and quick judgment, anxiety raises
 # information seeking), so an anxious resident keeps `search` when stirred and an angry one loses it.
-THINK_BUDGET_STIRRED = 1000   # tokens of thinking when stirred (llm.client.THINK_BUDGET is 4000)
 
 
 def budget(level, label="neutral"):
@@ -100,7 +99,7 @@ def budget(level, label="neutral"):
                 "stake_only": True, "search": False,
                 "felt": "You're frightened; your heart is pounding." if anxious else "You're angry; your heart is pounding."}
     if level >= STIRRED_AT:
-        return {"state": "stirred", "max_inner": 1, "think": THINK_BUDGET_STIRRED, "max_cues": 2, "stake_first": True,
+        return {"state": "stirred", "max_inner": 1, "think": True, "max_cues": 2, "stake_first": True,
                 "stake_only": False, "search": anxious,
                 "felt": "This is making you anxious." if anxious else "This is getting to you."}
     return {"state": "calm", "max_inner": 3, "think": True, "max_cues": 3, "stake_first": False, "stake_only": False,
