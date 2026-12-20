@@ -34,10 +34,12 @@ import numpy as np
 from .recall import cosine
 
 K_SIMILAR = 3          # links to the nearest earlier memories
-# ponytail: thresholds read off one replayed run (nomic-embed-text): memory pairs median 0.59, p90 0.76;
-# memory vs reason median 0.42, mundane max 0.48, on-topic lines ~0.6. Refit on longer runs.
-SIMILAR_AT = 0.8
-REASON_AT = 0.55
+# ponytail: thresholds kept at the percentile they had before nomic's task prefixes (Dec 20, 64 batched calls on
+# 8 residents' stability lines and seed-run memories, both texts "search_document: "; cues "search_query: "):
+# memory pairs median 0.73, p90 0.85 (unprefixed 0.70 / 0.86); memory vs reason or stake median 0.62, p90 0.71
+# (unprefixed 0.49 / 0.60). SIMILAR_AT was p81 of memory pairs, REASON_AT p77 of memory-reason. Refit on long runs.
+SIMILAR_AT = 0.81
+REASON_AT = 0.66
 MIN_IMPORTANCE = 2     # "bench is idle" (poignancy 1) stays in the memory stream, not in the graph
 # ponytail: uncalibrated first guesses for recall (step 2); fit them when step 7's multi-day runs exist.
 SEEDS = 3              # nodes most like the cue start active
@@ -46,9 +48,9 @@ SPREAD = 0.5           # share of activation passed along a link of weight 1
 LEARN = 0.2            # a link that brought up an opened memory moves this far toward 1
 FADE = 0.02            # a link unused all day loses this share at night...
 FLOOR = 0.05           # ...but never drops below this, and is never deleted
-# ponytail: topic clusters (step 4), uncalibrated; memory pairs run median 0.59 / p90 0.76 (see above),
-# and a centroid sits closer to its members than they do to each other. Refit on step 7's runs.
-CLUSTER_AT = 0.7       # a new memory joins the nearest cluster whose centre is this close, else starts one;
+# ponytail: topic clusters (step 4), uncalibrated; 0.7 was p51 of unprefixed memory pairs, so p51 of prefixed
+# ones (see above). A centroid sits closer to its members than they do to each other. Refit on step 7's runs.
+CLUSTER_AT = 0.74      # a new memory joins the nearest cluster whose centre is this close, else starts one;
                        # nightly, clusters are cut where average-linkage similarity falls below it
 MIN_NAMED = 3          # a cluster is named only once it has this many memories
 SAME_CLUSTER = 0.5     # a nightly cluster sharing this much (Jaccard) with one of yesterday's takes its place and name

@@ -19,9 +19,10 @@ import re
 
 from .desk import strip_thinking
 
-# ponytail: from graph.py's one replayed run (nomic-embed-text): memory pairs median 0.59, p90 0.76, so a
-# line must be about as close to a memory as the closest tenth of memory pairs. Refit with step 7's runs.
-CUE_AT = 0.72
+# ponytail: the top memory a heard line ("search_query: ") cues runs median 0.85, p90 0.91 in datacenter talk
+# (unprefixed 0.83 / 0.89; graph.py's Dec 20 measurement). 0.72 was p12 of that unprefixed, so p12 prefixed:
+# in all-datacenter talk the cue fires on most lines. Refit with step 7's runs, which have mundane talk too.
+CUE_AT = 0.77
 POINTER_AT = CUE_AT / 2   # a memory must be at least this active to be offered (one strong hop from a cue)
 MAX_CUES = 3
 INNER, FINAL = ("open", "search", "reflect", "note"), ("say", "leave")
