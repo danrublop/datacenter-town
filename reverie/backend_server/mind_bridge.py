@@ -508,7 +508,10 @@ class DeskHook:
         if b["stake_only"]:
             ptrs = [p for p in ptrs if tied.intersection(p["ids"])]
         shown = self.shown.get(name, set())   # already in the turn prompt (turn_memories): opening adds nothing
-        ptrs = [dict(p, ids=[i for i in p["ids"] if i not in shown]) for p in ptrs]
+        # nor what turn_memories leaves out as there in another form: gists of talks, its reflections on them
+        skip = lambda i: i in shown or g.nodes[i].get("reflects_on") == other or (
+            g.nodes[i].get("source") == "told" and not i.startswith("told:"))
+        ptrs = [dict(p, ids=[i for i in p["ids"] if not skip(i)]) for p in ptrs]
         ptrs = [turn.relabel(g, p) for p in ptrs if p["ids"]]
         if ptrs:
             cues = turn.cue_line(ptrs)
