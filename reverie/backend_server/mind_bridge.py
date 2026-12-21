@@ -774,9 +774,9 @@ Your reasons that bear on this, numbered, with how much each counts for you (0 t
 {reasons}
 
 Answer with JSON only, in this shape (the values are only an example of the form):
-{{"settled": [1],
- "new": [{{"kind": "promise", "by": "{other}", "text": "will share the water numbers"}}],
- "my_reasons": [{{"number": 2, "counts": 0.4, "why": "<why>"}}]}}
+{{"settled": [<numbers of open items, if any>],
+ "new": [{{"kind": "<promise, concession or question>", "by": "<{name} or {other}>", "text": "<what was promised, conceded or asked, in a few words>"}}],
+ "my_reasons": [{{"number": <a reason's number>, "counts": <0 to 1>, "why": "<why>"}}]}}
 "settled": numbers of the open items above that today's talks dealt with (kept, broken, answered or dropped).
 "new": only what was actually said today, at most 4. "kind" is "promise" (someone said they would do
 something), "concession" (someone gave ground on a point) or "question" (something you want answered that
