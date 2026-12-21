@@ -222,6 +222,13 @@ class ReverieServer:
     # scheduled, and redelivers anything its parent sent after its last save.
     self.whispers = whisper_plan.Plan(sim_folder)
     self.whispers.forget_unsaved()
+    # Dev only: scheduled town news (DEV_NEWS = a .jsonl of {"id", "text", "targets", "at"}), told as whispers.
+    if os.environ.get("DEV_NEWS"):
+      have = {w["id"] for w in self.whispers.whispers()}
+      with open(os.environ["DEV_NEWS"]) as f:
+        news = [json.loads(l) for l in f if l.strip()]
+      whisper_plan.append(self.whispers.path,
+                          [{"op": "add", "replaces": None, **n} for n in news if n["id"] not in have])
     self.whisper_trace = WhisperTrace(sim_folder, self.whispers)
     self.whisper_trace.forget_unsaved(self.step)
     log.info(

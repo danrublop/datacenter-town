@@ -499,6 +499,19 @@ def test_turn_cue_open_then_say():
   assert row["fired"] and row["steps"] == 2 and row["valid"] == 2 and row["ended_with"] == "say"
 
 
+def test_turn_offers_what_comes_to_mind_every_turn():
+  """Not only past the cue threshold: whatever is active enough is offered, and "fired" is only logged."""
+  from mind import turn
+  b, hook, tom, asked = _turn_setup(iter(["say: Not again."]))
+  old, turn.CUE_AT = turn.CUE_AT, 2.0                       # out of reach
+  try:
+    hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine, honestly."]], TURN_PROMPT)
+  finally:
+    turn.CUE_AT = old
+  row = _turn_rows(b)[0]
+  assert "Comes to mind: [1." in asked[0] and row["fired"] is False and row["ended_with"] == "say"
+
+
 def test_turn_prompt_carries_the_relevant_few():
   """Context rule: a turn prompt carries the most relevant retrieved memories; the rest are pointers."""
   from types import SimpleNamespace as NS
@@ -607,8 +620,14 @@ def test_nightly_hook_logs():
   b = bridge()
   for i in range(3):
     b.graphs["Tom Whitaker"].add_memory(f"m{i}", "noise again", [1, 0, 0.01 * i])
-  asked = []
-  hook = DeskHook(b, lambda p: asked.append(p) or "She gave ground on the numbers. Next time I'll ask who pays.",
+  asked, ledgers = [], iter([
+    '{"settled": [], "new": [{"kind": "promise", "by": "Maya", "text": "will publish the cost numbers"}],'
+    ' "my_reasons": [{"number": 1, "counts": 0.2, "why": "she admitted the numbers are missing"}]}',
+    '{"settled": [1], "new": [], "my_reasons": []}'])
+  def ask(p):   # the reflection, then the ledger
+    asked.append(p)
+    return next(ledgers) if '"settled"' in p else "She gave ground on the numbers. Next time I'll ask who pays."
+  hook = DeskHook(b, ask,
                   lambda t: [0, 1, 0] if "gave ground" in t else [1, 0, 0],   # the reflection unlike the rest
                   ask_fast=lambda p: "Name: the noise\nSummary: It never stops.")
   chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[
@@ -619,19 +638,24 @@ def test_nightly_hook_logs():
   hook.nightly(tom)
   rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
   assert rows[0]["action"] == "reflect" and rows[0]["on"] == "Maya Okonkwo"      # reflects first, on yesterday only
-  assert len(asked) == 1 and "numbers aren't published" in asked[0] and '"No."' not in asked[0]
+  assert len(asked) == 2 and "numbers aren't published" in asked[0] and '"No."' not in asked[0]
+  assert "She gave ground on the numbers" in asked[1] and "1. " in asked[1]       # the ledger sees the reflection, reasons
+  assert b.govs["Tom Whitaker"].p.arguments[0].strength == 0.2                   # its thinking reweighed a reason
+  assert rows[1]["action"] == "ledger" and rows[1]["new"] == ["Maya Okonkwo promised: will publish the cost numbers"]
   assert [r["action"] for r in rows][-2:] == ["name", "fade"] and rows[-2]["name"] == "the noise"
   g = b.graphs["Tom Whitaker"]
   r = g.nodes["reflection:Maya Okonkwo:2023-02-13"]
   assert {o for o, k, _ in g.neighbors(r["id"], "from")} >= {"c1"}             # linked to the talk it reflects on
   mem = hook.turn_memories(tom, {}, "Maya Okonkwo", [["Maya Okonkwo", "Morning, Tom."]])
   assert mem.startswith("- What you made of Maya Okonkwo when you last thought it over: She gave ground")
+  assert "- Still open between you and Maya Okonkwo: Maya Okonkwo promised: will publish the cost numbers" in mem
   assert "noise again" in mem                                                   # and what the graph brings up
   assert mem.count("noise again") == 1                                          # near-identical ones only once
   assert "talking with Maya about the numbers" not in mem                       # the last talk is shown verbatim
   tom.scratch.curr_time = datetime(2023, 2, 15, 0); chat.created = datetime(2023, 2, 14, 9)
   hook.nightly(tom)                                                             # the next night builds on it
-  assert "She gave ground on the numbers" in asked[-1]
+  assert "She gave ground on the numbers" in asked[-2] and "Maya Okonkwo promised" in asked[-2]
+  assert "Still open" not in hook.turn_memories(tom, {}, "Maya Okonkwo", [["Maya Okonkwo", "Hi."]])   # settled
 
 
 def test_stakes_in_note_and_graph():

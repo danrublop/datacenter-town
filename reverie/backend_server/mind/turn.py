@@ -1,7 +1,7 @@
 """Cues and choices inside a conversation turn (step 3 of reports/Memory graph and emotion plan.md).
 
-Each line a resident hears lights up its memory graph (graph.py activate). Only when the strongest
-activation passes CUE_AT does the turn change: the resident is shown pointers, not contents,
+Each line a resident hears lights up its memory graph (graph.py activate). Every turn, whatever is
+active enough (POINTER_AT) is shown as pointers, not contents (CUE_AT is only logged, as "fired"),
 
     Comes to mind: [1. Will this mean real jobs for us? · 5 memories] [2. Luis said the union ...]
 
@@ -11,7 +11,7 @@ and before it answers it may take a few inner steps, one plain line each, in the
 
 Answering straight away is always allowed. Inner steps run with thinking off; the turn's own line
 (the usual JSON turn, chat_turn) is then written with thinking on, seeing what it looked at.
-Below the threshold the turn is exactly the old one-shot turn. The harness only offers; what the
+With nothing active enough the turn is exactly the old one-shot turn. The harness only offers; what the
 resident opens, thinks and says is its own.
 """
 import json
