@@ -272,6 +272,11 @@ class MindBridge:
                 took = 0.0
             text = f'{who} told me {claim}: "{line}"' + (" I didn't buy it." if took == 0 else "")
             g.add_memory(f"told:{now}:{who}:{i}", text, self.embed(text), now, 6, [who], (), "told")
+        others = [o for o in heard_lines if o != name]
+        for i, x in enumerate(review.get("i_said") or []):   # its own positions, so it remembers what it told them
+            if isinstance(x, str) and x.strip() and others:
+                text = f"I told {' and '.join(others)}: {x.strip()}"
+                g.add_memory(f"said:{now}:{i}", text, self.embed(text), now, 5, others, (), "told")
 
     @staticmethod
     def parse(raw):
@@ -300,6 +305,10 @@ class MindBridge:
             self.marks[name] = max([last] + [n.node_count for n in new])
             for n in sorted(new, key=lambda n: n.created):
                 if n.node_id in g.nodes or n.description.startswith(f"This is {name}'s plan for"):   # plans: in scratch
+                    continue
+                # GA's notes on a talk ("For Tom's planning: …", "Tom found … interesting") restate the whole
+                # debate, so they matched every line and filled 82% of Tom's slots; GA keeps them for its plans
+                if n.description.startswith((f"For {name}'s planning", f"{name} found ", f"{name} might have found ")):
                     continue
                 if n.type == "event" and (":" in (getattr(n, "subject", "") or "")   # an object's state ("bed is being used")
                                           or " is conversing about " in n.description):   # the chat itself is a memory
@@ -506,15 +515,18 @@ class DeskHook:
         row = {"t": str(now), "with": other, "heard": heard, **felt, "budget": b, "top": round(top, 4),
                "fired": top >= turn.CUE_AT}
         tied = g.stake_linked() if b["stake_first"] else set()
-        ptrs = turn.pointers(g, act, b["max_cues"], tied)   # offered every turn; "fired" is only logged
-        if b["stake_only"]:
-            ptrs = [p for p in ptrs if tied.intersection(p["ids"])]
         shown = self.shown.get(name, set())   # already in the turn prompt (turn_memories): opening adds nothing
         # nor what turn_memories leaves out as there in another form: gists of talks, its reflections on them
         skip = lambda i: i in shown or g.nodes[i].get("reflects_on") == other or (
             g.nodes[i].get("source") == "told" and not i.startswith("told:"))
-        ptrs = [dict(p, ids=[i for i in p["ids"] if not skip(i)]) for p in ptrs]
-        ptrs = [turn.relabel(g, p) for p in ptrs if p["ids"]]
+        # filtered before the cut to max_cues (cut first, the 3 left were all in the prompt already: 21 of 41 turns
+        # offered nothing); offered down to OFFER_AT, since one hop spreads ~0.1 (fan ~10)
+        # ...but only when the line heard is close to something remembered at all (small talk brings up nothing)
+        ptrs = turn.pointers(g, {i: a for i, a in act.items() if not skip(i)}, b["max_cues"], tied,
+                             at=turn.OFFER_AT) if top >= turn.POINTER_AT else []
+        if b["stake_only"]:
+            ptrs = [p for p in ptrs if tied.intersection(p["ids"])]
+        ptrs = [turn.relabel(g, p) for p in ptrs]
         if ptrs:
             cues = turn.cue_line(ptrs)
             out = turn.inner_loop(self.ask_fast or self.ask, prompt[:prompt.rfind("Output format:")], cues,
@@ -524,15 +536,19 @@ class DeskHook:
                                       f"{arg} {stake or heard}" if verb == "search" and b["search"] == "stake" else arg),
                                   b["max_inner"] if max_inner is None else max_inner, name,
                                   turn.INNER if b["search"] else tuple(v for v in turn.INNER if v != "search"))
+            # a draft that copies a line already said, in this talk or the last, is dropped and the turn prompt
+            # writes the line (Qwen copied Maya's own line 3 times in one talk); dropped from that prompt too, or
+            # "was about to say" is copied instead. autojunk off: on lines of 200+ characters it scored a copy 0.06
+            a_mem = getattr(persona, "a_mem", None)
+            last = next((c for c in a_mem.seq_chat if c.object == other), None) if a_mem else None
+            before = [u for _, u in curr_chat] + [u for _, u in (last.filling if last else []) if isinstance(u, str)]
+            if out.get("draft") and any(difflib.SequenceMatcher(None, out["draft"].lower(), u.lower(),
+                                                                autojunk=False).ratio() > SAME_LINE for u in before):
+                out = dict(out, draft=None, copied=True)
             prompt = turn.final_prompt(prompt, cues, out, name)
             # the line it chose is the line (one call, not a second turn rewriting it); a bare leave still
             # goes to the turn prompt for its last words
-            # a draft that copies a line already said here goes to the turn prompt instead (Qwen copied
-            # Maya's own line 3 times in one talk)
-            fresh = out.get("draft") and not any(
-                difflib.SequenceMatcher(None, out["draft"].lower(), line.lower()).ratio() > SAME_LINE
-                for _, line in curr_chat)
-            if fresh and out["verb"] in ("say", "leave"):
+            if out["draft"] and out["verb"] in ("say", "leave"):
                 self.said[name] = {"utterance": out["draft"], "end": out["verb"] == "leave"}
             valid = sum(r["valid"] for r in out["trace"])
             self.turn_counts[0] += len(out["trace"])

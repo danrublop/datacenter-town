@@ -24,6 +24,7 @@ from .desk import strip_thinking
 # in all-datacenter talk the cue fires on most lines. Refit with step 7's runs, which have mundane talk too.
 CUE_AT = 0.77
 POINTER_AT = CUE_AT / 2   # a memory must be at least this active to be offered (one strong hop from a cue)
+OFFER_AT = 0.05   # ponytail: once a line brings anything up, what one hop reaches (~0.1 in v6) is offered too; refit on runs
 MAX_CUES = 3
 INNER, FINAL = ("open", "search", "reflect", "note"), ("say", "leave")
 COMMANDS = """open <number>          look at what that brings back (a number that came to mind, or a lead)
@@ -66,13 +67,13 @@ def parse(answer, name=None):
     return None, text[:200]
 
 
-def pointers(graph, act, n=MAX_CUES, first=()):
+def pointers(graph, act, n=MAX_CUES, first=(), at=POINTER_AT):
     """Active memories grouped under their topic cluster (step 4), or standing alone if they have none.
     first: ids whose pointers go to the front (stake-linked ones, step 6).
     Returns [{"label", "ids" (best first), "top"}], at most n."""
     groups = {}
     for nid, a in sorted(act.items(), key=lambda kv: -kv[1]):
-        if graph.nodes[nid]["kind"] != "memory" or a < POINTER_AT:
+        if graph.nodes[nid]["kind"] != "memory" or a < at:
             continue
         home = graph.cluster_of(nid)
         g = groups.setdefault(home or nid, {"ids": [], "top": a, "home": home})

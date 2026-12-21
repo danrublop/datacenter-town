@@ -2959,18 +2959,15 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
         retrieved_str += f"- {v.description}\n"
     hook = getattr(init_persona, "desk_hook", None)
     if hook:   # v2: their last talk, however long ago (the original keeps a one-line gist for 8 hours): what the other
-      # said in their words, and what this one said only as lines not to repeat (shown as a transcript, it was copied)
+      # said in their words; not this one's own lines (listed even as "not these again", they were copied)
       last = next((i for i in persona.a_mem.seq_chat if i.object == target_persona.scratch.name), None)
       if last:
         me, other = persona.scratch.name, target_persona.scratch.name
         h = int((persona.scratch.curr_time - last.created).total_seconds() // 3600)
         ago = f"{h // 24} days ago" if h >= 48 else "yesterday" if h >= 24 else f"{h} hours ago" if h else "earlier today"
         theirs = [u for a, u in last.filling if a != me]
-        mine = [u for a, u in last.filling if a == me]
         prev_convo_insert = (f"The last time {me} and {other} talked ({ago}), they were {last.description.rstrip('.')}.\n"
-                             + "".join(f'{other} said: "{u}"\n' for u in theirs)
-                             + (f"{me} already said these then; {me} says something new now, not these again:\n"
-                                + "".join(f'- "{u}"\n' for u in mine) if mine else ""))
+                             + "".join(f'{other} said: "{u}"\n' for u in theirs))
     if hook:   # v2: the most relevant few, the rest as pointers (mind_bridge.DeskHook.turn_memories)
       try:
         retrieved_str = hook.turn_memories(init_persona, retrieved, target_persona.scratch.name, curr_chat)
@@ -3044,6 +3041,8 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
     except Exception:   # a model or embedding failure never stops the run: the plain turn instead
       get_logger("mind").exception("desk_hook.turn failed for %s", init_persona.scratch.name)
   said = getattr(hook, "said", {}).pop(init_persona.scratch.name, None) if hook else None
+  if "is leaving now:" in curr_context:   # a goodbye is written for the goodbye, not a draft from before it
+    said = None
   # v2: the line its inner loop chose is the line; the turn prompt runs only when it didn't choose one
   output = said or ChatGPT_safe_generate_response_OLD(prompt, 3, fail_safe,
                         __chat_func_validate, __chat_func_clean_up, verbose, think=think)

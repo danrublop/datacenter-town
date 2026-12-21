@@ -166,9 +166,26 @@ MAX_ROUNDS_V2 = 20
 def closing_reply(maze, speaker, other, curr_chat):
   """v2: when someone leaves, the one left behind gets a last line (a goodbye, a retort, a
   "think about it"), so a conversation ends the way people end one. Their end flag is moot."""
-  retrieved = new_retrieve(speaker, [f"{other.scratch.name}", ": ".join(curr_chat[-1])], 15)
+  retrieved = {} if _graph_turns(speaker) else new_retrieve(speaker, [f"{other.scratch.name}", ": ".join(curr_chat[-1])], 15)
   utt, _ = generate_one_utterance(maze, speaker, other, retrieved, curr_chat, leaving=True)
   return [speaker.scratch.name, utt]
+
+
+def _graph_turns(persona):
+  """v2 with a memory graph: turn_memories picks from the graph, so GA's retrieval and relationship summary
+  went unused (732 s of model time a run)."""
+  hook = getattr(persona, "desk_hook", None)
+  return getattr(getattr(hook, "bridge", None), "graphs", {}).get(persona.scratch.name) is not None
+
+
+def _retrieve_for_turn(persona, other, curr_chat):
+  focal_points = [f"{other.scratch.name}"]
+  retrieved = new_retrieve(persona, focal_points, 50)
+  relationship = generate_summarize_agent_relationship(persona, other, retrieved)
+  last_chat = "".join(": ".join(i) + "\n" for i in curr_chat[-4:])
+  focal_points = [f"{relationship}", f"{other.scratch.name} is {other.scratch.act_description}"] + (
+    [last_chat] if last_chat else [])
+  return new_retrieve(persona, focal_points, 15)
 
 
 def agent_chat_v2(maze, init_persona, target_persona): 
@@ -177,21 +194,7 @@ def agent_chat_v2(maze, init_persona, target_persona):
   print ("July 23")
 
   for i in range(MAX_ROUNDS_V2 if getattr(init_persona, "desk_hook", None) else 8): 
-    focal_points = [f"{target_persona.scratch.name}"]
-    retrieved = new_retrieve(init_persona, focal_points, 50)
-    relationship = generate_summarize_agent_relationship(init_persona, target_persona, retrieved)
-    print ("-------- relationshopadsjfhkalsdjf", relationship)
-    last_chat = ""
-    for i in curr_chat[-4:]:
-      last_chat += ": ".join(i) + "\n"
-    if last_chat: 
-      focal_points = [f"{relationship}", 
-                      f"{target_persona.scratch.name} is {target_persona.scratch.act_description}", 
-                      last_chat]
-    else: 
-      focal_points = [f"{relationship}", 
-                      f"{target_persona.scratch.name} is {target_persona.scratch.act_description}"]
-    retrieved = new_retrieve(init_persona, focal_points, 15)
+    retrieved = {} if _graph_turns(init_persona) else _retrieve_for_turn(init_persona, target_persona, curr_chat)
     utt, end = generate_one_utterance(maze, init_persona, target_persona, retrieved, curr_chat)
 
     curr_chat += [[init_persona.scratch.name, utt]]
@@ -200,21 +203,7 @@ def agent_chat_v2(maze, init_persona, target_persona):
       break
 
 
-    focal_points = [f"{init_persona.scratch.name}"]
-    retrieved = new_retrieve(target_persona, focal_points, 50)
-    relationship = generate_summarize_agent_relationship(target_persona, init_persona, retrieved)
-    print ("-------- relationshopadsjfhkalsdjf", relationship)
-    last_chat = ""
-    for i in curr_chat[-4:]:
-      last_chat += ": ".join(i) + "\n"
-    if last_chat: 
-      focal_points = [f"{relationship}", 
-                      f"{init_persona.scratch.name} is {init_persona.scratch.act_description}", 
-                      last_chat]
-    else: 
-      focal_points = [f"{relationship}", 
-                      f"{init_persona.scratch.name} is {init_persona.scratch.act_description}"]
-    retrieved = new_retrieve(target_persona, focal_points, 15)
+    retrieved = {} if _graph_turns(target_persona) else _retrieve_for_turn(target_persona, init_persona, curr_chat)
     utt, end = generate_one_utterance(maze, target_persona, init_persona, retrieved, curr_chat)
 
     curr_chat += [[target_persona.scratch.name, utt]]

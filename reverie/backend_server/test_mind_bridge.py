@@ -447,6 +447,10 @@ def test_memory_graph_grows_each_step_and_is_saved():
   emb.update([node(4, "Tom saw trucks at the site", [0.5, 0.5, 0], ev)])
   b.ingest(town, embed)
   assert "node_4" in g.nodes                                                    # only what's new, read each step
+  emb.update([node(5, "For Tom Whitaker's planning: Tom Whitaker needs to remember the noise", [1, 0, 0], th),
+              node(6, "Tom Whitaker found the noise talk interesting", [1, 0, 0], th)])
+  b.ingest(town, embed)
+  assert "node_5" not in g.nodes and "node_6" not in g.nodes                       # GA's notes on a talk
   b.save()
   assert MindBridge(NAMES, os.path.dirname(b.folder)).graphs["Tom Whitaker"].links == g.links
 
@@ -570,8 +574,13 @@ def test_turn_invalid_command_and_cap():
   hook4.turn(tom4, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
   assert hook4.said["Tom Whitaker"] == {"utterance": "I've heard enough for today.", "end": True}
   b5, hook5, tom5, _ = _turn_setup(iter(["say: noise? what noise?"]))
-  hook5.turn(tom5, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
-  assert "Tom Whitaker" not in hook5.said             # a copy of a line already said: the turn prompt answers
+  p5, _ = hook5.turn(tom5, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert "Tom Whitaker" not in hook5.said and "about to say" not in p5   # a copy: the turn prompt writes the line
+  from types import SimpleNamespace as NS
+  b6, hook6, tom6, _ = _turn_setup(iter(["say: My roof is not a bargaining chip, Maya."]))
+  tom6.a_mem = NS(seq_chat=[NS(object="Maya Okonkwo", filling=[["Tom Whitaker", "My roof is not a bargaining chip!"]])])
+  hook6.turn(tom6, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert "Tom Whitaker" not in hook6.said             # nor a line from their last talk
 
 
 def test_emotion_is_off_unless_switched_on():
@@ -817,14 +826,21 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
 def test_turn_follows_links_and_refuses_repeats():
   """An opened memory offers what it links to, numbered; opening one follows the thread (and strengthens the links
   that led there). Repeating a command, or a second reflect, ends the looking and is not counted as valid."""
+  from mind import turn
   b, hook, tom, asked = _turn_setup(iter(["open 1", "open 2", "open 2"]))
   g = b.graphs["Tom Whitaker"]
   g.add_memory("m4", "Dad sold the farm the year the mill came", [0, 0, 1], sources=["m2"])
-  prompt, _ = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]], TURN_PROMPT, max_inner=3)
+  assert "Dad sold the farm" in hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]],
+                                          TURN_PROMPT, max_inner=0)[0]   # one hop away: offered straight off
+  offer, turn.OFFER_AT = turn.OFFER_AT, turn.POINTER_AT                   # too faint to offer: reached as a lead
+  try:
+    prompt, _ = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]], TURN_PROMPT, max_inner=3)
+  finally:
+    turn.OFFER_AT = offer
   assert "Linked to these, to open next: [2. Dad sold the farm" in asked[1]
   assert "Dad sold the farm the year the mill came" in prompt.split("Output format:")[0]
   assert len(g.nodes["m4"]["opened"]) == 1 and ("m4", "m2", "from") in g.used
-  assert len(asked) == 3 and _turn_rows(b)[0]["valid"] == 2                       # the repeat ended it
+  assert len(asked) == 3 and _turn_rows(b)[-1]["valid"] == 2                      # the repeat ended it
   b, hook, tom, asked = _turn_setup(iter(["reflect: she dodges", "reflect: she dodges again", "say: No."]))
   tom.scratch.chat_thoughts = []
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "Noise? What noise?"]], TURN_PROMPT, max_inner=3)
@@ -850,11 +866,13 @@ def test_what_was_said_becomes_told_memories():
   review = {"heard": [{"speaker": "Maya", "claim": "jobs matter more", "side": "for", "convinced": 0,
                        "line": "The jobs matter more than the hum."},
                       {"speaker": "Maya", "claim": "taxes go down", "side": "for", "convinced": 0.5,
-                       "line": "Your taxes will go down."}]}          # never said: no memory
+                       "line": "Your taxes will go down."}], "i_said": ["the hum is not worth it"]}
   b.after_conversation(conv, datetime(2023, 2, 13, 9), lambda name, p: json.dumps(review if name == "Tom Whitaker" else {}))
   told = [n for i, n in b.graphs["Tom Whitaker"].nodes.items() if i.startswith("told:")]
   assert [n["text"] for n in told] == ['Maya Okonkwo told me jobs matter more: "The jobs matter more than the hum." '
                                        "I didn't buy it."] and told[0]["source"] == "told"
+  mine = [n["text"] for i, n in b.graphs["Tom Whitaker"].nodes.items() if i.startswith("said:")]
+  assert mine == ["I told Maya Okonkwo: the hum is not worth it"]                 # its own words, remembered too
 
 
 if __name__ == "__main__":
