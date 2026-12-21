@@ -626,7 +626,8 @@ Today's conversations with {other}:
 {talks}
 Think it over honestly, in your own words, as yourself: what was new today, whether either of you gave
 any ground, what still bothers you, how you see {other} now, and what you want to say or ask them next
-time. Build on what you thought before; don't just restate the argument. Three to five sentences, nothing else."""
+time. Build on what you thought before; don't just restate the argument. Write as yourself, with "I" and "me";
+never call yourself {name}. Three to five sentences, nothing else."""
 
     def nightly(self, persona):
         """Called on a new day, before the morning: the resident thinks over each person it talked to
