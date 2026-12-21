@@ -105,6 +105,7 @@ class MindBridge:
                 self.govs[name] = Governor(Persona.load(src))
         self.graphs = {n: MemoryGraph.load(os.path.join(self.folder, n, "graph.jsonl")) for n in self.govs}
         self.seen = set()
+        self.marks = {}   # resident -> the highest memory-stream node_count already ingested
 
     # --- what the resident's prompts see -----------------------------------
     def note(self, name):
@@ -271,8 +272,12 @@ class MindBridge:
             if persona is None:
                 continue
             g.sync_mind(self.govs[name], embed)
-            am = persona.a_mem
-            for n in sorted(am.seq_event + am.seq_thought + am.seq_chat, key=lambda n: n.created):
+            am, last = persona.a_mem, self.marks.get(name, 0)
+            # the stream puts new nodes first, numbered in order: only those past the mark (a resume reads all once)
+            new = [n for seq in (am.seq_event, am.seq_thought, am.seq_chat)
+                   for n in itertools.takewhile(lambda n: n.node_count > last, seq)]
+            self.marks[name] = max([last] + [n.node_count for n in new])
+            for n in sorted(new, key=lambda n: n.created):
                 vec = am.embeddings.get(n.embedding_key)
                 if n.type == "event" and ":" in (getattr(n, "subject", "") or ""):   # an object's state ("fridge is being fixed")
                     continue

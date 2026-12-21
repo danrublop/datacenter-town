@@ -16,6 +16,8 @@ come up as associations. Memories it has opened before stay recent longer. Delib
 import math
 from datetime import datetime
 
+import numpy as np
+
 QUERY = "search_query: "   # nomic-embed-text's task prefix for cues and searches (stored text: llm.client)
 DECAY = 0.5   # ACT-R's d (lab data); calibrate to how long residents should remember in sim time
 WEIGHTS = {"cue": 1.0, "recent": 0.6, "important": 0.5, "belief": 0.8}
@@ -50,17 +52,22 @@ def comes_to_mind(memories, cue_vec, now, beliefs=(), n=4, graph=None):
     beliefs: [(vec, weight 0..1)] for the resident's reasons. graph: the resident's MemoryGraph, if any.
     Returns up to n (+ associations) [{"id", "text", "ago", "why"}], best first."""
     act = graph.activate(cue_vec)[0] if graph is not None and cue_vec else {}
+    if not memories:
+        return []
+    mat = unit([m["vec"] for m in memories])   # one matrix product for the cue and for each belief
+    cue = mat @ unit([cue_vec])[0] if cue_vec else np.zeros(len(memories))
+    bel = np.max([mat @ unit([v])[0] * w for v, w in beliefs], axis=0) if beliefs else np.zeros(len(memories))
     scored = []
-    for m in memories:
+    for k, m in enumerate(memories):
         node = graph.nodes.get(m["id"], {}) if graph is not None else {}
         opened = node.get("opened") or ([node["last_used"]] if node.get("last_used") else [])   # older saves
         times = [m["created"]] + [datetime.fromisoformat(t) for t in opened]
         hours = max(0.0, (now - m["created"]).total_seconds() / 3600)
-        direct = cosine(m["vec"], cue_vec) if cue_vec else 0.0
+        direct = float(cue[k])
         parts = {"cue": max(direct, act.get(m["id"], 0.0)),
                  "recent": min(1.0, math.exp(base_level(times, now))),   # = sum t^-d: 1 within the hour
                  "important": (m.get("importance") or 5) / 10,
-                 "belief": max((cosine(m["vec"], v) * w for v, w in beliefs), default=0.0)}
+                 "belief": float(bel[k]) if beliefs else 0.0}
         score = sum(WEIGHTS[k] * v for k, v in parts.items())
         scored.append((score, hours, parts, m, parts["cue"] > 2 * direct))   # mostly along links: an association
     scored.sort(key=lambda s: -s[0])
@@ -84,5 +91,13 @@ def comes_to_mind(memories, cue_vec, now, beliefs=(), n=4, graph=None):
 
 def search(memories, query_vec, n=5):
     """Deliberate search: the memories most like what the resident asked about."""
-    ranked = sorted(memories, key=lambda m: -cosine(m["vec"], query_vec))
-    return ranked[:n]
+    if not memories:
+        return []
+    sims = unit([m["vec"] for m in memories]) @ unit([query_vec])[0]
+    return [memories[j] for j in np.argsort(-sims, kind="stable")[:n]]
+
+
+def unit(vecs):
+    """Rows scaled to length 1 (a zero row stays zero), so a dot product is a cosine."""
+    m = np.asarray(vecs, dtype=float)
+    return m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12)

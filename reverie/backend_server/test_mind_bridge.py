@@ -424,8 +424,8 @@ def test_memory_graph_grows_each_step_and_is_saved():
   def node(i, text, vec, kind_list, poignancy=5, filling=()):
     n = NS(node_id=f"node_{i}", description=text, embedding_key=text, created=datetime(2023, 2, 13, 9, i),
            poignancy=poignancy, filling=list(filling), type="chat" if kind_list is ch else "event" if kind_list is ev
-           else "thought")
-    kind_list.append(n)
+           else "thought", node_count=i)
+    kind_list.insert(0, n)   # the stream puts the newest first
     return text, vec
   ev, th, ch = [], [], []
   emb = dict([node(1, "Maya Okonkwo said it would bring jobs", [0, 1, 0], ch),
@@ -444,6 +444,9 @@ def test_memory_graph_grows_each_step_and_is_saved():
   n = len(g.nodes)
   b.ingest(town, embed)
   assert len(g.nodes) == n                                                       # nothing twice
+  emb.update([node(4, "Tom saw trucks at the site", [0.5, 0.5, 0], ev)])
+  b.ingest(town, embed)
+  assert "node_4" in g.nodes                                                    # only what's new, read each step
   b.save()
   assert MindBridge(NAMES, os.path.dirname(b.folder)).graphs["Tom Whitaker"].links == g.links
 

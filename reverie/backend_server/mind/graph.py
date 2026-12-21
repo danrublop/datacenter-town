@@ -32,7 +32,7 @@ import re
 
 import numpy as np
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .recall import base_level, cosine
 
@@ -58,6 +58,12 @@ CLUSTER_AT = 0.74      # a new memory joins the nearest cluster whose centre is 
 MIN_NAMED = 3          # a cluster is named only once it has this many memories
 SAME_CLUSTER = 0.5     # a nightly cluster sharing this much (Jaccard) with one of yesterday's takes its place and name
 RENAME_BELOW = 0.7     # ...and is named again only if its members overlap yesterday's less than this
+# ponytail: streaming topics (CluStream's two phases). Online, each memory joins the nearest topic centre (_join, the
+# micro-clusters). Nightly, up to FULL_UNDER memories are re-clustered from scratch (n^2: 3k memories ~10 s, 20k ~6 min
+# and 1.6 GB); past it, only the topic centres are clustered (close ones merge), and each Sunday the last WINDOW_DAYS
+# of memories are re-clustered to undo the drift online clusters get (Zep). Topics never used again stay as they are.
+FULL_UNDER = 3000
+WINDOW_DAYS = 30
 NAME_PROMPT = """You are {name}. These memories of yours seem to go together:
 {memories}
 
@@ -79,28 +85,62 @@ class MemoryGraph:
         self.links = {}   # (src, dst, kind) -> weight
         self.used = set()  # links strengthened since the last fade (not saved: a resumed day fades them too)
         self._adj, self._adj_n = {}, -1   # node -> [(other, link key)], rebuilt when links are added
+        self.home = {}     # memory -> the cluster its live "in" link goes to
+        self._ids, self._buf = [], np.zeros((0, 0), np.float32)   # memories with a vector, and their unit vectors
+        self._near, self._summaries, self._clusters = [], [], []  # reasons and stakes; summaries; clusters (ids)
 
     # --- building --------------------------------------------------------------
     def add(self, nid, kind, text="", vec=None, **meta):
         if nid not in self.nodes:
             self.nodes[nid] = {"kind": kind, "text": text, "vec": vec, **meta}
+            self._index(nid)
         return nid
+
+    def _index(self, nid):
+        """Keeps the lookups recall uses every turn, so none of them scans the whole graph."""
+        n = self.nodes[nid]
+        if n["kind"] == "memory" and n.get("vec"):
+            v = np.asarray(n["vec"], np.float32)
+            if len(self._ids) == len(self._buf):   # room doubles: adding stays cheap however many there are
+                grow = np.zeros((max(64, 2 * len(self._buf)), len(v)), np.float32)
+                if len(self._buf):
+                    grow[:len(self._buf)] = self._buf
+                self._buf = grow
+            self._buf[len(self._ids)] = v / (np.linalg.norm(v) + 1e-12)
+            self._ids.append(nid)
+        elif n["kind"] in ("reason", "stake") and n.get("vec"):
+            self._near.append(nid)
+        elif n["kind"] == "summary":
+            self._summaries.append(nid)
+        elif n["kind"] == "cluster":
+            self._clusters.append(nid)
+
+    def memvecs(self):
+        """(memory ids with a vector, in the order made; their unit vectors as one matrix)."""
+        return self._ids, self._buf[:len(self._ids)]
 
     def link(self, src, dst, kind, weight=1.0):
         if src != dst and src in self.nodes and dst in self.nodes:
-            self.links.setdefault((src, dst, kind), round(weight, 4))
+            key = (src, dst, kind)
+            if key not in self.links and self._adj_n == len(self.links):   # keep the cached adjacency current
+                self._adj.setdefault(src, []).append((dst, key))
+                self._adj.setdefault(dst, []).append((src, key))
+                self._adj_n += 1
+            self.links.setdefault(key, round(weight, 4))
+            if kind == "in" and weight > 0:
+                self.home[src] = dst
 
     def add_memory(self, mid, text, vec, created=None, importance=5, people=(), sources=(), source=None):
         """A new memory and its links. people: names it might mention; sources: memory ids it was drawn from;
         source: how it was learned (saw, told, inferred), if known."""
         if mid in self.nodes or (importance or 0) < MIN_IMPORTANCE:
             return False
-        ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n["vec"]]
+        ids, mat = self.memvecs()
         prev = ids[-1] if ids else None   # memories come in time order (ingest sorts each step's by creation)
         sims = None
-        if ids:   # ponytail: one numpy pass over all earlier memories per new one; an ANN index if runs get huge
-            m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(vec)
-            sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
+        if ids:   # ponytail: one matrix product over all earlier memories (20k: ~5 ms); an ANN index past ~1M
+            v = np.asarray(vec, np.float32)
+            sims = mat @ (v / (np.linalg.norm(v) + 1e-12))
             j = int(np.argmax(sims))
             twin = self.nodes[ids[j]]
             if sims[j] >= DUP_AT and created and str(twin.get("created") or "")[:10] == str(created)[:10]:
@@ -119,11 +159,10 @@ class MemoryGraph:
         for name in people:
             if mentions(text, name):
                 self.link(mid, self.add(f"person:{name}", "person", name), "about")
-        for rid, n in self.nodes.items():   # reasons, and personal stakes (step 5), it is close to
-            if n["kind"] in ("reason", "stake") and n["vec"]:
-                sim = cosine(vec, n["vec"])
-                if sim >= REASON_AT:
-                    self.link(mid, rid, "bears_on", sim)
+        for rid in self._near:   # reasons, and personal stakes (step 5), it is close to
+            sim = cosine(vec, self.nodes[rid]["vec"])
+            if sim >= REASON_AT:
+                self.link(mid, rid, "bears_on", sim)
         for s in sources:
             self.link(mid, s, "from")
         self._join(mid, vec)
@@ -131,11 +170,10 @@ class MemoryGraph:
 
     # --- topic clusters (step 4) ---------------------------------------------------
     def clusters(self):
-        return [c for c, n in self.nodes.items() if n["kind"] == "cluster" and not n.get("merged_into")
-                and not n.get("retired")]
+        return [c for c in self._clusters if not self.nodes[c].get("merged_into") and not self.nodes[c].get("retired")]
 
     def members(self, cid):
-        return [s for (s, d, k), w in self.links.items() if d == cid and k == "in" and w > 0]
+        return [m for m, c in self.home.items() if c == cid]
 
     def stake_linked(self):
         """Memories tied to a personal stake: close to it, or to a reason the stake touches."""
@@ -144,10 +182,9 @@ class MemoryGraph:
         return {s for (s, d, k), w in self.links.items() if k == "bears_on" and w > 0 and d in near}
 
     def cluster_of(self, nid):
-        """The live cluster a memory is in, or None. ponytail: a scan of all links; index them if slow."""
-        return next((d for (s, d, k), w in self.links.items() if s == nid and k == "in" and w > 0
-                     and d in self.nodes and self.nodes[d]["kind"] == "cluster" and not self.nodes[d].get("retired")
-                     and not self.nodes[d].get("merged_into")), None)
+        """The live cluster a memory is in, or None."""
+        c = self.home.get(nid)
+        return c if c and not self.nodes[c].get("retired") and not self.nodes[c].get("merged_into") else None
 
     def _centre(self, cid):
         ms = self.members(cid)
@@ -158,14 +195,19 @@ class MemoryGraph:
         if src:
             self.links[(mid, src, "in")] = 0.0
         self.links[(mid, dst, "in")] = 1.0
+        self.home[mid] = dst
 
     def _new_cluster(self, vec):
-        cid = f"cluster:{sum(n['kind'] == 'cluster' for n in self.nodes.values()) + 1}"
+        cid = f"cluster:{len(self._clusters) + 1}"
         return self.add(cid, "cluster", "", vec, size=0, name=None)
 
     def _join(self, mid, vec):
-        live = self.clusters()
-        best = max(((cosine(vec, self.nodes[c]["vec"]), c) for c in live), default=(0, None))
+        live = [c for c in self.clusters() if self.nodes[c].get("vec")]
+        best = (0, None)
+        if live:
+            m, v = np.array([self.nodes[c]["vec"] for c in live]), np.asarray(vec)
+            sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
+            best = (float(sims.max()), live[int(sims.argmax())])
         cid = best[1] if best[0] >= CLUSTER_AT else self._new_cluster(vec)
         self.link(mid, cid, "in")
         c = self.nodes[cid]
@@ -179,17 +221,37 @@ class MemoryGraph:
         the resident (name_fn(prompt) -> its own model's answer) name and sum up each cluster of MIN_NAMED or more
         that is new, unnamed, or whose members overlap yesterday's less than RENAME_BELOW. A summary naming someone,
         a time or an address its memories don't (people: who it might name) is asked for once more, then dropped.
-        embed: summaries get a vector, so recall can start from them. Returns the log."""
-        from scipy.cluster.hierarchy import fcluster, linkage
-        ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n.get("vec")]
+        embed: summaries get a vector, so recall can start from them. Past FULL_UNDER memories, streaming instead
+        (see FULL_UNDER). Returns the log."""
+        ids = list(self._ids)
         if not ids:
             return []
+        try:
+            day = datetime.fromisoformat(str(when)[:10]) if when else None
+        except ValueError:
+            day = None
+        if len(ids) <= FULL_UNDER:
+            log, rename = self._recluster(ids, when)
+        elif day and day.weekday() == 6:
+            cutoff = str(day - timedelta(days=WINDOW_DAYS))
+            log, rename = self._recluster([i for i in ids if (self.nodes[i].get("created") or "") >= cutoff], when)
+        else:
+            log, rename = self._merge_centres()
+        return log + self._name(rename, name_fn, resident, when, embed, people)
+
+    def _recluster(self, ids, when):
+        """These memories clustered afresh, matched to the clusters they were in. Returns (log, clusters to name)."""
+        from scipy.cluster.hierarchy import fcluster, linkage
         cut = fcluster(linkage(np.array([self.nodes[i]["vec"] for i in ids]), "average", metric="cosine"),
                        1 - CLUSTER_AT, "distance") if len(ids) > 1 else [1]
         groups = {}
         for i, c in zip(ids, cut):
             groups.setdefault(c, set()).add(i)
-        old = {c: set(self.members(c)) for c in self.clusters()}
+        old = {}
+        for m in ids:
+            c = self.cluster_of(m)
+            if c:
+                old.setdefault(c, set()).add(m)
         jac = lambda a, b: len(a & b) / len(a | b)
         log, kept, rename = [], set(), []
         for ms in sorted(groups.values(), key=len, reverse=True):
@@ -207,9 +269,44 @@ class MemoryGraph:
                 log.append({"action": "cluster", "cluster": cid, "size": len(ms), "was": best[1],
                             "overlap": round(best[0], 3)})
         for c in old:
-            if c not in kept:
+            if c in kept:
+                continue
+            if self.members(c):   # it still has memories from before the window: they stay with it
+                self._centre(c)
+            else:
                 self.nodes[c]["retired"] = str(when)
                 log.append({"action": "retire", "cluster": c})
+        return log, rename
+
+    def _merge_centres(self):
+        """Streaming nightly step: topic centres close to each other merge into the biggest (its id and name stay);
+        a topic is named again once it has outgrown what its name covered. Returns (log, clusters to name)."""
+        from scipy.cluster.hierarchy import fcluster, linkage
+        live = [c for c in self.clusters() if self.nodes[c].get("vec") and self.nodes[c].get("size")]
+        log = []
+        if len(live) > 1:
+            cut = fcluster(linkage(np.array([self.nodes[c]["vec"] for c in live]), "average", metric="cosine"),
+                           1 - CLUSTER_AT, "distance")
+            groups = {}
+            for c, k in zip(live, cut):
+                groups.setdefault(k, []).append(c)
+            for cs in groups.values():
+                keep = max(cs, key=lambda c: self.nodes[c]["size"])
+                for c in cs:
+                    if c != keep:
+                        for m in self.members(c):
+                            self._move(m, c, keep)
+                        self.nodes[c]["merged_into"] = keep
+                        log.append({"action": "merge", "cluster": c, "into": keep})
+                if len(cs) > 1:
+                    self._centre(keep)
+        rename = [c for c in self.clusters() if self.nodes[c].get("size", 0) >= MIN_NAMED and
+                  (not self.nodes[c].get("name") or self.nodes[c].get("named_size", 0) < RENAME_BELOW * self.nodes[c]["size"])]
+        return log, rename
+
+    def _name(self, rename, name_fn, resident, when, embed, people):
+        """The resident names and sums up each of these clusters in its own words. Returns the log."""
+        log = []
         for c in rename:
             ms = sorted(self.members(c), key=lambda m: -(self.nodes[m].get("importance") or 0))[:8]
             texts = "\n".join(f"- {self.nodes[m]['text']}" for m in ms)
@@ -223,7 +320,7 @@ class MemoryGraph:
                 log.append({"action": "name", "cluster": c, "ok": False, "answer": (raw or "")[:300]})
                 continue
             n = self.nodes[c]
-            n["name"], n["names"] = got["name"], n.get("names", []) + [got["name"]]
+            n["name"], n["names"], n["named_size"] = got["name"], n.get("names", []) + [got["name"]], n.get("size", 0)
             for o in self.nodes.values():   # the cluster's older summaries stay, but recall starts from the newest
                 if o["kind"] == "summary" and o.get("cluster") == c:
                     o["superseded"] = str(when)
@@ -270,19 +367,25 @@ class MemoryGraph:
         passes what it got * link weight * SPREAD / its number of links (fan) to each neighbour (either direction,
         never straight back), and what arrives from several sources adds up (convergence), capped at 1.
         Returns ({id: activation}, {id: [link keys on the strongest path that reached it]})."""
-        ids = [i for i, n in self.nodes.items() if self.recallable(n) and n.get("vec")]
-        if not ids or not cue_vec:
+        mids, mat = self.memvecs()
+        summ = [i for i in self._summaries if self.recallable(self.nodes[i]) and self.nodes[i].get("vec")]
+        if not (mids or summ) or not cue_vec:
             return {}, {}
-        m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(cue_vec)
-        sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
+        v = np.asarray(cue_vec, np.float32)
+        v = v / (np.linalg.norm(v) + 1e-12)
+        ids = list(mids) + summ
+        sims = mat @ v if mids else np.zeros(0, np.float32)
+        if summ:
+            s = np.array([self.nodes[i]["vec"] for i in summ], np.float32)
+            sims = np.concatenate([sims, s @ v / (np.linalg.norm(s, axis=1) + 1e-12)])
         act = {ids[j]: float(sims[j]) for j in np.argsort(-sims)[:seeds] if sims[j] > 0}
         via = {i: [] for i in act}
-        adj = {n: [(o, k, self.links[k]) for o, k in out if self.links[k] > 0] for n, out in self.adjacency().items()}
+        adjacency = self.adjacency()
         frontier, came = dict(act), {}
         for _ in range(hops):
             nxt, best, got = {}, {}, {}
             for nid, a in frontier.items():
-                out = adj.get(nid, ())
+                out = [(o, k, self.links[k]) for o, k in adjacency.get(nid, ()) if self.links[k] > 0]
                 for o, key, w in out:
                     if o in came.get(nid, ()):   # never straight back to where it came from
                         continue
@@ -370,12 +473,26 @@ class MemoryGraph:
 
     # --- saving ----------------------------------------------------------------
     def save(self, path):
+        """Nodes and links as JSON lines (path); vectors in one float32 matrix beside it (graph_vecs.npz), ~20x
+        smaller and faster than vectors as JSON text. ponytail: both rewritten whole each save (~60 MB at 20k
+        memories); an append-only log if saves get slow."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
+        vecs = {}
+        with open(path + ".tmp", "w") as f:
             for nid, n in self.nodes.items():
-                f.write(json.dumps({"node": nid, **n}) + "\n")
+                if n.get("vec"):
+                    vecs.setdefault(len(n["vec"]), []).append(nid)
+                f.write(json.dumps({"node": nid, **{k: v for k, v in n.items() if k != "vec"}}) + "\n")
             for (s, d, k), w in self.links.items():
                 f.write(json.dumps({"link": [s, d, k], "w": w}) + "\n")
+        arrays = {}
+        for dim, ids in vecs.items():   # one matrix per vector length (only tests mix lengths)
+            arrays[f"ids{dim}"] = np.array(ids)
+            arrays[f"vecs{dim}"] = np.array([self.nodes[i]["vec"] for i in ids], np.float32)
+        with open(vec_path(path) + ".tmp", "wb") as f:
+            np.savez(f, **arrays)
+        os.replace(vec_path(path) + ".tmp", vec_path(path))
+        os.replace(path + ".tmp", path)
 
     @classmethod
     def load(cls, path):
@@ -384,10 +501,27 @@ class MemoryGraph:
             for line in open(path):
                 r = json.loads(line)
                 if "node" in r:
-                    g.nodes[r.pop("node")] = r
+                    nid = r.pop("node")
+                    g.nodes[nid] = {"vec": None, **r}   # older saves keep the vector in the line
                 else:
                     g.links[tuple(r["link"])] = r["w"]
+            if os.path.exists(vec_path(path)):
+                z = np.load(vec_path(path))
+                for key in z.files:
+                    if key.startswith("ids"):
+                        for nid, v in zip(z[key], z["vecs" + key[3:]]):
+                            if str(nid) in g.nodes:
+                                g.nodes[str(nid)]["vec"] = v.tolist()
+            for nid in g.nodes:
+                g._index(nid)
+            for (s, d, k), w in g.links.items():
+                if k == "in" and w > 0:
+                    g.home[s] = d
         return g
+
+
+def vec_path(path):
+    return os.path.join(os.path.dirname(path), "graph_vecs.npz")
 
 
 def ungrounded(text, sources, people=()):
@@ -473,7 +607,9 @@ def demo():
     p = os.path.join(tempfile.mkdtemp(), "g", "graph.jsonl")
     g.save(p)
     h = MemoryGraph.load(p)
-    assert h.nodes == g.nodes and h.links == g.links
+    strip = lambda gr: {i: {k: v for k, v in n.items() if k != "vec"} for i, n in gr.nodes.items()}
+    assert strip(h) == strip(g) and h.links == g.links and h.home == g.home and h._ids == g._ids
+    assert all(np.allclose(h.nodes[i]["vec"], n["vec"]) for i, n in g.nodes.items() if n["vec"])   # float32 on disk
     act, via = g.activate(vec(0, 1, 0))   # a jobs cue: m1, m2 directly; m3 (drawn from m1) by spreading
     assert act["m1"] > act["m3"] > 0 and via["m3"] == [("m3", "m1", "from")]
     sim_w = g.links[("m2", "m1", "similar")]
@@ -526,6 +662,20 @@ def demo():
     assert ungrounded("Maya says jobs", "maya okonkwo said jobs at 4:00 PM", ["Maya Okonkwo"]) == []
     asks = iter(["Luis thinks so", "she thinks so"])
     assert grounded(lambda p: next(asks), "q", "she said", ["Luis Ortega"]) == ("she thinks so", [])
+    # streaming: past FULL_UNDER, close topic centres merge into the biggest, and grown topics are named again
+    global FULL_UNDER
+    keep, FULL_UNDER = FULL_UNDER, 2
+    u = MemoryGraph()
+    u.add_memory("a1", "a", vec(1, 0, 0), "2023-02-13 09:00:00")
+    u.add_memory("a2", "a again", vec(1, 0.4, 0), "2023-02-13 09:01:00")
+    u.add_memory("b1", "b", vec(0, 1, 0), "2023-02-13 09:02:00")
+    ca, cb = u.cluster_of("a1"), u.cluster_of("b1")
+    u.nodes[cb]["vec"] = vec(0.8, 0.2, 0)   # as if online drift had brought b's centre close to a's
+    log = u.nightly_clusters(lambda p: "Name: the a things\nSummary: a.", "Tom", "2023-02-14 00:00:00")
+    assert {"action": "merge", "cluster": cb, "into": ca} in log and u.cluster_of("b1") == ca
+    assert u.nodes[ca]["name"] == "the a things" and u.nodes[ca]["named_size"] == 3
+    assert u.nightly_clusters(lambda p: 1 / 0, "Tom", "2023-02-15 00:00:00") == []    # nothing new: no calls
+    FULL_UNDER = keep
     print("ok")
 
 
