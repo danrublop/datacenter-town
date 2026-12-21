@@ -13,6 +13,9 @@ Otherwise it is news about other people that !<INPUT 0>! heard: begin with "!<IN
 Text: "You left the spare key at the market yesterday"
 Statement: "!<INPUT 0>! left the spare key at the market yesterday."
 
+Text: "You read in the paper this morning: the library will close on Sundays"
+Statement: "!<INPUT 0>! read in the paper this morning: the library will close on Sundays."
+
 Text: "The mayor closed the old bridge on Tuesday"
 Statement: "!<INPUT 0>! heard that the mayor closed the old bridge on Tuesday."
 

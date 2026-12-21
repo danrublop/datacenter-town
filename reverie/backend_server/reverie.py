@@ -223,10 +223,12 @@ class ReverieServer:
     self.whispers = whisper_plan.Plan(sim_folder)
     self.whispers.forget_unsaved()
     # Dev only: scheduled town news (DEV_NEWS = a .jsonl of {"id", "text", "targets", "at"}), told as whispers.
+    self.news_ids = set()   # whispers that are news: once read, part of what the resident knows (MindBridge.add_news)
     if os.environ.get("DEV_NEWS"):
       have = {w["id"] for w in self.whispers.whispers()}
       with open(os.environ["DEV_NEWS"]) as f:
         news = [json.loads(l) for l in f if l.strip()]
+      self.news_ids = {n["id"] for n in news}
       whisper_plan.append(self.whispers.path,
                           [{"op": "add", "replaces": None, **n} for n in news if n["id"] not in have])
     self.whisper_trace = WhisperTrace(sim_folder, self.whispers)
@@ -386,6 +388,8 @@ class ReverieServer:
         if row["op"] == "sent":
           log.info("Whisper %s sent to %s: %s", whisper["id"], name,
                    whisper["text"][:160])
+          if whisper["id"] in self.news_ids and self.minds():
+            self.minds().add_news(name, self.curr_time, whisper["text"])
           try:
             self.experiment_logger.log_event(
               self.step, self.curr_time, "midrun_whisper", agent=name,

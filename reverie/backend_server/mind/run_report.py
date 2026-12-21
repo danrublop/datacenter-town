@@ -81,7 +81,7 @@ def summarize(sim):
         log = Counter(r.get("action") for r in rows(os.path.join(m, p, "graph_log.jsonl")))
         out[f"{p}: reflections (dropped)"] = f"{log['reflect']} ({log['reflect_dropped']})"
         out[f"{p}: ledger nights (dropped)"] = f"{log['ledger']} ({log['ledger_dropped']})"
-        out[f"{p}: reasons reweighed overnight"] = sum(len(r.get("my_reasons") or [])
+        out[f"{p}: reasons reweighed overnight"] = sum(len(r.get("reweighed") or [])
                                                       for r in rows(os.path.join(m, p, "graph_log.jsonl"))
                                                       if r.get("action") == "ledger")
     return out

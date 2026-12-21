@@ -1,5 +1,5 @@
 What is actually known about the datacenter (everyone in town knows this):
 - A company has proposed building a large datacenter on the outskirts of town, near Lake park.
 - It is only a proposal. Nothing has been approved, built or started, so it has had no effects yet.
-- No figures have been published: not for jobs, taxes, water, power, noise, bills or property values.
-  Anything said about those is someone's belief or guess, not a known fact.
+- When it was proposed, no figures had been published: not for jobs, taxes, water, power, noise, bills or
+  property values. Anything said about those is someone's belief or guess, unless it was reported since.

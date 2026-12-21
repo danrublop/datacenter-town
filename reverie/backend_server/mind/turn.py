@@ -31,7 +31,7 @@ search <words>         try to remember something else
 reflect: <thought>     think it through, once (private, never said; to answer, use say)
 note: <text>           write it down for later
 say: <what you'll say> answer now
-leave                  end the conversation"""
+leave: <last words>    say a last line and end the conversation"""
 # A command only in its exact form, so ordinary sentences aren't read as one ("Note that I disagree",
 # "Leave it, Pat"): open and a number; search and words; reflect, note and say with a colon; leave alone
 # (or "leave: <why>").
@@ -87,6 +87,15 @@ def pointers(graph, act, n=MAX_CUES, first=()):
     return out[:n]
 
 
+def relabel(graph, p):
+    """A pointer's label: its topic and a glimpse of its best memory, so there is something to open for."""
+    home = graph.cluster_of(p["ids"][0])
+    name = home and graph.nodes[home].get("name")
+    text = graph.nodes[p["ids"][0]]["text"]
+    glimpse = text if len(text) <= 60 else text[:57] + "..."
+    return dict(p, label=f"{name}: \"{glimpse}\"" if name else glimpse)
+
+
 def cue_line(ptrs):
     count = lambda p: f" · {len(p['ids'])} memories" if len(p["ids"]) > 1 else ""
     return "Comes to mind: " + " ".join(f"[{i}. {p['label']}{count(p)}]" for i, p in enumerate(ptrs, 1))
@@ -115,24 +124,22 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
         row = {"answer": strip_thinking(answer)[:300], "verb": verb, "arg": arg, "valid": verb is not None}
         trace.append(row)
         if verb in FINAL:
-            return {"done": done, "verb": verb, "draft": arg if verb == "say" else None, "trace": trace}
+            return {"done": done, "verb": verb, "draft": arg or None, "trace": trace}
         cmd = f"{verb or '?'} {arg}".strip()
-        if verb is None:
-            result = "That wasn't one of the commands. Answer with exactly one command line."
+        # ponytail: anything unusable (not a command, a repeat, not offered) ends the looking; the turn prompt
+        # answers from what it did. Told "you already did that", Qwen copied its own line again (29 of 29 in a run).
+        if verb is None or verb not in allowed or any(c.lower() == cmd.lower() for c, _ in done):
             row["valid"] = False
-        elif any(c.lower() == cmd.lower() for c, _ in done):
-            result, row["valid"] = "You already did that. Open something else, or answer with say: <your line>.", False
-        elif verb == "reflect" and any(c.startswith("reflect") for c, _ in done):
-            result, row["valid"] = "You've already thought it over. Open something, or answer with say: <your line>.", False
-        elif verb not in allowed:
-            result, row["valid"] = f"You're too worked up to {verb} right now.", False
-        else:
-            try:
-                result = do(verb, arg)
-            except ValueError as e:
-                result, row["valid"] = f"Couldn't: {e}", False
+            break
+        try:
+            result = do(verb, arg)
+        except ValueError as e:
+            row.update(valid=False, result=f"Couldn't: {e}"[:300])
+            break
         row["result"] = result[:300]
         done.append((cmd, result))
+        if verb == "reflect":   # once a turn: a second one only restates the first
+            allowed = tuple(v for v in allowed if v != "reflect")
     return {"done": done, "verb": None, "draft": None, "trace": trace, "ran_out": bool(trace)}
 
 

@@ -130,6 +130,10 @@ class MemoryGraph:
             if kind == "in" and weight > 0:
                 self.home[src] = dst
 
+    def bears_on(self, vec):
+        """How close a vector is to the nearest reason or stake (0 with none)."""
+        return max((cosine(vec, self.nodes[r]["vec"]) for r in self._near), default=0.0)
+
     def add_memory(self, mid, text, vec, created=None, importance=5, people=(), sources=(), source=None):
         """A new memory and its links. people: names it might mention; sources: memory ids it was drawn from;
         source: how it was learned (saw, told, inferred), if known."""
@@ -143,7 +147,7 @@ class MemoryGraph:
             sims = mat @ (v / (np.linalg.norm(v) + 1e-12))
             j = int(np.argmax(sims))
             twin = self.nodes[ids[j]]
-            if sims[j] >= DUP_AT and created and str(twin.get("created") or "")[:10] == str(created)[:10]:
+            if sims[j] >= DUP_AT and created:   # any day: the same thing again is that memory again, not a new one
                 # seen again: a time on the first one (its recency), and a record node so it isn't ingested twice
                 twin["seen"] = twin.get("seen", []) + [str(created)]
                 self.add(mid, "seen", text, None, created=str(created), same_as=ids[j])
@@ -643,10 +647,11 @@ def demo():
     t.add_memory("x3", "next day", vec(0, 0, 1), "2023-02-14 08:00:00")
     assert ("x1", "x2", "next") in t.links and ("x2", "x3", "next") not in t.links
     assert t.nodes["x1"]["source"] == "told"
-    # the same thing seen again that day reinforces the first; the next day it is a new memory
+    # the same thing seen again, that day or any other, reinforces the first
     assert not t.add_memory("x4", "first again", vec(1, 0, 0.01), "2023-02-13 10:00:00")
     assert t.nodes["x1"]["seen"] == ["2023-02-13 10:00:00"] and t.nodes["x4"]["kind"] == "seen"
-    assert t.add_memory("x5", "first, next day", vec(1, 0, 0.01), "2023-02-14 09:00:00")
+    assert not t.add_memory("x5", "first, next day", vec(1, 0, 0.01), "2023-02-14 09:00:00")
+    assert t.nodes["x1"]["seen"][-1] == "2023-02-14 09:00:00"
     # worth: a reflection drawn from x1 makes it count more; leads follow links, never back to what's open
     now = datetime(2023, 2, 14, 12)
     w0 = t.worth("x1", now)

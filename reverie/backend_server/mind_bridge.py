@@ -77,6 +77,7 @@ In causes, X and Y must be copied from: {nodes}"""
 
 
 CHARS_PER_TOKEN = 4.37   # measured on this sim's prompts with Qwen3's tokenizer
+EVENT_AT = 0.72          # an observed event this close to a reason or stake is remembered (v5 run: routine ~0.63, datacenter ~0.74+)
 CORE_REASONS = 5         # the strongest reasons, always in the review (with the seeds)
 NEAR_REASONS = 8         # at most this many more, the ones closest to what was said
 
@@ -106,6 +107,19 @@ class MindBridge:
         self.graphs = {n: MemoryGraph.load(os.path.join(self.folder, n, "graph.jsonl")) for n in self.govs}
         self.seen = set()
         self.marks = {}   # resident -> the highest memory-stream node_count already ingested
+        path = os.path.join(self.folder, "news.jsonl")   # town news each resident has read (add_news)
+        self.news = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+
+    def add_news(self, name, time, text):
+        """A news item the resident just read (a DEV_NEWS whisper): from now on part of what it knows (note)."""
+        row = {"name": name, "time": str(time), "text": text}
+        self.news.append(row)
+        os.makedirs(self.folder, exist_ok=True)
+        with open(os.path.join(self.folder, "news.jsonl"), "a") as f:
+            f.write(json.dumps(row) + "\n")
+
+    def news_of(self, name, since=""):
+        return [r for r in self.news if r["name"] == name and r["time"] > since]
 
     # --- what the resident's prompts see -----------------------------------
     def note(self, name):
@@ -138,6 +152,10 @@ class MindBridge:
                 f"{' (which matters a lot to you)' if c > 0.6 else ''}" for name_, (e, c, _) in top if e))
         if self.facts:
             lines.append(self.facts)
+        news = self.news_of(name)
+        if news:   # what it has read since: claims made in public, not checked facts
+            lines.append("Reported in the local paper since (claims made in public, not checked facts):\n" + "\n".join(
+                f"- {r['time'][:10]}: {re.sub(r'^You read in the local paper[^:]*: ', '', r['text'])}" for r in news))
         return "\n".join(lines)
 
     def refresh_notes(self, personas):
@@ -149,7 +167,7 @@ class MindBridge:
         return sorted({ROOT, *OUTCOMES, *(n for g in self.govs.values() for l in g.p.causal.links.values()
                                           for n in (l.src, l.dst))})
 
-    def review_reasons(self, name, others, said):
+    def review_reasons(self, name, others, said, counts=True):
         """The reasons a review shows: the core (seeds and the CORE_REASONS strongest), the ones heard from
         these people, and up to NEAR_REASONS more that are close to what they said (`said`); the rest as a
         count by topic. Numbers are places in the resident's reason list, so my_reasons maps back."""
@@ -170,7 +188,8 @@ class MindBridge:
                 shown |= {i for sim, i in near[:NEAR_REASONS] if sim >= REASON_AT}
             except Exception as e:   # embedding down: the core reasons only, and the review still runs
                 self.govs[name]._log("prompt", "L5", "near reasons", None, None, ok=False, reason=repr(e)[:200])
-        lines = [f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}, counts {a.strength:.2f}"
+        lines = [f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}"
+                 f"{f', counts {a.strength:.2f}' if counts else ''}"
                  f"{'' if a.source_person in (None, name) else ', from ' + a.source_person})"
                  for i, a in args if i in shown]
         rest = {}
@@ -278,13 +297,19 @@ class MindBridge:
                    for n in itertools.takewhile(lambda n: n.node_count > last, seq)]
             self.marks[name] = max([last] + [n.node_count for n in new])
             for n in sorted(new, key=lambda n: n.created):
-                vec = am.embeddings.get(n.embedding_key)
-                if n.type == "event" and ":" in (getattr(n, "subject", "") or ""):   # an object's state ("fridge is being fixed")
+                if n.node_id in g.nodes or n.description.startswith(f"This is {name}'s plan for"):   # plans: in scratch
                     continue
-                if n.type == "event" and " is conversing about " in n.description:   # the chat itself is a memory
+                if n.type == "event" and (":" in (getattr(n, "subject", "") or "")   # an object's state ("bed is being used")
+                                          or " is conversing about " in n.description):   # the chat itself is a memory
                     continue
-                if vec and n.node_id not in g.nodes:
-                    g.add_memory(n.node_id, n.description, vec, n.created, n.poignancy,
+                text = n.description.replace(f"{name} {name} ", f"{name} ")   # GA's doubled name in chat thoughts
+                # embedded from its own text: GA keys an event's vector by the words in its parentheses and reuses
+                # it across actions (perceive.py), so a third of one resident's memories carried another's vector
+                vec = embed(text)
+                # ponytail: GA's events are mostly its perception log ("Maya is going to bed"), ~65% of the graph; one
+                # is kept only if it bears on a reason or stake (the datacenter, or what's at stake for the resident)
+                if vec and (n.type != "event" or g.bears_on(vec) >= EVENT_AT):
+                    g.add_memory(n.node_id, text, vec, n.created, n.poignancy,
                                  [p for p in people if p != name],
                                  [x for x in (n.filling or ()) if isinstance(x, str)], SOURCE.get(n.type))
 
@@ -370,6 +395,8 @@ class DeskHook:
         # ponytail: the same cues and claims come back every moment; cache by text, bounded
         self.bridge, self.ask, self.embed, self.ask_fast = bridge, ask, functools.lru_cache(4096)(embed), ask_fast
         self.turn_counts = [0, 0]   # inner steps taken in conversation turns, and how many were valid commands
+        self.shown = {}   # resident -> ids its current turn prompt already shows (turn_memories), not offered again
+        self.said = {}    # resident -> the line its inner loop chose to say, taken by the turn instead of a second call
         # emotion.py: who scores each line said (STAND-IN until a real classifier is plugged in), and each
         # resident's last arousal, when and its half-life, so it carries over and decays between conversations;
         # angry_at: (resident, speaker) -> the same, while angry at that speaker (see uptake)
@@ -480,6 +507,9 @@ class DeskHook:
         ptrs = turn.pointers(g, act, b["max_cues"], tied)   # offered every turn; "fired" is only logged
         if b["stake_only"]:
             ptrs = [p for p in ptrs if tied.intersection(p["ids"])]
+        shown = self.shown.get(name, set())   # already in the turn prompt (turn_memories): opening adds nothing
+        ptrs = [dict(p, ids=[i for i in p["ids"] if i not in shown]) for p in ptrs]
+        ptrs = [turn.relabel(g, p) for p in ptrs if p["ids"]]
         if ptrs:
             cues = turn.cue_line(ptrs)
             out = turn.inner_loop(self.ask_fast or self.ask, prompt[:prompt.rfind("Output format:")], cues,
@@ -490,6 +520,12 @@ class DeskHook:
                                   b["max_inner"] if max_inner is None else max_inner, name,
                                   turn.INNER if b["search"] else tuple(v for v in turn.INNER if v != "search"))
             prompt = turn.final_prompt(prompt, cues, out, name)
+            # the line it chose is the line (one call, not a second turn rewriting it); a bare leave still
+            # goes to the turn prompt for its last words
+            if out["verb"] == "say" and out["draft"]:
+                self.said[name] = {"utterance": out["draft"], "end": False}
+            elif out["verb"] == "leave" and out.get("draft"):
+                self.said[name] = {"utterance": out["draft"], "end": True}
             valid = sum(r["valid"] for r in out["trace"])
             self.turn_counts[0] += len(out["trace"])
             self.turn_counts[1] += valid
@@ -545,21 +581,27 @@ class DeskHook:
         mine = self.latest_reflection(g, other)
         # the last talk with them is in the prompt word for word (run_gpt_prompt): its gist adds nothing
         last = next((c.node_id for c in persona.a_mem.seq_chat if c.object == other), None)
-        ranked = [i for i in g.rank(act, now) if i not in (last, mine and mine["id"]) and not g.nodes[i].get("ledger_with")]
+        # not what's already here in another form: the ledger (shown below), its reflections on them (the newest is
+        # shown), and gists of talks with them (the last talk is shown); at most one thing they said before
+        ranked = [i for i in g.rank(act, now) if i != last and not g.nodes[i].get("ledger_with")
+                  and g.nodes[i].get("reflects_on") != other
+                  and not (g.nodes[i].get("source") == "told" and not i.startswith("told:"))]
+        told_ = 0
         chosen, gists, kept = [mine["vec"]] if mine and mine.get("vec") else [], 0, []
         for i in ranked:   # most relevant first, but nothing that repeats what's already there (MMR-style)
             n = g.nodes[i]
-            gist = n.get("source") == "told" and not i.startswith("told:")   # "conversing about ..." one-liners
+            said_ = i.startswith("told:") and f":{other}:" in i
             if len(kept) == self.TURN_MEMORIES:
                 break
-            if (gist and gists) or any(cosine(n["vec"], v) >= self.SAME_AT for v in chosen if n.get("vec")):
+            if (said_ and told_) or any(cosine(n["vec"], v) >= self.SAME_AT for v in chosen if n.get("vec")):
                 continue
             kept.append(i)
-            gists += gist
+            told_ += said_
             if n.get("vec"):
                 chosen.append(n["vec"])
         out = f"- What you made of {other} when you last thought it over: {mine['text']}\n" if mine else ""
         items = self.open_items(g, other)[-self.LEDGER_SHOWN:]
+        self.shown[name] = set(kept) | {n["id"] for n in items} | ({mine["id"]} if mine else set())
         if items:
             out += f"- Still open between you and {other}: " + "; ".join(
                 f"{n['text']} ({(n.get('created') or '')[:10]})" for n in items) + "\n"
@@ -683,7 +725,7 @@ What you made of {other} the last time you thought it over{when}:
 
 Things {other} said before that stuck with you:
 {earlier}
-Still open between you and {other}:
+{news}Still open between you and {other}:
 {open}
 
 Today's conversations with {other}:
@@ -726,9 +768,12 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
                 talks.setdefault(n.object, []).append(n)
         for other, nodes in talks.items():
             prev = self.latest_reflection(g, other)
+            # not what the last reflection already drew on: citing raises worth, so the same three would win every night
+            cited = {k[1] for o, k in g.adjacency().get(prev["id"], ()) if k[0] == prev["id"] and k[2] == "from"} if prev else set()
             told = sorted((i for i, n in g.nodes.items() if i.startswith("told:") and f":{other}:" in i
-                           and n["kind"] == "memory" and n["created"][:10] < str(day)),
+                           and n["kind"] == "memory" and n["created"][:10] < str(day) and i not in cited),
                           key=lambda i: -g.worth(i, now))[:3]
+            read = self.bridge.news_of(name, prev["created"] if prev else "")
             talks = "".join(f"At {c.created.strftime('%I:%M %p').lstrip('0')}:\n" +
                             "".join(f'{a}: "{b}"\n' for a, b in c.filling) for c in nodes)
             earlier = "".join(f"- {g.nodes[i]['text']}\n" for i in told) or "(Nothing yet.)\n"
@@ -736,7 +781,8 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
                 name=name, other=other, day=day.strftime("%A %B %d"),
                 when=f" ({prev['created'][:10]})" if prev else "",
                 prev=prev["text"] if prev else "(You haven't thought it over before.)", earlier=earlier, talks=talks,
-                open=self.open_lines(g, other))
+                open=self.open_lines(g, other), news="".join(f"- {r['text']}\n" for r in read).join(
+                    ["What you read in the local paper since then:\n", "\n"]) if read else "")
             try:
                 text, bad = grounded(lambda p: strip_thinking(self.ask(p)).strip(), prompt, prompt,
                                      [p for p in TOWN if p not in (name, other)])
@@ -770,21 +816,26 @@ Today's conversations with {other}:
 {talks}
 Still open between you and {other}, numbered:
 {open}
-Your reasons that bear on this, numbered, with how much each counts for you (0 to 1):
+Your reasons that bear on this, numbered:
 {reasons}
 
 Answer with JSON only, in this shape (the values are only an example of the form):
 {{"settled": [<numbers of open items, if any>],
  "new": [{{"kind": "<promise, concession or question>", "by": "<{name} or {other}>", "text": "<what was promised, conceded or asked, in a few words>"}}],
- "my_reasons": [{{"number": <a reason's number>, "counts": <0 to 1>, "why": "<why>"}}]}}
+ "my_reasons": [{{"number": <a reason's number>, "change": "<stronger or weaker>", "why": "<why>"}}]}}
 "settled": numbers of the open items above that today's talks dealt with (kept, broken, answered or dropped).
-"new": only what was actually said today, at most 4. "kind" is "promise" (someone said they would do
-something), "concession" (someone gave ground on a point) or "question" (something you want answered that
-wasn't); "by" is who promised, gave ground or still owes the answer: {name} or {other}.
-"my_reasons": only reasons that tonight's thinking really changed for you, with what each counts now.
+"new": only what was actually said today and isn't already open above, at most 4. "kind" is "promise" (someone
+said they would do something), "concession" (someone said the other had a point, or moved from their own position;
+an accusation or a criticism is not a concession) or "question" (asked and not answered). "by" is who promised,
+gave ground, or asked the question: {name} or {other}.
+"my_reasons": only reasons that tonight's thinking really changed for you, and whether each now counts more
+for you (stronger) or less (weaker).
 Use an empty list for anything that didn't happen."""
     LEDGER_WORDS = {"promise": "promised", "concession": "gave ground", "question": "still has to answer"}
-    LEDGER_SHOWN = 5
+    LEDGER_SHOWN = 5      # open items a turn prompt shows, newest first
+    LEDGER_DAYS = 3       # an item open this many days lapses (the talk moved on)
+    LEDGER_SAME_AT = 0.9  # a new item this like an open one is that one again
+    NIGHT_STEP = 0.1      # how far one night's thinking moves a reason (stronger or weaker)
 
     def open_items(self, g, other):
         """What's still open between the resident and `other` (promises, concessions, questions), oldest first."""
@@ -792,7 +843,7 @@ Use an empty list for anything that didn't happen."""
                       key=lambda n: n.get("created") or "")
 
     def open_lines(self, g, other):
-        items = self.open_items(g, other)[-self.LEDGER_SHOWN:]
+        items = self.open_items(g, other)
         return "".join(f"{k}. {n['text']} ({(n.get('created') or '')[:10]})\n" for k, n in enumerate(items, 1)) \
             or "(Nothing.)\n"
 
@@ -802,11 +853,14 @@ Use an empty list for anything that didn't happen."""
         through the governor's self_review, as a review would be, so every change is logged). Ledger items are
         memories linked to the reflection; the turn prompt shows the open ones whenever the two talk."""
         name, now = persona.scratch.name, persona.scratch.curr_time
-        before = self.open_items(g, other)[-self.LEDGER_SHOWN:]
+        for n in self.open_items(g, other):   # lapsed: open LEDGER_DAYS days without coming up
+            if (n.get("created") or "")[:10] <= str(day - timedelta(days=self.LEDGER_DAYS)):
+                n["settled"] = "lapsed"
+        before = self.open_items(g, other)
         said = " ".join(b for c in nodes for a, b in c.filling if a == other)
         prompt = self.LEDGER_PROMPT.format(name=name, other=other, reflection=reflection, talks=talks,
                                            open=self.open_lines(g, other),
-                                           reasons=self.bridge.review_reasons(name, [other], said))
+                                           reasons=self.bridge.review_reasons(name, [other], said, counts=False))
         try:
             raw, bad = grounded(lambda p: strip_thinking(self.ask(p)).strip(), prompt, prompt,
                                 [p for p in TOWN if p not in (name, other)])
@@ -829,20 +883,36 @@ Use an empty list for anything that didn't happen."""
             if kind not in self.LEDGER_WORDS or not text:
                 continue
             by = other if other.split()[0].lower() in str(it.get("by") or "").lower() else "I"
+            if kind == "question":   # "by" asked it; the other one owes the answer
+                by = "I" if by == other else other
             word = "still have to answer" if kind == "question" and by == "I" else self.LEDGER_WORDS[kind]
             line = f"{by} {word}: {text}"
+            vec = self.embed(line)
+            if any(n.get("vec") and cosine(vec, n["vec"]) >= self.LEDGER_SAME_AT for n in self.open_items(g, other)):
+                continue   # already open
             lid = f"ledger:{other}:{day}:{k}"
-            g.add_memory(lid, line, self.embed(line), now, 7, [other], [rid], "inferred")
+            g.add_memory(lid, line, vec, now, 7, [other], [rid], "inferred")
             if lid in g.nodes:   # not folded into an identical memory
                 g.nodes[lid].update(id=lid, ledger_with=other, ledger_kind=kind, by=by)
                 added.append(line)
-        if r.get("my_reasons"):
-            gov = self.bridge.govs[name]
+        gov, moved = self.bridge.govs[name], []
+        args = gov.p.arguments
+        for m in [x for x in r.get("my_reasons") or [] if isinstance(x, dict)]:
+            # a direction, not a number: shown its numbers, the model wrote them back unchanged every night
+            step = {"stronger": self.NIGHT_STEP, "weaker": -self.NIGHT_STEP}.get(str(m.get("change")).lower())
+            try:
+                old = args[int(m["number"]) - 1].strength
+            except (KeyError, TypeError, ValueError, IndexError):
+                continue
+            if step and int(m["number"]) > 0:
+                moved.append({"number": int(m["number"]), "counts": round(min(1.0, max(0.0, old + step)), 4),
+                              "why": m.get("why", "")})
+        if moved:
             gov.now = str(now)
-            gov.self_review({"my_reasons": r["my_reasons"]}, self.bridge.nodes(), [rid])
+            gov.self_review({"my_reasons": moved}, self.bridge.nodes(), [rid])
             self.bridge.log_stances(str(now))
         self._graph_log(name, {"t": str(now), "action": "ledger", "on": other, "settled": settled, "new": added,
-                               "my_reasons": r.get("my_reasons") or []})
+                               "my_reasons": r.get("my_reasons") or [], "reweighed": moved})
 
     def morning(self, persona):
         """The resident thinks its day over on waking; what it plans goes into the day's

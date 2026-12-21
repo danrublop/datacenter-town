@@ -386,7 +386,7 @@ def test_the_one_left_behind_gets_a_last_line():
                ("Fair enough, Tom. Think about it.", True)])
   saved = cv.new_retrieve, cv.generate_summarize_agent_relationship, cv.generate_one_utterance
   cv.new_retrieve, cv.generate_summarize_agent_relationship = (lambda *a, **k: {}), (lambda *a: "neighbors")
-  cv.generate_one_utterance = lambda maze, sp, other, r, chat: next(said)
+  cv.generate_one_utterance = lambda maze, sp, other, r, chat, leaving=False: next(said)
   try:
     maya = NS(scratch=NS(name="Maya Okonkwo", act_description="walking"), desk_hook=object())
     tom = NS(scratch=NS(name="Tom Whitaker", act_description="walking"))
@@ -546,18 +546,29 @@ def test_turn_reads_only_exact_commands():
 
 
 def test_turn_invalid_command_and_cap():
-  b, hook, tom, asked = _turn_setup(iter(["Hmm, I'm not sure.", "open 9", "reflect: she never answers about noise"]))
+  # one reflect a turn; anything unusable ends the looking and the turn answers from what it did
+  b, hook, tom, asked = _turn_setup(iter(["reflect: she never answers about noise", "reflect: she never answers"]))
   tom.scratch.chat_thoughts = []
   chat = [["Maya Okonkwo", "Noise? What noise?"]]
   prompt, _ = hook.turn(tom, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
-  assert "That wasn't one of the commands" in asked[1] and "Couldn't: nothing numbered 9" in asked[2]
+  assert "reflect: <thought>" in asked[0] and "reflect: <thought>" not in asked[1]   # not offered twice
   assert tom.scratch.chat_thoughts == [("Maya Okonkwo", "she never answers about noise")]   # into the review
   row = _turn_rows(b)[0]
-  assert row["steps"] == 3 and row["valid"] == 1 and row["ended_with"] is None   # ran out: answers anyway
-  assert hook.valid_rate() == round(1 / 3, 3)
+  assert row["steps"] == 2 and row["valid"] == 1 and row["ended_with"] is None
+  assert "she never answers about noise" in prompt and "already" not in prompt          # no rejection text
+  assert "Tom Whitaker" not in hook.said                                                  # no line chosen
+  b1, hook1, tom1, asked1 = _turn_setup(iter(["Hmm, I'm not sure.", "say: never asked"]))
+  hook1.turn(tom1, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert len(asked1) == 1 and _turn_rows(b1)[0]["valid"] == 0                            # not a command: stop
   b2, hook2, tom2, asked2 = _turn_setup(iter([]))
   assert hook2.turn(tom2, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=0)[0].count("Comes to mind") == 1
   assert asked2 == []                                          # a cap of 0: cues shown, no inner steps
+  b3, hook3, tom3, _ = _turn_setup(iter(["say: Not with my house that close."]))
+  hook3.turn(tom3, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert hook3.said["Tom Whitaker"] == {"utterance": "Not with my house that close.", "end": False}   # the line
+  b4, hook4, tom4, _ = _turn_setup(iter(["leave: I've heard enough for today."]))
+  hook4.turn(tom4, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert hook4.said["Tom Whitaker"] == {"utterance": "I've heard enough for today.", "end": True}
 
 
 def test_emotion_is_off_unless_switched_on():
@@ -621,8 +632,9 @@ def test_nightly_hook_logs():
   for i in range(3):
     b.graphs["Tom Whitaker"].add_memory(f"m{i}", "noise again", [1, 0, 0.01 * i])
   asked, ledgers = [], iter([
-    '{"settled": [], "new": [{"kind": "promise", "by": "Maya", "text": "will publish the cost numbers"}],'
-    ' "my_reasons": [{"number": 1, "counts": 0.2, "why": "she admitted the numbers are missing"}]}',
+    '{"settled": [], "new": [{"kind": "promise", "by": "Maya", "text": "will publish the cost numbers"},'
+    ' {"kind": "question", "by": "Tom", "text": "who pays for the grid"}],'
+    ' "my_reasons": [{"number": 1, "change": "weaker", "why": "she admitted the numbers are missing"}]}',
     '{"settled": [1], "new": [], "my_reasons": []}'])
   def ask(p):   # the reflection, then the ledger
     asked.append(p)
@@ -635,13 +647,17 @@ def test_nightly_hook_logs():
   old = NS(node_id="c0", object="Maya Okonkwo", created=datetime(2023, 2, 12, 11), filling=[["Tom Whitaker", "No."]])
   tom = NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat, old]))
   b.graphs["Tom Whitaker"].add_memory("c1", "talking with Maya about the numbers", [1, 0, 0.5])   # ingested each step
+  first = b.govs["Tom Whitaker"].p.arguments[0].strength
   hook.nightly(tom)
   rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
   assert rows[0]["action"] == "reflect" and rows[0]["on"] == "Maya Okonkwo"      # reflects first, on yesterday only
   assert len(asked) == 2 and "numbers aren't published" in asked[0] and '"No."' not in asked[0]
   assert "She gave ground on the numbers" in asked[1] and "1. " in asked[1]       # the ledger sees the reflection, reasons
-  assert b.govs["Tom Whitaker"].p.arguments[0].strength == 0.2                   # its thinking reweighed a reason
-  assert rows[1]["action"] == "ledger" and rows[1]["new"] == ["Maya Okonkwo promised: will publish the cost numbers"]
+  assert "counts" not in asked[1].split("numbered:")[-1].split("Answer with")[0]  # no numbers to copy back
+  assert b.govs["Tom Whitaker"].p.arguments[0].strength == round(first - 0.1, 4)  # one night: one step weaker
+  assert rows[1]["action"] == "ledger" and rows[1]["new"] == [
+    "Maya Okonkwo promised: will publish the cost numbers",
+    "Maya Okonkwo still has to answer: who pays for the grid"]                  # Tom asked: Maya owes it
   assert [r["action"] for r in rows][-2:] == ["name", "fade"] and rows[-2]["name"] == "the noise"
   g = b.graphs["Tom Whitaker"]
   r = g.nodes["reflection:Maya Okonkwo:2023-02-13"]
@@ -655,7 +671,7 @@ def test_nightly_hook_logs():
   tom.scratch.curr_time = datetime(2023, 2, 15, 0); chat.created = datetime(2023, 2, 14, 9)
   hook.nightly(tom)                                                             # the next night builds on it
   assert "She gave ground on the numbers" in asked[-2] and "Maya Okonkwo promised" in asked[-2]
-  assert "Still open" not in hook.turn_memories(tom, {}, "Maya Okonkwo", [["Maya Okonkwo", "Hi."]])   # settled
+  assert "will publish" not in hook.turn_memories(tom, {}, "Maya Okonkwo", [["Maya Okonkwo", "Hi."]])   # settled
 
 
 def test_stakes_in_note_and_graph():
@@ -739,8 +755,8 @@ def test_calm_stirred_heated_turns():
                             TURN_PROMPT)
   row = _turn_rows(b)[-1]
   assert row["budget"]["state"] == "stirred" and row["parts"]["provocation"] > 0 and think is None
-  assert "You feel annoyed." in prompt.split("Output format:")[0] and len(asked) == 2   # a second step after the first
-  assert "search <words>" not in asked[0] and "too worked up to search" in prompt and row["valid"] == 1
+  assert "You feel annoyed." in prompt.split("Output format:")[0] and len(asked) == 1   # not offered: looking ends
+  assert "search <words>" not in asked[0] and row["valid"] == 0
   assert row["uptake"] == hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.5
   assert hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time + timedelta(hours=3)) == 1.0
   assert hook.uptake("Tom Whitaker", "Luis Hernandez", tom.scratch.curr_time) == 1.0
@@ -797,20 +813,30 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
 
 def test_turn_follows_links_and_refuses_repeats():
   """An opened memory offers what it links to, numbered; opening one follows the thread (and strengthens the links
-  that led there). Repeating a command, or a second reflect, is refused and not counted as valid."""
-  b, hook, tom, asked = _turn_setup(iter(["open 1", "open 1", "open 2"]))
+  that led there). Repeating a command, or a second reflect, ends the looking and is not counted as valid."""
+  b, hook, tom, asked = _turn_setup(iter(["open 1", "open 2", "open 2"]))
   g = b.graphs["Tom Whitaker"]
   g.add_memory("m4", "Dad sold the farm the year the mill came", [0, 0, 1], sources=["m2"])
   prompt, _ = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]], TURN_PROMPT, max_inner=3)
   assert "Linked to these, to open next: [2. Dad sold the farm" in asked[1]
-  assert "You already did that" in asked[2]
   assert "Dad sold the farm the year the mill came" in prompt.split("Output format:")[0]
   assert len(g.nodes["m4"]["opened"]) == 1 and ("m4", "m2", "from") in g.used
-  assert _turn_rows(b)[0]["valid"] == 2
+  assert len(asked) == 3 and _turn_rows(b)[0]["valid"] == 2                       # the repeat ended it
   b, hook, tom, asked = _turn_setup(iter(["reflect: she dodges", "reflect: she dodges again", "say: No."]))
   tom.scratch.chat_thoughts = []
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "Noise? What noise?"]], TURN_PROMPT, max_inner=3)
-  assert "already thought it over" in asked[2] and len(tom.scratch.chat_thoughts) == 1
+  assert len(asked) == 2 and len(tom.scratch.chat_thoughts) == 1
+
+
+def test_news_read_becomes_known():
+  b = bridge()
+  b.facts = "What is actually known: no figures had been published."
+  b.add_news("Tom Whitaker", "2023-02-14 08:00:00", "You read in the local paper this morning: about 40 permanent jobs.")
+  note = b.note("Tom Whitaker")
+  assert "Reported in the local paper since" in note and "- 2023-02-14: about 40 permanent jobs." in note
+  assert "local paper" not in b.note("Maya Okonkwo")                              # only who read it
+  assert MindBridge(NAMES, os.path.dirname(b.folder)).news_of("Tom Whitaker", "2023-02-13")   # kept on resume
+  assert not b.news_of("Tom Whitaker", "2023-02-15")
 
 
 def test_what_was_said_becomes_told_memories():

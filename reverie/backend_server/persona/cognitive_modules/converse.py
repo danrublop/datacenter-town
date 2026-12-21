@@ -103,7 +103,7 @@ def agent_chat_v1(maze, init_persona, target_persona):
                       summarized_ideas[1])
 
 
-def generate_one_utterance(maze, init_persona, target_persona, retrieved, curr_chat): 
+def generate_one_utterance(maze, init_persona, target_persona, retrieved, curr_chat, leaving=False): 
   # Chat version optimized for speed via batch generation
   curr_context = (f"{init_persona.scratch.name} " + 
               f"was {init_persona.scratch.act_description} " + 
@@ -116,6 +116,9 @@ def generate_one_utterance(maze, init_persona, target_persona, retrieved, curr_c
 
   if getattr(init_persona, "desk_hook", None):   # v2 (Stony Brook): the clock and their day, so leaving is natural
     curr_context = talk_context(init_persona, target_persona, curr_chat)
+    if leaving:   # closing_reply: the other one has said goodbye
+      curr_context += (f" {target_persona.scratch.name} is leaving now: this is {init_persona.scratch.name}'s last line"
+                       f" before they go.")
 
   print ("July 23 5")
   x = run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retrieved, curr_context, curr_chat)[0]
@@ -147,10 +150,14 @@ def talk_context(me, other, curr_chat):
           f"when they and {other.scratch.name} got talking. ")
   text += f"They have been talking for about {minutes} minutes." if minutes else "They have just started talking."
   nxt = next_up(s) if s.f_daily_schedule else None
-  if nxt:
+  # not to an opener when it is minutes off: told so, openers said hello and left on the same line
+  at = nxt and datetime.datetime.strptime(nxt[1], "%I:%M %p")
+  if nxt and (curr_chat or (at.hour * 60 + at.minute - now.hour * 60 - now.minute) % 1440 >= NEXT_UP_MIN):
     text += f" Next on {s.name}'s day: {nxt[0]}, at {nxt[1]}."
   return text
 
+
+NEXT_UP_MIN = 20   # minutes: a next task closer than this isn't mentioned to someone opening a conversation
 
 # ponytail: a runaway guard, not a decision point; v2 residents end it themselves (leave).
 MAX_ROUNDS_V2 = 20
@@ -160,7 +167,7 @@ def closing_reply(maze, speaker, other, curr_chat):
   """v2: when someone leaves, the one left behind gets a last line (a goodbye, a retort, a
   "think about it"), so a conversation ends the way people end one. Their end flag is moot."""
   retrieved = new_retrieve(speaker, [f"{other.scratch.name}", ": ".join(curr_chat[-1])], 15)
-  utt, _ = generate_one_utterance(maze, speaker, other, retrieved, curr_chat)
+  utt, _ = generate_one_utterance(maze, speaker, other, retrieved, curr_chat, leaving=True)
   return [speaker.scratch.name, utt]
 
 
