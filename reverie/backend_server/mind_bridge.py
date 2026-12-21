@@ -15,6 +15,7 @@ Only on maps that ship a rules.txt (the Stony Brook town); the old map runs as b
     with its cause (<sim>/minds/<name>/mind_log.jsonl); stances go to
     <sim>/minds/stances.jsonl after each conversation.
 """
+import difflib
 import functools
 import itertools
 import json
@@ -78,6 +79,7 @@ In causes, X and Y must be copied from: {nodes}"""
 
 CHARS_PER_TOKEN = 4.37   # measured on this sim's prompts with Qwen3's tokenizer
 EVENT_AT = 0.72          # an observed event this close to a reason or stake is remembered (v5 run: routine ~0.63, datacenter ~0.74+)
+SAME_LINE = 0.8   # difflib ratio at which an inner draft counts as a line already said in this talk
 CORE_REASONS = 5         # the strongest reasons, always in the review (with the seeds)
 NEAR_REASONS = 8         # at most this many more, the ones closest to what was said
 
@@ -525,10 +527,13 @@ class DeskHook:
             prompt = turn.final_prompt(prompt, cues, out, name)
             # the line it chose is the line (one call, not a second turn rewriting it); a bare leave still
             # goes to the turn prompt for its last words
-            if out["verb"] == "say" and out["draft"]:
-                self.said[name] = {"utterance": out["draft"], "end": False}
-            elif out["verb"] == "leave" and out.get("draft"):
-                self.said[name] = {"utterance": out["draft"], "end": True}
+            # a draft that copies a line already said here goes to the turn prompt instead (Qwen copied
+            # Maya's own line 3 times in one talk)
+            fresh = out.get("draft") and not any(
+                difflib.SequenceMatcher(None, out["draft"].lower(), line.lower()).ratio() > SAME_LINE
+                for _, line in curr_chat)
+            if fresh and out["verb"] in ("say", "leave"):
+                self.said[name] = {"utterance": out["draft"], "end": out["verb"] == "leave"}
             valid = sum(r["valid"] for r in out["trace"])
             self.turn_counts[0] += len(out["trace"])
             self.turn_counts[1] += valid

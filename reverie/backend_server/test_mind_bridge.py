@@ -569,6 +569,9 @@ def test_turn_invalid_command_and_cap():
   b4, hook4, tom4, _ = _turn_setup(iter(["leave: I've heard enough for today."]))
   hook4.turn(tom4, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
   assert hook4.said["Tom Whitaker"] == {"utterance": "I've heard enough for today.", "end": True}
+  b5, hook5, tom5, _ = _turn_setup(iter(["say: noise? what noise?"]))
+  hook5.turn(tom5, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert "Tom Whitaker" not in hook5.said             # a copy of a line already said: the turn prompt answers
 
 
 def test_emotion_is_off_unless_switched_on():
