@@ -218,7 +218,8 @@ def reflect(persona):
   Output: 
     None
   """
-  if reflection_trigger(persona): 
+  # v2: its own nightly reflection on each person (mind_bridge) replaces these generic insights
+  if reflection_trigger(persona) and not getattr(persona, "desk_hook", None): 
     run_reflect(persona)
     reset_reflection_counter(persona)
 

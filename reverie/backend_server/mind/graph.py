@@ -26,12 +26,15 @@ fade a little each night (fade). Nothing is ever deleted. Stored as plain JSON l
     python -m mind.graph demo
 """
 import json
+import math
 import os
 import re
 
 import numpy as np
 
-from .recall import cosine
+from datetime import datetime
+
+from .recall import base_level, cosine
 
 K_SIMILAR = 3          # links to the nearest earlier memories
 # ponytail: thresholds kept at the percentile they had before nomic's task prefixes (Dec 20, 64 batched calls on
@@ -62,6 +65,11 @@ In your own words, what are they about for you? Keep who said what and how sure 
 "maybe"); don't turn what someone claimed into fact. Answer with exactly two lines:
 Name: <what you'd call this, a few words, the way you'd think of it>
 Summary: <what it comes down to for you, one or two short sentences>"""
+DUP_AT = 0.97          # a memory this like one from the same day is the same thing seen again (it reinforces that one)
+REFLECTED = 0.25       # a memory a reflection or summary was drawn from counts this much more (up to twice)
+LEADS = 3              # links an opened memory offers to follow next
+TIME = re.compile(r"\b\d{1,2}(?::\d{2})?\s*[ap]\.?m\b\.?", re.I)
+ADDRESS = re.compile(r"\b\d+\s+[A-Z][a-z]+\s+(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr)\b")
 SOURCE = {"event": "saw", "chat": "told", "thought": "inferred"}   # memory stream node type -> how it was learned
 
 
@@ -70,6 +78,7 @@ class MemoryGraph:
         self.nodes = {}   # id -> {"kind", "text", "vec", ...}
         self.links = {}   # (src, dst, kind) -> weight
         self.used = set()  # links strengthened since the last fade (not saved: a resumed day fades them too)
+        self._adj, self._adj_n = {}, -1   # node -> [(other, link key)], rebuilt when links are added
 
     # --- building --------------------------------------------------------------
     def add(self, nid, kind, text="", vec=None, **meta):
@@ -88,13 +97,22 @@ class MemoryGraph:
             return False
         ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n["vec"]]
         prev = ids[-1] if ids else None   # memories come in time order (ingest sorts each step's by creation)
+        sims = None
+        if ids:   # ponytail: one numpy pass over all earlier memories per new one; an ANN index if runs get huge
+            m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(vec)
+            sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
+            j = int(np.argmax(sims))
+            twin = self.nodes[ids[j]]
+            if sims[j] >= DUP_AT and created and str(twin.get("created") or "")[:10] == str(created)[:10]:
+                # seen again: a time on the first one (its recency), and a record node so it isn't ingested twice
+                twin["seen"] = twin.get("seen", []) + [str(created)]
+                self.add(mid, "seen", text, None, created=str(created), same_as=ids[j])
+                return False
         self.add(mid, "memory", text, vec, created=str(created) if created else None, importance=importance,
                  source=source)
         if prev and created and str(self.nodes[prev].get("created") or "")[:10] == str(created)[:10]:
             self.link(prev, mid, "next")
-        if ids:   # ponytail: one numpy pass over all earlier memories per new one; an ANN index if runs get huge
-            m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(vec)
-            sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
+        if sims is not None:
             for j in np.argsort(-sims)[:K_SIMILAR]:
                 if sims[j] >= SIMILAR_AT:
                     self.link(mid, ids[j], "similar", float(sims[j]))
@@ -154,12 +172,14 @@ class MemoryGraph:
         c["vec"] = ((np.array(c["vec"]) * c["size"] + np.array(vec)) / (c["size"] + 1)).round(6).tolist()
         c["size"] += 1
 
-    def nightly_clusters(self, name_fn, resident, when=None):
+    def nightly_clusters(self, name_fn, resident, when=None, embed=None, people=()):
         """Cluster all of the resident's memories afresh (average linkage on cosine, cut at CLUSTER_AT; Zep found
         online clusters drift from a full run), match each new cluster to the live one it overlaps most (Jaccard
         >= SAME_CLUSTER: it keeps that id and name), retire live clusters left unmatched (kept, add-only), and have
         the resident (name_fn(prompt) -> its own model's answer) name and sum up each cluster of MIN_NAMED or more
-        that is new, unnamed, or whose members overlap yesterday's less than RENAME_BELOW. Returns the log."""
+        that is new, unnamed, or whose members overlap yesterday's less than RENAME_BELOW. A summary naming someone,
+        a time or an address its memories don't (people: who it might name) is asked for once more, then dropped.
+        embed: summaries get a vector, so recall can start from them. Returns the log."""
         from scipy.cluster.hierarchy import fcluster, linkage
         ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n.get("vec")]
         if not ids:
@@ -192,7 +212,11 @@ class MemoryGraph:
                 log.append({"action": "retire", "cluster": c})
         for c in rename:
             ms = sorted(self.members(c), key=lambda m: -(self.nodes[m].get("importance") or 0))[:8]
-            raw = name_fn(NAME_PROMPT.format(name=resident, memories="\n".join(f"- {self.nodes[m]['text']}" for m in ms)))
+            texts = "\n".join(f"- {self.nodes[m]['text']}" for m in ms)
+            raw, bad = grounded(name_fn, NAME_PROMPT.format(name=resident, memories=texts), texts, people)
+            if bad:
+                log.append({"action": "name", "cluster": c, "ok": False, "ungrounded": bad, "answer": (raw or "")[:300]})
+                continue
             got = dict(re.findall(r"^\W*(name|summary)\W*:\s*(.+)$", raw or "", re.I | re.M))
             got = {k.lower(): v.strip() for k, v in got.items()}
             if not got.get("name"):
@@ -200,7 +224,11 @@ class MemoryGraph:
                 continue
             n = self.nodes[c]
             n["name"], n["names"] = got["name"], n.get("names", []) + [got["name"]]
-            sid = self.add(f"summary:{c}:{len(n['names'])}", "summary", got.get("summary", ""), None,
+            for o in self.nodes.values():   # the cluster's older summaries stay, but recall starts from the newest
+                if o["kind"] == "summary" and o.get("cluster") == c:
+                    o["superseded"] = str(when)
+            text = got.get("summary", "")
+            sid = self.add(f"summary:{c}:{len(n['names'])}", "summary", text, embed(text) if embed and text else None,
                            created=str(when) if when else None, cluster=c, name=got["name"])
             for m in ms:
                 self.link(sid, m, "from")
@@ -242,18 +270,14 @@ class MemoryGraph:
         passes what it got * link weight * SPREAD / its number of links (fan) to each neighbour (either direction,
         never straight back), and what arrives from several sources adds up (convergence), capped at 1.
         Returns ({id: activation}, {id: [link keys on the strongest path that reached it]})."""
-        ids = [i for i, n in self.nodes.items() if n["kind"] == "memory" and n.get("vec")]
+        ids = [i for i, n in self.nodes.items() if self.recallable(n) and n.get("vec")]
         if not ids or not cue_vec:
             return {}, {}
         m, v = np.array([self.nodes[i]["vec"] for i in ids]), np.array(cue_vec)
         sims = m @ v / (np.linalg.norm(m, axis=1) * np.linalg.norm(v) + 1e-12)
         act = {ids[j]: float(sims[j]) for j in np.argsort(-sims)[:seeds] if sims[j] > 0}
         via = {i: [] for i in act}
-        adj = {}
-        for key, w in self.links.items():
-            if w > 0:
-                adj.setdefault(key[0], []).append((key[1], key, w))
-                adj.setdefault(key[1], []).append((key[0], key, w))
+        adj = {n: [(o, k, self.links[k]) for o, k in out if self.links[k] > 0] for n, out in self.adjacency().items()}
         frontier, came = dict(act), {}
         for _ in range(hops):
             nxt, best, got = {}, {}, {}
@@ -271,6 +295,56 @@ class MemoryGraph:
                 act[o] = min(1.0, act.get(o, 0.0) + b)
             frontier, came = nxt, got
         return act, via
+
+    @staticmethod
+    def recallable(n):
+        """A memory, or a topic summary that hasn't been replaced by a newer one."""
+        return n["kind"] == "memory" or (n["kind"] == "summary" and not n.get("superseded"))
+
+    def adjacency(self):
+        """node -> [(other, link key)], both directions. Links are only ever added, so it is rebuilt only then."""
+        if self._adj_n != len(self.links):
+            self._adj = {}
+            for key in self.links:
+                self._adj.setdefault(key[0], []).append((key[1], key))
+                self._adj.setdefault(key[1], []).append((key[0], key))
+            self._adj_n = len(self.links)
+        return self._adj
+
+    def worth(self, nid, now=None):
+        """How much a memory counts apart from the moment (0..~1.5): its importance, its recency (ACT-R base level
+        over when it was made, seen again and opened) and how often a reflection or summary was drawn from it."""
+        n = self.nodes[nid]
+        imp = 0.6 + 0.4 * (n.get("importance") or 5) / 10
+        times = [t for t in [n.get("created")] + n.get("seen", []) + n.get("opened", []) if t]
+        rec = 1.0
+        if now is not None and times:
+            try:
+                rec = 0.5 + 0.5 * min(1.0, math.exp(base_level([datetime.fromisoformat(t) for t in times], now)))
+            except ValueError:   # a stamp in another format: no recency
+                pass
+        cited = sum(1 for o, k in self.adjacency().get(nid, ()) if k[1] == nid and k[2] == "from"
+                    and (self.nodes[o]["kind"] == "summary" or self.nodes[o].get("reflects_on")))
+        return imp * rec * (1 + REFLECTED * min(cited, 2))
+
+    def rank(self, act, now=None):
+        """Recallable nodes with text, best first: how active the moment made them (similarity, links) times worth."""
+        return sorted((i for i, a in act.items() if self.recallable(self.nodes[i]) and self.nodes[i].get("text")),
+                      key=lambda i: -act[i] * self.worth(i, now))
+
+    def leads(self, nids, exclude=(), now=None, n=LEADS):
+        """What an opened memory links to, to follow next: [(id, link key)], at most n, by link weight times worth.
+        Memories and summaries only (a person or topic hub would bring back everything)."""
+        seen, out = set(exclude) | set(nids), {}
+        for nid in nids:
+            for o, key in self.adjacency().get(nid, ()):
+                w = self.links[key]
+                if o in seen or w <= 0 or not self.recallable(self.nodes[o]) or not self.nodes[o].get("text"):
+                    continue
+                s = w * self.worth(o, now)
+                if s > out.get(o, (0, None))[0]:
+                    out[o] = (s, key)
+        return [(o, key) for o, (s, key) in sorted(out.items(), key=lambda kv: -kv[1][0])[:n]]
 
     # --- use and fading (add-only: weights change, nothing is removed) ----------
     def use(self, nid, path=(), when=None):
@@ -314,6 +388,27 @@ class MemoryGraph:
                 else:
                     g.links[tuple(r["link"])] = r["w"]
         return g
+
+
+def ungrounded(text, sources, people=()):
+    """Names of people, times and street addresses in text that its sources never mention.
+    ponytail: names only from the town's residents; a made-up stranger or place name gets through."""
+    flat = lambda x: re.sub(r"[\s.]", "", x.lower())
+    src = flat(sources)
+    bad = [p for p in people if mentions(text, p) and not mentions(sources, p)]
+    return bad + [m for m in TIME.findall(text) + ADDRESS.findall(text) if flat(m) not in src]
+
+
+def grounded(ask, prompt, sources, people=()):
+    """(answer, what in it isn't grounded): asked once more if it names someone, a time or an address its sources
+    don't. The resident's own model still writes it; this only refuses what it made up."""
+    out = ask(prompt) or ""
+    bad = ungrounded(out, sources, people)
+    if bad:
+        out = ask(prompt + f"\n\nYou mentioned {', '.join(bad)}, which isn't in what you were given. "
+                           "Answer again, using only what's there.") or ""
+        bad = ungrounded(out, sources, people)
+    return out, bad
 
 
 def mentions(text, name):
@@ -412,6 +507,25 @@ def demo():
     t.add_memory("x3", "next day", vec(0, 0, 1), "2023-02-14 08:00:00")
     assert ("x1", "x2", "next") in t.links and ("x2", "x3", "next") not in t.links
     assert t.nodes["x1"]["source"] == "told"
+    # the same thing seen again that day reinforces the first; the next day it is a new memory
+    assert not t.add_memory("x4", "first again", vec(1, 0, 0.01), "2023-02-13 10:00:00")
+    assert t.nodes["x1"]["seen"] == ["2023-02-13 10:00:00"] and t.nodes["x4"]["kind"] == "seen"
+    assert t.add_memory("x5", "first, next day", vec(1, 0, 0.01), "2023-02-14 09:00:00")
+    # worth: a reflection drawn from x1 makes it count more; leads follow links, never back to what's open
+    now = datetime(2023, 2, 14, 12)
+    w0 = t.worth("x1", now)
+    t.add_memory("r", "what I made of it", vec(0.5, 0.5, 0), "2023-02-14 10:00:00", 8, sources=["x1"])
+    t.nodes["r"]["reflects_on"] = "Maya"
+    assert t.worth("x1", now) > w0
+    assert [o for o, _ in t.leads(["x1"], now=now)][:1] == ["r"] and "x1" not in dict(t.leads(["r"], ["x1"], now))
+    t.add("person:x", "person", "x")
+    assert t.rank({"x1": 0.5, "x3": 0.5, "person:x": 0.9}, now)[0] == "x1"   # cited and seen again: worth more
+    # grounding: a resident, time or address the sources don't have
+    assert ungrounded("Luis said the meeting is at 4 pm at 12 Main Street", "Luis talked", ["Luis Ortega"]) == \
+        ["4 pm", "12 Main Street"]
+    assert ungrounded("Maya says jobs", "maya okonkwo said jobs at 4:00 PM", ["Maya Okonkwo"]) == []
+    asks = iter(["Luis thinks so", "she thinks so"])
+    assert grounded(lambda p: next(asks), "q", "she said", ["Luis Ortega"]) == ("she thinks so", [])
     print("ok")
 
 

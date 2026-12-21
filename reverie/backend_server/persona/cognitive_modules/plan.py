@@ -435,8 +435,20 @@ def generate_new_decomp_schedule(persona, inserted_act, inserted_act_dur,  start
 # CHAPTER 3: Plan
 ##############################################################################
 
-def revise_identity(persona): 
+def revise_identity(persona, thoughts=()): 
   p_name = persona.scratch.name
+  hook = getattr(persona, "desk_hook", None)
+
+  def ask(prompt, sources):
+    """v2: refuse made-up residents, times and addresses (mind/graph.py grounded): asked once more, then kept."""
+    if not hook:
+      return ChatGPT_single_request(prompt)
+    from mind.graph import grounded
+    from mind_bridge import TOWN
+    out, bad = grounded(ChatGPT_single_request, prompt, sources, [p for p in TOWN if p != p_name])
+    if bad:
+      get_logger("mind").warning("revise_identity for %s still names %s", p_name, bad)
+    return out
 
   focal_points = [f"{p_name}'s plan for {persona.scratch.get_str_curr_date_str()}.",
                   f"Important recent events for {p_name}'s life."]
@@ -446,6 +458,7 @@ def revise_identity(persona):
   for key, val in retrieved.items():
     for i in val: 
       statements += f"{i.created.strftime('%A %B %d -- %H:%M %p')}: {i.embedding_key}\n"
+  statements += "".join(f"{t}\n" for t in thoughts)
 
   # print (";adjhfno;asdjao;idfjo;af", p_name)
   plan_prompt = statements + "\n"
@@ -453,13 +466,13 @@ def revise_identity(persona):
   plan_prompt += f" *{persona.scratch.curr_time.strftime('%A %B %d')}*? "
   plan_prompt += f"Only mention plans, meetings or events that appear in the statements above, with the date, time and place they give; never make up a meeting, event, time or place\n\n"
   plan_prompt += f"Write the response from {p_name}'s perspective."
-  plan_note = ChatGPT_single_request(plan_prompt)
+  plan_note = ask(plan_prompt, statements)
   # print (plan_note)
 
   thought_prompt = statements + "\n"
   thought_prompt += f"Given the statements above, how might we summarize {p_name}'s feelings about their days up to now?\n\n"
   thought_prompt += f"Write the response from {p_name}'s perspective."
-  thought_note = ChatGPT_single_request(thought_prompt)
+  thought_note = ask(thought_prompt, statements)
   # print (thought_note)
 
   currently_prompt = f"{p_name}'s status from {(persona.scratch.curr_time - datetime.timedelta(days=1)).strftime('%A %B %d')}:\n"
@@ -471,7 +484,7 @@ def revise_identity(persona):
   currently_prompt += "Follow this format below:\nStatus: <new status>"
   # print ("DEBUG ;adjhfno;asdjao;asdfsidfjo;af", p_name)
   # print (currently_prompt)
-  new_currently = ChatGPT_single_request(currently_prompt)
+  new_currently = ask(currently_prompt, currently_prompt)
   # print (new_currently)
   # print (new_currently[10:])
 
@@ -483,7 +496,7 @@ def revise_identity(persona):
   daily_req_prompt += f"Follow this format (the list should have 4~6 items but no more):\n"
   daily_req_prompt += f"1. wake up and complete the morning routine at <time>, 2. ..."
 
-  new_daily_req = ChatGPT_single_request(daily_req_prompt)
+  new_daily_req = ask(daily_req_prompt, daily_req_prompt)
   new_daily_req = new_daily_req.replace('\n', ' ')
   print ("WE ARE HERE!!!", new_daily_req)
   persona.scratch.daily_plan_req = new_daily_req
@@ -519,12 +532,14 @@ def _long_term_planning(persona, new_day):
     persona.scratch.daily_req = generate_first_daily_plan(persona, 
                                                           wake_up_hour)
   elif new_day == "New day":
-    revise_identity(persona)
-    if hook:   # after revise_identity, which rewrites the plan requirement
+    thoughts = []
+    if hook:   # first, so the day's identity revision sees the night's reflections
       try:
-        hook.nightly(persona)   # its memory graph's topics settle and get named overnight
+        thoughts = hook.nightly(persona) or []   # reflections; its memory graph's topics settle and get named
       except Exception:   # a model or embedding failure never stops the run; the graph waits for tomorrow
         get_logger("mind").exception("desk_hook.nightly failed for %s", persona.scratch.name)
+    revise_identity(persona, thoughts)
+    if hook:   # after revise_identity, which rewrites the plan requirement
       hook.morning(persona)
 
     # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - TODO

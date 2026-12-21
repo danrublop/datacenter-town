@@ -26,9 +26,9 @@ CUE_AT = 0.77
 POINTER_AT = CUE_AT / 2   # a memory must be at least this active to be offered (one strong hop from a cue)
 MAX_CUES = 3
 INNER, FINAL = ("open", "search", "reflect", "note"), ("say", "leave")
-COMMANDS = """open <number>          look at what that brings back
+COMMANDS = """open <number>          look at what that brings back (a number that came to mind, or a lead)
 search <words>         try to remember something else
-reflect: <thought>     think it through (private, never said)
+reflect: <thought>     think it through, once (private, never said; to answer, use say)
 note: <text>           write it down for later
 say: <what you'll say> answer now
 leave                  end the conversation"""
@@ -116,8 +116,14 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
         trace.append(row)
         if verb in FINAL:
             return {"done": done, "verb": verb, "draft": arg if verb == "say" else None, "trace": trace}
+        cmd = f"{verb or '?'} {arg}".strip()
         if verb is None:
             result = "That wasn't one of the commands. Answer with exactly one command line."
+            row["valid"] = False
+        elif any(c.lower() == cmd.lower() for c, _ in done):
+            result, row["valid"] = "You already did that. Open something else, or answer with say: <your line>.", False
+        elif verb == "reflect" and any(c.startswith("reflect") for c, _ in done):
+            result, row["valid"] = "You've already thought it over. Open something, or answer with say: <your line>.", False
         elif verb not in allowed:
             result, row["valid"] = f"You're too worked up to {verb} right now.", False
         else:
@@ -126,7 +132,7 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
             except ValueError as e:
                 result, row["valid"] = f"Couldn't: {e}", False
         row["result"] = result[:300]
-        done.append((f"{verb or '?'} {arg}".strip(), result))
+        done.append((cmd, result))
     return {"done": done, "verb": None, "draft": None, "trace": trace, "ran_out": bool(trace)}
 
 

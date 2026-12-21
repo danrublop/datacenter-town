@@ -27,8 +27,8 @@ from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
 from mind.desk import Desk, strip_thinking, talks_to
 from mind.folder import MindFolder
-from mind.graph import REASON_AT, SOURCE, MemoryGraph
-from mind.governor import Governor, stance_word
+from mind.graph import REASON_AT, SOURCE, MemoryGraph, grounded
+from mind.governor import Governor, full_name, lines_of, quoted, stance_word
 from mind.layers import SEED, SELF, TOPICS, Persona
 from mind.recall import QUERY, cosine, search
 from mind import emotion, turn
@@ -36,6 +36,8 @@ from sim_logging import get_logger
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEED_DIR = os.path.join(HERE, "mind", "personas")
+# everyone in the town, for the grounding check (a summary naming a resident its memories never mention)
+TOWN = sorted(d for d in os.listdir(SEED_DIR) if os.path.isdir(os.path.join(SEED_DIR, d))) if os.path.isdir(SEED_DIR) else []
 
 SELF_REVIEW = """{note}
 
@@ -127,9 +129,6 @@ class MindBridge:
         if p.identity.stakes:
             # always here, never cued: stakes (like identity) are not in the retrieval competition
             lines.append("What's at stake for you: " + " ".join(st["text"] for st in p.identity.stakes))
-        said = [x for h in p.stance_history if h["kind"] == "said" for x in h["said"]][-3:]
-        if said:
-            lines.append("What you've said lately: " + "; ".join(said))
         impact = expected_impact(p.causal, w.stakes_weight, p.disposition.values)
         top = sorted(impact.items(), key=lambda kv: -abs(kv[1][2]))[:3]
         if top:
@@ -228,8 +227,29 @@ class MindBridge:
                 g._log("review", "L3", "unreadable", None, (raw or "")[:800], [mem], ok=False,
                        reason="no JSON object in the answer")
             g.self_review(reviews[name], nodes, [mem], heard_lines, uptake)
+            self.remember_told(name, reviews[name], heard_lines, now)
         self.log_stances(stamp, conv)
         return reviews
+
+    def remember_told(self, name, review, heard_lines, now):
+        """What the others said, as the resident heard it, taken in or dismissed: one "told" memory per point its
+        review quotes from them (only lines they really said), so recall has what was said, not just that they talked."""
+        g = self.graphs.get(name)
+        if g is None or self.embed is None:
+            return
+        for i, h in enumerate(review.get("heard") or []):
+            if not isinstance(h, dict):
+                continue
+            who, line = full_name(heard_lines, h.get("speaker"), name), h.get("line")
+            claim = str(h.get("claim") or "").strip().rstrip(".")
+            if not who or not claim or not quoted(line, lines_of(heard_lines, who, name)):
+                continue
+            try:
+                took = float(h.get("convinced", 0))
+            except (TypeError, ValueError):
+                took = 0.0
+            text = f'{who} told me {claim}: "{line}"' + (" I didn't buy it." if took == 0 else "")
+            g.add_memory(f"told:{now}:{who}:{i}", text, self.embed(text), now, 6, [who], (), "told")
 
     @staticmethod
     def parse(raw):
@@ -256,6 +276,8 @@ class MindBridge:
                 vec = am.embeddings.get(n.embedding_key)
                 if n.type == "event" and ":" in (getattr(n, "subject", "") or ""):   # an object's state ("fridge is being fixed")
                     continue
+                if n.type == "event" and " is conversing about " in n.description:   # the chat itself is a memory
+                    continue
                 if vec and n.node_id not in g.nodes:
                     g.add_memory(n.node_id, n.description, vec, n.created, n.poignancy,
                                  [p for p in people if p != name],
@@ -267,7 +289,8 @@ class MindBridge:
         g = self.graphs.get(name)
         if g is None:
             return []
-        log = g.nightly_clusters(lambda p: strip_thinking(ask(p)), name, when)
+        log = g.nightly_clusters(lambda p: strip_thinking(ask(p)), name, when, self.embed,
+                                 [p for p in TOWN if p != name])
         log.append({"action": "fade", "links": g.fade()})
         os.makedirs(os.path.join(self.folder, name), exist_ok=True)
         with open(os.path.join(self.folder, name, "graph_log.jsonl"), "a") as f:
@@ -332,6 +355,7 @@ class DeskHook:
     DECLINE_COOLDOWN = 60   # steps (10 game-minutes) before it reconsiders talking to the same person
     TURN_MEMORIES = 5       # retrieved memories a turn prompt carries, most relevant first (the rest as pointers)
     SHOWN = 3               # memories an inner `open` or `search` brings back (the rest stay reachable)
+    SAME_AT = 0.92          # a memory this like one already in the turn prompt is left out (it adds nothing)
     MORNING_STEPS = 8   # planning a day takes more thought than deciding whether to say hello
 
     def __init__(self, bridge, ask, embed, ask_fast=None, score=None, emotion_on=False):
@@ -511,14 +535,27 @@ class DeskHook:
         if g is None or self.embed is None or not other:
             return self._retrieved_memories(persona, retrieved)
         heard = next((b for a, b in reversed(curr_chat or []) if a != name), None)
+        now = persona.scratch.curr_time
         act, _ = g.activate(self.embed(QUERY + (heard or f"{other}, and what we last talked about")))
         mine = self.latest_reflection(g, other)
-        ranked = [i for i, a in sorted(act.items(), key=lambda x: -x[1])
-                  if g.nodes[i]["kind"] in ("memory", "summary") and g.nodes[i].get("text")
-                  and not (mine and i == mine["id"])]
+        # the last talk with them is in the prompt word for word (run_gpt_prompt): its gist adds nothing
+        last = next((c.node_id for c in persona.a_mem.seq_chat if c.object == other), None)
+        ranked = [i for i in g.rank(act, now) if i not in (last, mine and mine["id"])]
+        chosen, gists, kept = [mine["vec"]] if mine and mine.get("vec") else [], 0, []
+        for i in ranked:   # most relevant first, but nothing that repeats what's already there (MMR-style)
+            n = g.nodes[i]
+            gist = n.get("source") == "told" and not i.startswith("told:")   # "conversing about ..." one-liners
+            if len(kept) == self.TURN_MEMORIES:
+                break
+            if (gist and gists) or any(cosine(n["vec"], v) >= self.SAME_AT for v in chosen if n.get("vec")):
+                continue
+            kept.append(i)
+            gists += gist
+            if n.get("vec"):
+                chosen.append(n["vec"])
         out = f"- What you made of {other} when you last thought it over: {mine['text']}\n" if mine else ""
-        out += "".join(f"- {g.nodes[i]['text']}\n" for i in ranked[:self.TURN_MEMORIES])
-        rest = ranked[self.TURN_MEMORIES:]
+        out += "".join(f"- {g.nodes[i]['text']}\n" for i in kept)
+        rest = [i for i in ranked if i not in kept]
         if rest:
             names = Counter(g.nodes[c]["name"] for c in (g.cluster_of(i) for i in rest) if c and g.nodes[c].get("name"))
             named = [f"{k} ({v})" for k, v in names.most_common(3)]
@@ -559,15 +596,28 @@ class DeskHook:
                 raise ValueError(f"nothing numbered {arg or '?'} came to mind; open one of 1 to {len(ptrs)}")
             shown, more = p["ids"][:self.SHOWN], len(p["ids"]) - self.SHOWN
             for nid in shown:
-                g.use(nid, via.get(nid, ()), now)
+                g.use(nid, p.get("path") or via.get(nid, ()), now)
+            # what these link to, numbered to open next: following a thread is one step per link, and the inner-step
+            # budget (emotion.budget) bounds it; nothing already offered comes back, so it can't go round in circles
+            offered = {i for q in ptrs for i in q["ids"]}
+            leads = []
+            for nid, key in g.leads(shown, offered, now):
+                parent = key[0] if key[1] == nid else key[1]
+                ptrs.append({"label": g.nodes[nid]["text"][:80], "ids": [nid], "top": 0.0,
+                             "path": list(p.get("path") or via.get(parent, ())) + [key]})
+                leads.append(f"[{len(ptrs)}. {ptrs[-1]['label']}]")
             return "\n".join([f"- {g.nodes[nid]['text']}" for nid in shown] +
-                             [f"(and {more} more like these; search for something in them to bring it back)"] * (more > 0))
+                             [f"(and {more} more like these; search for something in them to bring it back)"] * (more > 0) +
+                             ["Linked to these, to open next: " + " ".join(leads)] * bool(leads))
         if verb == "search":
             if not arg:
                 raise ValueError("search needs words: search <words>")
             mems = [{"id": i, "text": n["text"], "vec": n["vec"]} for i, n in g.nodes.items()
                     if n["kind"] == "memory" and n.get("vec")]
-            return "\n".join(f"- {m['text']}" for m in search(mems, self.embed(QUERY + arg), self.SHOWN)) \
+            hits = search(mems, self.embed(QUERY + arg), self.SHOWN)
+            for m in hits:   # numbered, so it can open one and follow where it leads
+                ptrs.append({"label": m["text"][:80], "ids": [m["id"]], "top": 0.0, "path": []})
+            return "\n".join(f"[{len(ptrs) - len(hits) + k}. {m['text']}]" for k, m in enumerate(hits, 1)) \
                 or "Nothing comes back."
         if verb == "reflect":   # private, like the turn's own thought: it goes into the review afterwards
             if not hasattr(persona.scratch, "chat_thoughts"):
@@ -622,19 +672,23 @@ class DeskHook:
 What you made of {other} the last time you thought it over{when}:
 {prev}
 
+Things {other} said before that stuck with you:
+{earlier}
+
 Today's conversations with {other}:
 {talks}
-Think it over honestly, in your own words, as yourself: what was new today, whether either of you gave
-any ground, what still bothers you, how you see {other} now, and what you want to say or ask them next
-time. Build on what you thought before; don't just restate the argument. Write as yourself, with "I" and "me";
-never call yourself {name}. Three to five sentences, nothing else."""
+Think it over honestly, in your own words, as yourself. Whatever matters most to you about today: what was new,
+whether anyone gave ground, what still bothers you, how you see {other} now, what you want to say or ask next
+time. Build on what you thought before; don't just restate the argument, and don't follow a set pattern.
+Write as yourself, with "I" and "me"; never call yourself {name}. Three to five sentences, nothing else."""
 
     def nightly(self, persona):
         """Called on a new day, before the morning: the resident thinks over each person it talked to
         yesterday (reflect), then its memory graph settles overnight."""
         if persona.scratch.name in self.bridge.govs:
-            self.reflect(persona)
+            thoughts = self.reflect(persona)
             self.bridge.nightly(persona.scratch.name, self.ask_fast or self.ask, persona.scratch.curr_time)
+            return thoughts
 
     def latest_reflection(self, g, other):
         """The resident's newest reflection on a person, or None."""
@@ -643,12 +697,17 @@ never call yourself {name}. Three to five sentences, nothing else."""
 
     def reflect(self, persona):
         """For each person it talked to yesterday: the resident's own first-person reflection, built on its
-        last one about them. A memory in its graph (linked from those talks and the last reflection), so recall
-        finds it like any other; the turn prompt always carries the newest one about the person it's talking to."""
+        last one about them and on what they said before that it remembers best (its "told" memories, by worth), so
+        a long run isn't a chain of reflections on reflections. A memory in its graph (linked from those talks, that
+        evidence and the last reflection), so recall finds it like any other; the turn prompt always carries the
+        newest one about the person it's talking to. A reflection naming someone, a time or an address that isn't in
+        what it was given is asked for once more, then dropped. Returns the night's reflections as text, for the
+        day's identity revision (plan.py revise_identity)."""
         name, now = persona.scratch.name, persona.scratch.curr_time
         g = self.bridge.graphs.get(name)
+        thoughts = []
         if g is None or self.embed is None:
-            return
+            return thoughts
         day = now.date() - timedelta(days=1)
         talks = {}
         for n in reversed(persona.a_mem.seq_chat):   # oldest first
@@ -656,27 +715,36 @@ never call yourself {name}. Three to five sentences, nothing else."""
                 talks.setdefault(n.object, []).append(n)
         for other, nodes in talks.items():
             prev = self.latest_reflection(g, other)
+            told = sorted((i for i, n in g.nodes.items() if i.startswith("told:") and f":{other}:" in i
+                           and n["kind"] == "memory" and n["created"][:10] < str(day)),
+                          key=lambda i: -g.worth(i, now))[:3]
+            talks = "".join(f"At {c.created.strftime('%I:%M %p').lstrip('0')}:\n" +
+                            "".join(f'{a}: "{b}"\n' for a, b in c.filling) for c in nodes)
+            earlier = "".join(f"- {g.nodes[i]['text']}\n" for i in told) or "(Nothing yet.)\n"
             prompt = self.REFLECT_PROMPT.format(
                 name=name, other=other, day=day.strftime("%A %B %d"),
                 when=f" ({prev['created'][:10]})" if prev else "",
-                prev=prev["text"] if prev else "(You haven't thought it over before.)",
-                talks="".join(f"At {c.created.strftime('%I:%M %p').lstrip('0')}:\n" +
-                              "".join(f'{a}: "{b}"\n' for a, b in c.filling) for c in nodes))
+                prev=prev["text"] if prev else "(You haven't thought it over before.)", earlier=earlier, talks=talks)
             try:
-                text = strip_thinking(self.ask(prompt)).strip()
+                text, bad = grounded(lambda p: strip_thinking(self.ask(p)).strip(), prompt, prompt,
+                                     [p for p in TOWN if p not in (name, other)])
             except Exception:   # a model failure never stops the run; no reflection tonight
                 get_logger("mind").exception("reflect failed for %s on %s", name, other)
                 continue
-            if not text:
+            if bad or not text:
+                get_logger("mind").warning("reflection by %s on %s dropped, not grounded: %s", name, other, bad)
                 continue
             rid = f"reflection:{other}:{day}"
             g.add_memory(rid, text, self.embed(text), now, 8, [other],
-                         [c.node_id for c in nodes] + ([prev["id"]] if prev else []), "inferred")
+                         [c.node_id for c in nodes] + told + ([prev["id"]] if prev else []), "inferred")
+            thoughts.append(f"Last night I thought over my talks with {other}: {text}")
             if rid in g.nodes:
                 g.nodes[rid].update(reflects_on=other, id=rid)
             os.makedirs(os.path.join(self.bridge.folder, name), exist_ok=True)
             with open(os.path.join(self.bridge.folder, name, "graph_log.jsonl"), "a") as f:
-                f.write(json.dumps({"t": str(now), "action": "reflect", "on": other, "id": rid, "text": text}) + "\n")
+                f.write(json.dumps({"t": str(now), "action": "reflect", "on": other, "id": rid, "text": text,
+                                    "evidence": told}) + "\n")
+        return thoughts
 
     def morning(self, persona):
         """The resident thinks its day over on waking; what it plans goes into the day's

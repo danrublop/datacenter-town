@@ -76,7 +76,7 @@ def test_their_own_decisions_are_applied():
   link = maya.p.causal.links[("noise", "property values")]
   assert link.confidence == 0.6 and link.source == "self"
   assert ("sound barriers", "noise") not in maya.p.causal.links     # unknown node refused
-  assert "the noise would wreck property values" in b.note("Tom Whitaker")   # what he said, back in his prompts
+  assert "the noise would wreck property values" not in b.note("Tom Whitaker")   # what he said isn't fed back (it primed repeats)
 
 
 def test_reasons_are_logged_and_bad_items_skipped():
@@ -606,7 +606,8 @@ def test_nightly_hook_logs():
     b.graphs["Tom Whitaker"].add_memory(f"m{i}", "noise again", [1, 0, 0.01 * i])
   asked = []
   hook = DeskHook(b, lambda p: asked.append(p) or "She gave ground on the numbers. Next time I'll ask who pays.",
-                  lambda t: [1, 0, 0], ask_fast=lambda p: "Name: the noise\nSummary: It never stops.")
+                  lambda t: [0, 1, 0] if "gave ground" in t else [1, 0, 0],   # the reflection unlike the rest
+                  ask_fast=lambda p: "Name: the noise\nSummary: It never stops.")
   chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[
     ["Maya Okonkwo", "You're right, numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
   old = NS(node_id="c0", object="Maya Okonkwo", created=datetime(2023, 2, 12, 11), filling=[["Tom Whitaker", "No."]])
@@ -623,6 +624,8 @@ def test_nightly_hook_logs():
   mem = hook.turn_memories(tom, {}, "Maya Okonkwo", [["Maya Okonkwo", "Morning, Tom."]])
   assert mem.startswith("- What you made of Maya Okonkwo when you last thought it over: She gave ground")
   assert "noise again" in mem                                                   # and what the graph brings up
+  assert mem.count("noise again") == 1                                          # near-identical ones only once
+  assert "talking with Maya about the numbers" not in mem                       # the last talk is shown verbatim
   tom.scratch.curr_time = datetime(2023, 2, 15, 0); chat.created = datetime(2023, 2, 14, 9)
   hook.nightly(tom)                                                             # the next night builds on it
   assert "She gave ground on the numbers" in asked[-1]
@@ -763,6 +766,39 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Bye."]]), tom.scratch.curr_time,
                        lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
   assert tom_gov.p.arguments[-1].strength == 0.4
+
+
+def test_turn_follows_links_and_refuses_repeats():
+  """An opened memory offers what it links to, numbered; opening one follows the thread (and strengthens the links
+  that led there). Repeating a command, or a second reflect, is refused and not counted as valid."""
+  b, hook, tom, asked = _turn_setup(iter(["open 1", "open 1", "open 2"]))
+  g = b.graphs["Tom Whitaker"]
+  g.add_memory("m4", "Dad sold the farm the year the mill came", [0, 0, 1], sources=["m2"])
+  prompt, _ = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]], TURN_PROMPT, max_inner=3)
+  assert "Linked to these, to open next: [2. Dad sold the farm" in asked[1]
+  assert "You already did that" in asked[2]
+  assert "Dad sold the farm the year the mill came" in prompt.split("Output format:")[0]
+  assert len(g.nodes["m4"]["opened"]) == 1 and ("m4", "m2", "from") in g.used
+  assert _turn_rows(b)[0]["valid"] == 2
+  b, hook, tom, asked = _turn_setup(iter(["reflect: she dodges", "reflect: she dodges again", "say: No."]))
+  tom.scratch.chat_thoughts = []
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "Noise? What noise?"]], TURN_PROMPT, max_inner=3)
+  assert "already thought it over" in asked[2] and len(tom.scratch.chat_thoughts) == 1
+
+
+def test_what_was_said_becomes_told_memories():
+  from datetime import datetime
+  b = MindBridge(NAMES, tempfile.mkdtemp(), embed=lambda t: [1, 0, len(t) % 7])
+  conv = {"time": "t", "speakers": NAMES, "utterances": [["Maya Okonkwo", "The jobs matter more than the hum."],
+                                                         ["Tom Whitaker", "Not to me."]]}
+  review = {"heard": [{"speaker": "Maya", "claim": "jobs matter more", "side": "for", "convinced": 0,
+                       "line": "The jobs matter more than the hum."},
+                      {"speaker": "Maya", "claim": "taxes go down", "side": "for", "convinced": 0.5,
+                       "line": "Your taxes will go down."}]}          # never said: no memory
+  b.after_conversation(conv, datetime(2023, 2, 13, 9), lambda name, p: json.dumps(review if name == "Tom Whitaker" else {}))
+  told = [n for i, n in b.graphs["Tom Whitaker"].nodes.items() if i.startswith("told:")]
+  assert [n["text"] for n in told] == ['Maya Okonkwo told me jobs matter more: "The jobs matter more than the hum." '
+                                       "I didn't buy it."] and told[0]["source"] == "told"
 
 
 if __name__ == "__main__":
