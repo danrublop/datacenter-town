@@ -385,6 +385,13 @@ def memories_of(persona):
     return out
 
 
+def echo(text, prev):
+    """Share of text's 3-word phrases that are in prev."""
+    tri = lambda t: (lambda w: {tuple(w[i:i + 3]) for i in range(len(w) - 2)})(re.findall(r"[a-z']+", t.lower()))
+    a = tri(text)
+    return len(a & tri(prev)) / len(a) if a else 0.0
+
+
 class DeskHook:
     """Called from the original cognitive loop (persona/cognitive_modules/plan.py) at the
     moments that matter, so the resident decides for itself: whether to talk to someone it
@@ -767,6 +774,9 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
             self.bridge.nightly(persona.scratch.name, self.ask_fast or self.ask, persona.scratch.curr_time)
             return thoughts
 
+    ECHO_AT = 0.25   # share of 3-word phrases from last night's reflection past which it's asked again
+    ECHO_ASK = "\n\nLast night's words are written above already: don't say them again. What is new since then?"
+
     def latest_reflection(self, g, other):
         """The resident's newest reflection on a person, or None."""
         rs = [n for n in g.nodes.values() if n.get("reflects_on") == other]
@@ -813,6 +823,14 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
             except Exception:   # a model failure never stops the run; no reflection tonight
                 get_logger("mind").exception("reflect failed for %s on %s", name, other)
                 continue
+            # echoing last night (Tom's share of 3-word phrases from it rose 0.01 -> 0.35): asked once more
+            if prev and text and not bad and echo(text, prev["text"]) > self.ECHO_AT:
+                try:
+                    text, bad = grounded(lambda p: strip_thinking(self.ask(p)).strip(), prompt + self.ECHO_ASK, prompt,
+                                         [p for p in TOWN if p not in (name, other)])
+                except Exception:
+                    get_logger("mind").exception("reflect retry failed for %s on %s", name, other)
+                    continue
             if bad or not text:
                 get_logger("mind").warning("reflection by %s on %s dropped, not grounded: %s", name, other, bad)
                 self._graph_log(name, {"t": str(now), "action": "reflect_dropped", "on": other, "bad": bad})
@@ -838,22 +856,23 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
 
 Today's conversations with {other}:
 {talks}
-Still open between you and {other}, numbered:
+{news}Still open between you and {other}, lettered:
 {open}
 Your reasons that bear on this, numbered:
 {reasons}
 
 Answer with JSON only, in this shape (the values are only an example of the form):
-{{"settled": [<numbers of open items, if any>],
- "new": [{{"kind": "<promise, concession or question>", "by": "<{name} or {other}>", "text": "<what was promised, conceded or asked, in a few words>"}}],
- "my_reasons": [{{"number": <a reason's number>, "change": "<stronger or weaker>", "why": "<why>"}}]}}
-"settled": numbers of the open items above that today's talks dealt with (kept, broken, answered or dropped).
-"new": only what was actually said today and isn't already open above, at most 4. "kind" is "promise" (someone
+{{"settled": ["<letters of open items, if any>"],
+ "new": [{{"kind": "<promise, concession or question>", "by": "<{name} or {other}>", "text": "<what was promised, conceded or asked, in a few words>", "line": "<the words from today's talk where it was said>"}}],
+ "my_reasons": [{{"number": <a reason's number>, "change": "<stronger or weaker>", "because": "<the words, from tonight's thinking, today's talk or the paper, that changed it>"}}]}}
+"settled": letters of the open items above that today's talks dealt with (kept, broken, answered or dropped).
+"new": only what was actually said today and isn't already open above, at most 4, each with the line it was said in. "kind" is "promise" (someone
 said they would do something), "concession" (someone said the other had a point, or moved from their own position;
 an accusation or a criticism is not a concession) or "question" (asked and not answered). "by" is who promised,
 gave ground, or asked the question: {name} or {other}.
 "my_reasons": only reasons that tonight's thinking really changed for you, and whether each now counts more
-for you (stronger) or less (weaker).
+for you (stronger) or less (weaker), with the words that changed it. Saying a reason again yourself doesn't
+make it stronger.
 Use an empty list for anything that didn't happen."""
     LEDGER_WORDS = {"promise": "promised", "concession": "gave ground", "question": "still has to answer"}
     LEDGER_SHOWN = 5      # open items a turn prompt shows, newest first
@@ -868,7 +887,8 @@ Use an empty list for anything that didn't happen."""
 
     def open_lines(self, g, other):
         items = self.open_items(g, other)
-        return "".join(f"{k}. {n['text']} ({(n.get('created') or '')[:10]})\n" for k, n in enumerate(items, 1)) \
+        # lettered: numbered like the reasons below them, "settled" got reason numbers (14 settled of 5 open)
+        return "".join(f"{chr(65 + k)}. {n['text']} ({(n.get('created') or '')[:10]})\n" for k, n in enumerate(items)) \
             or "(Nothing.)\n"
 
     def ledger(self, persona, g, other, reflection, talks, nodes, rid, day):
@@ -877,16 +897,22 @@ Use an empty list for anything that didn't happen."""
         through the governor's self_review, as a review would be, so every change is logged). Ledger items are
         memories linked to the reflection; the turn prompt shows the open ones whenever the two talk."""
         name, now = persona.scratch.name, persona.scratch.curr_time
+        lapsed = []
         for n in self.open_items(g, other):   # lapsed: open LEDGER_DAYS days without coming up
             if (n.get("created") or "")[:10] <= str(day - timedelta(days=self.LEDGER_DAYS)):
                 n["settled"] = "lapsed"
+                lapsed.append(n["id"])
         before = self.open_items(g, other)
         said = " ".join(b for c in nodes for a, b in c.filling if a == other)
-        prompt = self.LEDGER_PROMPT.format(name=name, other=other, reflection=reflection, talks=talks,
+        lines = [b for c in nodes for _, b in c.filling]   # today's talk, word for word
+        read = [r["text"].split(": ", 1)[-1] for r in self.bridge.news_of(name, str(day - timedelta(days=1)))]
+        news = "What you read in the local paper today:\n" + "".join(f"- {t}\n" for t in read) + "\n" if read else ""
+        prompt = self.LEDGER_PROMPT.format(name=name, other=other, reflection=reflection, talks=talks, news=news,
                                            open=self.open_lines(g, other),
                                            reasons=self.bridge.review_reasons(name, [other], said, counts=False))
         try:
-            raw, bad = grounded(lambda p: strip_thinking(self.ask(p)).strip(), prompt, prompt,
+            # the fast model: thinking, it took up to 3 minutes a night to answer nothing
+            raw, bad = grounded(lambda p: strip_thinking((self.ask_fast or self.ask)(p)).strip(), prompt, prompt,
                                 [p for p in TOWN if p not in (name, other)])
         except Exception:
             get_logger("mind").exception("ledger failed for %s on %s", name, other)
@@ -898,13 +924,16 @@ Use an empty list for anything that didn't happen."""
             return
         settled = []
         for k in r.get("settled") or []:
-            if isinstance(k, int) and 0 < k <= len(before):
-                before[k - 1]["settled"] = str(day)
-                settled.append(before[k - 1]["id"])
+            k = str(k).strip().upper()[:1]
+            i = ord(k) - 65 if k else -1
+            if 0 <= i < len(before) and before[i]["id"] not in settled:
+                before[i]["settled"] = str(day)
+                settled.append(before[i]["id"])
         added = []
         for k, it in enumerate([x for x in r.get("new") or [] if isinstance(x, dict)][:4]):
             kind, text = it.get("kind"), str(it.get("text") or "").strip().rstrip(".")
-            if kind not in self.LEDGER_WORDS or not text:
+            # only what was said: a quote from today's talk (5 of 6 "concessions" weren't, the real one was missed)
+            if kind not in self.LEDGER_WORDS or not text or not quoted(it.get("line"), lines):
                 continue
             by = other if other.split()[0].lower() in str(it.get("by") or "").lower() else "I"
             if kind == "question":   # "by" asked it; the other one owes the answer
@@ -912,8 +941,10 @@ Use an empty list for anything that didn't happen."""
             word = "still have to answer" if kind == "question" and by == "I" else self.LEDGER_WORDS[kind]
             line = f"{by} {word}: {text}"
             vec = self.embed(line)
-            if any(n.get("vec") and cosine(vec, n["vec"]) >= self.LEDGER_SAME_AT for n in self.open_items(g, other)):
-                continue   # already open
+            # already there: open, or settled (not lapsed); re-added, a promise was dated anew and never lapsed
+            if any(n.get("vec") and cosine(vec, n["vec"]) >= self.LEDGER_SAME_AT for n in g.nodes.values()
+                   if n.get("ledger_with") == other and n.get("settled") != "lapsed"):
+                continue
             lid = f"ledger:{other}:{day}:{k}"
             g.add_memory(lid, line, vec, now, 7, [other], [rid], "inferred")
             if lid in g.nodes:   # not folded into an identical memory
@@ -921,7 +952,11 @@ Use an empty list for anything that didn't happen."""
                 added.append(line)
         gov, moved = self.bridge.govs[name], []
         args = gov.p.arguments
+        grounds = re.split(r"(?<=[.!?])\s+", reflection) + lines + read
         for m in [x for x in r.get("my_reasons") or [] if isinstance(x, dict)]:
+            # only for a reason it can quote: without one, Maya strengthened her reasons the night after doubting them
+            if not quoted(m.get("because"), grounds):
+                continue
             # a direction, not a number: shown its numbers, the model wrote them back unchanged every night
             step = {"stronger": self.NIGHT_STEP, "weaker": -self.NIGHT_STEP}.get(str(m.get("change")).lower())
             try:
@@ -930,12 +965,13 @@ Use an empty list for anything that didn't happen."""
                 continue
             if step and int(m["number"]) > 0:
                 moved.append({"number": int(m["number"]), "counts": round(min(1.0, max(0.0, old + step)), 4),
-                              "why": m.get("why", "")})
+                              "why": m.get("because", "")})
         if moved:
             gov.now = str(now)
             gov.self_review({"my_reasons": moved}, self.bridge.nodes(), [rid])
             self.bridge.log_stances(str(now))
-        self._graph_log(name, {"t": str(now), "action": "ledger", "on": other, "settled": settled, "new": added,
+        self._graph_log(name, {"t": str(now), "action": "ledger", "on": other, "settled": settled, "lapsed": lapsed,
+                               "new": added,
                                "my_reasons": r.get("my_reasons") or [], "reweighed": moved})
 
     def morning(self, persona):
