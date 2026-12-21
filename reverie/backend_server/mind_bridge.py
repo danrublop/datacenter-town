@@ -829,7 +829,8 @@ Use an empty list for anything that didn't happen."""
             if kind not in self.LEDGER_WORDS or not text:
                 continue
             by = other if other.split()[0].lower() in str(it.get("by") or "").lower() else "I"
-            line = f"{by} {self.LEDGER_WORDS[kind]}: {text}"
+            word = "still have to answer" if kind == "question" and by == "I" else self.LEDGER_WORDS[kind]
+            line = f"{by} {word}: {text}"
             lid = f"ledger:{other}:{day}:{k}"
             g.add_memory(lid, line, self.embed(line), now, 7, [other], [rid], "inferred")
             if lid in g.nodes:   # not folded into an identical memory
