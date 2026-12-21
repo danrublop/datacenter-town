@@ -457,7 +457,7 @@ def revise_identity(persona, thoughts=()):
   statements = "[Statements]\n"
   for key, val in retrieved.items():
     for i in val: 
-      statements += f"{i.created.strftime('%A %B %d -- %H:%M %p')}: {i.embedding_key}\n"
+      statements += f"{i.created.strftime('%A %B %d -- %I:%M %p')}: {i.embedding_key}\n"   # %H gave "17:43 PM"
   statements += "".join(f"{t}\n" for t in thoughts)
 
   # print (";adjhfno;asdjao;idfjo;af", p_name)
@@ -476,7 +476,9 @@ def revise_identity(persona, thoughts=()):
   # print (thought_note)
 
   currently_prompt = f"{p_name}'s status from {(persona.scratch.curr_time - datetime.timedelta(days=1)).strftime('%A %B %d')}:\n"
-  currently_prompt += f"{persona.scratch.currently}\n\n"
+  # v2: only the first sentence of the old status: whole, it was copied forward night after night (with its errors)
+  old = persona.scratch.currently
+  currently_prompt += f"{old.split('. ')[0].rstrip('.') + '.' if hook else old}\n\n"
   currently_prompt += f"{p_name}'s thoughts at the end of {(persona.scratch.curr_time - datetime.timedelta(days=1)).strftime('%A %B %d')}:\n" 
   currently_prompt += (plan_note + thought_note).replace('\n', '') + "\n\n"
   currently_prompt += f"It is now {persona.scratch.curr_time.strftime('%A %B %d')}. Given the above, write {p_name}'s status for {persona.scratch.curr_time.strftime('%A %B %d')} that reflects {p_name}'s thoughts at the end of {(persona.scratch.curr_time - datetime.timedelta(days=1)).strftime('%A %B %d')}. Write this in third-person talking about {p_name}."
@@ -484,7 +486,8 @@ def revise_identity(persona, thoughts=()):
   currently_prompt += "Follow this format below:\nStatus: <new status>"
   # print ("DEBUG ;adjhfno;asdjao;asdfsidfjo;af", p_name)
   # print (currently_prompt)
-  new_currently = ask(currently_prompt, currently_prompt)
+  # checked against what happened (the statements), not against this prompt, which holds the old status
+  new_currently = ask(currently_prompt, statements if hook else currently_prompt)
   # print (new_currently)
   # print (new_currently[10:])
 

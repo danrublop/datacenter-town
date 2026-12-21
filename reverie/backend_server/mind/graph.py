@@ -53,7 +53,8 @@ FADE = 0.02            # a link unused all day loses this share at night...
 FLOOR = 0.05           # ...but never drops below this, and is never deleted
 # ponytail: topic clusters (step 4), uncalibrated; 0.7 was p51 of unprefixed memory pairs, so p51 of prefixed
 # ones (see above). A centroid sits closer to its members than they do to each other. Refit on step 7's runs.
-CLUSTER_AT = 0.74      # a new memory joins the nearest cluster whose centre is this close, else starts one;
+# ponytail: 0.80 from v6 (Dec 21), where the graph is all datacenter talk: at 0.74, 45 of Tom's 65 memories were one topic
+CLUSTER_AT = 0.80      # a new memory joins the nearest cluster whose centre is this close, else starts one;
                        # nightly, clusters are cut where average-linkage similarity falls below it
 MIN_NAMED = 3          # a cluster is named only once it has this many memories
 SAME_CLUSTER = 0.5     # a nightly cluster sharing this much (Jaccard) with one of yesterday's takes its place and name
@@ -267,7 +268,9 @@ class MemoryGraph:
                 if home != cid:
                     self._move(m, home, cid)
             self._centre(cid)
-            if len(ms) >= MIN_NAMED and (not self.nodes[cid].get("name") or best[0] < RENAME_BELOW):
+            # named again when it changed, or outgrew its name (Tom's grew 6 -> 44 under its day-2 name)
+            if len(ms) >= MIN_NAMED and (not self.nodes[cid].get("name") or best[0] < RENAME_BELOW
+                                         or self.nodes[cid].get("named_size", 0) < RENAME_BELOW * len(ms)):
                 rename.append(cid)
             if best[0] < 1:
                 log.append({"action": "cluster", "cluster": cid, "size": len(ms), "was": best[1],
@@ -279,8 +282,15 @@ class MemoryGraph:
                 self._centre(c)
             else:
                 self.nodes[c]["retired"] = str(when)
+                self._supersede(c, when)
                 log.append({"action": "retire", "cluster": c})
         return log, rename
+
+    def _supersede(self, c, when):
+        """A retired or merged topic's summaries stop being recalled (they still won slots after it was gone)."""
+        for o in self.nodes.values():
+            if o["kind"] == "summary" and o.get("cluster") == c and not o.get("superseded"):
+                o["superseded"] = str(when)
 
     def _merge_centres(self):
         """Streaming nightly step: topic centres close to each other merge into the biggest (its id and name stay);
@@ -301,6 +311,7 @@ class MemoryGraph:
                         for m in self.members(c):
                             self._move(m, c, keep)
                         self.nodes[c]["merged_into"] = keep
+                        self._supersede(c, keep)
                         log.append({"action": "merge", "cluster": c, "into": keep})
                 if len(cs) > 1:
                     self._centre(keep)

@@ -899,7 +899,8 @@ Use an empty list for anything that didn't happen."""
         name, now = persona.scratch.name, persona.scratch.curr_time
         lapsed = []
         for n in self.open_items(g, other):   # lapsed: open LEDGER_DAYS days without coming up
-            if (n.get("created") or "")[:10] <= str(day - timedelta(days=self.LEDGER_DAYS)):
+            # created the night after its talk, so LEDGER_DAYS - 1 (it stayed open a 4th day)
+            if (n.get("created") or "")[:10] <= str(day - timedelta(days=self.LEDGER_DAYS - 1)):
                 n["settled"] = "lapsed"
                 lapsed.append(n["id"])
         before = self.open_items(g, other)
