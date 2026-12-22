@@ -1,7 +1,96 @@
+<style>
+#p-values { display: flex; flex-direction: column; overflow: hidden; padding-top: var(--space-1); }
+.vl-wrap { flex: 1; min-height: 0; display: flex; gap: var(--space-4); }
+.vl-map { flex: 1; min-width: 0; }
+.vl-map text { font-size: 10px; fill: var(--muted); pointer-events: none; }
+.vl-map .vl-v text { fill: var(--ink); }
+.vl-map .vl-v.low text { fill: var(--faint); }
+.vl-map .vl-a { cursor: default; }
+.vl-map .vl-m { fill: var(--faint); fill-opacity: .55; }
+.vl-map.hot .vl-m, .vl-map.hot .vl-a { opacity: .15; }
+.vl-map.hot .on { opacity: 1; }
+.vl-map.hot .vl-m.on { fill: var(--ink); fill-opacity: .9; }
+.vl-side { flex: none; width: 270px; overflow: auto; font-size: 12px; }
+.vl-h { font-size: 11px; color: var(--faint); margin: var(--space-2) 0 2px; }
+.vl-h:first-child { margin-top: 0; }
+.vl-row { display: grid; grid-template-columns: 8.5em 1fr 2.4em; gap: 6px; align-items: center; line-height: 18px; }
+.vl-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vl-bar { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
+.vl-bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+.vl-bar > b { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--ink); }
+.vl-num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vl-note { color: var(--faint); font-size: 11px; line-height: 16px; margin-top: var(--space-2); }
+</style>
 <script>
-// Values tab: built separately (see renderValues).
+// Values tab: the open resident's values, stakes and reasons laid out by meaning (MDS), their memories placed among
+// whatever they are closest to and sized by how often they were opened; the numbers behind it alongside.
+let vl = null, vlKey = null, vlDrawn = null;
 function renderValues() {
   const pane = document.getElementById("p-values");
-  if (pane && !pane.hidden && !pane.innerHTML) pane.innerHTML = emptyMsg("Coming soon.");
+  if (!pane || pane.hidden) return;
+  const sim = view || liveSim;
+  if (!sim || !openAgent) { paint(pane, emptyMsg(noData("agents"))); return; }
+  const key = `${sim}|${openAgent}`;
+  if (key !== vlKey) {
+    vlKey = key; vl = null; vlDrawn = null;
+    fetch(`/dashboard/values/${encodeURIComponent(sim)}/?agent=${encodeURIComponent(openAgent)}`).then((r) => r.json())
+      .then((d) => { if (vlKey === key) { vl = d; renderValues(); } }).catch(() => { if (vlKey === key) { vl = {error: "Couldn't load."}; renderValues(); } });
+  }
+  if (vlDrawn === key + !!vl) return;
+  vlDrawn = key + !!vl;
+  if (!vl) { paint(pane, emptyMsg("Placing values and memories…")); return; }
+  if (vl.error) { paint(pane, emptyMsg(esc(vl.error))); return; }
+  paint(pane, `<div class="vl-wrap">${vlMap()}<div class="vl-side">${vlSide()}</div></div>`);
 }
+function vlMap() {
+  // drawn at the pane's real size so text stays 10-15px; each axis stretched to fill it (MDS axes carry no meaning)
+  const pane = document.getElementById("p-values"), W = Math.max(300, pane.clientWidth - 300), H = Math.max(200, pane.clientHeight - 12);
+  const all = [...vl.anchors, ...vl.memories], span = (k) => [Math.min(...all.map((p) => p[k])), Math.max(...all.map((p) => p[k]))];
+  const [x0, x1] = span("x"), [y0, y1] = span("y");
+  const px = (x) => (16 + (x - x0) / (x1 - x0 || 1) * (W - 180)).toFixed(1), py = (y) => (14 + (y - y0) / (y1 - y0 || 1) * (H - 28)).toFixed(1);
+  const color = agentColor(openAgent), short = (t) => t.length > 30 ? t.slice(0, 29) + "…" : t;
+  const mems = vl.memories.map((m) => `<circle class="vl-m" data-near=" ${m.near.join(" ")} " cx="${px(m.x)}" cy="${py(m.y)}" r="${(2.5 + 1.5 * Math.min(6, m.opened) + (+m.importance || 0) / 4).toFixed(1)}"${m.opened ? ` style="fill:${color};fill-opacity:.8"` : ""}><title>${esc(`${m.text}${m.topic ? `\nTopic: ${m.topic}` : ""}${m.opened ? `\nOpened ${m.opened}×` : ""}`)}</title></circle>`).join("");
+  // labels: strongest first, each nudged up or down until it no longer overlaps one already placed
+  // ponytail: greedy O(n²) over ~35 labels; a real label solver if anchors grow past ~100
+  const placed = [], dy = {};
+  for (const i of vl.anchors.map((_, i) => i).sort((a, b) => vl.anchors[b].w - vl.anchors[a].w)) {
+    const a = vl.anchors[i], fs = a.kind === "value" ? 10 + 5 * Math.max(0, Math.min(1, +a.w || 0)) : 10;
+    const x = +px(a.x) + 8, w = (a.kind === "value" ? a.label : short(a.label)).length * fs * 0.62, h = fs + 1;
+    for (const o of [0, -h, h, -2 * h, 2 * h, -3 * h, 3 * h]) {
+      const y = +py(a.y) + o;
+      if (!placed.some((b) => x < b.x + b.w && b.x < x + w && Math.abs(y - b.y) < (h + b.h) / 2)) { placed.push({x, y, w, h}); dy[i] = o; break; }
+    }
+    if (dy[i] == null) dy[i] = 0;
+  }
+  const anchors = vl.anchors.map((a, i) => {
+    const x = px(a.x), y = py(a.y), w = Math.max(0, Math.min(1, +a.w || 0));
+    const mark = a.kind === "value" ? `<circle cx="${x}" cy="${y}" r="${(2 + 4 * w).toFixed(1)}" fill="${color}" fill-opacity="${(0.25 + 0.75 * w).toFixed(2)}"/>`
+      : a.kind === "stake" ? `<rect x="${(x - 5)}" y="${(y - 5)}" width="10" height="10" fill="var(--brick)"/>`
+      : `<circle cx="${x}" cy="${y}" r="${(3 + 7 * w).toFixed(1)}" fill="${a.side === "for" ? "var(--up)" : "var(--down)"}" fill-opacity=".75"/>`;
+    const fs = a.kind === "value" ? (10 + 5 * w).toFixed(1) : 10;
+    return `<g class="vl-a vl-${a.kind[0]}${a.kind === "value" && w < 0.15 ? " low" : ""}" data-a="${i}">${mark}<text x="${(+x + 8)}" y="${(+y + 3.5 + dy[i])}" style="font-size:${fs}px">${esc(a.kind === "value" ? a.label : short(a.label))}</text><title>${esc(`${a.kind === "value" ? "Value" : a.kind === "stake" ? "Stake" : `Reason (${a.side})`}: ${a.label} · ${(+a.w || 0).toFixed(2)}`)}</title></g>`;
+  }).join("");
+  return `<svg class="vl-map" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${mems}${anchors}</svg>`;
+}
+function vlSide() {
+  const color = agentColor(openAgent);
+  const bar = (label, v, c, start) => `<div class="vl-row"><span title="${esc(label)}">${esc(label)}</span><span class="vl-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%;background:${c}"></i>${start != null ? `<b style="left:${Math.round(Math.max(0, Math.min(1, start)) * 100)}%" title="At the start: ${(+start).toFixed(2)}"></b>` : ""}</span><span class="vl-num">${(+v).toFixed(2)}</span></div>`;
+  const values = vl.anchors.filter((a) => a.kind === "value").sort((a, b) => b.w - a.w).slice(0, 8);
+  const att = {};
+  for (const m of vl.memories) { const t = m.topic || "No topic yet"; att[t] = (att[t] || 0) + 1 + 2 * m.opened; }
+  const total = Object.values(att).reduce((s, v) => s + v, 0) || 1;
+  const reasons = vl.anchors.filter((a) => a.kind === "reason").sort((a, b) => b.w - a.w);
+  return `<div class="vl-h">Values most (their own ratings)</div>${values.map((a) => bar(a.label.charAt(0).toUpperCase() + a.label.slice(1), a.w, color)).join("")}
+    <div class="vl-h">Where their memories go (by topic, opened counts 3×)</div>${Object.entries(att).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t, v]) => bar(t, v / total, "var(--muted)")).join("") || `<div class="vl-note">No memories yet.</div>`}
+    <div class="vl-h">Reasons now (tick: at the start)</div>${reasons.map((a) => bar(a.label, a.w, a.side === "for" ? "var(--up)" : "var(--down)", a.start)).join("")}
+    <div class="vl-note">Map: values, stakes and reasons placed by meaning; each memory sits among the ones it is closest to. Bigger memory dots were opened more; coloured ones were opened in a conversation. Hover a value, stake or reason for the memories nearest it.</div>`;
+}
+document.addEventListener("mouseover", (e) => {
+  const map = e.target.closest?.(".vl-map");
+  if (!map) return;
+  const a = e.target.closest(".vl-a");
+  map.querySelectorAll(".on").forEach((el) => el.classList.remove("on"));
+  map.classList.toggle("hot", !!a);
+  if (a) { a.classList.add("on"); map.querySelectorAll(`.vl-m[data-near~="${a.dataset.a}"]`).forEach((el) => el.classList.add("on")); }
+});
 </script>

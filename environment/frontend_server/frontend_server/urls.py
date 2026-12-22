@@ -34,6 +34,7 @@ urlpatterns = [
     url(r'^dashboard/activity/(?P<sim>[\w-]+)/$', dashboard.dashboard_activity, name='dashboard_activity'),
     url(r'^dashboard/timeline/(?P<sim>[\w-]+)/$', dashboard.dashboard_timeline, name='dashboard_timeline'),
     url(r'^dashboard/memory/(?P<sim>[\w-]+)/$', dashboard.dashboard_memory, name='dashboard_memory'),
+    url(r'^dashboard/values/(?P<sim>[\w-]+)/$', dashboard.dashboard_values, name='dashboard_values'),
     url(r'^dashboard/turns/(?P<sim>[\w-]+)/$', dashboard.dashboard_turns, name='dashboard_turns'),
     url(r'^dashboard/reflections/(?P<sim>[\w-]+)/$', dashboard.dashboard_reflections, name='dashboard_reflections'),
     url(r'^dashboard/meaning/(?P<sim>[\w-]+)/$', dashboard.dashboard_meaning, name='dashboard_meaning'),
