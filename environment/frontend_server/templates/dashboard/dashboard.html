@@ -1075,10 +1075,10 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 /* ---------- stance graph ---------- */
 .stance-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); align-items: center; padding: var(--space-4) var(--card-x) 0; }
 .stance-head h2 { margin: 0; font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink-head); }
-#stance-card:not([hidden]), #topics-card:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+#stance-card:not([hidden]), #topics-card:not([hidden]), #trends-card:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
 /* The plot starts as far under the tabs as the key sits under the time axis (8px); the top label may run into that gap. */
-#charts :is(#stance-card, #topics-card) { padding-top: 0; }
-#charts :is(#stance-card, #topics-card) svg { overflow: visible; }
+#charts :is(#stance-card, #topics-card, #trends-card) { padding-top: 0; }
+#charts :is(#stance-card, #topics-card, #trends-card) svg { overflow: visible; }
 #charts .trail-panel { padding-top: 0; }  /* the lanes start as close under the tabs as the stance plot does */
 .stance { position: relative; }
 .stance .band { opacity: .08; }
@@ -1430,6 +1430,21 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
    own memories on one scale; the tiles always fill the card. With just two agents kept, a face-off instead: a tile per
    topic, their two bars side by side. Hovering a topic lights it in every agent's chart. */
 #topic-bars { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+/* Trends: each topic's share of memories over the run, one line per topic (the Topics chart before the bars). */
+#topic-trend { flex: 1; min-height: 0; position: relative; cursor: default; }
+.topic-scope { position: absolute; z-index: 1; flex: none; }
+.topic-scope .convo-date { margin-left: var(--space-1); color: var(--muted); font-size: var(--fs-meta); }
+.kn-trend svg { position: absolute; inset: 0; overflow: visible; }
+.kn-tline { fill: none; stroke-width: 1.8; stroke-linejoin: round; transition: opacity 120ms ease-out; }
+.kn-tline.minor { stroke-width: 1; opacity: .4; }
+.kn-tline.dim { opacity: .2; }
+.kn-tline.minor.dim { opacity: .1; }
+.kn-tline.on { stroke-width: 2.6; opacity: 1; }
+.kn-tidea { stroke-width: 2; stroke-dasharray: 5 3; pointer-events: none; }
+.kn-tgrid { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.kn-tname { font-size: var(--fs-axis); font-weight: var(--w-medium); cursor: pointer; }
+.kn-thot { fill: var(--panel); stroke-width: 2; }
+.kn-tdot { pointer-events: none; }
 .ag { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 1px; background: var(--line); }
 .ag-row { flex: 1; min-height: 0; display: flex; gap: 1px; }
 .ag-tile { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); }
@@ -1709,7 +1724,7 @@ dialog .w-at input { font-size: var(--fs-meta); }  /* the same height as the Whe
   .trail-pick { flex: none; }
   .trail-side .trail-pick .dd-trigger .chev-icon { color: var(--faint); }
   .trail-side .trail-pick .dd-trigger .dd-name { flex: none; overflow: visible; mask-image: none; }
-  #stance-card:not([hidden]), #topics-card:not([hidden]) { grid-template-rows: minmax(0, 1fr); }
+  #stance-card:not([hidden]), #topics-card:not([hidden]), #trends-card:not([hidden]) { grid-template-rows: minmax(0, 1fr); }
 
 
 @media (prefers-reduced-motion: reduce) {
@@ -1764,6 +1779,8 @@ body { background: var(--panel); }
   height: 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--lift);
 }
 #activity .pane :is(.convo-tools .btn.icon, .log-tools .btn.icon, .w-bar .btn.icon) { width: 26px; min-width: 26px; padding: 0; }
+/* The Topics chart button stays lit while the Topics tab is open. */
+#activity .pane .btn.icon[data-open-topics][aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 10%, var(--lift)); color: var(--ink-head); }
 /* A reflection's or stance reading's map: its zoom in the same spot as the memory map's. */
 #p-refl .pm-dials { right: calc(var(--inner-x) - var(--space-2)); }
 /* The zoom stack in the corner, the mini map just right of it. */
@@ -1857,7 +1874,7 @@ body { background: var(--panel); }
     font-size: var(--fs-body); font-weight: var(--w-medium); color: var(--ink);
   }
   /* Cancel the blank space each chart draws under its key, so its last ink lines up with the activity card's. */
-  #charts .charts-body > :is(#stance-card, #topics-card) { margin-bottom: -15px; }
+  #charts .charts-body > :is(#stance-card, #topics-card, #trends-card) { margin-bottom: -15px; }
   #charts .charts-body > #trail-card { margin-bottom: -8px; }
   #charts .charts-body > #social-card { margin-bottom: -14px; }
 
@@ -1966,6 +1983,7 @@ body { background: var(--panel); }
         
         <button class="tab" role="tab" aria-selected="true" data-pane="stance-card">Stance</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="topics-card">Topics</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="trends-card">Trends</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="trail-card">Whispers</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="social-card">Network</button>
       </div>
@@ -1980,6 +1998,10 @@ body { background: var(--panel); }
       <section class="stance" id="topics-card" hidden aria-label="How many memories each topic holds">
         <div class="stance-head"><h2>Share of memories by topic</h2></div>
         <div id="topic-bars"></div>
+      </section>
+      <section class="stance" id="trends-card" hidden aria-label="What the agents talk about over the run">
+        <div class="stance-head"><h2>Topics over time</h2></div>
+        <div class="kn-trend" id="topic-trend"></div>
       </section>
       <section class="trail" id="trail-card" hidden aria-labelledby="trail-heading">
         <div class="trail-side" id="trail-side">
@@ -2290,6 +2312,8 @@ document.querySelectorAll(".tabs").forEach((bar) => {
     if (tab.dataset.pane === "p-log") loadLog();
     if (tab.dataset.pane === "a-mind") renderActivity();
     if (tab.dataset.pane === "topics-card") renderTopics();
+    if (tab.dataset.pane === "trends-card") renderTrends();
+    document.querySelector("[data-open-topics]")?.setAttribute("aria-pressed", !$("topics-card").hidden);
     if (tab.dataset.pane === "p-refl") renderMemory();
     if (tab.dataset.pane === "p-graph") renderGraph();
     else if ($("p-refl").hidden) setStanceMark(null);  // the chart marks only what's open on screen
@@ -3598,6 +3622,7 @@ const INFO = {
   summary: "Summary\nWhat they say they're doing, as of the last save.",
   usage: "API usage\nCosts are estimates from tokens.",
   topics: "Topics\nMemories that say similar things are grouped by clustering their embeddings; ones that fit no group stay grey.\nEach is named by a model, or by its top words.",
+  "trends-card": "Topics over time\nEach line is a topic's share of memories per stretch of time, smoothed over 3 stretches.\nA dashed line is an idea on in the Lens: the share of each stretch's memories within its closest %, the cutoff named beside it. Move the Closest dial to change it.\nPinch to zoom (it sets When), double-click for the whole run.",
   "topics-card": "Share of memories by topic\nEach bar is the % of that agent's topic memories on one topic. Topics under 5 memories have no bar, so bars don't add to 100%.\nFollows the Memory map's filters. Click a bar to steer the Lens by that topic; Shift-click to add more.",
 };
 const info = (text) => `<span class="kn-info" role="note" data-tip="${esc(text)}" aria-label="${esc(text)}">i</span>`;
@@ -5632,6 +5657,7 @@ function renderMemory() {
   paint(pane, `<div class="reader kn-card">${knowCard()}</div>`);
   knowDraw();
   topicBars();  // the Topics chart follows the map's filters, colouring, Lens and Focus
+  knowTrend();
 }
 
 // Over a reflection or stance reading's map the box searches that map; over the memory map, Enter steers it.
@@ -7696,7 +7722,7 @@ for (const id of ["p-convos", "p-refl", "p-events", "p-log", "a-stance", "a-mind
 }
 $("p-usage").addEventListener("mousemove", chartTipMove);
 // The rest of the page (header, map, menus, dialogs); the charts and panes below run their own hover.
-const TIP_AREAS = "#p-console, #p-refl, #p-events, #trail-chart, #social-card, #inspector, #p-usage, #usage-kpis, #topics-card, #stance";
+const TIP_AREAS = "#p-console, #p-refl, #p-events, #trail-chart, #social-card, #inspector, #p-usage, #usage-kpis, #topics-card, #trends-card, #stance";
 document.addEventListener("mousemove", (e) => { if (!e.target.closest?.(TIP_AREAS)) chartTipMove(e); });
 // The tab-row search opens from its button and closes again when left empty.
 function openSearch(line) {
@@ -7920,8 +7946,8 @@ function loadKnowledge() {
   if (!sim || knowId === id) return;
   knowSim = sim; knowId = id; know = null;
   fetch(`/dashboard/knowledge/${encodeURIComponent(sim)}/${knowRef ? `?ref=${encodeURIComponent(knowRef)}` : ""}`).then((r) => r.ok ? r.json() : r.json().then((d) => Promise.reject(d)))
-    .then((d) => { if (knowId === id) { know = d; knowWorld(); lensLoad(); topicEdits(); renderMemory(); topicBars(); knowAutoLocal(); } })
-    .catch((d) => { if (knowId === id) { know = {error: d?.error || true}; renderMemory(); topicBars(); } });
+    .then((d) => { if (knowId === id) { know = d; knowWorld(); lensLoad(); topicEdits(); renderMemory(); topicBars(); knowTrend(); knowAutoLocal(); } })
+    .catch((d) => { if (knowId === id) { know = {error: d?.error || true}; renderMemory(); topicBars(); knowTrend(); } });
 }
 
 // Each point's place on both layouts, 0..1, worked out once per load.
@@ -8245,7 +8271,7 @@ function lensDialTo(dial, v) {
   dial.setAttribute("aria-valuenow", v);
   if (!dial._raf) dial._raf = requestAnimationFrame(() => dialEase(dial));
   knowRedraw();
-  if (!knowTRaf) knowTRaf = requestAnimationFrame(() => { knowTRaf = 0; topicBars(); });  // the bars follow the dial
+  if (!knowTRaf) knowTRaf = requestAnimationFrame(() => { knowTRaf = 0; topicBars(); knowTrend(); });  // the bars and lines follow the dial
 }
 // The knob, fill and number glide to the dial's value rather than jumping a step at a time.
 function dialEase(dial) {
@@ -8261,6 +8287,7 @@ function dialEase(dial) {
 const knowWhenMs = () => know?.t1 > know?.t0 && (knowWhen[0] > 0 || knowWhen[1] < 1) ? knowWhen.map((t) => know.t0 + t * (know.t1 - know.t0)) : null;
 function chartsZoom(ms) {
   if (ms && !(ms[1] > ms[0])) return;  // both When handles together: nothing to zoom to
+  knowTZoom = ms && (ms[0] > know.t0 || ms[1] < know.t1) ? [Math.max(know.t0, ms[0]), Math.min(know.t1, ms[1])] : null;
   const [X0, X1, sps, T0] = stanceFull || [], st = ms && T0 != null && ms.map((t) => X0 + (t - T0) / (sps * 1000));
   stanceZoom = st && (st[0] > X0 || st[1] < X1) ? [Math.max(X0, st[0]), Math.min(X1, st[1])] : null;
 }
@@ -8276,7 +8303,7 @@ function whenFromZoom(ms) {
   clearTimeout(whenT); whenT = setTimeout(() => { knowRev++; renderMemory(); }, 150);  // the map once the zoom settles
 }
 let knowTRaf = 0;  // a Topics bars redraw waiting for the next frame
-const whenRedraw = () => { stanceRedraw(); if (!knowTRaf) knowTRaf = requestAnimationFrame(() => { knowTRaf = 0; topicBars(); }); };
+const whenRedraw = () => { stanceRedraw(); if (!knowTRaf) knowTRaf = requestAnimationFrame(() => { knowTRaf = 0; topicBars(); knowTrend(); }); };
 // A two-handle range atop the Lens: when in the run the memories formed.
 const RANGES = {
   when: {name: "When", min: 0, max: 1000, get: () => knowWhen.map((t) => Math.round(t * 1000)), set: (r) => { knowWhen = r.map((t) => t / 1000); },
@@ -8477,6 +8504,157 @@ const TC_W = 128, TC_H = 88;  // a tile's shape to aim for, px
 const TC_MIN = 5;  // the fewest memories a topic needs for a bar
 const topicGrid = {base: "", ids: []};
 function renderTopics() { if (!$("topics-card").hidden) { loadKnowledge(); topicBars(); } }
+// Trends: the archived Topics-over-time line chart, its own tab. var: drawn from code that can run before this line.
+var knowLine = null, knowTZoom = null, knowTGeom = null, knowTrendOff = null, topicScope = "all";
+function renderTrends() { if (!$("trends-card").hidden) { loadKnowledge(); knowTrend(); } }
+// Everyone's memories, or the open agent's (the switch at its top left, as on the knowledge map); kinds shown as on the map.
+function knowTrend() {
+  const box = $("topic-trend");
+  if ($("trends-card").hidden) return;
+  if (!know?.points?.length) {
+    // The empty plot's frame (no time axis: there's no span yet) under the message, as the Stance chart does.
+    const W = box.clientWidth, H = box.clientHeight, top = PLOT_T, plotB = H - 50, plotL = 40, plotR = W - 12;
+    const grid = W && H ? [0, 0.5, 1].map((f) => { const y = (plotB - f * (plotB - top)).toFixed(1); return `<line class="kn-tgrid" x1="${plotL}" x2="${plotR}" y1="${y}" y2="${y}"/><text class="axis" x="${plotL - 6}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${f * 10}%</text>`; }).join("") : "";
+    paint(box, `<svg class="trail-axis kn-tsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${grid}</svg>${emptyMsg(!know && (view || liveSim) ? "Loading…" : knowNone())}`);
+    return;
+  }
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  // Only what's focused on the Memory map, split by its topics there; the line clicked here, else the Lens's topics, lit.
+  const f = lensFocus[lensFocus.length - 1];
+  const shown = know.points.filter((p) => (!f || f.keys.has(p.key)) && (topicScope === "all" || p.agent === openAgent) && !p.foldedInto && !knowHidden.has(knowKind(p)) && knowPass(p, false)), F0 = know.t0, F1 = know.t1, [z0, z1] = knowTZoom || [F0, F1];
+  if (String(knowLine).startsWith("idea:") && !lens.chips.some((c) => c.s && `idea:${c.pole}` === knowLine)) knowLine = null;  // its idea was turned off
+  const lt = lensTopicIds(), on = new Set(knowLine != null ? [knowLine] : lt.join() !== knowTrendOff ? lt : []);
+  // ponytail: 50 bins over what's in view, so zooming in sharpens the lines; fewer if a run is short.
+  const N = Math.max(8, Math.min(50, Math.round((z1 - z0) / 1800000))), bw = (z1 - z0) / N;
+  const total = new Array(N).fill(0), size = new Map(), ser = new Map();
+  const tp = (p) => p.topic;
+  for (const p of shown) {
+    if (tp(p) >= 0) size.set(tp(p), (size.get(tp(p)) || 0) + 1);
+    if (p.tm < z0 || p.tm > z1) continue;
+    const i = Math.min(N - 1, Math.floor((p.tm - z0) / bw));
+    total[i]++;  // memories in no topic count toward the share, but get no line
+    if (tp(p) < 0) continue;
+    let s = ser.get(tp(p));
+    if (!s) ser.set(tp(p), s = {n: new Array(N).fill(0), ps: Array.from({length: N}, () => [])});
+    s.n[i]++; s.ps[i].push(p);
+  }
+  const topics = [...size.keys()].sort((a, b) => size.get(b) - size.get(a)), big = new Map(topics.slice(0, 8).map((id) => [id, knowTopicColor(id)]));  // the 8 biggest in colour, the map's colour for each
+  const label = (id) => know.topics.find((t) => t.id === id)?.label || `Topic ${id}`;
+  // Each bin's share, a 3-bin moving average of the bins that have memories; a gap where a stretch has none.
+  const series = topics.map((id) => {
+    const s = ser.get(id) || {n: new Array(N).fill(0), ps: Array.from({length: N}, () => [])};
+    const raw = s.n.map((v, i) => total[i] ? v / total[i] : null);
+    const ys = raw.map((v, i) => { if (v == null) return null; const w = [raw[i - 1], v, raw[i + 1]].filter((x) => x != null); return w.reduce((a, b) => a + b, 0) / w.length; });
+    return {id, ys, n: s.n, ps: s.ps, color: big.get(id) || (on.has(id) ? knowTopicColor(id) : null)};
+  });
+  // Each idea on in the Lens: the share of a stretch's memories within that idea's own closest share of what's shown here.
+  // It follows the Closest dial (its cutoff is labelled on the plot and in the hover) and never touches the topics.
+  const ideaLines = lens.chips.filter((c) => c.s && c.w && !lensIsTopic(c)).map((c) => {
+    const vals = Float32Array.from(shown, (p) => c.s[p.i]).sort(), thr = vals[Math.max(0, vals.length - Math.max(1, Math.round(vals.length * lens.keep / 100)))] ?? Infinity;
+    const n = new Array(N).fill(0), ps = Array.from({length: N}, () => []);
+    for (const p of shown) if (p.tm >= z0 && p.tm <= z1 && c.s[p.i] >= thr) { const i = Math.min(N - 1, Math.floor((p.tm - z0) / bw)); n[i]++; ps[i].push(p); }
+    const raw = n.map((v, i) => total[i] ? v / total[i] : null);
+    return {id: `idea:${c.pole}`, idea: true, label: c.label, keep: lens.keep, color: c.color, n, ps,
+            ys: raw.map((v, i) => { if (v == null) return null; const w = [raw[i - 1], v, raw[i + 1]].filter((x) => x != null); return w.reduce((a, b) => a + b, 0) / w.length; })};
+  });
+  const top = PLOT_T, plotB = H - 50, plotL = 40;  // the stance chart's top and bottom, so the two plots line up
+  const plotR = W - 12;  // no names down the right: hovering names a line, and the picked one's name sits on the plot
+  const yMax = Math.max(0.05, Math.ceil(Math.max(0, ...[...series, ...ideaLines].flatMap((s) => s.ys.filter((v) => v != null))) * 20) / 20);
+  const px = (t) => plotL + (t - z0) / (z1 - z0) * (plotR - plotL), py = (v) => plotB - v / yMax * (plotB - top), cx = (i) => px(z0 + (i + 0.5) * bw);
+  const path = (ys) => { let d = "", pen = false; ys.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${cx(i).toFixed(1)},${py(v).toFixed(1)}`; pen = true; }); return d; };
+  const axis = stanceTimeAxis(z0 / 1000, z1 / 1000, (s) => new Date(s * 1000), 1, (s) => px(s * 1000), top, plotB);
+  const grid = [0, yMax / 2, yMax].map((v) => `<line class="kn-tgrid" x1="${plotL}" x2="${plotR}" y1="${py(v).toFixed(1)}" y2="${py(v).toFixed(1)}"/><text class="axis" x="${plotL - 6}" y="${(py(v) + 4).toFixed(1)}" text-anchor="end">${Math.round(v * 100)}%</text>`).join("");
+  // Faint lines under, the 8 biggest over, the picked one on top; with one picked the rest dim, as on the stance chart.
+  const order = [...series.filter((s) => !s.color && !on.has(s.id)), ...series.filter((s) => s.color && !on.has(s.id)), ...series.filter((s) => on.has(s.id))];
+  // Every line in its topic's map colour; past the 8 biggest, thin and faint so they don't crowd the plot.
+  const lines = order.map((s) => `<path class="kn-tline${s.color ? "" : " minor"}${on.size && !on.has(s.id) ? " dim" : ""}${on.has(s.id) ? " on" : ""}" d="${path(s.ys)}" stroke="${s.color || knowTopicColor(s.id)}"/>`).join("");
+  const idLines = ideaLines.map((s) => `<path class="kn-tline kn-tidea${on.size && !on.has(s.id) ? " dim" : ""}${on.has(s.id) ? " on" : ""}" d="${path(s.ys)}" stroke="${s.color}"/>`).join("");
+  const pick = on.size === 1 ? [...series, ...ideaLines].find((s) => on.has(s.id)) : null;
+  // A point whose memories are lit on the map is drawn larger, ringed.
+  const lit = () => false;
+  const dot = (v, i) => v == null ? "" : `<circle class="kn-tdot" cx="${cx(i).toFixed(1)}" cy="${py(v).toFixed(1)}" r="${lit(i) ? 4.5 : 2.6}" fill="${pick.color}"${lit(i) ? ` stroke="var(--ink)" stroke-width="1.5"` : ""}/>`;
+  const dots = pick ? pick.ys.map(dot).join("") : "", ringed = pick ? pick.ys.map((v, i) => lit(i) ? dot(v, i) : "").join("") : "";
+  // The picked topic's name, in its colour, at the plot's top right (the scope switch has its top left).
+  const names = (pick ? `<text class="kn-tname" x="${plotR - 8}" y="${top + 16}" text-anchor="end" fill="${pick.color}">${esc(pick.idea ? `${knowShort(pick.label, 28)} · top ${pick.keep}%` : label(pick.id))}</text>` : "")
+    + ideaLines.filter((s) => s !== pick).map((s, k) => `<text class="kn-tname" x="${plotR - 8}" y="${top + 16 * (k + (pick ? 2 : 1))}" text-anchor="end" fill="${s.color}">${esc(`${knowShort(s.label, 28)} · top ${s.keep}%`)}</text>`).join("");
+  const zr = knowTZoom && zoomRange(0, H - 10, z0, z1);
+  const hint = zoomHint(plotL, H - 10, !!knowTZoom) + (zr ? `<g transform="translate(${plotR - zr.w} 0)">${zr.svg}</g>` : "");
+  const agents = rosterOrder().filter((n) => know.points.some((p) => p.agent === n));
+  // Inside the plot's top left, as on the knowledge map: the open agent's face, everyone's, and whose is shown.
+  const scope = `<span class="kn-scope topic-scope" style="left:${plotL + 6}px;top:${top + 4}px"><button type="button" data-topic-scope="all" aria-pressed="${topicScope === "all"}" title="Every agent's memories">${faceStack(agents)}</button><button type="button" data-topic-scope="agent" aria-pressed="${topicScope === "agent"}" title="${esc(openAgent)}'s memories"><span class="faces"><img src="${sprite(openAgent)}" alt="" style="--who:${agentColor(openAgent)}"></span></button><span class="convo-date">${topicScope === "all" ? "All agents" : esc(firstName(openAgent))}</span></span>`;
+  box.innerHTML = `${scope}<svg class="trail-axis kn-tsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Each topic's share of the agents' memories over the run">${axis.under}${grid}${lines}${idLines}${dots}${names}${axis.labels}${hint}<g class="kn-thover"></g></svg>`;
+  knowTGeom = {N, bw, z0, z1, F0, F1, plotL, plotR, top, plotB, cx, py, px, path, series, ideas: ideaLines, total, label, ringed, pickId: pick?.id};  // ringed: the lit points, redrawn over a hovered line
+}
+// The topic line nearest the pointer at the stretch under it, within 12px (the picked line first); null if none.
+function knowTrendAt(e) {
+  const g = knowTGeom, svg = $("topic-trend").querySelector(".kn-tsvg");
+  if (!g || !svg) return null;
+  const r = svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (x < g.plotL - 6 || x > g.plotR + 6 || y < g.top - 6 || y > g.plotB + 6) return null;
+  const i = Math.max(0, Math.min(g.N - 1, Math.floor((x - g.plotL) / (g.plotR - g.plotL) * g.N)));
+  let best = null, gap = 12;
+  for (const s of [...g.series, ...g.ideas]) {
+    if (s.ys[i] == null) continue;
+    const d = Math.abs(g.py(s.ys[i]) - y) - (s.id === knowLine ? 4 : 0);
+    if (d < gap) { gap = d; best = s; }
+  }
+  return best && {s: best, i, x, y, point: Math.hypot(g.cx(i) - x, g.py(best.ys[i]) - y) < 8};
+}
+function knowTrendHover(e) {
+  const hov = $("topic-trend").querySelector(".kn-thover"), h = knowTrendAt(e), g = knowTGeom;
+  if (!hov) return;
+  if (!h) { hov.innerHTML = ""; $("chart-tip").hidden = true; return; }
+  const {s, i} = h, a = new Date(g.z0 + i * g.bw), who = new Map(), color = s.color || knowTopicColor(s.id);
+  const lit = false;
+  for (const p of s.ps[i]) who.set(p.agent, (who.get(p.agent) || 0) + 1);
+  const agents = [...who].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, c]) => `${tipName(n)} ${c}`).join(", ");
+  const tip = s.idea ? tipTable(esc(s.label), [["When", esc(netDay(a))], ["Share", `${Math.round(100 * (s.ys[i] || 0))}%`], ["Memories", `${s.n[i]} of ${g.total[i]}`], ["Cutoff", `the closest ${s.keep}%`], ...(agents ? [["Most", agents]] : [])], "", s.id !== knowLine ? "Click to select" : "Selected")
+    : tipTable(esc(g.label(s.id)), [["When", esc(netDay(a))], ["Share", `${Math.round(100 * (s.ys[i] || 0))}%`], ["Memories", `${s.n[i]} of ${g.total[i]}`], ...(agents ? [["Most", agents]] : [])],
+    "", s.id !== knowLine ? "Click to select" : "Selected");
+  // The line under the pointer drawn over the rest in its colour, grey ones included.
+  let d = "", pen = false;
+  s.ys.forEach((v, j) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${g.cx(j).toFixed(1)},${g.py(v).toFixed(1)}`; pen = true; });
+  hov.innerHTML = `<path class="kn-tline on${s.idea ? " kn-tidea" : ""}" d="${d}" stroke="${color}"/>${s.id === g.pickId ? g.ringed : ""}<circle class="kn-thot" cx="${g.cx(i).toFixed(1)}" cy="${g.py(s.ys[i]).toFixed(1)}" r="${lit ? 4.5 : 4}" stroke="${lit ? "var(--ink)" : color}"${lit ? ` style="fill:${color};stroke-width:1.5"` : ""} data-tip-html="${esc(tip)}"/>`;  // a lit point keeps its look
+  chartTipMove({target: hov.lastChild, clientX: e.clientX, clientY: e.clientY});
+}
+// The Topics chart moves the Memory map only while it's showing (never switching tabs): to frame a line's topic or the
+// points lit, and back to the view it had before once they're let go. "back": the picked line's topic if any, else home.
+function knowTrendClick(e) {
+  const h = knowTrendAt(e);
+  // The scope switch, then: empty space unpicks the line.
+  const sc = e.target.closest("[data-topic-scope]");
+  if (sc) { topicScope = sc.dataset.topicScope; knowLine = null; knowTrend(); return; }
+  // Empty space clears this chart only: its line, and the Lens's topics lit here (the Lens keeps them).
+  if (!h) { const lt = lensTopicIds().join(); if (knowLine != null || (lt && lt !== knowTrendOff)) { knowLine = null; knowTrendOff = lt; knowTrend(); } return; }
+  // A line picked: the map glides to frame its topic, lighting nothing.
+  knowLine = h.s.id; knowTrend();
+}
+function knowTrendWheel(e) {
+  const g = knowTGeom, pinch = e.ctrlKey, slide = !pinch && knowTZoom && Math.abs(e.deltaX) > Math.abs(e.deltaY);
+  if (!g || (!pinch && !slide)) return;
+  e.preventDefault();
+  const [z0, z1] = knowTZoom || [g.F0, g.F1], span = z1 - z0, full = g.F1 - g.F0, least = Math.min(full, 3 * 3600000);
+  const r = $("topic-trend").getBoundingClientRect(), x = e.clientX - r.left;
+  let n0, n1;
+  if (pinch) {
+    const at = z0 + Math.max(0, Math.min(1, (x - g.plotL) / (g.plotR - g.plotL))) * span, ns = Math.max(least, Math.min(full, span * Math.exp(e.deltaY * 0.01)));
+    n0 = at - (at - z0) * (ns / span); n1 = n0 + ns;
+  } else { const d = e.deltaX / (g.plotR - g.plotL) * span; n0 = z0 + d; n1 = z1 + d; }
+  if (n0 < g.F0) { n1 += g.F0 - n0; n0 = g.F0; }
+  if (n1 > g.F1) { n0 -= n1 - g.F1; n1 = g.F1; }
+  knowTZoom = n1 - n0 >= full - 1 ? null : [Math.max(g.F0, n0), n1];
+  if (!knowTRaf) knowTRaf = requestAnimationFrame(() => { knowTRaf = 0; knowTrend(); });
+  whenFromZoom(knowTZoom);
+}
+$("trends-card").addEventListener("dblclick", () => { if (knowTZoom) { knowTZoom = null; knowTrend(); whenFromZoom(null); } });
+$("trends-card").addEventListener("click", knowTrendClick);
+$("trends-card").addEventListener("mousemove", knowTrendHover);
+$("trends-card").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
+$("trends-card").addEventListener("wheel", knowTrendWheel, {passive: false});
+chartPan($("topic-trend"), () => knowTZoom && knowTGeom && {z0: knowTZoom[0], z1: knowTZoom[1], F0: knowTGeom.F0, F1: knowTGeom.F1, w: knowTGeom.plotR - knowTGeom.plotL},
+  (z) => { knowTZoom = z; whenFromZoom(z); });
+new ResizeObserver(() => knowTrend()).observe($("topic-trend"));
 // The topics' order: by weight (memories the stance probe could use, or all its memories without those scores), counted
 // over the kinds the map shows (and probe-relevant only, when on) within Focus, but every agent, time and importance,
 // so those filters never reorder them.
@@ -8633,7 +8811,7 @@ function knowCard() {
     : knowPick ? `<span class="kn-trace">${esc(knowPick)}<button class="w-link" type="button" data-know-unpick>Clear</button></span>` : "";
   const key = notes ? shapes.replace(/<\/div>$/, `${notes}</div>`) : shapes;
   const filtered = knowSize !== "importance" || knowHidden.size !== 1 || !knowHidden.has("event:object") || knowWhisper || knowRef || rel;
-  const bar = `<div class="convo-bar reader-bar kn-top">${scope}<div class="convo-tools"><button class="btn icon" type="button" data-open-topics aria-label="Topics chart" data-tip="Open the Topics chart"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg></button>${seg("data-know-color", [["agent", "Agent"], ["topic", "Topic"]], knowColor, "Colour by")}
+  const bar = `<div class="convo-bar reader-bar kn-top">${scope}<div class="convo-tools"><button class="btn icon" type="button" data-open-topics aria-pressed="${!$("topics-card").hidden}" aria-label="Topics chart" data-tip="Topics chart"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg></button>${seg("data-know-color", [["agent", "Agent"], ["topic", "Topic"]], knowColor, "Colour by")}
     <button class="btn icon${filtered ? " on" : ""}" type="button" data-filter-toggle data-know-menu aria-expanded="${knowMenu}" aria-label="Map options" title="Map options"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button>${menu}</div></div>`;
   return `${bar}
     <div class="kn-body"><aside class="kn-rail">${lensHtml()}</aside><div class="kn-stage${knowHits || tr || topic ? " searching" : ""}"><canvas class="kn-canvas" aria-hidden="true"></canvas><svg class="kn-map" aria-label="Knowledge map"></svg><svg class="kn-over" aria-hidden="true"></svg>
@@ -8948,8 +9126,8 @@ $("p-refl").addEventListener("click", (e) => {
   else { knowClickMark(t.dataset.know, e); return; }
   renderMemory();
 });
-// The bar-chart button left of the Agent/Topic switch opens the Topics tab.
-$("p-refl").addEventListener("click", (e) => { if (e.target.closest("[data-open-topics]")) document.querySelector('.tab[data-pane="topics-card"]')?.click(); });
+// The bar-chart button left of the Agent/Topic switch toggles the Topics tab (back to Stance when it's open).
+$("p-refl").addEventListener("click", (e) => { if (e.target.closest("[data-open-topics]")) document.querySelector(`.tab[data-pane="${$("topics-card").hidden ? "topics-card" : "stance-card"}"]`)?.click(); });
 // The Lens: its buttons, a topic picked, an idea typed (Enter), and its sliders (live while dragged, re-rendered on release).
 $("p-refl").addEventListener("click", (e) => {
   const b = e.target.closest("[data-lens-rm], [data-lens-clear], [data-lens-picked], [data-lens-unpick], [data-lens-focus], [data-lens-topic], [data-lens-idea], [data-lens-forget]");
