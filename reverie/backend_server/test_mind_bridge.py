@@ -581,6 +581,12 @@ def test_turn_invalid_command_and_cap():
   tom6.a_mem = NS(seq_chat=[NS(object="Maya Okonkwo", filling=[["Tom Whitaker", "My roof is not a bargaining chip!"]])])
   hook6.turn(tom6, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
   assert "Tom Whitaker" not in hook6.said             # nor a line from their last talk
+  b7, hook7, tom7, _ = _turn_setup(iter(["open 1", "say: The trucks' noise kept me up all night!"]))
+  hook7.turn(tom7, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert "Tom Whitaker" not in hook7.said             # nor a memory it just opened, recited
+  b8, hook8, tom8, _ = _turn_setup(iter(["say: The trucks' noise kept me up all night!"]))
+  hook8.turn(tom8, "Maya Okonkwo", chat, TURN_PROMPT, max_inner=3)
+  assert "Tom Whitaker" not in hook8.said             # nor one only offered, unopened
 
 
 def test_emotion_is_off_unless_switched_on():

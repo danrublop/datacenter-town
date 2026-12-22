@@ -542,7 +542,8 @@ class DeskHook:
             g.nodes[i].get("source") == "told" and not i.startswith(("told:", "said:")))
         # filtered before the cut to max_cues (cut first, the 3 left were all in the prompt already: 21 of 41 turns
         # offered nothing); offered down to OFFER_AT, since one hop spreads ~0.1 (fan ~10)
-        # ...but only when the line heard is close to something remembered at all (small talk brings up nothing)
+        # ...but only when the line heard is close to something remembered at all. ponytail: no embedding cut separates
+        # small talk from datacenter lines (weather 0.67 vs grid 0.62, Dec 21 scenarios); the resident chooses to ignore
         ptrs = turn.pointers(g, {i: a for i, a in act.items() if not skip(i)}, b["max_cues"], tied,
                              at=turn.OFFER_AT) if top >= turn.POINTER_AT else []
         if b["stake_only"]:
@@ -563,6 +564,11 @@ class DeskHook:
             a_mem = getattr(persona, "a_mem", None)
             last = next((c for c in a_mem.seq_chat if c.object == other), None) if a_mem else None
             before = [u for _, u in curr_chat] + [u for _, u in (last.filling if last else []) if isinstance(u, str)]
+            # nor a memory it just opened, recited (Tom said his reflection's first line twice)
+            before += [l.lstrip("- ") for _, result in out["done"] for l in result.splitlines() if l.strip()]
+            # nor a memory only offered (Tom said "I told Maya Okonkwo: Worried? ..." off a cue's label)
+            shown = [g.nodes[i]["text"] for p in ptrs for i in p["ids"] if i in g.nodes] + [p["label"] for p in ptrs]
+            before += shown + [t.split(": ", 1)[1] for t in shown if t.startswith("I told ") and ": " in t]
             if out.get("draft") and any(difflib.SequenceMatcher(None, out["draft"].lower(), u.lower(),
                                                                 autojunk=False).ratio() > SAME_LINE for u in before):
                 out = dict(out, draft=None, copied=True)
