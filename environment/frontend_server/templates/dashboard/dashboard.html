@@ -527,18 +527,63 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 /* ---------- activity ---------- */
 /* No overscroll bounce, so the pinned row stays put. */
 #p-convos, #p-refl { padding-top: 0; padding-bottom: 0; overscroll-behavior: none; }
-.turn-before { margin: 2px 0 4px; font-size: 12px; color: var(--muted); }
-.turn-before > summary { cursor: pointer; list-style: none; color: var(--faint); }
-.turn-before > summary::before { content: "▸ "; }
-.turn-before[open] > summary::before { content: "▾ "; }
-.turn-before[open] { padding: var(--space-1) var(--space-2); border-radius: var(--radius-inner); background: var(--paper); }
-.turn-before .tb-row { display: flex; gap: 6px; margin-top: 2px; }
-.turn-before .tb-k { flex: none; width: 7.5em; color: var(--faint); }
-.turn-before .tb-cue { display: inline-block; margin: 0 4px 2px 0; padding: 0 6px; border-radius: var(--radius-xs); background: var(--moss-soft); color: var(--ink); }
-.turn-before .tb-step { margin-top: 3px; color: var(--ink); }
-.turn-before .tb-step.bad { color: var(--faint); text-decoration: line-through; }
-.turn-before .tb-verb { font-weight: 600; }
-.turn-before .tb-res { margin: 1px 0 0 1em; color: var(--muted); white-space: pre-wrap; }
+#p-graph { display: flex; flex-direction: column; overflow: hidden; padding-top: var(--space-1); }
+.mg-wrap { flex: 1; min-height: 0; display: flex; gap: var(--space-3); }
+.mg-svg { flex: 1; min-width: 0; height: 100%; }
+.mg-node { cursor: pointer; }
+.mg-label { font-size: 9px; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+.mg-side { flex: none; width: 260px; overflow: auto; font-size: 12px; }
+.mg-hint { color: var(--muted); font-size: 12px; line-height: 18px; }
+.mg-title { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.mg-title i { width: 10px; height: 10px; border-radius: 50%; }
+.mg-close { margin-left: auto; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; }
+.mg-text { margin: 4px 0; line-height: 18px; }
+.mg-facts { margin: 0 0 6px; color: var(--muted); }
+.mg-link { display: grid; grid-template-columns: 5.5em 40px 2.4em 1fr; gap: 6px; align-items: center; width: 100%; padding: 3px 4px; border: 0; border-radius: var(--radius-xs); background: none; text-align: left; font: inherit; cursor: pointer; }
+.mg-link:hover { background: var(--hover); }
+.mg-lt { color: var(--muted); }
+.mg-lw { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.mg-lw > span { display: block; height: 100%; background: var(--ink); }
+.mg-ln { color: var(--muted); font-variant-numeric: tabular-nums; }
+.mg-lo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-key { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: var(--space-1) 0; font-size: 11px; color: var(--muted); }
+.mg-k { display: inline-flex; align-items: center; gap: 4px; }
+.mg-k i { width: 9px; height: 9px; border-radius: 50%; background: #4e79a7; }
+.mg-k i.mg-k-cluster { border-radius: 2px; background: #f28e2b; }
+.mg-k i.mg-k-stake { border-radius: 0; background: var(--brick); }
+.mg-k i.mg-k-reason { background: linear-gradient(90deg, var(--up) 50%, var(--down) 50%); }
+.mg-k i.mg-k-person { background: var(--ink); }
+.mg-k i.mg-k-cause { background: var(--muted); }
+.mg-sep { width: 1px; height: 12px; background: var(--line); }
+.mg-type { border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.mg-type[aria-pressed="false"] { color: var(--faint); text-decoration: line-through; }
+.turn-before { margin: 0 0 3px; font-size: 12px; color: var(--muted); }
+.turn-before > summary { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 1px 6px; border-radius: 10px; }
+.turn-before > summary::-webkit-details-marker { display: none; }
+.turn-before > summary:hover { background: var(--hover); }
+.turn-before[open] > summary { background: var(--paper); }
+.tb-mood { width: 7px; height: 7px; border-radius: 50%; background: var(--up); flex: none; }
+.tb-mood.m-stirred { background: var(--amber); }
+.tb-mood.m-heated { background: var(--down); }
+.tb-pill { padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 16px; background: var(--moss-soft); color: var(--ink); }
+.tb-pill.v-open { background: #dbe7f3; } .tb-pill.v-search { background: #d9efec; } .tb-pill.v-read { background: #ece0f0; }
+.tb-pill.v-reflect { background: var(--amber-soft); } .tb-pill.v-note { background: #dcefdc; }
+.tb-pill.bad { text-decoration: line-through; opacity: .55; }
+.tb-arrow { color: var(--faint); }
+.tb-none { color: var(--faint); font-style: italic; }
+.tb-rej { color: var(--down); font-size: 11px; margin-left: 4px; }
+.tb-body { margin: 4px 0 6px; padding: 6px 10px; border-left: 2px solid var(--line); background: var(--paper); border-radius: 0 var(--radius-inner) var(--radius-inner) 0; }
+.tb-feel { color: var(--muted); }
+.tb-feel b { color: var(--ink); font-weight: 600; }
+.tb-sec { margin-top: 6px; }
+.tb-k { font-size: 11px; color: var(--faint); margin-bottom: 2px; }
+.tb-cue { color: var(--ink); line-height: 17px; }
+.tb-cue b, .tb-n { display: inline-block; min-width: 14px; color: var(--faint); font-weight: 400; }
+.tb-step { margin-top: 4px; }
+.tb-step-head { display: flex; align-items: baseline; gap: 6px; color: var(--ink); }
+.tb-arg { line-height: 17px; }
+.tb-step.bad .tb-arg { color: var(--faint); text-decoration: line-through; }
+.tb-res { margin: 2px 0 0 20px; padding-left: 8px; border-left: 1px solid var(--line); color: var(--muted); white-space: pre-wrap; line-height: 17px; }
 .convo-fade { position: sticky; bottom: 0; height: 32px; margin-top: -16px; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--panel) 0%, transparent), var(--panel)); }
 /* The date and filter rows: less space above, a little more before the first item. */
@@ -1961,11 +2006,13 @@ body { background: var(--panel); }
           <div class="u-kpis" id="usage-kpis"></div>
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="p-graph">Mind graph</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Conversations</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-console">Console</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-log" hidden>Log</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-usage" id="tab-usage">API usage</button>
       </div>
+      <div class="pane" id="p-graph" hidden></div>
       <div class="pane" id="p-convos" hidden></div>
       <div hidden id="convo-filter-home"><button class="btn icon" id="convo-filter" type="button" data-filter-toggle aria-expanded="false" aria-label="Filter by agent" title="Filter by agent"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div>
       <div class="pane" id="p-console" hidden>
@@ -2238,6 +2285,7 @@ document.querySelectorAll(".tabs").forEach((bar) => {
     if (tab.dataset.pane === "a-mind") renderActivity();
     if (tab.dataset.pane === "topics-card") renderTopics();
     if (tab.dataset.pane === "p-refl") renderMemory();
+    if (tab.dataset.pane === "p-graph") renderGraph();
     else if ($("p-refl").hidden) setStanceMark(null);  // the chart marks only what's open on screen
   });
 });
@@ -2648,6 +2696,89 @@ function convoReader(c) {
       </div>`).join("")}</div>
     ${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
 }
+// Mind graph: the open resident's memory graph (mind layer): memories, topics, reasons, stakes, people and causes, and
+// the weighted links between them. Laid out once per load by a small force pass; click a node for its links and weights.
+let mg = null, mgKey = null, mgFetched = 0, mgPick = null, mgDrawn = null;
+const mgHidden = new Set(["next"]);   // "next" (memory to the following one) is mostly time order; off until asked for
+const MG_KIND = {memory: "Memory", cluster: "Topic", summary: "Topic summary", reason: "Reason", stake: "Stake", person: "Person", cause: "Cause"};
+const MG_PALETTE = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#76b7b2", "#edc948", "#ff9da7", "#9c755f", "#bab0ac", "#e15759"];
+function renderGraph() {
+  const pane = $("p-graph");
+  if (pane.hidden) return;
+  const sim = view || liveSim;
+  if (!sim || !openAgent) { paint(pane, emptyMsg(noData("memories"))); return; }
+  const key = `${sim}|${openAgent}`;
+  if (key !== mgKey || (!view && Date.now() - mgFetched > 60000)) {
+    if (key !== mgKey) { mg = null; mgPick = null; }
+    mgKey = key; mgFetched = Date.now();
+    fetch(`/dashboard/mindgraph/${encodeURIComponent(sim)}/?agent=${encodeURIComponent(openAgent)}`).then((r) => r.ok ? r.json() : {nodes: [], links: []})
+      .then((d) => { if (mgKey === key) { mg = mgLayout(d); mgDrawn = null; renderGraph(); } }).catch(() => {});
+  }
+  if (!mg) { paint(pane, emptyMsg("Loading…")); return; }
+  if (!mg.nodes.length) { paint(pane, emptyMsg("No memory graph in this run (it needs the mind layer).")); return; }
+  const sig = `${key}|${mg.at}|${mgPick}|${[...mgHidden].join()}`;
+  if (sig === mgDrawn) return;
+  mgDrawn = sig;
+  paint(pane, mgHtml());
+}
+// ponytail: O(n²) repulsion, 200 passes; fine up to the server's 400 nodes. A quadtree if that cap goes up.
+function mgLayout(d) {
+  const nodes = d.nodes.map((n, i) => ({...n, id: n.node, x: Math.cos(i) * 200 * Math.sqrt(i / d.nodes.length), y: Math.sin(i) * 200 * Math.sqrt(i / d.nodes.length), vx: 0, vy: 0}));
+  const by = new Map(nodes.map((n) => [n.id, n])), links = d.links.filter((l) => by.has(l.a) && by.has(l.b));
+  const topic = new Map(), clusters = nodes.filter((n) => n.kind === "cluster");
+  for (const l of links) if (l.type === "in") topic.set(l.a, l.b);
+  for (const n of nodes) n.color = n.kind === "memory" || n.kind === "summary" ? MG_PALETTE[Math.max(0, clusters.findIndex((c) => c.id === (n.kind === "summary" ? n.cluster : topic.get(n.id)))) % MG_PALETTE.length]
+    : n.kind === "cluster" ? MG_PALETTE[clusters.indexOf(n) % MG_PALETTE.length] : n.kind === "reason" ? (n.side === "for" ? "var(--up)" : "var(--down)")
+    : n.kind === "stake" ? "var(--brick)" : n.kind === "person" ? agentColor(n.text) : "var(--muted)";
+  for (const n of nodes) n.r = n.kind === "memory" ? 3 + Math.min(6, (+n.importance || 3) / 2) : n.kind === "reason" ? 4 + 8 * (+n.strength || 0.3)
+    : n.kind === "cluster" ? 5 + 2 * Math.sqrt(+n.size || 1) : n.kind === "stake" ? 4 + 6 * (+n.weight || 0.5) : 5;
+  for (let it = 0; it < 200; it++) {
+    const t = 1 - it / 200;
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01, f = 900 / d2;
+      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+    }
+    for (const l of links) {
+      const a = by.get(l.a), b = by.get(l.b), dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) + 0.01, f = (d - 40) * 0.02 * (0.3 + (+l.w || 0.3));
+      a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+    }
+    for (const n of nodes) { n.vx -= n.x * 0.01; n.vy -= n.y * 0.01; n.x += Math.max(-20, Math.min(20, n.vx * t)); n.y += Math.max(-20, Math.min(20, n.vy * t)); n.vx *= 0.5; n.vy *= 0.5; }
+  }
+  return {nodes, links, by, total: d.total, at: Date.now()};
+}
+function mgHtml() {
+  const {nodes, links, by} = mg, pick = mgPick && by.get(mgPick);
+  const xs = nodes.map((n) => n.x), ys = nodes.map((n) => n.y), pad = 20;
+  const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) - x0 + pad, h = Math.max(...ys) - y0 + pad;
+  const shown = links.filter((l) => !mgHidden.has(l.type)), near = new Set(pick ? shown.flatMap((l) => l.a === pick.id ? [l.b] : l.b === pick.id ? [l.a] : []) : []);
+  const dim = (id) => pick && id !== pick.id && !near.has(id);
+  const edges = shown.map((l) => { const a = by.get(l.a), b = by.get(l.b), on = pick && (l.a === pick.id || l.b === pick.id), ww = +l.w || 0.3;
+    return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${on ? "var(--ink)" : "var(--faint)"}" stroke-width="${(0.4 + 2.2 * ww).toFixed(2)}" stroke-opacity="${pick ? (on ? 0.9 : 0.06) : (0.15 + 0.55 * ww).toFixed(2)}"${l.type === "causes" ? ' stroke-dasharray="3 2"' : ""}/>`; }).join("");
+  const dots = nodes.map((n) => `<g class="mg-node" data-mg="${esc(n.id)}" opacity="${dim(n.id) ? 0.15 : 1}">${n.kind === "cluster" || n.kind === "stake" ? `<rect x="${(n.x - n.r).toFixed(1)}" y="${(n.y - n.r).toFixed(1)}" width="${(2 * n.r).toFixed(1)}" height="${(2 * n.r).toFixed(1)}" rx="${n.kind === "cluster" ? 3 : 0}"` : `<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r.toFixed(1)}"`} fill="${n.color}" stroke="${n.id === mgPick ? "var(--ink)" : (n.opened ? "var(--ink)" : "var(--panel)")}" stroke-width="${n.id === mgPick ? 2 : n.opened ? 1.2 : 0.8}"><title>${esc(`${MG_KIND[n.kind] || n.kind}: ${n.name || n.text || n.id}`)}</title></${n.kind === "cluster" || n.kind === "stake" ? "rect" : "circle"}>${n.kind === "cluster" && n.name ? `<text x="${n.x.toFixed(1)}" y="${(n.y - n.r - 3).toFixed(1)}" class="mg-label">${esc(n.name)}</text>` : ""}</g>`).join("");
+  const types = [...new Set(links.map((l) => l.type))].sort();
+  const key = `<div class="mg-key">${Object.entries(MG_KIND).filter(([k]) => nodes.some((n) => n.kind === k)).map(([k, l]) => `<span class="mg-k"><i class="mg-k-${k}"></i>${l}</span>`).join("")}
+    <span class="mg-sep"></span>${types.map((t) => `<button type="button" class="mg-type" data-mg-type="${esc(t)}" aria-pressed="${!mgHidden.has(t)}">${esc(t)} ${links.filter((l) => l.type === t).length}</button>`).join("")}</div>`;
+  const side = pick ? mgSide(pick, shown) : `<p class="mg-hint">${nodes.length} nodes${mg.total > nodes.length ? ` (of ${mg.total})` : ""}, ${shown.length} links. Size: importance (memories), strength (reasons), weight (stakes). Line width: link weight. Ringed: opened in a conversation. Click a node for its links.</p>`;
+  return `<div class="mg-wrap"><svg class="mg-svg" viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" preserveAspectRatio="xMidYMid meet">${edges}${dots}</svg><div class="mg-side">${side}</div></div>${key}`;
+}
+function mgSide(n, shown) {
+  const rows = shown.filter((l) => l.a === n.id || l.b === n.id).map((l) => ({l, o: mg.by.get(l.a === n.id ? l.b : l.a), out: l.a === n.id}))
+    .sort((x, y) => (+y.l.w || 0) - (+x.l.w || 0));
+  const facts = [n.created && `made ${esc(String(n.created).slice(0, 16))}`, n.importance && `importance ${esc(n.importance)}`, n.strength != null && `strength ${(+n.strength).toFixed(2)}`,
+    n.weight != null && `weight ${esc(n.weight)}`, n.side && esc(n.side), n.source && `from ${esc(n.source)}`, n.opened?.length && `opened ${n.opened.length}×`].filter(Boolean).join(" · ");
+  return `<div class="mg-title"><i style="background:${n.color}"></i>${esc(MG_KIND[n.kind] || n.kind)}<button type="button" class="mg-close" data-mg-close aria-label="Close">×</button></div>
+    <p class="mg-text">${esc(n.name || n.text || n.id)}</p>${facts ? `<p class="mg-facts">${facts}</p>` : ""}
+    <div class="mg-links">${rows.map(({l, o, out}) => `<button type="button" class="mg-link" data-mg="${esc(o.id)}"><span class="mg-lt">${out ? "→" : "←"} ${esc(l.type)}</span><span class="mg-lw"><span style="width:${Math.round((+l.w || 0) * 100)}%"></span></span><span class="mg-ln">${(+l.w || 0).toFixed(2)}</span><span class="mg-lo">${esc(o.name || o.text || o.id)}</span></button>`).join("") || `<p class="mg-hint">No links shown.</p>`}</div>`;
+}
+$("p-graph").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-mg-type]");
+  if (t) { mgHidden.has(t.dataset.mgType) ? mgHidden.delete(t.dataset.mgType) : mgHidden.add(t.dataset.mgType); renderGraph(); return; }
+  if (e.target.closest("[data-mg-close]")) { mgPick = null; renderGraph(); return; }
+  const n = e.target.closest("[data-mg]");
+  mgPick = n ? n.dataset.mg : null;
+  renderGraph();
+});
+
 // What a resident saw and chose before a line (mind layer): how it felt, the memories that came to mind, and its
 // inner steps (open, search, read, reflect, note), folded under the line it led to. Fetched once a conversation opens.
 let turns = null, turnsKey = null, turnsFetched = 0;
@@ -2665,12 +2796,13 @@ function turnBefore(c, g, k) {
   const r = heard && (turns || []).find((x) => x.name === g.who && x.with === other && x.heard === heard);
   if (!r) return "";
   const key = `${convoKey(c)}|${g.who}|${heard.slice(0, 40)}`, steps = r.trace.filter((s) => s.verb !== "say" && s.verb !== "leave");
-  const feel = `${esc(r.state || "calm")}${r.arousal != null ? ` · arousal ${(+r.arousal).toFixed(2)}` : ""}${r.max_inner != null ? ` · ${r.max_inner} steps allowed` : ""}`;
-  const cues = r.cues.length ? `<div class="tb-row"><span class="tb-k">Came to mind</span><span>${r.cues.map((x) => `<span class="tb-cue">${esc(x)}</span>`).join("")}</span></div>` : "";
-  const list = steps.map((s) => `<div class="tb-step${s.valid ? "" : " bad"}"><span class="tb-verb">${esc(s.verb || "?")}</span> ${esc(s.arg || "")}${s.result && s.verb !== "reflect" ? `<div class="tb-res">${esc(String(s.result).slice(0, 600))}</div>` : ""}</div>`).join("");
-  const sum = steps.length ? steps.map((s) => s.verb).join(" → ") : r.cues.length ? "just answered" : "nothing came to mind";
-  return `<details class="turn-before" data-turn="${esc(key)}"${turnsOpen.has(key) ? " open" : ""}><summary>Before this: ${esc(sum)}${r.copied ? " · draft dropped as a copy" : ""}</summary>
-    <div class="tb-row"><span class="tb-k">Felt</span><span>${feel}</span></div>${cues}${list}</details>`;
+  const state = r.state || "calm", ar = r.arousal != null ? (+r.arousal).toFixed(2) : null;
+  const pill = (s) => `<span class="tb-pill v-${esc(s.verb || "x")}${s.valid ? "" : " bad"}">${esc(s.verb || "?")}</span>`;
+  const cues = r.cues.length ? `<div class="tb-sec"><div class="tb-k">Came to mind</div>${r.cues.map((x, i) => `<div class="tb-cue"><b>${i + 1}</b> ${esc(x)}</div>`).join("")}</div>` : "";
+  const list = steps.map((s, i) => `<div class="tb-step${s.valid ? "" : " bad"}"><div class="tb-step-head"><span class="tb-n">${i + 1}</span>${pill(s)}<span class="tb-arg">${esc(s.arg || "")}</span>${s.valid ? "" : `<span class="tb-rej">rejected</span>`}</div>${s.result && s.verb !== "reflect" ? `<div class="tb-res">${esc(String(s.result).slice(0, 600))}</div>` : ""}</div>`).join("");
+  const trail = steps.length ? steps.map(pill).join(`<span class="tb-arrow">›</span>`) : `<span class="tb-none">${r.cues.length ? "answered without looking" : "nothing came to mind"}</span>`;
+  return `<details class="turn-before" data-turn="${esc(key)}"${turnsOpen.has(key) ? " open" : ""}><summary><span class="tb-mood m-${esc(state)}" title="${esc(state)}${ar ? `, arousal ${ar}` : ""}"></span>${trail}${r.copied ? `<span class="tb-rej">draft dropped: a copy</span>` : ""}</summary>
+    <div class="tb-body"><div class="tb-feel">Felt <b>${esc(state)}</b>${ar ? ` · arousal ${ar}` : ""}${r.max_inner != null ? ` · up to ${r.max_inner} steps` : ""}</div>${cues}${list ? `<div class="tb-sec"><div class="tb-k">Steps</div>${list}</div>` : ""}</div></details>`;
 }
 document.addEventListener("toggle", (e) => {
   const d = e.target;
@@ -6208,6 +6340,7 @@ function renderAgent() {
     if (now && !pane.hidden) { planScrolled = a.name; pane.scrollTop = 0; box.scrollTop = Math.max(0, now.offsetTop - 8); }
   }
   renderMemory();
+  renderGraph();
 
   // Who they are; what's at stake for them and what moves them are on the Stance tab.
   const head = (title) => `<div class="convo-day">${title}</div>`;
