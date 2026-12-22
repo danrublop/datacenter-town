@@ -527,6 +527,18 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 /* ---------- activity ---------- */
 /* No overscroll bounce, so the pinned row stays put. */
 #p-convos, #p-refl { padding-top: 0; padding-bottom: 0; overscroll-behavior: none; }
+.turn-before { margin: 2px 0 4px; font-size: 12px; color: var(--muted); }
+.turn-before > summary { cursor: pointer; list-style: none; color: var(--faint); }
+.turn-before > summary::before { content: "▸ "; }
+.turn-before[open] > summary::before { content: "▾ "; }
+.turn-before[open] { padding: var(--space-1) var(--space-2); border-radius: var(--radius-inner); background: var(--paper); }
+.turn-before .tb-row { display: flex; gap: 6px; margin-top: 2px; }
+.turn-before .tb-k { flex: none; width: 7.5em; color: var(--faint); }
+.turn-before .tb-cue { display: inline-block; margin: 0 4px 2px 0; padding: 0 6px; border-radius: var(--radius-xs); background: var(--moss-soft); color: var(--ink); }
+.turn-before .tb-step { margin-top: 3px; color: var(--ink); }
+.turn-before .tb-step.bad { color: var(--faint); text-decoration: line-through; }
+.turn-before .tb-verb { font-weight: 600; }
+.turn-before .tb-res { margin: 1px 0 0 1em; color: var(--muted); white-space: pre-wrap; }
 .convo-fade { position: sticky; bottom: 0; height: 32px; margin-top: -16px; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--panel) 0%, transparent), var(--panel)); }
 /* The date and filter rows: less space above, a little more before the first item. */
@@ -2554,6 +2566,7 @@ function renderConvos() {
   const list = (showInherited ? all : own).filter((c) => convoFilter.every((n) => (c.speakers || []).includes(n)) && matches(c));
   const open = openConvo && list.find((c) => convoKey(c) === openConvo);
   if (open) {
+    loadTurns();
     paint($("p-convos"), `<div class="reader">${convoReader(open)}</div>`);
     // More only when the one line actually cuts the summary off.
     const sum = $("p-convos").querySelector(".convo-head .sum-text"), more = $("p-convos").querySelector("[data-sum-more]");
@@ -2606,11 +2619,11 @@ function convoReader(c) {
   const whisperIn = (text) => found.find((m) => m.quote && (text.includes(m.quote) || m.quote.includes(text)));
   const whisperText = (m) => (data?.whispers || []).find((w) => w.id === m.whisper_id)?.text || "";
   const groups = [];
-  for (const [who, text] of c.utterances || []) {
-    const last = groups[groups.length - 1];
-    if (last && last.who === who) last.lines.push(text);
-    else groups.push({who, lines: [text]});
-  }
+  (c.utterances || []).forEach(([who, text], i) => {
+    const last = groups[groups.length - 1], heard = i ? c.utterances[i - 1][1] : "";
+    if (last && last.who === who) { last.lines.push(text); last.heard.push(heard); }
+    else groups.push({who, lines: [text], heard: [heard]});
+  });
   const t = parseGameTime(c.time);
   const day = t ? t.toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "";
   // Runs log when a conversation starts; newer runs also log how long it took.
@@ -2628,13 +2641,41 @@ function convoReader(c) {
     <div class="chat">${groups.map((g) => `
       <div class="msg ${g.who === speakers[0] ? "left" : "right"}" style="--who:${agentColor(g.who)}">
         <img src="${sprite(g.who)}" alt="">
-        <div class="msg-lines"><div class="msg-name">${esc(firstName(g.who))}</div>${g.lines.map((t) => {
-          const m = whisperIn(t);
-          return m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`;
+        <div class="msg-lines"><div class="msg-name">${esc(firstName(g.who))}</div>${g.lines.map((t, k) => {
+          const m = whisperIn(t), before = turnBefore(c, g, k);
+          return before + (m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`);
         }).join("")}</div>
       </div>`).join("")}</div>
     ${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
 }
+// What a resident saw and chose before a line (mind layer): how it felt, the memories that came to mind, and its
+// inner steps (open, search, read, reflect, note), folded under the line it led to. Fetched once a conversation opens.
+let turns = null, turnsKey = null, turnsFetched = 0;
+const turnsOpen = new Set();
+function loadTurns() {
+  const sim = view || liveSim;
+  if (!sim || (sim === turnsKey && (view ? turns : Date.now() - turnsFetched < 15000))) return;
+  if (sim !== turnsKey) turns = null;
+  turnsKey = sim; turnsFetched = Date.now();
+  fetch(`/dashboard/turns/${encodeURIComponent(sim)}/`).then((r) => r.ok ? r.json() : null)
+    .then((d) => { if (turnsKey === sim) { turns = d?.turns || []; renderConvos(); } }).catch(() => {});
+}
+function turnBefore(c, g, k) {
+  const other = (c.speakers || []).find((n) => n !== g.who), heard = g.heard[k];
+  const r = heard && (turns || []).find((x) => x.name === g.who && x.with === other && x.heard === heard);
+  if (!r) return "";
+  const key = `${convoKey(c)}|${g.who}|${heard.slice(0, 40)}`, steps = r.trace.filter((s) => s.verb !== "say" && s.verb !== "leave");
+  const feel = `${esc(r.state || "calm")}${r.arousal != null ? ` · arousal ${(+r.arousal).toFixed(2)}` : ""}${r.max_inner != null ? ` · ${r.max_inner} steps allowed` : ""}`;
+  const cues = r.cues.length ? `<div class="tb-row"><span class="tb-k">Came to mind</span><span>${r.cues.map((x) => `<span class="tb-cue">${esc(x)}</span>`).join("")}</span></div>` : "";
+  const list = steps.map((s) => `<div class="tb-step${s.valid ? "" : " bad"}"><span class="tb-verb">${esc(s.verb || "?")}</span> ${esc(s.arg || "")}${s.result && s.verb !== "reflect" ? `<div class="tb-res">${esc(String(s.result).slice(0, 600))}</div>` : ""}</div>`).join("");
+  const sum = steps.length ? steps.map((s) => s.verb).join(" → ") : r.cues.length ? "just answered" : "nothing came to mind";
+  return `<details class="turn-before" data-turn="${esc(key)}"${turnsOpen.has(key) ? " open" : ""}><summary>Before this: ${esc(sum)}${r.copied ? " · draft dropped as a copy" : ""}</summary>
+    <div class="tb-row"><span class="tb-k">Felt</span><span>${feel}</span></div>${cues}${list}</details>`;
+}
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (d.classList?.contains("turn-before")) d.open ? turnsOpen.add(d.dataset.turn) : turnsOpen.delete(d.dataset.turn);
+}, true);
 // Under the conversation: each speaker's reading just before it began and the first one after it ended.
 // Not an effect of the talk: other things happen between readings.
 function convoStances(c, speakers) {

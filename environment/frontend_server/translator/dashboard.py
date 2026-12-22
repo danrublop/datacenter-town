@@ -1630,6 +1630,25 @@ def reflections(sim, names):
   return out
 
 
+def dashboard_turns(request, sim):
+  """What each resident saw and chose before its lines (mind layer turns.jsonl), for the conversation reader:
+  the memories that came to mind, its inner steps (open, search, read, reflect, note) and how it felt."""
+  meta = _read_json(f"storage/{sim}/reverie/meta.json") if SIM_NAME.match(sim) else None
+  if not meta:
+    return JsonResponse({"error": f"No saved run named {sim}."}, status=404)
+  names = set(meta.get("persona_names", []))
+  rows = []
+  for name in names:
+    for r in _read_jsonl(f"storage/{sim}/minds/{name}/turns.jsonl"):
+      b = r.get("budget") or {}
+      rows.append({"name": name, "with": r.get("with"), "t": r.get("t"), "heard": r.get("heard"),
+                   "cues": r.get("cues") or [], "state": b.get("state"), "arousal": r.get("arousal"),
+                   "max_inner": b.get("max_inner"), "ended_with": r.get("ended_with"), "copied": r.get("copied"),
+                   "trace": [{"verb": s.get("verb"), "arg": s.get("arg"), "valid": s.get("valid"),
+                              "result": s.get("result")} for s in r.get("trace") or []]})
+  return JsonResponse({"turns": rows})
+
+
 def dashboard_reflections(request, sim):
   """Every agent's reflections and what each was drawn from, for the Reflections tab."""
   meta = _read_json(f"storage/{sim}/reverie/meta.json") if SIM_NAME.match(sim) else None
