@@ -557,6 +557,11 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .mg-sep { width: 1px; height: 12px; background: var(--line); }
 .mg-type { border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
 .mg-type[aria-pressed="false"] { color: var(--faint); text-decoration: line-through; }
+.ln-tags { display: flex; gap: 6px; margin: 2px 0 4px; font-size: 11px; }
+.ln-emo { padding: 0 6px; border-radius: 8px; background: var(--amber-soft); color: var(--ink); }
+.ln-emo.neutral { background: none; color: var(--faint); padding: 0; }
+.ln-end { color: var(--down); }
+.ln-end.muted { color: var(--faint); }
 .turn-before { margin: 0 0 3px; font-size: 12px; color: var(--muted); }
 .turn-before > summary { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 1px 6px; border-radius: 10px; }
 .turn-before > summary::-webkit-details-marker { display: none; }
@@ -568,6 +573,7 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .tb-pill { padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 16px; background: var(--moss-soft); color: var(--ink); }
 .tb-pill.v-open { background: #dbe7f3; } .tb-pill.v-search { background: #d9efec; } .tb-pill.v-read { background: #ece0f0; }
 .tb-pill.v-reflect { background: var(--amber-soft); } .tb-pill.v-note { background: #dcefdc; }
+.tb-pill.v-leave { background: var(--brick-soft); }
 .tb-pill.bad { text-decoration: line-through; opacity: .55; }
 .tb-arrow { color: var(--faint); }
 .tb-none { color: var(--faint); font-style: italic; }
@@ -2669,8 +2675,8 @@ function convoReader(c) {
   const groups = [];
   (c.utterances || []).forEach(([who, text], i) => {
     const last = groups[groups.length - 1], heard = i ? c.utterances[i - 1][1] : "";
-    if (last && last.who === who) { last.lines.push(text); last.heard.push(heard); }
-    else groups.push({who, lines: [text], heard: [heard]});
+    if (last && last.who === who) { last.lines.push(text); last.heard.push(heard); last.idx.push(i); }
+    else groups.push({who, lines: [text], heard: [heard], idx: [i]});
   });
   const t = parseGameTime(c.time);
   const day = t ? t.toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "";
@@ -2690,8 +2696,8 @@ function convoReader(c) {
       <div class="msg ${g.who === speakers[0] ? "left" : "right"}" style="--who:${agentColor(g.who)}">
         <img src="${sprite(g.who)}" alt="">
         <div class="msg-lines"><div class="msg-name">${esc(firstName(g.who))}</div>${g.lines.map((t, k) => {
-          const m = whisperIn(t), before = turnBefore(c, g, k);
-          return before + (m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`);
+          const m = whisperIn(t), before = turnBefore(c, g, k), tags = lineTags(c, g, k);
+          return before + (m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`) + tags;
         }).join("")}</div>
       </div>`).join("")}</div>
     ${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
@@ -2791,6 +2797,16 @@ function loadTurns() {
   fetch(`/dashboard/turns/${encodeURIComponent(sim)}/`).then((r) => r.ok ? r.json() : null)
     .then((d) => { if (turnsKey === sim) { turns = d?.turns || []; renderConvos(); } }).catch(() => {});
 }
+// Under a line: the emotion the listener's classifier read in it (it sets how stirred they get), and who left.
+// The leaver's line is the one before the last: the last is the other's closing reply.
+function lineTags(c, g, k) {
+  const i = g.idx[k], text = g.lines[k], n = (c.utterances || []).length;
+  const heardBy = (turns || []).find((x) => x.name !== g.who && (c.speakers || []).includes(x.name) && x.heard === text);
+  const emo = heardBy?.emotion ? `<span class="ln-emo${heardBy.emotion === "neutral" ? " neutral" : ""}" title="How ${esc(firstName(heardBy.name))}'s emotion classifier read this line">${esc(heardBy.emotion)}</span>` : "";
+  const left = c.ended_by && c.ended_by === g.who && i === n - 2 ? `<span class="ln-end">chose to leave</span>` : "";
+  const closing = c.ended_by && i === n - 1 && n > 1 ? `<span class="ln-end muted">closing reply</span>` : "";
+  return emo || left || closing ? `<div class="ln-tags">${emo}${left}${closing}</div>` : "";
+}
 function turnBefore(c, g, k) {
   const other = (c.speakers || []).find((n) => n !== g.who), heard = g.heard[k];
   const r = heard && (turns || []).find((x) => x.name === g.who && x.with === other && x.heard === heard);
@@ -2800,7 +2816,8 @@ function turnBefore(c, g, k) {
   const pill = (s) => `<span class="tb-pill v-${esc(s.verb || "x")}${s.valid ? "" : " bad"}">${esc(s.verb || "?")}</span>`;
   const cues = r.cues.length ? `<div class="tb-sec"><div class="tb-k">Came to mind</div>${r.cues.map((x, i) => `<div class="tb-cue"><b>${i + 1}</b> ${esc(x)}</div>`).join("")}</div>` : "";
   const list = steps.map((s, i) => `<div class="tb-step${s.valid ? "" : " bad"}"><div class="tb-step-head"><span class="tb-n">${i + 1}</span>${pill(s)}<span class="tb-arg">${esc(s.arg || "")}</span>${s.valid ? "" : `<span class="tb-rej">rejected</span>`}</div>${s.result && s.verb !== "reflect" ? `<div class="tb-res">${esc(String(s.result).slice(0, 600))}</div>` : ""}</div>`).join("");
-  const trail = steps.length ? steps.map(pill).join(`<span class="tb-arrow">›</span>`) : `<span class="tb-none">${r.cues.length ? "answered without looking" : "nothing came to mind"}</span>`;
+  const trail = (steps.length ? steps.map(pill).join(`<span class="tb-arrow">›</span>`) : `<span class="tb-none">${r.cues.length ? "answered without looking" : "nothing came to mind"}</span>`)
+    + (r.ended_with === "leave" ? `<span class="tb-arrow">›</span><span class="tb-pill v-leave">leave</span>` : "");
   return `<details class="turn-before" data-turn="${esc(key)}"${turnsOpen.has(key) ? " open" : ""}><summary><span class="tb-mood m-${esc(state)}" title="${esc(state)}${ar ? `, arousal ${ar}` : ""}"></span>${trail}${r.copied ? `<span class="tb-rej">draft dropped: a copy</span>` : ""}</summary>
     <div class="tb-body"><div class="tb-feel">Felt <b>${esc(state)}</b>${ar ? ` · arousal ${ar}` : ""}${r.max_inner != null ? ` · up to ${r.max_inner} steps` : ""}</div>${cues}${list ? `<div class="tb-sec"><div class="tb-k">Steps</div>${list}</div>` : ""}</div></details>`;
 }

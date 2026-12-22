@@ -1641,7 +1641,9 @@ def dashboard_turns(request, sim):
   for name in names:
     for r in _read_jsonl(f"storage/{sim}/minds/{name}/turns.jsonl"):
       b = r.get("budget") or {}
+      sc = r.get("score") or {}
       rows.append({"name": name, "with": r.get("with"), "t": r.get("t"), "heard": r.get("heard"),
+                   "emotion": sc.get("label"), "valence": sc.get("valence"),
                    "cues": r.get("cues") or [], "state": b.get("state"), "arousal": r.get("arousal"),
                    "max_inner": b.get("max_inner"), "ended_with": r.get("ended_with"), "copied": r.get("copied"),
                    "trace": [{"verb": s.get("verb"), "arg": s.get("arg"), "valid": s.get("valid"),

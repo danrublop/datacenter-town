@@ -290,7 +290,7 @@ class ExperimentLogger:
       json.dump(manifest, f, indent=2)
 
   def log_conversation(self, step, curr_time, speakers, utterances, location=None,
-                       summary=None, duration_min=None):
+                       summary=None, duration_min=None, ended_by=None):
     if step is None:
       step = self.current_step
     # Deduplicate init/target double-calls within a step.
@@ -309,6 +309,8 @@ class ExperimentLogger:
       "summary": summary,
       "duration_min": duration_min,
     }
+    if ended_by:   # who chose to leave; the line after theirs is the other's closing reply
+      row["ended_by"] = ended_by
     self._append_jsonl("conversations.jsonl", row)
     self.new_conversations.append(row)
 

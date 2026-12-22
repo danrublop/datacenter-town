@@ -959,6 +959,7 @@ def _chat_react(maze, persona, focused_event, reaction_mode, personas):
       location=str(init_persona.scratch.act_address),
       summary=convo_summary,
       duration_min=duration_min,
+      ended_by=getattr(init_persona, "last_chat_ended_by", None),
     )
   log.info(
     "Conversation %s <-> %s (%s turns, ~%s min): %s",

@@ -211,6 +211,8 @@ def agent_chat_v2(maze, init_persona, target_persona):
       left_behind = (init_persona, target_persona)
       break
 
+  # who chose to leave (None: it ran out of rounds), for the conversation log
+  init_persona.last_chat_ended_by = left_behind[1].scratch.name if left_behind else None
   if left_behind and getattr(init_persona, "desk_hook", None):   # v2 maps only
     curr_chat += [closing_reply(maze, *left_behind, curr_chat)]
 
