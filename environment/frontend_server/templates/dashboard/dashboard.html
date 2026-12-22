@@ -462,6 +462,13 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 #a-profile .pers-track { height: 6px; border-radius: 3px; background: var(--line, rgba(127,127,127,.2)); overflow: hidden; }
 #a-profile .pers-fill { display: block; height: 100%; border-radius: 3px; }
 #a-profile .pers-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted, #888); }
+#a-profile .pers-word { margin: 0 0 2px; font-size: 12px; line-height: 18px; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+#a-profile .pers-word .pers-label, #a-profile .pers-seed { font-size: 12px; }
+#a-profile .pers-word .pers-label { color: var(--muted); margin-right: 4px; }
+#a-profile .pers-seed { margin: 0 0 2px; line-height: 18px; }
+#a-profile .pers-sign { font-size: 11px; margin-right: 4px; }
+#a-profile .pers-sign.up { color: var(--up); }
+#a-profile .pers-sign.down { color: var(--down); }
 #a-profile .pers-from { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--muted, #888); }  /* the sections a little closer, so the run's facts fit without scrolling */
 .prof-fit { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .prof-run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); margin: 0; font-size: var(--fs-sub); color: var(--muted); }
@@ -6191,7 +6198,27 @@ function personaHtml(a) {
   return `<div class="convo-day">Personality</div><div class="prof-sec m-card pers">
     <div class="pers-col"><div class="pers-head">Big Five</div>${BIG_FIVE.map(([k, l]) => bar(l, p.big_five[k])).join("")}</div>
     <div class="pers-col"><div class="pers-head">Values most</div>${values.map(([k, v]) => bar(k.charAt(0).toUpperCase() + k.slice(1), v)).join("")}</div>
-    ${from ? `<p class="pers-from">From survey respondent ${esc(g.respondent ?? "")}: ${from}</p>` : ""}</div>`;
+    ${from ? `<p class="pers-from">From survey respondent ${esc(g.respondent ?? "")}: ${from}</p>` : ""}</div>
+    ${wordsHtml(p.own_words)}${weightsHtml(a, p)}${seedsHtml(p.seeds)}`;
+}
+// In their own words: the respondent's answers to who they aspire to be, ought to be, and are.
+function wordsHtml(w) {
+  const rows = [["aspire", "Aspires to be"], ["ought", "Ought to be"], ["actual", "Actually is"]].filter(([k]) => w?.[k]);
+  return rows.length ? `<div class="convo-day">In their own words</div><div class="prof-sec m-card">${rows.map(([k, l]) =>
+    `<p class="prof-fit pers-word" title="${esc(w[k])}"><span class="pers-label">${l}</span> “${esc(String(w[k]).trim())}”</p>`).join("")}</div>` : "";
+}
+// Who they trust and what they care about (authored weights, 0 to 1), strongest first.
+function weightsHtml(a, p) {
+  const color = agentColor(a.name), nice = (k) => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, " & ");
+  const bars = (o) => Object.entries(o || {}).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="pers-row"><span class="pers-label">${esc(nice(k))}</span><span class="pers-track"><span class="pers-fill" style="width:${Math.round(Math.max(0, Math.min(1, +v || 0)) * 100)}%;background:${color}"></span></span><span class="pers-num">${(+v || 0).toFixed(2)}</span></div>`).join("");
+  return p.trust || p.cares ? `<div class="convo-day">Trust and cares</div><div class="prof-sec m-card pers">
+    <div class="pers-col"><div class="pers-head">Trusts</div>${bars(p.trust)}</div>
+    <div class="pers-col"><div class="pers-head">Cares about</div>${bars(p.cares)}</div></div>` : "";
+}
+// The reasons they began the run with (seeds), for or against, at their strength now (nights reweigh them).
+function seedsHtml(seeds) {
+  return seeds?.length ? `<div class="convo-day">Seed reasons <span class="when">strength now</span></div><div class="prof-sec m-card">${seeds.map((r) =>
+    `<p class="pers-seed"><span class="pers-sign ${r.polarity > 0 ? "up" : "down"}">${r.polarity > 0 ? "For" : "Against"}</span> ${esc(r.claim || "")} <span class="pers-num">${(+r.strength || 0).toFixed(1)}</span></p>`).join("")}</div>` : "";
 }
 
 // The Profile tab never scrolls: while it's taller than its card, its longest text (Background or Daily life) loses

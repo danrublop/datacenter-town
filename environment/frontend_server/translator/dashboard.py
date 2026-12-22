@@ -297,10 +297,16 @@ def _episodes(nodes):
 
 def _persona(sim, name):
   """Who the mind layer says they are: Big Five, values and the survey respondent they come from."""
-  d = (_read_json(f"storage/{sim}/minds/{name}/identity.json") or {}).get("disposition") or {}
+  ident = _read_json(f"storage/{sim}/minds/{name}/identity.json") or {}
+  d, i, w = ident.get("disposition") or {}, ident.get("identity") or {}, ident.get("weights") or {}
   g = d.get("grounding") or {}
+  seeds = [{"claim": r.get("claim"), "polarity": r.get("polarity"), "strength": r.get("strength")}
+           for r in _read_jsonl(f"storage/{sim}/minds/{name}/beliefs.jsonl")
+           if r.get("kind") == "argument" and r.get("source_role") == "seed"]
   return {"big_five": d.get("big_five"), "values": d.get("values"),
-          "grounding": {k: g.get(k) for k in ("respondent", "age_band", "sex", "education", "party", "ideology")}} if d else None
+          "grounding": {k: g.get(k) for k in ("respondent", "age_band", "sex", "education", "party", "ideology")},
+          "own_words": i.get("self_description"), "seeds": seeds,
+          "trust": w.get("messenger_trust"), "cares": w.get("stakes_weight")} if d else None
 
 
 def _saved_agent(sim, name):
