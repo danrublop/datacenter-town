@@ -470,7 +470,6 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 #a-profile .pers-sign.up { color: var(--up); }
 #a-profile .pers-sign.down { color: var(--down); }
 #a-profile .pers-from { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--muted, #888); }  /* the sections a little closer, so the run's facts fit without scrolling */
-.prof-fit { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .prof-run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); margin: 0; font-size: var(--fs-sub); color: var(--muted); }
 .mind-who { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-meta); }
 .mind-who img { width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--who); border-radius: 6px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
@@ -6172,7 +6171,7 @@ function renderAgent() {
   // Who they are; what's at stake for them and what moves them are on the Stance tab.
   const head = (title) => `<div class="convo-day">${title}</div>`;
   const sec = (title, text) => text
-    ? `${head(title)}<div class="prof-sec m-card"><p class="prof-fit" title="${esc(text)}">${namesHtml(String(text).charAt(0).toUpperCase() + String(text).slice(1))}</p></div>` : "";
+    ? `${head(title)}<div class="prof-sec m-card"><p>${namesHtml(String(text).charAt(0).toUpperCase() + String(text).slice(1))}</p></div>` : "";
   const home = placeName(a.living_area) || place(a.living_area);
   const who = a.age || home || a.innate ? `${head("Who they are")}<div class="prof-sec prof-who m-card"><dl class="facts">${a.age ? `<dt>Age</dt><dd>${esc(a.age)}</dd>` : ""}${home ? `<dt>Home</dt><dd>${esc(home)}</dd>` : ""}${a.innate ? `<dt>Traits</dt><dd>${esc(a.innate)}</dd>` : ""}</dl>${pegHtml(a.name)}</div>` : "";
   paint($("a-profile"), `
@@ -6182,7 +6181,6 @@ function renderAgent() {
     ${sec("Daily life", a.lifestyle)}
     ${runFactsHtml(a)}
     <div class="convo-fade"></div>`);
-  fitProfile();
 }
 
 // Personality from the mind layer: Big Five and their strongest values as bars (0 to 1), and the real survey
@@ -6221,21 +6219,6 @@ function seedsHtml(seeds) {
     `<p class="pers-seed"><span class="pers-sign ${r.polarity > 0 ? "up" : "down"}">${r.polarity > 0 ? "For" : "Against"}</span> ${esc(r.claim || "")} <span class="pers-num">${(+r.strength || 0).toFixed(1)}</span></p>`).join("")}</div>` : "";
 }
 
-// The Profile tab never scrolls: while it's taller than its card, its longest text (Background or Daily life) loses
-// a line, down to one each (the whole text on hover). ponytail: a few passes of measuring; fine for two paragraphs.
-function fitProfile() {
-  const pane = $("a-profile");
-  if (pane.hidden) return;
-  const ps = [...pane.querySelectorAll(".prof-fit")];
-  for (const p of ps) p.style.webkitLineClamp = "";
-  for (let pass = 0; pass < 12 && pane.scrollHeight > pane.clientHeight + 1; pass++) {
-    const lh = (p) => parseFloat(getComputedStyle(p).lineHeight) || 20, lines = (p) => Math.round(p.clientHeight / lh(p));
-    const p = ps.filter((x) => lines(x) > 1).sort((x, y) => lines(y) - lines(x))[0];
-    if (!p) break;
-    p.style.webkitLineClamp = String(lines(p) - 1);
-  }
-}
-new ResizeObserver(fitProfile).observe($("a-profile"));
 // In this run, up to the card's step: how many conversations, reflections and stance readings.
 function runFactsHtml(a) {
   const at = cardStep() ?? Infinity, upTo = (step) => (step ?? 0) <= at;
