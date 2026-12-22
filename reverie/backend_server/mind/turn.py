@@ -26,9 +26,10 @@ CUE_AT = 0.77
 POINTER_AT = CUE_AT / 2   # a memory must be at least this active to be offered (one strong hop from a cue)
 OFFER_AT = 0.05   # ponytail: once a line brings anything up, what one hop reaches (~0.1 in v6) is offered too; refit on runs
 MAX_CUES = 3
-INNER, FINAL = ("open", "search", "reflect", "note"), ("say", "leave")
+INNER, FINAL = ("open", "search", "read", "reflect", "note"), ("say", "leave")
 COMMANDS = """open <number>          look at what that brings back (a number that came to mind, or a lead)
 search <words>         try to remember something else
+read <file>            look at one of your notes (on someone: people/<their name>.md)
 reflect: <thought>     think it through, once (private, never said; to answer, use say)
 note: <text>           write it down for later
 say: <what you'll say> answer now
@@ -36,7 +37,7 @@ leave: <last words>    say a last line and end the conversation"""
 # A command only in its exact form, so ordinary sentences aren't read as one ("Note that I disagree",
 # "Leave it, Pat"): open and a number; search and words; reflect, note and say with a colon; leave alone
 # (or "leave: <why>").
-VERB = re.compile(r"^[-*>`\s]*(?:(open)\s+\[?(\d+)\b.*|(search)(?:\s*:\s*|\s+)(\S.*)"
+VERB = re.compile(r"^[-*>`\s]*(?:(open)\s+\[?(\d+)\b.*|(search)(?:\s*:\s*|\s+)(\S.*)|(read)(?:\s*:\s*|\s+)(\S+)\s*"
                   r"|(reflect|note|say)\s*:\s*(\S.*)|(leave)(?:\s*:\s*(.*)|\W*))$", re.I)
 LINE_KEYS = ("say", "utterance", "line", "answer", "response")
 
@@ -62,7 +63,7 @@ def parse(answer, name=None):
     for line in text.splitlines():
         m = VERB.match(line.strip())
         if m:
-            i = next(i for i in range(0, 8, 2) if m.group(i + 1))   # groups come in (verb, argument) pairs
+            i = next(i for i in range(0, 10, 2) if m.group(i + 1))   # groups come in (verb, argument) pairs
             return m.group(i + 1).lower(), (m.group(i + 2) or "").strip().strip("`\"* ").strip()
     return None, text[:200]
 

@@ -493,12 +493,14 @@ class DeskHook:
         if name in self.bridge.govs:
             self._desk(name, persona).folder.sync()
 
-    def _desk(self, name, persona):
+    def _folder(self, name):
         g, d = self.bridge.govs[name], os.path.join(self.bridge.folder, name)
         past = os.path.join(d, "mind_log.jsonl")
         rows = [json.loads(l) for l in open(past)] if os.path.exists(past) else []
-        return Desk(MindFolder(os.path.join(d, "notes"), g, rows), memories_of(persona), self.embed,
-                    graph=self.bridge.graphs.get(name))
+        return MindFolder(os.path.join(d, "notes"), g, rows)
+
+    def _desk(self, name, persona):
+        return Desk(self._folder(name), memories_of(persona), self.embed, graph=self.bridge.graphs.get(name))
 
     maze = None   # reverie.py sets it, so "where you are" is the tile you stand on
 
@@ -586,7 +588,7 @@ class DeskHook:
             ptrs = [p for p in ptrs if tied.intersection(p["ids"])]
         ptrs = [turn.relabel(g, p) for p in ptrs]
         if ptrs:
-            cues = turn.cue_line(ptrs)
+            cues = turn.cue_line(ptrs) + "\nYour notes: " + ", ".join(self._folder(name).files())
             out = turn.inner_loop(self.ask_fast or self.ask, prompt[:prompt.rfind("Output format:")], cues,
                                   # ponytail: fear's search "aimed at the threat" = the stake (or the line
                                   # heard) added to its words, a nudge not a filter
@@ -772,6 +774,8 @@ class DeskHook:
                 ptrs.append({"label": m["text"][:80], "ids": [m["id"]], "top": 0.0, "path": []})
             return "\n".join(f"[{len(ptrs) - len(hits) + k}. {m['text']}]" for k, m in enumerate(hits, 1)) \
                 or "Nothing comes back."
+        if verb == "read":   # its own notes mid-talk (on this person: people/<name>.md); a missing file names near ones
+            return self._folder(persona.scratch.name).read(arg)[-1500:]
         if verb == "reflect":   # private, like the turn's own thought: it goes into the review afterwards
             if not hasattr(persona.scratch, "chat_thoughts"):
                 persona.scratch.chat_thoughts = []

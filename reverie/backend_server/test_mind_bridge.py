@@ -543,6 +543,7 @@ def test_turn_reads_only_exact_commands():
   assert parse("Leave.", tom) == ("leave", "") and parse("leave: I have to open the shop", tom) == ("leave", "I have to open the shop")
   assert parse("<think>she's dodging</think>\n**say:** Not with my house that close.", tom) == ("say", "Not with my house that close.")
   assert parse("Open 1 - the trucks", tom) == ("open", "1") and parse("- reflect: she dodges", tom) == ("reflect", "she dodges")
+  assert parse("read people/maya-okonkwo.md", tom) == ("read", "people/maya-okonkwo.md") and parse("Read it later, Tom.", tom)[0] is None
   turn_json = '{"Tom Whitaker\'s private thought": "Not this again.", "Tom Whitaker": "Not interested, Pat.", ' \
               '"Does Tom Whitaker keep talking or leave?": "keep talking"}'
   assert parse(turn_json, tom) == ("say", "Not interested, Pat.")
