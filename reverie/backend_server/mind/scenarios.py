@@ -169,15 +169,16 @@ def run(out_path):
     # 4. the review-and-night fixes ---------------------------------------------------------------------------
     # the same point from Maya the next day: updated, not a second reason (repeating it persuaded by itself)
     n0 = sum(a.source_person == MAYA for a in b.govs[TOM].p.arguments)
-    again = [[MAYA, "Your bills went up when the mill came, but the datacenter pays its own grid costs."],
-             [TOM, "So you say."], [MAYA, "The datacenter pays its own grid costs, Tom. It's in the agreement."],
-             [TOM, "I'll believe it when I see it."]]
+    # a point on Tom's side, so he takes it up (one he rejects adds no reason, and the check passed on nothing)
+    again = [[MAYA, "Honestly, Tom, the noise study was rushed. The developer should redo it before any vote."],
+             [TOM, "Glad you see it."], [MAYA, "The noise study needs redoing before the vote, I'll say that much."],
+             [TOM, "Then say it at the hearing."]]
     for d in (15, 16):
         b.after_conversation({"time": str(datetime(2023, 2, d, 10)), "speakers": [TOM, MAYA], "utterances": again},
                              datetime(2023, 2, d, 10), ask_review, {})
     took = [a for a in b.govs[TOM].p.arguments if a.source_person == MAYA][n0:]
     claims = [a.claim for a in took]
-    check("fixes", "the same point on two days is one reason, not two", len(claims) == len(set(c.lower() for c in claims))
+    check("fixes", "the same point on two days is one reason, not two", took and len(claims) == len(set(c.lower() for c in claims))
           and len(took) <= 2, claims)
     # a malformed ledger answer: logged and dropped, and the night goes on (a TypeError used to end it)
     hook2 = DeskHook(b, lambda p, **k: '{"settled": 3, "new": "a promise", "my_reasons": {"number": 1}}',
