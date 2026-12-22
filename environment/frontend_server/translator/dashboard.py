@@ -1658,38 +1658,6 @@ def dashboard_turns(request, sim):
   return JsonResponse({"turns": rows, "reviews": reviews})
 
 
-MIND_GRAPH_MAX = 400   # ponytail: nodes drawn; past it the memories least linked are left out. A real cut (topic or time) if runs outgrow it
-
-
-def dashboard_mindgraph(request, sim):
-  """One resident's memory graph (mind layer graph.jsonl): memories, topics, reasons, stakes, people and causes, and
-  the weighted links between them, for the Mind graph tab."""
-  meta = _read_json(f"storage/{sim}/reverie/meta.json") if SIM_NAME.match(sim) else None
-  name = request.GET.get("agent")
-  if not meta or name not in meta.get("persona_names", []):
-    return JsonResponse({"error": "No such run or agent."}, status=404)
-  nodes, links = {}, []
-  for r in _read_jsonl(f"storage/{sim}/minds/{name}/graph.jsonl"):
-    if "node" in r:
-      nodes[r["node"]] = {k: v for k, v in r.items() if k not in ("vec", "names")}
-    elif "link" in r:
-      links.append({"a": r["link"][0], "b": r["link"][1], "type": r["link"][2], "w": r.get("w")})
-  strength = {r.get("claim", "").lower(): r.get("strength") for r in _read_jsonl(f"storage/{sim}/minds/{name}/beliefs.jsonl")
-              if r.get("kind") == "argument"}
-  for n in nodes.values():
-    if n.get("kind") == "reason":
-      n["strength"] = strength.get((n.get("text") or "").lower())
-  degree = {}
-  for l in links:
-    for k in ("a", "b"):
-      degree[l[k]] = degree.get(l[k], 0) + 1
-  if len(nodes) > MIND_GRAPH_MAX:
-    keep = sorted(nodes, key=lambda i: (nodes[i].get("kind") != "memory", degree.get(i, 0)), reverse=True)[:MIND_GRAPH_MAX]
-    nodes = {i: nodes[i] for i in keep}
-  links = [l for l in links if l["a"] in nodes and l["b"] in nodes]
-  return JsonResponse({"nodes": list(nodes.values()), "links": links, "total": len(degree)})
-
-
 def dashboard_reflections(request, sim):
   """Every agent's reflections and what each was drawn from, for the Reflections tab."""
   meta = _read_json(f"storage/{sim}/reverie/meta.json") if SIM_NAME.match(sim) else None
