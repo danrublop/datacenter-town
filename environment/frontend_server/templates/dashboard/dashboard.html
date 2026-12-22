@@ -6583,17 +6583,18 @@ function renderHeader() {
   $("btn-whisper").setAttribute("aria-disabled", String(!whisperLive()));
   renderConsoleInput();
 
-  // The live map drives the live run, so it stays up even while viewing a saved run.
+  // A saved run shows its own replay even while another run is live: the run writes its own positions now
+  // (reverie.py), so the live map doesn't need to stay up to keep it going.
   const liveKey = live ? `live:${data.liveSim}:${data.livePid}` : null;
   // A saved run always has its replay loaded, paused at its end, so the page opens on how the run finished; Play
   // starts it from the beginning. Only from the run being viewed: until its data arrives, data.sim can still be the
   // live one.
-  if (view && s !== "running" && sim?.sim_code === view && !replayKey?.startsWith(`replay:/replay/${encodeURIComponent(view)}/`)) {
+  if (view && sim?.sim_code === view && !replayKey?.startsWith(`replay:/replay/${encodeURIComponent(view)}/`)) {
     const last = sim.step || sim.start_step || 0;
     replayKey = `replay:/replay/${encodeURIComponent(view)}/${last}/?embed=1&paused=1`;
     Object.assign(rp, {step: last, time: "", paused: true, stride: 1, ended: true, seekTo: null, dragging: false});
   }
-  const key = !view ? liveKey : s === "running" ? liveKey : replayKey;
+  const key = !view ? liveKey : replayKey;
   $("map-tag").hidden = !(view && key) || key === replayKey;  // the replay bar says it instead
   $("map-tag").textContent = key === liveKey ? `Live map of ${data.liveSim}` : `Replaying ${view}`;
   $("btn-new-2").hidden = !!view || s === "starting" || !data;
