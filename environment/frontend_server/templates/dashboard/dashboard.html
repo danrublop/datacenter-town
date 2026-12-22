@@ -462,7 +462,7 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 #a-profile .pers-track { height: 6px; border-radius: 3px; background: var(--line, rgba(127,127,127,.2)); overflow: hidden; }
 #a-profile .pers-fill { display: block; height: 100%; border-radius: 3px; }
 #a-profile .pers-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted, #888); }
-#a-profile .pers-word { margin: 0 0 2px; font-size: 12px; line-height: 18px; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+#a-profile .pers-word { margin: 0 0 2px; font-size: 12px; line-height: 18px; }  /* always in full: never shortened */
 #a-profile .pers-word .pers-label, #a-profile .pers-seed { font-size: 12px; }
 #a-profile .pers-word .pers-label { color: var(--muted); margin-right: 4px; }
 #a-profile .pers-seed { margin: 0 0 2px; line-height: 18px; }
@@ -6201,11 +6201,11 @@ function personaHtml(a) {
     ${from ? `<p class="pers-from">From survey respondent ${esc(g.respondent ?? "")}: ${from}</p>` : ""}</div>
     ${wordsHtml(p.own_words)}${weightsHtml(a, p)}${seedsHtml(p.seeds)}`;
 }
-// In their own words: the respondent's answers to who they aspire to be, ought to be, and are.
+// In their own words: the respondent's answers to who they aspire to be, ought to be, and are, always in full.
 function wordsHtml(w) {
   const rows = [["aspire", "Aspires to be"], ["ought", "Ought to be"], ["actual", "Actually is"]].filter(([k]) => w?.[k]);
   return rows.length ? `<div class="convo-day">In their own words</div><div class="prof-sec m-card">${rows.map(([k, l]) =>
-    `<p class="prof-fit pers-word" title="${esc(w[k])}"><span class="pers-label">${l}</span> “${esc(String(w[k]).trim())}”</p>`).join("")}</div>` : "";
+    `<p class="pers-word"><span class="pers-label">${l}</span> “${esc(String(w[k]).trim())}”</p>`).join("")}</div>` : "";
 }
 // Who they trust and what they care about (authored weights, 0 to 1), strongest first.
 function weightsHtml(a, p) {
