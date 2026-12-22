@@ -295,6 +295,14 @@ def _episodes(nodes):
   return seen
 
 
+def _persona(sim, name):
+  """Who the mind layer says they are: Big Five, values and the survey respondent they come from."""
+  d = (_read_json(f"storage/{sim}/minds/{name}/identity.json") or {}).get("disposition") or {}
+  g = d.get("grounding") or {}
+  return {"big_five": d.get("big_five"), "values": d.get("values"),
+          "grounding": {k: g.get(k) for k in ("respondent", "age_band", "sex", "education", "party", "ideology")}} if d else None
+
+
 def _saved_agent(sim, name):
   """A saved agent in the same shape the live state uses."""
   mem = f"storage/{sim}/personas/{name}/bootstrap_memory"
@@ -322,7 +330,7 @@ def _saved_agent(sim, name):
     "name": s.get("name", name), "first_name": s.get("first_name"), "age": s.get("age"),
     "innate": s.get("innate"), "learned": s.get("learned"), "lifestyle": s.get("lifestyle"),
     "living_area": s.get("living_area"), "currently": s.get("currently"),
-    "values": s.get("values"), "stake": s.get("stake"),
+    "values": s.get("values"), "stake": s.get("stake"), "persona": _persona(sim, name),
     "persuadability": s.get("persuadability"),
     "daily_plan_req": s.get("daily_plan_req"), "daily_req": s.get("daily_req"),
     "act_description": s.get("act_description"), "act_pronunciatio": s.get("act_pronunciatio"),
@@ -1729,6 +1737,7 @@ def dashboard_state(request):
     if state["agent"]:
       state["agent"]["history"] = _view_history(sim, agent)
       state["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
+      state["agent"]["persona"] = _persona(sim, agent)
     data["opinions"] = _opinions(opinions)
     data["whispers"] = whispers = _whispers(sim)
     # Logs only grow: the page sends the row counts it holds (?logs=<version>) and gets just the rows

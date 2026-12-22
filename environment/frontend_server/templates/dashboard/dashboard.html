@@ -455,7 +455,14 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .facts dd { margin: 0; color: var(--muted); }
 .prof-who { display: flex; align-items: flex-end; gap: var(--space-3); }
 .prof-who > .facts { flex: 1; min-width: 0; }
-#a-profile > .convo-day:not(:first-child) { padding-top: 6px; }  /* the sections a little closer, so the run's facts fit without scrolling */
+#a-profile > .convo-day:not(:first-child) { padding-top: 6px; }
+#a-profile .pers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1) var(--space-4); }
+#a-profile .pers-head { font-size: 11px; color: var(--muted, #888); margin-bottom: 2px; }
+#a-profile .pers-row { display: grid; grid-template-columns: 9.5em 1fr 2.2em; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; }
+#a-profile .pers-track { height: 6px; border-radius: 3px; background: var(--line, rgba(127,127,127,.2)); overflow: hidden; }
+#a-profile .pers-fill { display: block; height: 100%; border-radius: 3px; }
+#a-profile .pers-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted, #888); }
+#a-profile .pers-from { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--muted, #888); }  /* the sections a little closer, so the run's facts fit without scrolling */
 .prof-fit { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .prof-run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); margin: 0; font-size: var(--fs-sub); color: var(--muted); }
 .mind-who { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-meta); }
@@ -6163,11 +6170,28 @@ function renderAgent() {
   const who = a.age || home || a.innate ? `${head("Who they are")}<div class="prof-sec prof-who m-card"><dl class="facts">${a.age ? `<dt>Age</dt><dd>${esc(a.age)}</dd>` : ""}${home ? `<dt>Home</dt><dd>${esc(home)}</dd>` : ""}${a.innate ? `<dt>Traits</dt><dd>${esc(a.innate)}</dd>` : ""}</dl>${pegHtml(a.name)}</div>` : "";
   paint($("a-profile"), `
     ${who}
+    ${personaHtml(a)}
     ${sec("Background", a.learned)}
     ${sec("Daily life", a.lifestyle)}
     ${runFactsHtml(a)}
     <div class="convo-fade"></div>`);
   fitProfile();
+}
+
+// Personality from the mind layer: Big Five and their strongest values as bars (0 to 1), and the real survey
+// respondent (Twin-2K-500) those scores come from.
+const BIG_FIVE = [["O", "Openness"], ["C", "Conscientiousness"], ["E", "Extraversion"], ["A", "Agreeableness"], ["N", "Neuroticism"]];
+function personaHtml(a) {
+  const p = a.persona;
+  if (!p?.big_five) return "";
+  const color = agentColor(a.name);
+  const bar = (label, v) => `<div class="pers-row"><span class="pers-label">${esc(label)}</span><span class="pers-track"><span class="pers-fill" style="width:${Math.round(Math.max(0, Math.min(1, +v || 0)) * 100)}%;background:${color}"></span></span><span class="pers-num">${(+v || 0).toFixed(2)}</span></div>`;
+  const values = Object.entries(p.values || {}).filter(([k]) => k !== "green").sort((x, y) => y[1] - x[1]).slice(0, 5);
+  const g = p.grounding || {}, from = [g.age_band, g.sex, g.education, g.party, g.ideology].filter(Boolean).map(esc).join(" · ");
+  return `<div class="convo-day">Personality</div><div class="prof-sec m-card pers">
+    <div class="pers-col"><div class="pers-head">Big Five</div>${BIG_FIVE.map(([k, l]) => bar(l, p.big_five[k])).join("")}</div>
+    <div class="pers-col"><div class="pers-head">Values most</div>${values.map(([k, v]) => bar(k.charAt(0).toUpperCase() + k.slice(1), v)).join("")}</div>
+    ${from ? `<p class="pers-from">From survey respondent ${esc(g.respondent ?? "")}: ${from}</p>` : ""}</div>`;
 }
 
 // The Profile tab never scrolls: while it's taller than its card, its longest text (Background or Daily life) loses
