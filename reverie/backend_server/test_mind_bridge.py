@@ -647,7 +647,8 @@ def test_nightly_hook_logs():
     '{"settled": [], "new": [{"kind": "concession", "by": "Maya", "text": "the numbers are not published",'
     ' "line": "numbers aren\'t published yet"},'
     ' {"kind": "question", "by": "Tom", "text": "show the math", "line": "Then show us the math."},'
-    ' {"kind": "promise", "by": "Maya", "text": "will publish the cost numbers", "line": "I will publish them"}],'
+    ' {"kind": "promise", "by": "Maya", "text": "will publish the cost numbers", "line": "I will publish them"},'
+    ' {"kind": "concession", "by": "Maya", "text": "wants the math", "line": "Then show us the math."}],'
     ' "my_reasons": [{"number": 1, "change": "weaker", "because": "She gave ground on the numbers"},'
     ' {"number": 2, "change": "stronger", "because": "I just feel it more"}]}',
     '{"settled": ["A", "a"], "new": [], "my_reasons": []}'])
@@ -879,6 +880,12 @@ def test_what_was_said_becomes_told_memories():
                                        "I didn't buy it."] and told[0]["source"] == "told"
   mine = [n["text"] for i, n in b.graphs["Tom Whitaker"].nodes.items() if i.startswith("said:")]
   assert mine == ["I told Maya Okonkwo: the hum is not worth it"]                 # its own words, remembered too
+
+
+def test_parse_reads_qwens_slips():
+  assert MindBridge.parse('{"a": 1}}') == {"a": 1}                    # a stray "}" after it (2 of 8 reviews lost)
+  assert MindBridge.parse('<think>{x}</think> {"a": {"b": 2}} done') == {"a": {"b": 2}}
+  assert MindBridge.parse('{ " "number": 1}') == {}
 
 
 if __name__ == "__main__":

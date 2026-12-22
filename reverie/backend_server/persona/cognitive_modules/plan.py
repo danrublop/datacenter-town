@@ -450,14 +450,24 @@ def revise_identity(persona, thoughts=()):
       get_logger("mind").warning("revise_identity for %s still names %s", p_name, bad)
     return out
 
-  focal_points = [f"{p_name}'s plan for {persona.scratch.get_str_curr_date_str()}.",
-                  f"Important recent events for {p_name}'s life."]
-  retrieved = new_retrieve(persona, focal_points)
-
+  g = getattr(getattr(hook, "bridge", None), "graphs", {}).get(p_name) if hook else None
   statements = "[Statements]\n"
-  for key, val in retrieved.items():
-    for i in val: 
-      statements += f"{i.created.strftime('%A %B %d -- %I:%M %p')}: {i.embedding_key}\n"   # %H gave "17:43 PM"
+  if g is not None:
+    # v2: what it lived through yesterday, from its memory graph; GA's retrieval was ~half object states
+    # ("bench is being used") and its own task lists, which came back as invented meetings
+    since = str(persona.scratch.curr_time - datetime.timedelta(days=1))[:10]
+    mems = sorted((n for n in g.nodes.values() if n["kind"] == "memory" and (n.get("created") or "")[:10] >= since),
+                  key=lambda n: n["created"])[-30:]
+    for n in mems:
+      when = datetime.datetime.fromisoformat(str(n["created"])[:19])
+      statements += f"{when.strftime('%A %B %d -- %I:%M %p')}: {n['text']}\n"
+  else:
+    focal_points = [f"{p_name}'s plan for {persona.scratch.get_str_curr_date_str()}.",
+                    f"Important recent events for {p_name}'s life."]
+    retrieved = new_retrieve(persona, focal_points)
+    for key, val in retrieved.items():
+      for i in val:
+        statements += f"{i.created.strftime('%A %B %d -- %I:%M %p')}: {i.embedding_key}\n"   # %H gave "17:43 PM"
   statements += "".join(f"{t}\n" for t in thoughts)
 
   # print (";adjhfno;asdjao;idfjo;af", p_name)

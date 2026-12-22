@@ -157,6 +157,10 @@ class Desk:
             elif any(same_command(f"{verb} {arg}", c) for c, _ in done):
                 result = "You already did exactly that just now. Do something else, or act."
                 row["rejected"] = True
+            elif verb == "reflect" and any(c.startswith("reflect") for c, _ in done):
+                # once a moment, as in a turn: Tom wrote ~19 near-identical thoughts, up to 4 in one moment
+                result = "You've already thought it through just now. Act on it: talk, go or continue."
+                row["rejected"] = True
             elif verb is None:
                 result = "That wasn't one of the commands. Answer with exactly one command line."
             else:

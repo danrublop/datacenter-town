@@ -245,6 +245,9 @@ class MindBridge:
                       if hook and hook.emotion_on and isinstance(now, datetime) else None)
             raw = ask(name, prompts[name])
             reviews[name] = self.parse(raw)
+            if not reviews[name]:   # unreadable JSON: asked once more before the talk counts for nothing
+                raw = ask(name, prompts[name])
+                reviews[name] = self.parse(raw)
             if not reviews[name]:
                 g._log("review", "L3", "unreadable", None, (raw or "")[:800], [mem], ok=False,
                        reason="no JSON object in the answer")
@@ -281,12 +284,17 @@ class MindBridge:
     @staticmethod
     def parse(raw):
         """The first JSON object in the answer, or {} (then nothing changes)."""
-        text = (raw or "").strip()
+        text = strip_thinking(raw or "").strip()
         start, end = text.find("{"), text.rfind("}")
-        try:
-            data = json.loads(text[start:end + 1]) if 0 <= start < end else {}
-        except ValueError:
+        if not 0 <= start < end:
             return {}
+        try:   # the first whole object: Qwen sometimes adds a stray "}" after it (2 of 8 reviews were lost)
+            data = json.JSONDecoder().raw_decode(text[start:])[0]
+        except ValueError:
+            try:
+                data = json.loads(text[start:end + 1])
+            except ValueError:
+                return {}
         return data if isinstance(data, dict) else {}
 
     # --- memory graph (mind/graph.py) --------------------------------------
@@ -485,6 +493,12 @@ class DeskHook:
                 row["think"] = False
         else:
             out = self._desk(name, persona).moment(self.ask, s, self.ask_fast, max_inner)
+        g = self.bridge.graphs.get(name)
+        for k, row in enumerate(out["trace"]):   # what it chose to write down becomes a memory it can recall
+            text = {"reflect": row["arg"], "plan": f"I plan to {row['arg']}",
+                    "write": row["arg"].split(":", 1)[-1]}.get(row["verb"], "").strip()
+            if g is not None and text and not row.get("rejected") and not str(row.get("result", "")).startswith("Couldn't"):
+                g.add_memory(f"note:{s['now']}:{k}", text, self.embed(text), s["now"], 5, [], (), "inferred")
         verb, arg = out["action"]
         if verb == "go":   # plan.py walks it there (_go_react)
             persona.scratch.desk_go = next((p for p in s["places"] if p.lower() == arg.strip(" .").lower()), None)
@@ -525,7 +539,7 @@ class DeskHook:
         shown = self.shown.get(name, set())   # already in the turn prompt (turn_memories): opening adds nothing
         # nor what turn_memories leaves out as there in another form: gists of talks, its reflections on them
         skip = lambda i: i in shown or g.nodes[i].get("reflects_on") == other or (
-            g.nodes[i].get("source") == "told" and not i.startswith("told:"))
+            g.nodes[i].get("source") == "told" and not i.startswith(("told:", "said:")))
         # filtered before the cut to max_cues (cut first, the 3 left were all in the prompt already: 21 of 41 turns
         # offered nothing); offered down to OFFER_AT, since one hop spreads ~0.1 (fan ~10)
         # ...but only when the line heard is close to something remembered at all (small talk brings up nothing)
@@ -556,11 +570,12 @@ class DeskHook:
             # the line it chose is the line (one call, not a second turn rewriting it); a bare leave still
             # goes to the turn prompt for its last words
             if out["draft"] and out["verb"] in ("say", "leave"):
-                self.said[name] = {"utterance": out["draft"], "end": out["verb"] == "leave"}
+                self.said[name] = {"utterance": out["draft"],   # leaving on a question isn't leaving
+                                   "end": out["verb"] == "leave" and not out["draft"].rstrip().endswith("?")}
             valid = sum(r["valid"] for r in out["trace"])
             self.turn_counts[0] += len(out["trace"])
             self.turn_counts[1] += valid
-            row.update(cues=[p["label"] for p in ptrs], trace=out["trace"], ended_with=out["verb"],
+            row.update(cues=[p["label"] for p in ptrs], trace=out["trace"], ended_with=out["verb"], copied=out.get("copied", False),
                        steps=len(out["trace"]), valid=valid, valid_rate_so_far=self.valid_rate())
         row["prompt"] = size(prompt)
         os.makedirs(os.path.join(self.bridge.folder, name), exist_ok=True)
@@ -616,7 +631,7 @@ class DeskHook:
         # shown), and gists of talks with them (the last talk is shown); at most one thing they said before
         ranked = [i for i in g.rank(act, now) if i != last and not g.nodes[i].get("ledger_with")
                   and g.nodes[i].get("reflects_on") != other
-                  and not (g.nodes[i].get("source") == "told" and not i.startswith("told:"))]
+                  and not (g.nodes[i].get("source") == "told" and not i.startswith(("told:", "said:")))]
         told_ = 0
         chosen, gists, kept = [mine["vec"]] if mine and mine.get("vec") else [], 0, []
         for i in ranked:   # most relevant first, but nothing that repeats what's already there (MMR-style)
@@ -933,10 +948,12 @@ Use an empty list for anything that didn't happen."""
         added = []
         for k, it in enumerate([x for x in r.get("new") or [] if isinstance(x, dict)][:4]):
             kind, text = it.get("kind"), str(it.get("text") or "").strip().rstrip(".")
-            # only what was said: a quote from today's talk (5 of 6 "concessions" weren't, the real one was missed)
-            if kind not in self.LEDGER_WORDS or not text or not quoted(it.get("line"), lines):
-                continue
             by = other if other.split()[0].lower() in str(it.get("by") or "").lower() else "I"
+            # only what was said, by whoever it's put on: a quote of their own line today (5 of 6 "concessions"
+            # weren't concessions; a "concession by Maya" quoted Tom)
+            theirs = [b for c in nodes for a, b in c.filling if a == (other if by == other else name)]
+            if kind not in self.LEDGER_WORDS or not text or not quoted(it.get("line"), theirs):
+                continue
             if kind == "question":   # "by" asked it; the other one owes the answer
                 by = "I" if by == other else other
             word = "still have to answer" if kind == "question" and by == "I" else self.LEDGER_WORDS[kind]

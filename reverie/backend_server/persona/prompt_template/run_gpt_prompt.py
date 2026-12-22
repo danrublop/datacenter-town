@@ -10,6 +10,7 @@ import re
 import datetime
 import sys
 import ast
+import difflib
 
 sys.path.append('../../')
 
@@ -1699,8 +1700,13 @@ def run_gpt_prompt_summarize_conversation(persona, conversation, test_input=None
 
   # ChatGPT Plugin ===========================================================
   def __chat_func_clean_up(gpt_response, prompt=""): ############
-    ret = "conversing about " + gpt_response.strip()
-    return ret
+    # the example starts "conversing about", so answers did too: "conversing about conversing about ..."
+    gist = gpt_response.strip()
+    while True:
+      shorter = re.sub(r"^.*?\bconvers(?:ing|ation)\s+(?:about|between|on|regarding)\s+", "", gist, count=1, flags=re.I)
+      if shorter == gist:
+        return "conversing about " + gist
+      gist = shorter
 
   def __chat_func_validate(gpt_response, prompt=""): ############
     try: 
@@ -1717,7 +1723,7 @@ def run_gpt_prompt_summarize_conversation(persona, conversation, test_input=None
   prompt_template = "persona/prompt_template/v3_ChatGPT/summarize_conversation_v1.txt" ########
   prompt_input = create_prompt_input(conversation, test_input)  ########
   prompt = generate_prompt(prompt_input, prompt_template)
-  example_output = "conversing about what to eat for lunch" ########
+  example_output = "what to eat for lunch" ########
   special_instruction = "The output must continue the sentence above by filling in the <fill in> tag. Don't start with 'this is a conversation about...' Just finish the sentence but do not miss any important details (including who are chatting)." ########
   fail_safe = get_fail_safe() ########
   output = ChatGPT_safe_generate_response(prompt, example_output, special_instruction, 3, fail_safe,
@@ -2925,8 +2931,8 @@ def chat_turn(answer, name):
   said = [v for k, v in answer.items()
           if not any(t in k for t in ("private thought", "keep talking or leave", "conversation end"))]
   out = {"utterance": answer[name] if name in answer else (said or vals)[0]}
-  if move is not None:
-    out["end"] = "leave" in str(move).lower()
+  if move is not None:   # leaving on a question isn't leaving: the other one answers and it goes on
+    out["end"] = "leave" in str(move).lower() and not str(out["utterance"]).rstrip().endswith("?")
   else:
     out["end"] = not ("f" in str(ended) or "F" in str(ended))
   return out, thought, move
@@ -3010,12 +3016,21 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
       # print (gpt_response)
       # print ("debug 2")
 
-      print (extract_first_json_dict(gpt_response))
+      answer = extract_first_json_dict(gpt_response)
+      print (answer)
       # print ("debug 3")
-
+      tries[0] += 1
+      # v2: a line already said (this talk or their last) is asked for again; the last try is kept, not "..."
+      if getattr(init_persona, "desk_hook", None) and tries[0] < 3:
+        utt = str(chat_turn(answer, init_persona.scratch.name)[0]["utterance"]).lower()
+        last = next((c for c in init_persona.a_mem.seq_chat if c.object == target_persona.scratch.name), None)
+        before = [u for _, u in curr_chat] + [u for _, u in (last.filling if last else []) if isinstance(u, str)]
+        if any(difflib.SequenceMatcher(None, utt, u.lower(), autojunk=False).ratio() > 0.8 for u in before):
+          return False
       return True
     except:
       return False 
+  tries = [0]
 
   def get_fail_safe():
     cleaned_dict = dict()
@@ -3034,15 +3049,14 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
   # Stony Brook on a local reasoning model: each turn is thought through, not recited.
   think = LOCAL and "stony_brook" in prompt_template
   hook = getattr(init_persona, "desk_hook", None)
-  if hook and "stony_brook" in prompt_template:   # v2: what the last line cues, and a few inner steps (mind/turn.py)
+  # v2: what the last line cues, and a few inner steps (mind/turn.py); not for a goodbye, which is written for itself
+  if hook and "stony_brook" in prompt_template and "is leaving now:" not in curr_context:
     try:
       prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
       think = think if felt_think is None else LOCAL and felt_think
     except Exception:   # a model or embedding failure never stops the run: the plain turn instead
       get_logger("mind").exception("desk_hook.turn failed for %s", init_persona.scratch.name)
   said = getattr(hook, "said", {}).pop(init_persona.scratch.name, None) if hook else None
-  if "is leaving now:" in curr_context:   # a goodbye is written for the goodbye, not a draft from before it
-    said = None
   # v2: the line its inner loop chose is the line; the turn prompt runs only when it didn't choose one
   output = said or ChatGPT_safe_generate_response_OLD(prompt, 3, fail_safe,
                         __chat_func_validate, __chat_func_clean_up, verbose, think=think)

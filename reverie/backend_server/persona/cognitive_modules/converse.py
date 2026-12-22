@@ -286,7 +286,11 @@ def load_history_via_whisper(personas, whispers):
     persona = personas[row[0]]
     whisper = row[1]
 
-    thought = generate_inner_thought(persona, whisper)
+    if getattr(persona, "desk_hook", None) and whisper.startswith("You "):
+      # v2: "You read in the paper..." is the resident's own words already; the model made it "Tom heard that you read"
+      thought = f"{persona.scratch.name} {whisper[4:]}"
+    else:
+      thought = generate_inner_thought(persona, whisper)
     if thought == WHISPER_THOUGHT_FAILED:
       raise RuntimeError(f"The model gave no usable thought for {row[0]}.")
 

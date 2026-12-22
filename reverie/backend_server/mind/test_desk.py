@@ -120,11 +120,12 @@ def test_moment_thinks_then_acts():
     s = {"now": NOW, "time": "12:00 pm", "place": "Town square", "sees": ["Maya Okonkwo"],
          "event": "Maya Okonkwo waves at you.", "people": ["Maya Okonkwo"]}
     script = iter(["read people/Maya Okonkwo.md", "search jobs", "reflect: she'll bring up jobs again",
-                   "plan: hear her out, then raise the noise", "talk Maya Okonkwo"])
+                   "reflect: she always brings up jobs", "plan: hear her out, then raise the noise", "talk Maya Okonkwo"])
     pages = []
-    out = desk.moment(lambda p: pages.append(p) or next(script), s)
+    out = desk.moment(lambda p: pages.append(p) or next(script), s, max_inner=6)
     assert out["action"] == ("talk", "Maya Okonkwo")
-    assert [t["verb"] for t in out["trace"]] == ["read", "search", "reflect", "plan", "talk"]
+    assert [t["verb"] for t in out["trace"]] == ["read", "search", "reflect", "reflect", "plan", "talk"]
+    assert out["trace"][3].get("rejected") and "always brings up" not in f.read("diary/02-13.md")   # once a moment
     assert "How much I trust them" in out["trace"][0]["result"]  # rendered from his relations
     assert "Maya talked about jobs" in out["trace"][1]["result"]
     assert "Comes to mind" in pages[0] and "Maya talked about jobs" in pages[0]
