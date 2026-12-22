@@ -491,8 +491,8 @@ def test_turn_cue_open_then_say():
   b, hook, tom, asked = _turn_setup(iter(["open 1", "say: Not with my house that close."]))
   chat = [["Maya Okonkwo", "The noise will be fine, honestly."]]
   prompt, think = hook.turn(tom, "Maya Okonkwo", chat, TURN_PROMPT)
-  assert "Comes to mind: [1. The trucks' noise kept me up all night · 2 memories]" in asked[0]   # unnamed cluster
-  assert "jobs" not in asked[0] and "old mill" not in asked[0]          # pointers, not contents
+  assert "Comes to mind: [1. The trucks' noise kept me...: something I noticed" in asked[0] and "· 2 memories]" in asked[0]   # unnamed cluster
+  assert "all night" not in asked[0].split("Comes to mind:")[1] and "old mill" not in asked[0]   # a gist, not contents
   assert "> open 1" in asked[1] and "- The trucks' noise kept me up" in asked[1] and "old mill" in asked[1]
   head, tail = prompt.split("Output format:")
   assert "trucks' noise kept me up" in head and "Tom Whitaker was about to say: Not with my house that close." in head
@@ -794,7 +794,7 @@ def test_calm_stirred_heated_turns():
   assert row["budget"]["state"] == "heated" and row["budget"]["p_skip"] == 0.8 and "You feel angry." in prompt
   assert row["parts"]["stake"] == round(0.9 * (0.894 - emotion.STAKE_AT) / (1 - emotion.STAKE_AT) * 0.562, 3) and "house" in row["stake"]
   assert think is (False if row["budget"]["skipped"] else None) and len(asked) == (0 if row["budget"]["skipped"] else 1)
-  assert row["cues"] == ["My house is all I have"] and "jobs" not in prompt.split("Comes to mind:")[1].split("\n")[0]
+  assert len(row["cues"]) == 1 and row["cues"][0].startswith("My house is all I...") and "jobs" not in prompt.split("Comes to mind:")[1].split("\n")[0]
   # the same talk calming down: arousal falls line by line though game time stands still
   states = []
   for _ in range(10):
@@ -843,8 +843,8 @@ def test_turn_follows_links_and_refuses_repeats():
   b, hook, tom, asked = _turn_setup(iter(["open 1", "open 2", "open 2"]))
   g = b.graphs["Tom Whitaker"]
   g.add_memory("m4", "Dad sold the farm the year the mill came", [0, 0, 1], sources=["m2"])
-  assert "Dad sold the farm" in hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]],
-                                          TURN_PROMPT, max_inner=0)[0]   # one hop away: offered straight off
+  assert "[2. " in hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]],
+                             TURN_PROMPT, max_inner=0)[0]   # one hop away: offered straight off
   offer, turn.OFFER_AT = turn.OFFER_AT, turn.POINTER_AT                   # too faint to offer: reached as a lead
   try:
     prompt, _ = hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]], TURN_PROMPT, max_inner=3)

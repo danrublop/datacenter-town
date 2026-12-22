@@ -89,12 +89,21 @@ def pointers(graph, act, n=MAX_CUES, first=(), at=POINTER_AT):
 
 
 def relabel(graph, p):
-    """A pointer's label: its topic and a glimpse of its best memory, so there is something to open for."""
+    """A pointer's label: its topic, whose words and when, never the words themselves: those take opening it
+    (shown the text, the residents answered off the label and never opened one)."""
     home = graph.cluster_of(p["ids"][0])
     name = home and graph.nodes[home].get("name")
-    text = graph.nodes[p["ids"][0]]["text"]
-    glimpse = text if len(text) <= 60 else text[:57] + "..."
-    return dict(p, label=f"{name}: \"{glimpse}\"" if name else glimpse)
+    n = graph.nodes[p["ids"][0]]
+    t, when = n.get("text", ""), str(n.get("created") or "")[:10]
+    who = re.match(r"(.+?) told me", t)
+    owed = re.match(r"(.+?) (promised|gave ground|still has to answer)", t)
+    whose = ("what I said" if t.startswith("I told ") else f"what {who.group(1)} said" if who
+             else f"what {owed.group(1)} {owed.group(2)}" if owed
+             else "the local paper" if "the local paper" in t else "a talk" if t.startswith("A talk I had")
+             else "my own thought" if n.get("source") == "inferred" else "something I noticed")
+    # no topic named yet (clusters are named overnight): its first words, enough to tell what it is about
+    topic = name or " ".join(re.sub(r"^(I told \S+ \S+: |.+? told me |A talk I had: |\S+ \S+ read in the local paper[^:]*: |.+? (promised|gave ground|still has to answer): )", "", t).split()[:5]) + "..."
+    return dict(p, label=f"{topic}: {whose}" + f", {when}" * bool(when))
 
 
 def cue_line(ptrs):
@@ -109,6 +118,8 @@ def page(head, cues, done, name, allowed=INNER):
         for cmd, result in done:
             lines += [f"> {cmd}", result.strip()[:1200], ""]
     lines += [f"Before {name} answers, {name} can look into what comes to mind, or just answer.",
+              "What comes to mind is only where a memory is: its details (numbers, dates, what was said) are "
+              "inside. Open it before relying on them.",
               "Answer with exactly ONE line, one of:",
               "\n".join(l for l in COMMANDS.splitlines() if l.split()[0].rstrip(":") in allowed + FINAL)]
     return "\n".join(lines)

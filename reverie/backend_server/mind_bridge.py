@@ -70,8 +70,9 @@ Answer with JSON only, in this shape (the values here are only an example of the
  "why": "<why you stand there>"}}
 "side" is "for" or "against" the datacenter. "convinced" is 0 to 1: how much their point now counts
 for you. 0 means it doesn't count for you at all. Any number above 0, even 0.1, moves you a little toward
-their side, so if you reject a point, give it 0. A point that counts needs "line": what they actually said,
-copied from the conversation; if nothing they said changed anything, use an empty list. "effect" is "more" if more of the first means more of the second, "less"
+their side, so if you reject a point, give it 0. List every point they made, the ones you reject too (at 0):
+you remember what was said even when it didn't move you. Each needs "line": what they actually said,
+copied from the conversation; use an empty list only if they made no point at all. "effect" is "more" if more of the first means more of the second, "less"
 if it means less. topic is one of {topics}. List only reasons, causes and trust that actually changed;
 use empty lists if nothing did. Write your own thoughts, not the example's.
 In causes, X and Y must be copied from: {nodes}"""
@@ -79,7 +80,8 @@ In causes, X and Y must be copied from: {nodes}"""
 
 CHARS_PER_TOKEN = 4.37   # measured on this sim's prompts with Qwen3's tokenizer
 EVENT_AT = 0.72          # an observed event this close to a reason or stake is remembered (v5 run: routine ~0.63, datacenter ~0.74+)
-SAME_LINE = 0.8   # difflib ratio at which an inner draft counts as a line already said in this talk
+SAME_LINE = 0.8          # difflib ratio at which an inner draft counts as a line already said in this talk
+SAME_IDEA = 0.9          # ponytail: nomic cosine for the same point reworded; refit on runs
 CORE_REASONS = 5         # the strongest reasons, always in the review (with the seeds)
 NEAR_REASONS = 8         # at most this many more, the ones closest to what was said
 
@@ -320,8 +322,11 @@ class MindBridge:
                 if text.startswith((f"For {name}'s planning", f"{name} found ", f"{name} might have found ")):
                     continue
                 if n.type == "event" and (":" in (getattr(n, "subject", "") or "")   # an object's state ("bed is being used")
-                                          or " is conversing about " in n.description):   # the chat itself is a memory
+                                          or " is conversing about " in n.description   # the chat itself is a memory
+                                          or getattr(n, "subject", None) == name):   # its own doings ("Tom is jotting notes")
                     continue
+                if text.startswith("conversing about "):   # GA's talk summary, said as a memory of the talk
+                    text = "A talk I had: " + text[len("conversing about "):]
                 # embedded from its own text: GA keys an event's vector by the words in its parentheses and reuses
                 # it across actions (perceive.py), so a third of one resident's memories carried another's vector
                 vec = embed(text)
@@ -495,7 +500,7 @@ class DeskHook:
             out = self._desk(name, persona).moment(self.ask, s, self.ask_fast, max_inner)
         g = self.bridge.graphs.get(name)
         for k, row in enumerate(out["trace"]):   # what it chose to write down becomes a memory it can recall
-            text = {"reflect": row["arg"], "plan": f"I plan to {row['arg']}",
+            text = {"reflect": row["arg"], "plan": f"I plan to {row['arg'][:1].lower()}{row['arg'][1:]}",
                     "write": row["arg"].split(":", 1)[-1]}.get(row["verb"], "").strip()
             if g is not None and text and not row.get("rejected") and not str(row.get("result", "")).startswith("Couldn't"):
                 g.add_memory(f"note:{s['now']}:{k}", text, self.embed(text), s["now"], 5, [], (), "inferred")
@@ -572,6 +577,15 @@ class DeskHook:
             if out.get("draft") and any(difflib.SequenceMatcher(None, out["draft"].lower(), u.lower(),
                                                                 autojunk=False).ratio() > SAME_LINE for u in before):
                 out = dict(out, draft=None, copied=True)
+            # the same point in new words (Maya: "my startup dies" 4 times in one talk): one nudge to move on
+            mine = [u for s, u in curr_chat if s == name]
+            if out.get("draft") and mine and self.embed:
+                d = self.embed(out["draft"])
+                again = max(mine, key=lambda u: cosine(d, self.embed(u)))
+                if cosine(d, self.embed(again)) >= SAME_IDEA:
+                    out = dict(out, draft=None, copied=True)
+                    prompt = turn.insert(prompt, f'{name} has already made this point: "{again}". Say something new, '
+                                                 f"or leave.")
             prompt = turn.final_prompt(prompt, cues, out, name)
             # the line it chose is the line (one call, not a second turn rewriting it); a bare leave still
             # goes to the turn prompt for its last words
@@ -706,8 +720,8 @@ class DeskHook:
             leads = []
             for nid, key in g.leads(shown, offered, now):
                 parent = key[0] if key[1] == nid else key[1]
-                ptrs.append({"label": g.nodes[nid]["text"][:80], "ids": [nid], "top": 0.0,
-                             "path": list(p.get("path") or via.get(parent, ())) + [key]})
+                ptrs.append(turn.relabel(g, {"ids": [nid], "top": 0.0,
+                                             "path": list(p.get("path") or via.get(parent, ())) + [key]}))
                 leads.append(f"[{len(ptrs)}. {ptrs[-1]['label']}]")
             return "\n".join([f"- {g.nodes[nid]['text']}" for nid in shown] +
                              [f"(and {more} more like these; search for something in them to bring it back)"] * (more > 0) +
