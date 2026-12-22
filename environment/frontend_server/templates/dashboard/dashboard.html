@@ -6329,7 +6329,7 @@ function personaHtml(a) {
     <div class="pers-col"><div class="pers-head">Big Five</div>${BIG_FIVE.map(([k, l]) => bar(l, p.big_five[k])).join("")}</div>
     <div class="pers-col"><div class="pers-head">Values most</div>${values.map(([k, v]) => bar(k.charAt(0).toUpperCase() + k.slice(1), v)).join("")}</div>
     ${from ? `<p class="pers-from">From survey respondent ${esc(g.respondent ?? "")}: ${from}</p>` : ""}</div>
-    ${wordsHtml(p.own_words)}${weightsHtml(a, p)}${seedsHtml(p.seeds)}`;
+    ${wordsHtml(p.own_words)}${stakesHtml(p.stakes)}${weightsHtml(a, p)}${mindHtml(a, p)}${seedsHtml(p.seeds)}`;
 }
 // In their own words: the respondent's answers to who they aspire to be, ought to be, and are, always in full.
 function wordsHtml(w) {
@@ -6344,6 +6344,23 @@ function weightsHtml(a, p) {
   return p.trust || p.cares ? `<div class="convo-day">Trust and cares</div><div class="prof-sec m-card pers">
     <div class="pers-col"><div class="pers-head">Trusts</div>${bars(p.trust)}</div>
     <div class="pers-col"><div class="pers-head">Cares about</div>${bars(p.cares)}</div></div>` : "";
+}
+// What's at stake for them, in their own voice, with how much each weighs (authored).
+function stakesHtml(st) {
+  return st?.length ? `<div class="convo-day">Stakes</div><div class="prof-sec m-card">${st.map((k) =>
+    `<p class="pers-word"><span class="pers-label">Weight ${(+k.weight || 0).toFixed(1)}</span> “${esc(String(k.text || "").trim())}”</p>`).join("")}</div>` : "";
+}
+// How they change their mind (derived from Big Five and stakes) and their worldview (authored, 0 to 1).
+const MIND_W = [["anchoring", "Anchoring", "how hard they hold their starting reasons"], ["uptake", "Uptake", "how much a point they hear moves them"],
+  ["reactivity", "Reactivity", "how strongly they react emotionally"], ["conformity", "Conformity", "how much they go along with others"],
+  ["confidence_gate", "Confidence gate", "how sure a claim must be before they take it in"]];
+function mindHtml(a, p) {
+  const m = p.mind || {}, rows = MIND_W.filter(([k]) => m[k] != null);
+  const color = agentColor(a.name), wv = Object.entries(p.worldview || {}).filter(([, v]) => v != null);
+  if (!rows.length && !wv.length) return "";
+  return `<div class="convo-day">How they change their mind</div><div class="prof-sec m-card">${rows.map(([k, l, d]) =>
+    `<p class="pers-word"><span class="pers-label">${l} ${(+m[k]).toFixed(2)}</span> ${d}</p>`).join("")}</div>
+    <div class="convo-day">Worldview</div><div class="prof-sec m-card pers"><div class="pers-col">${wv.map(([k, v]) => `<div class="pers-row"><span class="pers-label">${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span><span class="pers-track"><span class="pers-fill" style="width:${Math.round(Math.max(0, Math.min(1, +v)) * 100)}%;background:${color}"></span></span><span class="pers-num">${(+v).toFixed(2)}</span></div>`).join("")}</div></div>`;
 }
 // The reasons they began the run with (seeds), for or against, at their strength now (nights reweigh them).
 function seedsHtml(seeds) {

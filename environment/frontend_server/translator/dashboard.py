@@ -306,7 +306,11 @@ def _persona(sim, name):
   return {"big_five": d.get("big_five"), "values": d.get("values"),
           "grounding": {k: g.get(k) for k in ("respondent", "age_band", "sex", "education", "party", "ideology")},
           "own_words": i.get("self_description"), "seeds": seeds,
-          "trust": w.get("messenger_trust"), "cares": w.get("stakes_weight")} if d else None
+          "trust": w.get("messenger_trust"), "cares": w.get("stakes_weight"),
+          "stakes": [{"text": k.get("text"), "weight": k.get("weight")} for k in i.get("stakes") or []],
+          "mind": {k: w.get(k) for k in ("anchoring", "uptake", "reactivity", "conformity", "confidence_gate")},
+          "worldview": {"hierarchy": (d.get("kahan") or {}).get("hierarchy"), "individualism": (d.get("kahan") or {}).get("individualism"),
+                        "trust in institutions": d.get("institutional_trust")}} if d else None
 
 
 def _saved_agent(sim, name):
