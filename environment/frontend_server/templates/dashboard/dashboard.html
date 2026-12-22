@@ -532,6 +532,38 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .ln-emo.neutral { background: none; color: var(--faint); padding: 0; }
 .ln-end { color: var(--down); }
 .ln-end.muted { color: var(--faint); }
+.ln-loop { border: 0; background: none; padding: 0; font: inherit; color: var(--faint); cursor: pointer; }
+.ln-loop::after { content: ""; display: inline-block; width: 4px; height: 4px; margin: 0 1px 3px 6px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.ln-loop.on::after { margin-bottom: 0; transform: rotate(-135deg); }
+.ln-loop:hover, .ln-loop.on { color: var(--ink); }
+.msg-text.has-loop { cursor: pointer; }
+.loop { display: grid; gap: var(--space-1); width: min(60ch, 100%); margin: 0 0 var(--space-1); padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: var(--hair) solid var(--line); font-size: var(--fs-meta); color: var(--muted); text-align: left; justify-self: start; }
+.msg.right .loop { justify-self: end; }
+.lp-row { position: relative; min-width: 0; }
+.lp-row::before { content: ""; position: absolute; left: calc(-1 * var(--space-3) - 4px); top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.lp-row.out::before { background: var(--muted); }
+.lp-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.lp-k { color: var(--faint); flex: none; }
+.lp-sub { color: var(--faint); min-width: 0; }
+.lp-state, .lp-verb { flex: none; padding: 0 6px; border-radius: 8px; line-height: 17px; font-size: var(--fs-axis); color: var(--ink);
+  background: color-mix(in srgb, var(--vc) 18%, var(--panel)); }
+.lp-state { font-variant-numeric: tabular-nums; cursor: default; }
+.lp-verb { min-width: 44px; text-align: center; }
+.lp-arg { min-width: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-arg[data-lp-res] { cursor: pointer; }
+.lp-arg.full { white-space: normal; overflow-wrap: anywhere; }
+.lp-row.bad .lp-arg { color: var(--faint); text-decoration: line-through; }
+.lp-bad { flex: none; color: var(--down); }
+.lp-cues { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: 3px; }
+.lp-cue { max-width: 100%; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; line-height: 16px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-cue b { margin-right: 4px; color: var(--faint); font-weight: var(--w-regular); }
+.lp-cue.on { border-color: color-mix(in srgb, #3b7dd8 45%, var(--line)); background: color-mix(in srgb, #3b7dd8 12%, var(--panel)); color: var(--ink); }
+.lp-res { margin: 2px 0 0 50px; color: var(--muted); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lp-res.full { display: block; }
+.lp-res:hover { color: var(--ink); }
+.lp-res.dropped { text-decoration: line-through; text-decoration-color: var(--faint); }
 .convo-fade { position: sticky; bottom: 0; height: 32px; margin-top: -16px; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--panel) 0%, transparent), var(--panel)); }
 /* The date and filter rows: less space above, a little more before the first item. */
@@ -2659,8 +2691,9 @@ function convoReader(c) {
       <div class="msg ${g.who === speakers[0] ? "left" : "right"}" style="--who:${agentColor(g.who)}">
         <img src="${sprite(g.who)}" alt="">
         <div class="msg-lines"><div class="msg-name">${esc(firstName(g.who))}</div>${g.lines.map((t, k) => {
-          const m = whisperIn(t), tags = lineTags(c, g, k);
-          return (m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`) + tags;
+          const m = whisperIn(t), loop = lineLoop(c, g, k), tags = lineTags(c, g, k, loop.toggle);
+          const at = loop.key ? ` data-loop="${esc(loop.key)}"` : "", cls = loop.key ? " has-loop" : "";
+          return (m ? `<div class="msg-text whispered${cls}"${at} title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text${cls}"${at}>${esc(t)}</div>`) + tags + loop.panel;
         }).join("")}</div>
       </div>`).join("")}</div>
     ${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
@@ -2679,13 +2712,48 @@ function loadTurns() {
 }
 // Under a line: the emotion the listener's classifier read in it (it sets how stirred they get), and who left.
 // The leaver's line is the one before the last: the last is the other's closing reply.
-function lineTags(c, g, k) {
+function lineTags(c, g, k, toggle = "") {
   const i = g.idx[k], text = g.lines[k], n = (c.utterances || []).length;
   const heardBy = (turns || []).find((x) => x.name !== g.who && (c.speakers || []).includes(x.name) && x.heard === text);
   const emo = heardBy?.emotion ? `<span class="ln-emo${heardBy.emotion === "neutral" ? " neutral" : ""}" title="How ${esc(firstName(heardBy.name))}'s emotion classifier read this line">${esc(heardBy.emotion)}</span>` : "";
   const left = c.ended_by && c.ended_by === g.who && i === n - 2 ? `<span class="ln-end">chose to leave</span>` : "";
   const closing = c.ended_by && i === n - 1 && n > 1 ? `<span class="ln-end muted">closing reply</span>` : "";
-  return emo || left || closing ? `<div class="ln-tags">${emo}${left}${closing}</div>` : "";
+  return emo || left || closing || toggle ? `<div class="ln-tags">${emo}${left}${closing}${toggle}</div>` : "";
+}
+// The choice loop behind a line, from the speaker's turn record (matched on who it was with and the line it heard):
+// how the line heard left them, the memories offered, each inner step, and how the turn ended. One open at a time.
+let loopOpen = null;
+const LOOP_STATE = {calm: "var(--up)", stirred: "var(--amber)", heated: "var(--down)"};
+function lineLoop(c, g, k) {
+  const other = (c.speakers || []).find((n) => n !== g.who), heard = g.heard[k];
+  const r = heard && (turns || []).find((x) => x.name === g.who && x.with === other && x.heard === heard);
+  if (!r) return {toggle: "", panel: ""};
+  const key = `${convoKey(c)}|${g.idx[k]}`, open = loopOpen === key, trace = r.trace || [];
+  const steps = trace.filter((s) => s.verb !== "say" && s.verb !== "leave"), last = trace[trace.length - 1];
+  const toggle = `<button class="ln-loop${open ? " on" : ""}" type="button" data-loop="${esc(key)}" aria-expanded="${open}">choice loop${steps.length ? ` · ${steps.length}` : ""}</button>`;
+  if (!open) return {key, toggle, panel: ""};
+  const state = r.state || "calm", ar = r.arousal != null ? (+r.arousal).toFixed(2) : null;
+  const parts = Object.entries(r.parts || {}).map(([p, v]) => [p, (+v).toFixed(2)]);
+  const tip = parts.length ? ` data-tip-html="${esc(tipTable(`Arousal ${ar ?? "–"}`, parts, r.stake ? `Stake: ${r.stake}` : null))}"` : "";
+  const opened = new Set(trace.filter((s) => s.verb === "open" && s.valid).map((s) => parseInt(s.arg, 10)));
+  const cues = r.cues.map((x, i) => `<span class="lp-cue${opened.has(i + 1) ? " on" : ""}" title="${esc(x)}"><b>${i + 1}</b>${esc(x.split(":")[0])}</span>`).join("");
+  const chip = (v, label = v) => `<span class="lp-verb" style="--vc:${({open: "#3b7dd8", search: "#1a9e8f", read: "#8e5bb5", reflect: "var(--amber)", note: "var(--up)", leave: "var(--brick)"})[v] || "var(--muted)"}">${esc(label || "?")}</span>`;
+  const res = (t) => t ? `<div class="lp-res" data-lp-res>${esc(t)}</div>` : "";
+  const row = (head, body = "", cls = "") => `<div class="lp-row${cls}"><div class="lp-head">${head}</div>${body}</div>`;
+  const stepRows = steps.map((s) => {
+    const arg = s.verb === "open" && r.cues[+s.arg - 1] ? `${s.arg} · ${r.cues[+s.arg - 1]}` : s.arg;
+    return s.valid ? row(`${chip(s.verb)}<span class="lp-arg" data-lp-res>${esc(arg || "")}</span>`, s.verb === "reflect" ? "" : res(s.result))
+      : row(`${chip(s.verb, s.verb || "?")}<span class="lp-arg" data-lp-res>${esc(arg || s.answer || "")}</span><span class="lp-bad">rejected</span>`, res(s.result), " bad");
+  }).join("");
+  const end = r.ended_with === "leave" ? row(`${chip("leave", "left")}<span class="lp-arg" data-lp-res>${esc(last?.arg || "")}</span>`, "", " out")
+    : r.ended_with === "say" && !r.copied ? row(`${chip("say", "said")}<span class="lp-sub">this line</span>`, "", " out")
+    : row(`${chip("say", "said")}<span class="lp-sub">${r.copied ? "the turn prompt wrote this line" : !trace.length ? "nothing came to mind; the turn prompt wrote this line" : "ran out of steps; the turn prompt wrote this line"}</span>`,
+      r.copied && last?.verb === "say" ? `<div class="lp-res dropped" data-lp-res>Draft dropped as a copy: ${esc(last.arg || "")}</div>` : "", " out");
+  const panel = `<div class="loop">
+    ${row(`<span class="lp-k">heard ${esc(firstName(other || ""))}</span><span class="lp-state" style="--vc:${LOOP_STATE[state] || "var(--muted)"}"${tip}>${esc(state)}${ar ? ` ${ar}` : ""}</span>${r.felt ? `<span class="lp-sub">${esc(r.felt)}</span>` : ""}`)}
+    ${cues ? row(`<span class="lp-k">came to mind</span>`, `<div class="lp-cues">${cues}</div>`) : ""}
+    ${stepRows}${end}</div>`;
+  return {key, toggle, panel};
 }
 // Under the conversation: each speaker's reading just before it began and the first one after it ended.
 // Not an effect of the talk: other things happen between readings.
@@ -2718,6 +2786,16 @@ $("p-convos").addEventListener("scroll", showConvoDate, {passive: true});
 const X_ICON = `<svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px"><path d="M4 4l8 8M12 4l-8 8"/></svg>`;
 
 $("p-convos").addEventListener("click", (e) => {
+  const loop = e.target.closest("[data-loop]"), res = e.target.closest("[data-lp-res]");
+  if (res) { res.classList.toggle("full"); return; }
+  if (loop) {
+    const sc = $("p-convos").querySelector(".reader-scroll"), top = sc?.scrollTop;
+    loopOpen = loopOpen === loop.dataset.loop ? null : loop.dataset.loop;
+    renderConvos();
+    const sc2 = $("p-convos").querySelector(".reader-scroll");
+    if (sc2) sc2.scrollTop = top;
+    return;
+  }
   const row = e.target.closest("[data-open-convo]");
   const pick = e.target.closest("[data-filter-agent]");
   const drop = e.target.closest("[data-unfilter]");

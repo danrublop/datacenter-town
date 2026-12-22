@@ -1645,9 +1645,12 @@ def dashboard_turns(request, sim):
       rows.append({"name": name, "with": r.get("with"), "t": r.get("t"), "heard": r.get("heard"),
                    "emotion": sc.get("label"), "valence": sc.get("valence"),
                    "cues": r.get("cues") or [], "state": b.get("state"), "arousal": r.get("arousal"),
+                   "parts": r.get("parts"), "felt": b.get("felt"), "stake": r.get("stake"),
                    "max_inner": b.get("max_inner"), "ended_with": r.get("ended_with"), "copied": r.get("copied"),
+                   # the raw answer only where it didn't parse: the loop trace shows what was rejected
                    "trace": [{"verb": s.get("verb"), "arg": s.get("arg"), "valid": s.get("valid"),
-                              "result": s.get("result")} for s in r.get("trace") or []]})
+                              "result": s.get("result"), "answer": None if s.get("valid") else s.get("answer")}
+                             for s in r.get("trace") or []]})
   return JsonResponse({"turns": rows})
 
 
