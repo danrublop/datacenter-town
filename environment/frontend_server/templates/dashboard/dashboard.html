@@ -7533,10 +7533,9 @@ const num = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e
 
 let usageScope = "run";
 let usageFailsOpen = false;
-let usageMeasure = "cost";
+let usageMeasure = "tokens";   // local models are free: tokens and calls only, no cost
 const USAGE_SCOPES = [["run", "Run", "This run"], ["today", "Today", "Today"], ["all", "All", "All time"]];
 const MEASURES = {
-  cost: {label: "USD", title: "Cost", noun: "spent", of: (g) => g.cost, at: 1, fmt: (n) => usd(n), axis: (n) => axisUsd(n)},
   tokens: {label: "Tokens", title: "Tokens", noun: "tokens", of: (g) => g.in + g.out, at: 2, fmt: (n) => num(n), axis: (n) => axisNum(n)},
   calls: {label: "Calls", title: "Calls", noun: "calls", of: (g) => g.calls, at: 3, fmt: (n) => num(n), axis: (n) => axisNum(n)},
 };
@@ -7616,7 +7615,7 @@ function renderUsage() {
   pill.hidden = !u?.since || !(view || data?.status === "idle" || data?.status === "running");
   if (u?.since) {
     const untracked = !u.run.calls && view;
-    pill.textContent = untracked ? "$–" : usd(u.run.cost);
+    pill.textContent = untracked ? "– tokens" : `${num(u.run.in + u.run.out)} tokens`;
   }
   if (pill.hidden !== wasHidden || pill.textContent !== wasText) renderHeader();
   // Not fetched yet: the same cards at zero with "Loading…", so a refresh doesn't blank the tab.
@@ -7643,18 +7642,17 @@ function renderUsage() {
   paint($("usage-kpis"), `
         <div class="k-main"><b>${loading ? "–" : m.fmt(m.of(t))}</b><span>${m.noun}</span></div>
         <div class="k-rate"><b>${perGameHour != null ? m.fmt(perGameHour) : "–"}</b><span>/ game hr</span>${info(INFO.usage)}</div>
-        ${live ? `<div class="u-live" data-tip-html="${esc(tipTable("Last 5 minutes", [["Per real hour", usd(perMin(r5.cost) * 60)], ...(lat.p95 != null ? [["Slowest 5%", `over ${lat.p95.toFixed(1)}s`]] : [])]))}"><b>${perMin(r5.calls).toFixed(1)}</b><span>calls/min${lat.avg != null ? ` · ${lat.avg.toFixed(1)}s avg` : ""}</span></div>` : ""}`);
+        ${live ? `<div class="u-live" data-tip-html="${esc(tipTable("Last 5 minutes", [["Tokens per real hour", num(perMin(r5.in + r5.out) * 60)], ...(lat.p95 != null ? [["Slowest 5%", `over ${lat.p95.toFixed(1)}s`]] : [])]))}"><b>${perMin(r5.calls).toFixed(1)}</b><span>calls/min${lat.avg != null ? ` · ${lat.avg.toFixed(1)}s avg` : ""}</span></div>` : ""}`);
   // Nothing measured in this range: each card says so under its heading.
   const none = !m.of(t);
   paint($("p-usage"), `
-    ${u.unpriced.length ? `<div class="warn-box">No price set for ${u.unpriced.map(esc).join(", ")}, so those calls count as $0. Add it to PRICES in translator/dashboard.py.</div>` : ""}
     <div class="u-grid">
       <div class="u-tools">${segs("Measure", Object.entries(MEASURES).map(([k, x]) => [k, x.label, x.title]), usageMeasure)}${sc.errors.length ? `<button class="w-link u-fails-link" type="button" data-u-fails>${usageFailsOpen ? "Back to charts" : `${sc.errors.length} failed call${sc.errors.length === 1 ? "" : "s"}`}</button>` : ""}${segs("Time range", USAGE_SCOPES, usageScope)}</div>
       ${usageFailsOpen && sc.errors.length ? "" : `<div class="u-row">
         <div class="u-col"><div class="convo-day">${m.title} over time</div>
           <section class="u-card u-time">${spendChart(none ? null : sc.series, m, noCalls)}</section></div>
         <div class="u-col"><div class="convo-day">${m.title} by agent</div><section class="u-card">${none ? emptyMsg(noCalls) : ""}${agents.length ? `<div class="u-hbars" style="--name-w:${labelWidth(agents.map((g) => firstName(g.name)))}px"><div class="u-agents">${agents.map((g) => `
-          <div class="u-agent" style="--who:${agentColor(g.name)};--ticks:${agentAxis.ticks}" data-tip-html="${esc(tipTable(tipName(g.name, true), [["Cost", usd(g.cost)], ["Calls", num(g.calls)], ["Tokens", num(g.in + g.out)]]))}">
+          <div class="u-agent" style="--who:${agentColor(g.name)};--ticks:${agentAxis.ticks}" data-tip-html="${esc(tipTable(tipName(g.name, true), [["Tokens", num(g.in + g.out)], ["Calls", num(g.calls)]]))}">
             <img src="${sprite(g.name)}" alt=""><span>${esc(firstName(g.name))}</span><span class="t">${(() => { const v = m.of(g), pct = (v / agentAxis.top) * 100; return pct >= 30 ? `<i style="width:${pct}%">${m.fmt(v)}</i>` : `<i style="width:${pct}%"></i><em>${m.fmt(v)}</em>`; })()}</span>
           </div>`).join("")}</div>
           <div class="x-ticks">${Array.from({length: agentAxis.ticks + 1}, (_, k) => `<span style="left:${(k / agentAxis.ticks) * 100}%">${m.axis(agentAxis.top * k / agentAxis.ticks)}</span>`).join("")}</div></div>`
