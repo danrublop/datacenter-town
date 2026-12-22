@@ -448,7 +448,7 @@ def test_memory_graph_grows_each_step_and_is_saved():
   b.ingest(town, embed)
   assert "node_4" in g.nodes                                                    # only what's new, read each step
   emb.update([node(5, "For Tom Whitaker's planning: Tom Whitaker needs to remember the noise", [1, 0, 0], th),
-              node(6, "Tom Whitaker found the noise talk interesting", [1, 0, 0], th)])
+              node(6, "Tom Whitaker Tom Whitaker found the noise talk interesting", [1, 0, 0], th)])   # GA doubles it
   b.ingest(town, embed)
   assert "node_5" not in g.nodes and "node_6" not in g.nodes                       # GA's notes on a talk
   b.save()

@@ -408,17 +408,18 @@ class ReverieServer:
                                facts_for_maze(self.maze.maze_name), embed=get_embedding_vector)
       # Moments that matter (meeting someone, the start of the day) go to the resident's
       # own desk, thinking on; routine prompts stay as they are, thinking off.
-      def ask(prompt, think=True):
+      def ask(prompt, think=True, max_tokens=200):
         was = usage.context.get("source")
         usage.context["source"] = "desk"
         try:
-          text = chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=200, think=think)
+          text = chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think)
           why = llm_client.last_thinking if think else ""
           return f"<think>{why}</think>{text}" if why else text   # the desk keeps its reasoning in desk.jsonl
         finally:
           usage.context["source"] = was
       feel = globals().get("emotion", False)   # utils.py: emotion = True turns emotion on
-      hook = DeskHook(self._minds, ask, get_embedding_vector, ask_fast=lambda prompt: ask(prompt, think=False),
+      hook = DeskHook(self._minds, ask, get_embedding_vector, # room for the ledger's JSON (at 200 tokens, with its quotes, it was cut off every night); one-line steps stop sooner
+                      ask_fast=lambda prompt: ask(prompt, think=False, max_tokens=700),
                       score=line_scorer(feel), emotion_on=feel)
       hook.maze = self.maze
       for persona in self.personas.values():

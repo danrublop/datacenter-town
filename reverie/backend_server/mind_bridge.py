@@ -308,12 +308,12 @@ class MindBridge:
                     continue
                 # GA's notes on a talk ("For Tom's planning: …", "Tom found … interesting") restate the whole
                 # debate, so they matched every line and filled 82% of Tom's slots; GA keeps them for its plans
-                if n.description.startswith((f"For {name}'s planning", f"{name} found ", f"{name} might have found ")):
+                text = n.description.replace(f"{name} {name} ", f"{name} ")   # GA's doubled name in chat thoughts
+                if text.startswith((f"For {name}'s planning", f"{name} found ", f"{name} might have found ")):
                     continue
                 if n.type == "event" and (":" in (getattr(n, "subject", "") or "")   # an object's state ("bed is being used")
                                           or " is conversing about " in n.description):   # the chat itself is a memory
                     continue
-                text = n.description.replace(f"{name} {name} ", f"{name} ")   # GA's doubled name in chat thoughts
                 # embedded from its own text: GA keys an event's vector by the words in its parentheses and reuses
                 # it across actions (perceive.py), so a third of one resident's memories carried another's vector
                 vec = embed(text)
