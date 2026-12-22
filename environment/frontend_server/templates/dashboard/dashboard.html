@@ -532,57 +532,6 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .ln-emo.neutral { background: none; color: var(--faint); padding: 0; }
 .ln-end { color: var(--down); }
 .ln-end.muted { color: var(--faint); }
-.flow { padding: var(--space-2) 0; }
-.dt-lanes { display: grid; grid-template-columns: 1fr 1fr; font-size: 12px; font-weight: 600; }
-.dt-lanes span { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--who); transform: translateX(-11%); }
-.dt-lanes span + span { transform: translateX(11%); }
-.dt-lanes img { width: 16px; height: 16px; image-rendering: pixelated; }
-.dt-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 6px 0 2px; font-size: 11px; color: var(--muted); }
-.dt-key span { display: inline-flex; align-items: center; gap: 4px; }
-.dt-key i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid; box-sizing: border-box; }
-.dt-key .dt-k-mem { border-radius: 2px; border-color: var(--faint); }
-.dt-key .dt-k-open { border-radius: 2px; background: #4e79a7; border-color: #4e79a7; }
-.dt-k-search { background: #2a9d8f; border-color: #2a9d8f; } .dt-k-read { background: #9b5de5; border-color: #9b5de5; }
-.dt-k-reflect { background: var(--amber); border-color: var(--amber); } .dt-k-note { background: #59a14f; border-color: #59a14f; }
-.dt-key .dt-k-off { width: 14px; height: 0; border-radius: 0; border: 0; border-top: 1.5px dashed var(--faint); }
-.dt-k-calm { border-color: var(--up); } .dt-k-stirred { border-color: var(--amber); } .dt-k-heated { border-color: var(--down); }
-.dt { display: block; width: 100%; overflow: visible; font-family: var(--sans); }
-.dt-next { fill: none; stroke: var(--faint); stroke-width: 1.2; opacity: .5; }
-.dt-edge { fill: none; stroke-width: 1.6; }
-.dt-edge.off { stroke: var(--faint); stroke-dasharray: 3 3; opacity: .55; }
-.dt-edge.plain { stroke: var(--faint); opacity: .6; }
-.dt g[tabindex] { cursor: default; outline: none; }
-.dt-root circle { stroke-width: 3; }
-.dt-kid rect, .dt-kid circle { fill: var(--panel); stroke: var(--faint); stroke-width: 1.4; stroke-dasharray: 2 2; }
-.dt-kid.on rect, .dt-kid.on circle { fill: var(--c); stroke: var(--c); stroke-dasharray: none; }
-.dt-kid.bad { opacity: .5; }
-.dt-n { fill: #fff; font-size: 8px; font-weight: 600; text-anchor: middle; }
-.dt-lbl { fill: var(--muted); font-size: 9px; text-anchor: middle; }
-.dt-kid:not(.on) .dt-lbl { fill: var(--faint); }
-.dt-lbl.side { text-anchor: start; }
-.dt-say rect { fill: var(--c); }
-.dt-say text { fill: #fff; font-size: 9px; font-weight: 600; text-anchor: middle; }
-.dt g:hover > rect, .dt g:hover > circle, .dt g:focus-visible > rect, .dt g:focus-visible > circle { filter: brightness(1.25); stroke-width: 2.4; }
-.review { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-3) 0; }
-.rv-card { padding: 8px 12px; border-radius: var(--radius-inner); background: var(--hover); border-top: 3px solid var(--who); font-size: 12px; }
-.rv-head { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.rv-head img { width: 16px; height: 16px; image-rendering: pixelated; }
-.rv-head b { color: var(--ink); }
-.rv-thought { margin-left: auto; padding: 0 6px; border-radius: 8px; font-size: 11px; background: var(--moss-soft); color: var(--ink); cursor: help; }
-.rv-k { margin-top: 8px; color: var(--faint); font-size: 11px; }
-.rv-pt { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; align-items: center; margin-top: 3px; }
-.rv-topic { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.rv-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.rv-bar > span { display: block; height: 100%; background: var(--faint); }
-.rv-bar > span.took { background: var(--up); }
-.rv-scale { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; align-items: center; margin-top: 6px; }
-.rv-scale .rv-k { margin: 0; }
-.rv-scale svg { width: 100%; height: auto; overflow: visible; }
-.rv-scale.bad { opacity: .5; }
-.rv-axis { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
-.rv-mid { stroke: var(--faint); stroke-width: 1; }
-.rv-old { fill: var(--panel); stroke: var(--faint); stroke-width: 1.5; }
-.rv-move { stroke-width: 2; }
 .convo-fade { position: sticky; bottom: 0; height: 32px; margin-top: -16px; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--panel) 0%, transparent), var(--panel)); }
 /* The date and filter rows: less space above, a little more before the first item. */
@@ -2027,13 +1976,11 @@ body { background: var(--panel); }
           <div class="u-kpis" id="usage-kpis"></div>
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="p-values">Values</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Conversations</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-console">Console</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-log" hidden>Log</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-usage" id="tab-usage">API usage</button>
       </div>
-      <div class="pane" id="p-values" hidden></div>
       <div class="pane" id="p-convos" hidden></div>
       <div hidden id="convo-filter-home"><button class="btn icon" id="convo-filter" type="button" data-filter-toggle aria-expanded="false" aria-label="Filter by agent" title="Filter by agent"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div>
       <div class="pane" id="p-console" hidden>
@@ -2308,7 +2255,6 @@ document.querySelectorAll(".tabs").forEach((bar) => {
     if (tab.dataset.pane === "trends-card") renderTrends();
     document.querySelector("[data-open-topics]")?.setAttribute("aria-pressed", !$("topics-card").hidden);
     if (tab.dataset.pane === "p-refl") renderMemory();
-    if (tab.dataset.pane === "p-values") window.renderValues?.();
     else if ($("p-refl").hidden) setStanceMark(null);  // the chart marks only what's open on screen
   });
 });
@@ -2701,7 +2647,7 @@ function convoReader(c) {
   const end = t && c.duration_min ? new Date(+t + c.duration_min * 60000) : null;
   const hhmm = (d) => d.toTimeString().slice(0, 5);
   const endLine = end ? `Conversation ended · ${hhmm(end)}` : t ? `End of conversation · started ${hhmm(t)}` : "End of conversation";
-  return `<div class="convo-bar reader-bar"><span class="convo-date">${esc(day)}</span><span class="reader-acts">${turns?.length ? mindSeg("data-convo-mode", [["chat", "Chat"], ["flow", "Flow"]], convoMode) : ""}${mapLink(c.step, speakers[0])}<button class="btn back" type="button" data-close-convo>Back</button></span></div>
+  return `<div class="convo-bar reader-bar"><span class="convo-date">${esc(day)}</span><span class="reader-acts">${mapLink(c.step, speakers[0])}<button class="btn back" type="button" data-close-convo>Back</button></span></div>
     <div class="reader-head convo-head">
       <span class="faces">${speakers.slice(0, 2).map((n) => `<img src="${sprite(n)}" alt="" style="--who:${agentColor(n)}">`).join("")}</span>
       <div class="reader-title"><b>${esc(speakers.map(firstName).join(" & "))}</b></div>
@@ -2709,29 +2655,27 @@ function convoReader(c) {
       <div class="reader-sum${convoSumOpen === convoKey(c) ? " open" : ""}"><span class="sum-text">${esc(convoSum(c))}${c.inherited ? " · earlier run" : ""}</span><button class="sum-more" type="button" data-sum-more hidden>${convoSumOpen === convoKey(c) ? "less" : "more"}</button></div>
     </div>
     <div class="reader-scroll">
-    ${convoMode === "flow" && turns?.length ? flowHtml(c) : `<div class="chat">${groups.map((g) => `
+    <div class="chat">${groups.map((g) => `
       <div class="msg ${g.who === speakers[0] ? "left" : "right"}" style="--who:${agentColor(g.who)}">
         <img src="${sprite(g.who)}" alt="">
         <div class="msg-lines"><div class="msg-name">${esc(firstName(g.who))}</div>${g.lines.map((t, k) => {
           const m = whisperIn(t), tags = lineTags(c, g, k);
           return (m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`) + tags;
         }).join("")}</div>
-      </div>`).join("")}</div>`}
-    ${reviewHtml(c, speakers)}${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
+      </div>`).join("")}</div>
+    ${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
 }
 
 
-// What a resident saw and chose before a line (mind layer): how it felt, the memories that came to mind, and its
-// inner steps (open, search, read, reflect, note), folded under the line it led to. Fetched once a conversation opens.
-let turns = null, reviews = [], turnsKey = null, turnsFetched = 0;
-let convoMode = "chat";
+// What each resident heard and how it read it (mind layer turns), for the line tags. Fetched once a conversation opens.
+let turns = null, turnsKey = null, turnsFetched = 0;
 function loadTurns() {
   const sim = view || liveSim;
   if (!sim || (sim === turnsKey && (view ? turns : Date.now() - turnsFetched < 15000))) return;
   if (sim !== turnsKey) turns = null;
   turnsKey = sim; turnsFetched = Date.now();
   fetch(`/dashboard/turns/${encodeURIComponent(sim)}/`).then((r) => r.ok ? r.json() : null)
-    .then((d) => { if (turnsKey === sim) { turns = d?.turns || []; reviews = d?.reviews || []; renderConvos(); } }).catch(() => {});
+    .then((d) => { if (turnsKey === sim) { turns = d?.turns || []; renderConvos(); } }).catch(() => {});
 }
 // Under a line: the emotion the listener's classifier read in it (it sets how stirred they get), and who left.
 // The leaver's line is the one before the last: the last is the other's closing reply.
@@ -2742,79 +2686,6 @@ function lineTags(c, g, k) {
   const left = c.ended_by && c.ended_by === g.who && i === n - 2 ? `<span class="ln-end">chose to leave</span>` : "";
   const closing = c.ended_by && i === n - 1 && n > 1 ? `<span class="ln-end muted">closing reply</span>` : "";
   return emo || left || closing ? `<div class="ln-tags">${emo}${left}${closing}</div>` : "";
-}
-const turnOf = (c, who, i) => {
-  const other = (c.speakers || []).find((n) => n !== who), heard = i ? c.utterances[i - 1][1] : "";
-  return heard ? (turns || []).find((x) => x.name === who && x.with === other && x.heard === heard) : null;
-};
-// Flow: each conversation as a decision diagram, one lane per speaker. A turn is the line heard (ringed by how it
-// felt), a node for every memory offered and every inner step, and the line said or the leaving. Steps taken are solid,
-// in their colour and numbered in order; memories never opened and rejected steps are faint and dashed. Text is on hover.
-const VERB_C = {open: "#4e79a7", search: "#2a9d8f", read: "#9b5de5", note: "#59a14f", reflect: "var(--amber)"};
-const FEEL_C = {calm: "var(--up)", stirred: "var(--amber)", heated: "var(--down)"};
-const clip = (t, n) => { t = String(t ?? ""); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
-const cueWord = (label) => clip((/told me ([^:"]+)/.exec(label)?.[1] || label.split(/\.\.\.|:|…/)[0]).trim(), 9);
-function flowHtml(c) {
-  const sp = c.speakers || [], W = 640, LX = [170, 470], utt = c.utterances || [];
-  let y = 20, prev = null, svg = "";
-  const tip = (t) => `data-tip="${esc(t)}" tabindex="0" aria-label="${esc(clip(t, 200))}"`;
-  const link = (x, yy) => { if (prev) svg += `<path class="dt-next" d="M${prev[0]} ${prev[1]} C${prev[0]} ${prev[1] + 22}, ${x} ${yy - 22}, ${x} ${yy}"/>`; };
-  utt.forEach(([who, text], i) => {
-    const lx = LX[sp.indexOf(who) === 1 ? 1 : 0], r = turnOf(c, who, i), col = agentColor(who);
-    const left = (c.ended_by === who && i === utt.length - 2) || r?.ended_with === "leave";
-    const sayY = r ? y + 84 : y;
-    if (r) {
-      link(lx, y - 8);
-      // children: every memory offered (opened = taken), then the other steps in order
-      const kids = r.cues.map((label) => ({kind: "mem", label: cueWord(label), tip: `Memory offered\n${label}`, verb: "open"}));
-      r.trace.forEach((st, n) => {
-        if (st.verb === "say" || st.verb === "leave") return;
-        const k = +st.arg, res = st.result && st.verb !== "reflect" ? `\n\n${clip(st.result, 400)}` : "";
-        if (st.verb === "open" && st.valid && k >= 1 && k <= kids.length && !kids[k - 1].n) Object.assign(kids[k - 1], {n: n + 1, tip: `${kids[k - 1].tip}\n\nOpened at step ${n + 1}${res}`});
-        else kids.push({kind: "step", verb: st.verb, label: st.verb === "open" ? `lead ${st.arg}` : st.verb, n: st.valid ? n + 1 : null, bad: !st.valid,
-          tip: `${st.verb}${st.arg ? `: ${clip(st.arg, 300)}` : ""}${st.valid ? `\nstep ${n + 1}` : "\nrejected"}${res}`});
-      });
-      const gap = kids.length > 1 ? Math.min(70, 280 / (kids.length - 1)) : 0, x0 = lx - gap * (kids.length - 1) / 2, ky = y + 42;
-      const feel = r.state || "calm";
-      kids.forEach((k, j) => {
-        const x = x0 + gap * j, on = k.n != null, cc = VERB_C[k.verb] || "var(--muted)";
-        svg += `<path class="dt-edge${on ? "" : " off"}" d="M${lx} ${y + 8} L${x} ${ky - 7}" style="${on ? `stroke:${cc}` : ""}"/>`;
-        if (on) svg += `<path class="dt-edge" d="M${x} ${ky + 7} L${lx} ${sayY - 8}" style="stroke:${cc}"/>`;
-        const shape = k.kind === "mem" ? `<rect x="${x - 7}" y="${ky - 7}" width="14" height="14" rx="3"/>` : `<circle cx="${x}" cy="${ky}" r="7"/>`;
-        svg += `<g class="dt-kid${on ? " on" : ""}${k.bad ? " bad" : ""}" style="--c:${cc}" ${tip(k.tip)}>${shape}${on ? `<text class="dt-n" x="${x}" y="${ky + 3}">${k.n}</text>` : ""}<text class="dt-lbl" x="${x}" y="${ky + 19}">${esc(k.label)}</text></g>`;
-      });
-      if (!kids.length) svg += `<path class="dt-edge plain" d="M${lx} ${y + 8} L${lx} ${sayY - 8}"/>`;
-      svg += `<g class="dt-root" ${tip(`${firstName(who)} heard\n“${r.heard}”\n\nFelt ${feel}${r.arousal != null ? ` · arousal ${(+r.arousal).toFixed(2)}` : ""}${r.emotion ? ` · read as ${r.emotion}` : ""}${r.max_inner != null ? ` · up to ${r.max_inner} steps` : ""}`)}><circle cx="${lx}" cy="${y}" r="7" style="fill:${col};stroke:${FEEL_C[feel] || FEEL_C.calm}"/>${r.emotion && r.emotion !== "neutral" ? `<text class="dt-lbl side" x="${lx + 14}" y="${y + 3}">${esc(r.emotion)}</text>` : ""}</g>`;
-    } else link(lx, sayY - 8);
-    svg += `<g class="dt-say${left ? " left" : ""}" style="--c:${left ? "var(--brick)" : col}" ${tip(`${firstName(who)} ${left ? "left" : "said"}\n“${text}”${r?.copied ? "\n\nA draft was dropped for copying." : ""}`)}><rect x="${lx - 18}" y="${sayY - 8}" width="36" height="16" rx="8"/><text x="${lx}" y="${sayY + 4}">${left ? "left" : "said"}</text></g>`;
-    prev = [lx, sayY + 8];
-    y = sayY + 44;
-  });
-  const key = [["dt-k-mem", "memory offered"], ["dt-k-open", "opened"], ...["search", "read", "reflect", "note"].map((v) => [`dt-k-${v}`, v])];
-  return `<div class="flow"><div class="dt-lanes">${sp.slice(0, 2).map((n) => `<span style="--who:${agentColor(n)}"><img src="${sprite(n)}" alt="">${esc(firstName(n))}</span>`).join("")}</div>
-    <div class="dt-key">${key.map(([k, t]) => `<span><i class="${k}"></i>${t}</span>`).join("")}<span><i class="dt-k-off"></i>not taken</span><span><i class="dt-k-calm"></i><i class="dt-k-stirred"></i><i class="dt-k-heated"></i>calm · stirred · heated</span></div>
-    <svg class="dt" viewBox="0 0 ${W} ${y - 20}" role="img" aria-label="Each turn's choices">${svg}</svg></div>`;
-}
-// After the talk, each one's own review, drawn: a bar per point heard (how far it convinced them; grey if dismissed),
-// stance and trust as before → after on their scales. The words are on hover.
-function reviewHtml(c, speakers) {
-  const rows = reviews.filter((r) => r.convo === c.time);
-  if (!rows.length) return "";
-  const n2 = (v) => v == null || isNaN(+v) ? "–" : (+v).toFixed(2);
-  const scale = (label, r, lo, hi, col) => {
-    const at = (v) => 8 + (Math.max(lo, Math.min(hi, +v)) - lo) / (hi - lo) * 184, a = at(r.old), b = at(r.new);
-    return `<div class="rv-scale${r.ok === false ? " bad" : ""}" data-tip="${esc(`${label} ${n2(r.old)} → ${n2(r.new)}${r.ok === false ? " (refused)" : ""}\n${r.reason || ""}`)}"><span class="rv-k">${esc(label)}</span><svg viewBox="0 0 200 16" aria-hidden="true"><line class="rv-axis" x1="8" y1="8" x2="192" y2="8"/><line class="rv-mid" x1="100" y1="3" x2="100" y2="13"/>${r.old != null ? `<circle class="rv-old" cx="${a}" cy="8" r="3.5"/><line class="rv-move" x1="${a}" y1="8" x2="${b}" y2="8" style="stroke:${col}"/>` : ""}<circle cx="${b}" cy="8" r="4.5" style="fill:${col}"/></svg></div>`;
-  };
-  return `<div class="review">${speakers.slice(0, 2).map((n) => { const mine = rows.filter((r) => r.name === n), col = agentColor(n);
-    if (!mine.length) return "";
-    const of = (a) => mine.filter((r) => r.action === a), think = of("think").map((r) => r.new).join("\n\n");
-    const heard = of("heard").map((r) => { const v = Math.max(0, Math.min(1, +r.new || 0)), took = v > 0 && r.ok !== false;
-      const topic = String(r.target || "").startsWith("{") ? "unreadable" : String(r.target || "").replace(/_/g, " & ");
-      return `<div class="rv-pt" data-tip="${esc(`${topic} · convinced ${n2(r.new)}${took ? "" : r.ok === false ? " (refused)" : " (dismissed)"}\n${r.reason || ""}`)}"><span class="rv-topic">${esc(clip(topic, 14))}</span><span class="rv-bar"><span class="${took ? "took" : ""}" style="width:${Math.max(3, v * 100)}%"></span></span></div>`; }).join("");
-    return `<section class="rv-card" style="--who:${col}"><div class="rv-head"${think ? ` data-tip="${esc(think)}"` : ""}><img src="${sprite(n)}" alt=""><b>${esc(firstName(n))}</b> afterwards${think ? `<span class="rv-thought">thoughts</span>` : ""}</div>
-      ${heard ? `<div class="rv-k">Points heard · convinced</div>${heard}` : ""}
-      ${of("stance").map((r) => scale("Stance", r, -1, 1, col)).join("")}${of("trust").map((r) => scale(`Trust in ${firstName(r.target || "")}`, r, 0, 1, col)).join("")}
-      ${of("cause").length ? `<div class="rv-k" data-tip="${esc(of("cause").map((r) => `${r.ok === false ? "✕ " : ""}${r.target}${r.reason ? ` (${r.reason})` : ""}`).join("\n"))}">${of("cause").filter((r) => r.ok !== false).length} of ${of("cause").length} cause links kept</div>` : ""}</section>`; }).join("")}</div>`;
 }
 // Under the conversation: each speaker's reading just before it began and the first one after it ended.
 // Not an effect of the talk: other things happen between readings.
@@ -2850,8 +2721,6 @@ $("p-convos").addEventListener("click", (e) => {
   const row = e.target.closest("[data-open-convo]");
   const pick = e.target.closest("[data-filter-agent]");
   const drop = e.target.closest("[data-unfilter]");
-  const mode = e.target.closest("[data-convo-mode]");
-  if (mode) { convoMode = mode.dataset.convoMode; renderConvos(); return; }
   if (e.target.closest("[data-sum-more]")) {
     convoSumOpen = convoSumOpen === openConvo ? null : openConvo;
     renderConvos();
@@ -6352,7 +6221,6 @@ function renderAgent() {
     if (now && !pane.hidden) { planScrolled = a.name; pane.scrollTop = 0; box.scrollTop = Math.max(0, now.offsetTop - 8); }
   }
   renderMemory();
-  window.renderValues?.();  // values.html: the open resident's values, stakes, reasons and what their memories gather around
 
   // Who they are; what's at stake for them and what moves them are on the Stance tab.
   const head = (title) => `<div class="convo-day">${title}</div>`;
@@ -9221,6 +9089,5 @@ function saveState() {
 renderRoster(); renderAgent(); renderMemory(); renderConvos(); renderResults(); renderTrail(); renderUsage();
 poll();
 </script>
-{% include "dashboard/values.html" %}
 </body>
 </html>
