@@ -1341,13 +1341,13 @@ def run_gpt_prompt_decide_to_talk(persona, target_persona, retrieved,test_input=
       last_chat_about = last_chat.description
 
     context = ""
-    for c_node in retrieved["events"]: 
+    for c_node in _newest(retrieved["events"]): 
       curr_desc = c_node.description.split(" ")
       curr_desc[2:3] = ["was"]
       curr_desc = " ".join(curr_desc)
       context +=  f"{curr_desc}. "
     context += "\n"
-    for c_node in retrieved["thoughts"]: 
+    for c_node in _newest(retrieved["thoughts"]): 
       context +=  f"{c_node.description}. "
 
     curr_time = init_persona.scratch.curr_time.strftime("%B %d, %Y, %H:%M:%S %p")
@@ -1429,6 +1429,11 @@ def run_gpt_prompt_decide_to_talk(persona, target_persona, retrieved,test_input=
 
 
 
+def _newest(nodes, n=8):
+  """The n newest retrieved nodes: decide_to_talk/react listed every one, 1k -> 7.7k tokens by day 5 (v6), past 8k by ~day 6."""
+  return sorted(nodes, key=lambda c: c.created)[-n:]
+
+
 def run_gpt_prompt_decide_to_react(persona, target_persona, retrieved,test_input=None, 
                                        verbose=False): 
   def create_prompt_input(init_persona, target_persona, retrieved, 
@@ -1438,13 +1443,13 @@ def run_gpt_prompt_decide_to_react(persona, target_persona, retrieved,test_input
 
 
     context = ""
-    for c_node in retrieved["events"]: 
+    for c_node in _newest(retrieved["events"]): 
       curr_desc = c_node.description.split(" ")
       curr_desc[2:3] = ["was"]
       curr_desc = " ".join(curr_desc)
       context +=  f"{curr_desc}. "
     context += "\n"
-    for c_node in retrieved["thoughts"]: 
+    for c_node in _newest(retrieved["thoughts"]): 
       context +=  f"{c_node.description}. "
 
     curr_time = init_persona.scratch.curr_time.strftime("%B %d, %Y, %H:%M:%S %p")
@@ -3047,7 +3052,8 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
   print (prompt)
   fail_safe = get_fail_safe() 
   # Stony Brook on a local reasoning model: each turn is thought through, not recited.
-  think = LOCAL and "stony_brook" in prompt_template
+  # not a goodbye (77 s of thinking each in a run, for "I have to go")
+  think = LOCAL and "stony_brook" in prompt_template and "is leaving now:" not in curr_context
   hook = getattr(init_persona, "desk_hook", None)
   # v2: what the last line cues, and a few inner steps (mind/turn.py); not for a goodbye, which is written for itself
   if hook and "stony_brook" in prompt_template and "is leaving now:" not in curr_context:

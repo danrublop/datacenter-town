@@ -81,9 +81,12 @@ In causes, X and Y must be copied from: {nodes}"""
 CHARS_PER_TOKEN = 4.37   # measured on this sim's prompts with Qwen3's tokenizer
 EVENT_AT = 0.72          # an observed event this close to a reason or stake is remembered (v5 run: routine ~0.63, datacenter ~0.74+)
 SAME_LINE = 0.8          # difflib ratio at which an inner draft counts as a line already said in this talk
+MAX_LINE = 400           # characters: a spoken line longer than this is a speech (a 6,000-character one was said whole)
 SAME_IDEA = 0.9          # ponytail: nomic cosine for the same point reworded; refit on runs
 CORE_REASONS = 5         # the strongest reasons, always in the review (with the seeds)
 NEAR_REASONS = 8         # at most this many more, the ones closest to what was said
+PARTNER_REASONS = 8      # the newest reasons heard from the people in the talk; older ones by closeness, as the rest
+NEWS_SHOWN = 5           # newest news items in the mind note (it is in every GA prompt)
 
 
 def size(text):
@@ -156,7 +159,7 @@ class MindBridge:
                 f"{' (which matters a lot to you)' if c > 0.6 else ''}" for name_, (e, c, _) in top if e))
         if self.facts:
             lines.append(self.facts)
-        news = self.news_of(name)
+        news = self.news_of(name)[-NEWS_SHOWN:]
         if news:   # what it has read since: claims made in public, not checked facts
             lines.append("Reported in the local paper since (claims made in public, not checked facts):\n" + "\n".join(
                 f"- {r['time'][:10]}: {re.sub(r'^You read in the local paper[^:]*: ', '', r['text'])}" for r in news))
@@ -179,7 +182,9 @@ class MindBridge:
         args = list(enumerate(p.arguments, 1))
         strong = sorted((ia for ia in args if ia[1].source_role != SELF),
                         key=lambda ia: -abs(ia[1].strength * gamma(ia[1], p.weights)))
-        shown = {i for i, a in args if a.source_role == SEED or a.source_person in others}
+        # seeds, and the newest PARTNER_REASONS heard from these people (every one: 268 lines by day 90)
+        theirs = [i for i, a in args if a.source_person in others]
+        shown = {i for i, a in args if a.source_role == SEED} | set(theirs[-PARTNER_REASONS:])
         shown |= {i for i, _ in strong[:CORE_REASONS]}
         if self.embed and said.strip():
             # ponytail: the query is the last ~1500 characters they said; the embedding model's window is small
@@ -288,16 +293,42 @@ class MindBridge:
         """The first JSON object in the answer, or {} (then nothing changes)."""
         text = strip_thinking(raw or "").strip()
         start, end = text.find("{"), text.rfind("}")
-        if not 0 <= start < end:
+        if start < 0:
             return {}
+        if end < start:   # cut off before any object closed
+            return MindBridge._closed(text[start:])
         try:   # the first whole object: Qwen sometimes adds a stray "}" after it (2 of 8 reviews were lost)
             data = json.JSONDecoder().raw_decode(text[start:])[0]
         except ValueError:
             try:
                 data = json.loads(text[start:end + 1])
             except ValueError:
-                return {}
+                data = MindBridge._closed(text[start:])
         return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _closed(text):
+        """A cut-off object closed: the open string and brackets ended, back to the last complete value.
+        A review cut off after its fields was re-asked whole (2 minutes); now what was written counts."""
+        stack, in_str, esc, cut = [], False, False, 0
+        for i, ch in enumerate(text):
+            if in_str:
+                esc, in_str = (not esc and ch == "\\"), in_str and (esc or ch != '"')
+                continue
+            if ch == '"':
+                in_str = True
+            elif ch in "{[":
+                stack.append("}" if ch == "{" else "]")
+            elif ch in "}]" and stack:
+                stack.pop()
+            if ch in ',{[' and not in_str:
+                cut = (i if ch == "," else i + 1, list(stack))
+        if not cut:
+            return {}
+        try:   # drop the half-written last value, then close what's open
+            return json.loads(text[:cut[0]] + "".join(reversed(cut[1])))
+        except ValueError:
+            return {}
 
     # --- memory graph (mind/graph.py) --------------------------------------
     def ingest(self, personas, embed):
@@ -413,7 +444,7 @@ class DeskHook:
     is the sim's embedding model. Every moment is saved, with what
     the resident read, wrote and chose, to minds/<name>/desk.jsonl."""
 
-    DECLINE_COOLDOWN = 60   # steps (10 game-minutes) before it reconsiders talking to the same person
+    DECLINE_COOLDOWN = 180  # steps (30 game-minutes) before it reconsiders talking to the same person (at 10, 11 of 15 asks were "no")
     TURN_MEMORIES = 5       # retrieved memories a turn prompt carries, most relevant first (the rest as pointers)
     SHOWN = 3               # memories an inner `open` or `search` brings back (the rest stay reachable)
     SAME_AT = 0.92          # a memory this like one already in the turn prompt is left out (it adds nothing)
@@ -577,6 +608,9 @@ class DeskHook:
             if out.get("draft") and any(difflib.SequenceMatcher(None, out["draft"].lower(), u.lower(),
                                                                 autojunk=False).ratio() > SAME_LINE for u in before):
                 out = dict(out, draft=None, copied=True)
+            # a placeholder ("<what you'll say>") or a speech is not a line: the turn prompt writes it
+            if out.get("draft") and (re.fullmatch(r"\s*<[^>]*>\s*", out["draft"]) or len(out["draft"]) > MAX_LINE):
+                out = dict(out, draft=None, copied=True)
             # the same point in new words (Maya: "my startup dies" 4 times in one talk): one nudge to move on
             mine = [u for s, u in curr_chat if s == name]
             if out.get("draft") and mine and self.embed:
@@ -652,17 +686,19 @@ class DeskHook:
         ranked = [i for i in g.rank(act, now) if i != last and not g.nodes[i].get("ledger_with")
                   and g.nodes[i].get("reflects_on") != other
                   and not (g.nodes[i].get("source") == "told" and not i.startswith(("told:", "said:")))]
-        told_ = 0
+        told_ = own = 0
         chosen, gists, kept = [mine["vec"]] if mine and mine.get("vec") else [], 0, []
         for i in ranked:   # most relevant first, but nothing that repeats what's already there (MMR-style)
             n = g.nodes[i]
             said_ = i.startswith("told:") and f":{other}:" in i
+            mine_ = i.startswith("said:")   # its own past lines: 45 of 97 shown in a run, and copied back
             if len(kept) == self.TURN_MEMORIES:
                 break
-            if (said_ and told_) or any(cosine(n["vec"], v) >= self.SAME_AT for v in chosen if n.get("vec")):
+            if (said_ and told_) or (mine_ and own) or any(cosine(n["vec"], v) >= self.SAME_AT for v in chosen if n.get("vec")):
                 continue
             kept.append(i)
             told_ += said_
+            own += mine_
             if n.get("vec"):
                 chosen.append(n["vec"])
         out = f"- What you made of {other} when you last thought it over: {mine['text']}\n" if mine else ""
@@ -805,7 +841,11 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
         """Called on a new day, before the morning: the resident thinks over each person it talked to
         yesterday (reflect), then its memory graph settles overnight."""
         if persona.scratch.name in self.bridge.govs:
-            thoughts = self.reflect(persona)
+            try:
+                thoughts = self.reflect(persona)
+            except Exception:
+                get_logger("mind").exception("reflect crashed for %s; clustering still runs", persona.scratch.name)
+                thoughts = []
             self.bridge.nightly(persona.scratch.name, self.ask_fast or self.ask, persona.scratch.curr_time)
             return thoughts
 
@@ -878,7 +918,10 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
                 g.nodes[rid].update(reflects_on=other, id=rid)
             self._graph_log(name, {"t": str(now), "action": "reflect", "on": other, "id": rid, "text": text,
                                    "evidence": told})
-            self.ledger(persona, g, other, text, talks, nodes, rid, day)
+            try:   # one bad ledger answer must not skip the other people, clustering and fade
+                self.ledger(persona, g, other, text, talks, nodes, rid, day)
+            except Exception:
+                get_logger("mind").exception("ledger crashed for %s on %s; the night goes on", persona.scratch.name, other)
         return thoughts
 
     def _graph_log(self, name, row):
@@ -954,25 +997,27 @@ Use an empty list for anything that didn't happen."""
             get_logger("mind").exception("ledger failed for %s on %s", name, other)
             return
         r = self.bridge.parse(raw)
-        if bad or not r:
+        if bad or not isinstance(r, dict) or not r:
             self._graph_log(name, {"t": str(now), "action": "ledger_dropped", "on": other, "bad": bad,
                                    "raw": (raw or "")[:300]})
             return
+        # a number or a string where a list goes was a TypeError that skipped the rest of the night
+        listed = lambda k: [x for x in r.get(k)] if isinstance(r.get(k), list) else []
         settled = []
-        for k in r.get("settled") or []:
+        for k in listed("settled"):
             k = str(k).strip().upper()[:1]
             i = ord(k) - 65 if k else -1
             if 0 <= i < len(before) and before[i]["id"] not in settled:
                 before[i]["settled"] = str(day)
                 settled.append(before[i]["id"])
         added = []
-        for k, it in enumerate([x for x in r.get("new") or [] if isinstance(x, dict)][:4]):
+        for k, it in enumerate([x for x in listed("new") if isinstance(x, dict)][:4]):
             kind, text = it.get("kind"), str(it.get("text") or "").strip().rstrip(".")
             by = other if other.split()[0].lower() in str(it.get("by") or "").lower() else "I"
             # only what was said, by whoever it's put on: a quote of their own line today (5 of 6 "concessions"
             # weren't concessions; a "concession by Maya" quoted Tom)
             theirs = [b for c in nodes for a, b in c.filling if a == (other if by == other else name)]
-            if kind not in self.LEDGER_WORDS or not text or not quoted(it.get("line"), theirs):
+            if not isinstance(kind, str) or kind not in self.LEDGER_WORDS or not text or not quoted(it.get("line"), theirs):
                 continue
             if kind == "question":   # "by" asked it; the other one owes the answer
                 by = "I" if by == other else other
@@ -991,7 +1036,7 @@ Use an empty list for anything that didn't happen."""
         gov, moved = self.bridge.govs[name], []
         args = gov.p.arguments
         grounds = re.split(r"(?<=[.!?])\s+", reflection) + lines + read
-        for m in [x for x in r.get("my_reasons") or [] if isinstance(x, dict)]:
+        for m in [x for x in listed("my_reasons") if isinstance(x, dict)]:
             # only for a reason it can quote: without one, Maya strengthened her reasons the night after doubting them
             if not quoted(m.get("because"), grounds):
                 continue

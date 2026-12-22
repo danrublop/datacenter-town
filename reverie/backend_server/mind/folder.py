@@ -134,6 +134,8 @@ class MindFolder:
         full = os.path.realpath(os.path.join(base, rel))
         if not full.startswith(base + os.sep):
             raise ValueError(f"{rel}: outside your mind")
+        if any(len(part) > 100 for part in rel.split("/")):   # the OS refuses names past 255 bytes (an OSError)
+            raise ValueError(f"{rel[:60]}...: name too long")
         return os.path.relpath(full, base), full   # normalised, so "diary/../me.md" is checked as "me.md"
 
     def read(self, rel):
@@ -141,6 +143,8 @@ class MindFolder:
         if not os.path.exists(full):
             near = [f for f in self.files() if os.path.basename(rel).lower().split(".")[0] in f.lower()]
             raise ValueError(f"{rel}: no such file" + (f" (did you mean {', '.join(near)}?)" if near else ""))
+        if os.path.isdir(full):   # "read diary": an IsADirectoryError stopped the run
+            raise ValueError(f"{rel} is a folder: {', '.join(f for f in self.files() if f.startswith(rel + '/')) or 'empty'}")
         return open(full).read()
 
     def write(self, rel, text, stamp=""):

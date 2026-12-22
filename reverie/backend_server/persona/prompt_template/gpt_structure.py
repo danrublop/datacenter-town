@@ -143,7 +143,8 @@ def ChatGPT_safe_generate_response_OLD(prompt,
 
   for i in range(min(repeat, MAX_TRIES)):
     try:
-      curr_gpt_response = plain(ChatGPT_request(prompt, think=think)).strip()
+      # a retry doesn't think again: a turn re-asked for a repeated line spent its full thinking 3 times
+      curr_gpt_response = plain(ChatGPT_request(prompt, think=think and i == 0)).strip()
       if func_validate(curr_gpt_response, prompt=prompt):
         return func_clean_up(curr_gpt_response, prompt=prompt)
       if verbose:

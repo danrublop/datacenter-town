@@ -226,7 +226,7 @@ def test_review_dedupes_and_counts_alias():
   conv2 = dict(conv, time="2023-02-13T10:00:00", utterances=[["Maya Okonkwo", "Jobs, again."], ["Tom Whitaker", "No."]])
   heard["heard"][0].update(convinced=0.4, line="Jobs, again.")
   b.after_conversation(conv2, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
-  assert len(tom.arguments) == n + 2 and [a.strength for a in tom.arguments[-2:]] == [0.2, 0.4]   # both kept
+  assert len(tom.arguments) == n + 1 and tom.arguments[-1].strength == 0.4   # heard again: updated, not stacked
   assert tom.arguments[0].strength == 0.33                                    # "count" read as "counts"
   assert "(for it, heard from Maya Okonkwo)" in b.note("Tom Whitaker") or "(against it" in b.note("Tom Whitaker")
 
@@ -260,8 +260,8 @@ def test_one_speaker_one_conversation_is_one_piece_of_evidence():
   one = 0.5 * (1 - 0.7 * 0.5 * 0.8)   # noisy-OR of what she gave, times her trust in Pat
   alone = _stance_of(maya, maya.p.arguments[:n] + [Argument("water", "x", -1, one, OTHER, "Pat Lee", memory_ids=("c1",))])
   assert abs(maya.stance() - alone) < 1e-9 and maya.stance() < before
-  maya.self_review(_pat_review([0.3]), set(), ("c2",), PAT_LINES)   # another conversation: more evidence
-  assert maya.stance() < alone
+  maya.self_review(_pat_review([0.3]), set(), ("c2",), PAT_LINES)   # the same point again, same number:
+  assert abs(maya.stance() - alone) < 1e-9                            # not more evidence (it isn't stacked)
 
 
 def _stance_of(gov, args):
@@ -892,6 +892,8 @@ def test_parse_reads_qwens_slips():
   assert MindBridge.parse('{"a": 1}}') == {"a": 1}                    # a stray "}" after it (2 of 8 reviews lost)
   assert MindBridge.parse('<think>{x}</think> {"a": {"b": 2}} done') == {"a": {"b": 2}}
   assert MindBridge.parse('{ " "number": 1}') == {}
+  assert MindBridge.parse('{"t": "ok", "heard": [{"claim": "a", "conv') == {"t": "ok", "heard": [{"claim": "a"}]}   # cut off
+  assert MindBridge.parse('{"a": 1} <think>{"a": 2}') == {"a": 1} and MindBridge.parse('<think>{"a": 2}') == {}   # unclosed think
 
 
 if __name__ == "__main__":

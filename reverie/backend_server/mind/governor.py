@@ -14,6 +14,7 @@ Plus the perception inputs hear (an argument the judge extracted), learn
 refused, L5 allowed). Every call appends one entry to self.log saying what
 changed, old -> new, and which memory ids caused it.
 """
+import difflib
 import json
 import re
 from dataclasses import replace
@@ -46,7 +47,13 @@ class Rejected(Exception):
     pass
 
 
+MAX_HEARD = 12     # points taken from one review (a model listing 200 would add 200 reasons)
+SAME_CLAIM = 0.75  # ponytail: difflib ratio for "the same point again"; embeddings if rewordings slip through
+
+
 def _clamp(x, lo=0.0, hi=1.0):
+    if x != x:   # NaN: max/min would make it hi
+        raise ValueError("not a number")
     return max(lo, min(hi, x))
 
 
@@ -211,6 +218,11 @@ class Governor:
         before = round(self.stance(), 4)
         items = lambda k: [x for x in (r.get(k) if isinstance(r.get(k), list) else []) if isinstance(x, dict)]
         why = lambda x: str(x.get("why", ""))[:300]
+        # the prompt's example copied back ("<why>" left in, or the example's own values): applied, it moved
+        # reason 1 to 0.40 and set trust in the example's "Sam Ortiz"
+        real = lambda x: not re.fullmatch(r"\s*<[^>]*>\s*", why(x)) and str(x.get("claim", "")) != "the cooling towers use well water"
+        items_ = items
+        items = lambda k: [x for x in items_(k) if real(x)]
         me = self.p.identity.name
         if r.get("thoughts"):
             self._log("think", "L5", "thoughts", None, str(r["thoughts"])[:600], mem)
@@ -219,14 +231,16 @@ class Governor:
                 name, val = full_name(heard_lines, t["name"], me), round(_clamp(float(t["trust"])), 4)
             except (KeyError, TypeError, ValueError):
                 continue
-            if not name or re.search(r"[/\\]|\.\.", name):   # a name, not a path
+            if not name or re.search(r"[/\\]|\.\.", name) or len(name) > 80:   # a name, not a path
+                continue
+            if heard_lines is not None and name not in heard_lines:   # only someone in this talk (not the example's)
                 continue
             entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
             if entry["trust"] == val:
                 continue
             old, entry["trust"] = entry["trust"], val
             self._log("trust", "L2", name, old, val, mem, reason=why(t))
-        for h in items("heard"):
+        for h in items("heard")[:MAX_HEARD]:
             try:
                 side = h.get("side", h.get("polarity"))
                 pol = side_of(side)
@@ -245,6 +259,16 @@ class Governor:
                 self._log("heard", "L3", topic, None, None, mem, ok=False, reason="not something they said")
                 continue
             trust, mult = self.p.relations.people.get(who, {}).get("trust", 0.5), (uptake or {}).get(who, 1.0)
+            # the same point from the same person again (another day): its number is updated, not stacked, so
+            # saying it again persuades only as far as the resident now says it does
+            twin = next((i for i, a in enumerate(self.p.arguments) if a.source_role == OTHER and a.source_person == who
+                         and a.topic == topic and a.polarity == pol
+                         and difflib.SequenceMatcher(None, a.claim.lower(), str(claim)[:200].lower()).ratio() >= SAME_CLAIM), None)
+            if twin is not None:
+                old = self.p.arguments[twin]
+                self.p.arguments[twin] = replace(old, strength=round(conv * mult, 4), t=self.now, trust=trust)
+                self._log("heard", "L3", topic, old.strength, round(conv * mult, 4), mem, reason="heard again: " + why(h))
+                continue
             self.p.arguments.append(Argument(topic, str(claim)[:200], pol, round(conv * mult, 4), OTHER,
                                              source_person=who or None, memory_ids=mem, t=self.now, trust=trust))
             self._log("heard", "L3", topic, None, round(conv * mult, 4), mem,

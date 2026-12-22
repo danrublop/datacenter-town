@@ -48,11 +48,15 @@ PAST = [("past:0", "When the old mill opened in 2009 the trucks ran all night pa
 
 
 def ask_review(name, prompt):
-    return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=900, think=True)
+    return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=900, think=True, model=MODEL)
+
+
+MODEL = os.environ.get("SCENARIO_MODEL")   # e.g. qwen3.5:9b; unset: the sim's model (utils.chat_model)
 
 
 def ask(prompt, think=True, max_tokens=200):
-    return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think)
+    return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think,
+                           model=MODEL)
 
 
 def run(out_path):
@@ -158,6 +162,46 @@ def run(out_path):
     # a repeated command is refused by design (ends the looking); most should be usable
     check("turns", "inner steps mostly valid", steps and sum(s["valid"] for s in steps) >= 0.8 * len(steps),
           f'{sum(s["valid"] for s in steps)} of {len(steps)}: ' + str([(s["verb"], s["valid"]) for s in steps]))
+
+    # 4. the review-and-night fixes ---------------------------------------------------------------------------
+    # the same point from Maya the next day: updated, not a second reason (repeating it persuaded by itself)
+    n0 = sum(a.source_person == MAYA for a in b.govs[TOM].p.arguments)
+    again = [[MAYA, "Your bills went up when the mill came, but the datacenter pays its own grid costs."],
+             [TOM, "So you say."], [MAYA, "The datacenter pays its own grid costs, Tom. It's in the agreement."],
+             [TOM, "I'll believe it when I see it."]]
+    for d in (15, 16):
+        b.after_conversation({"time": str(datetime(2023, 2, d, 10)), "speakers": [TOM, MAYA], "utterances": again},
+                             datetime(2023, 2, d, 10), ask_review, {})
+    took = [a for a in b.govs[TOM].p.arguments if a.source_person == MAYA][n0:]
+    claims = [a.claim for a in took]
+    check("fixes", "the same point on two days is one reason, not two", len(claims) == len(set(c.lower() for c in claims))
+          and len(took) <= 2, claims)
+    # a malformed ledger answer: logged and dropped, and the night goes on (a TypeError used to end it)
+    hook2 = DeskHook(b, lambda p, **k: '{"settled": 3, "new": "a promise", "my_reasons": {"number": 1}}',
+                     get_embedding_vector, ask_fast=lambda p: '{"settled": 3, "new": [{"kind": ["promise"]}]}')
+    try:
+        hook2.nightly(tom)
+        check("fixes", "a malformed ledger doesn't stop the night", True, "night finished")
+    except Exception as e:
+        check("fixes", "a malformed ledger doesn't stop the night", False, repr(e))
+    # a placeholder line is never spoken
+    hook3 = DeskHook(b, ask, get_embedding_vector, ask_fast=lambda p: "say: <what you'll say>")
+    tom.scratch.curr_time = night.replace(hour=12)
+    hook3.turn(tom, MAYA, [[MAYA, "The datacenter would bring 40 permanent jobs, Tom."]],
+               TURN_PROMPT.format(me=TOM, other=MAYA, chat="..."), max_inner=3)
+    check("fixes", "a placeholder draft is not spoken", TOM not in hook3.said, hook3.said.get(TOM))
+    # 90 days of news and 40 points heard from Maya: the review and the mind note stay inside the context
+    from mind.layers import OTHER, Argument
+    for k in range(40):
+        b.govs[TOM].p.arguments.append(Argument("jobs_tax", f"point number {k} about jobs and taxes", 1, 0.2, OTHER,
+                                                source_person=MAYA, t=str(night)))
+    for k in range(90):
+        b.add_news(TOM, str(datetime(2023, 3, 1)), f"You read in the local paper this morning: item {k} " + "words " * 40)
+    from mind_bridge import CHARS_PER_TOKEN
+    tok = lambda t: round(len(t) / CHARS_PER_TOKEN)
+    rev = b.review_prompt(TOM, [MAYA], "\n".join(f"{a}: {u}" for a, u in again), ())
+    check("fixes", "review prompt after 90 days fits 8k with its thinking (under 3,300 tokens)", tok(rev) < 3300,
+          f"review {tok(rev)} tokens, mind note {tok(b.note(TOM))} tokens")
 
     with open(out_path, "w") as f:
         for r in results:

@@ -44,7 +44,8 @@ def same_command(a, b):
 
 def strip_thinking(text):
     """Drop a reasoning model's <think>...</think> block; keep what it decided."""
-    return re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    return re.sub(r"<think>.*", "", text, flags=re.S).strip()   # never closed (cut off): all of it was thinking
 
 
 def parse(answer):
@@ -170,4 +171,6 @@ class Desk:
                     result = f"Couldn't: {e}"
             row["result"] = result[:300]
             done.append((f"{verb or '?'} {arg}".strip(), result))
+            if len(trace) >= 3 and all(r.get("rejected") for r in trace[-3:]):   # stuck (a morning took 9 calls): carry on
+                return {"action": ("continue", ""), "trace": trace, "stuck": True}
         return {"action": ("continue", ""), "trace": trace, "ran_out": True}

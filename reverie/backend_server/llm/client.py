@@ -145,6 +145,9 @@ THINK_BUDGET = 4000   # extra tokens a reasoning model may spend thinking before
 last_thinking = ""   # the latest Ollama call's reasoning, for callers that keep it (the desk log)
 
 
+NUM_CTX = 8192   # Ollama's default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
+
+
 def _ollama_chat(messages, model, temperature, max_tokens, stop, think):
   """Ollama's own chat API, which (unlike its OpenAI-style one) can turn a model's thinking
   on or off per call. The reasoning comes back separately and is dropped here."""
@@ -153,7 +156,7 @@ def _ollama_chat(messages, model, temperature, max_tokens, stop, think):
   # Qwen3's model card: never decode greedily (it loops and repeats); these are its settings.
   options = {"temperature": max(temperature or 0, 0.6 if think else 0.7), "top_p": 0.95 if think else 0.8,
              "top_k": 20, "num_predict": max_tokens + (THINK_BUDGET if think else 0),
-             "num_ctx": 8192}   # default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
+             "num_ctx": NUM_CTX}
   if stop:
     options["stop"] = stop if isinstance(stop, list) else [stop]
   body = {"model": model, "messages": messages, "stream": False, "think": bool(think), "options": options,
@@ -163,6 +166,9 @@ def _ollama_chat(messages, model, temperature, max_tokens, stop, think):
   r = _json.load(urllib.request.urlopen(req, timeout=900))
   global last_thinking
   content, last_thinking = r["message"].get("content") or "", r["message"].get("thinking") or ""
+  if r.get("prompt_eval_count", 0) + options["num_predict"] > NUM_CTX:   # Ollama drops the overflow silently
+    log.warning("prompt too big for the context: %s prompt + %s answer tokens > num_ctx %s",
+                r.get("prompt_eval_count"), options["num_predict"], NUM_CTX)
   if r.get("done_reason") == "length" or not content.strip():
     log.warning("ollama answer cut off or empty: done_reason=%s think=%s eval=%s",
                 r.get("done_reason"), think, r.get("eval_count"))

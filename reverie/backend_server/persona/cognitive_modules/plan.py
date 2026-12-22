@@ -6,6 +6,7 @@ Description: This defines the "Plan" module for generative agents.
 """
 import datetime
 import math
+import re
 import random 
 import sys
 import time
@@ -440,14 +441,16 @@ def revise_identity(persona, thoughts=()):
   hook = getattr(persona, "desk_hook", None)
 
   def ask(prompt, sources):
-    """v2: refuse made-up residents, times and addresses (mind/graph.py grounded): asked once more, then kept."""
+    """v2: refuse made-up residents, times and addresses (mind/graph.py grounded): asked once more, then the
+    sentences still naming one are dropped (kept whole, Maya's made-up meeting went into every turn prompt)."""
     if not hook:
       return ChatGPT_single_request(prompt)
     from mind.graph import grounded
     from mind_bridge import TOWN
     out, bad = grounded(ChatGPT_single_request, prompt, sources, [p for p in TOWN if p != p_name])
     if bad:
-      get_logger("mind").warning("revise_identity for %s still names %s", p_name, bad)
+      get_logger("mind").warning("revise_identity for %s still names %s; those sentences dropped", p_name, bad)
+      out = " ".join(s for s in re.split(r"(?<=[.!?])\s+", out) if not any(b.lower() in s.lower() for b in bad))
     return out
 
   g = getattr(getattr(hook, "bridge", None), "graphs", {}).get(p_name) if hook else None
@@ -458,9 +461,9 @@ def revise_identity(persona, thoughts=()):
     since = str(persona.scratch.curr_time - datetime.timedelta(days=1))[:10]
     mems = sorted((n for n in g.nodes.values() if n["kind"] == "memory" and (n.get("created") or "")[:10] >= since),
                   key=lambda n: n["created"])[-30:]
-    for n in mems:
-      when = datetime.datetime.fromisoformat(str(n["created"])[:19])
-      statements += f"{when.strftime('%A %B %d -- %I:%M %p')}: {n['text']}\n"
+    # no timestamps: "Tuesday -- 09:00 AM: Maya told me..." came back as "a meeting Tuesday at 09:00 AM", and the
+    # grounding check passed it because the time was in the statements
+    statements += "".join(f"- {n['text']}\n" for n in mems)
   else:
     focal_points = [f"{p_name}'s plan for {persona.scratch.get_str_curr_date_str()}.",
                     f"Important recent events for {p_name}'s life."]
@@ -509,7 +512,7 @@ def revise_identity(persona, thoughts=()):
   daily_req_prompt += f"Follow this format (the list should have 4~6 items but no more):\n"
   daily_req_prompt += f"1. wake up and complete the morning routine at <time>, 2. ..."
 
-  new_daily_req = ask(daily_req_prompt, daily_req_prompt)
+  new_daily_req = ask(daily_req_prompt, daily_req_prompt)   # its own times are the point; meetings come from the status
   new_daily_req = new_daily_req.replace('\n', ' ')
   print ("WE ARE HERE!!!", new_daily_req)
   persona.scratch.daily_plan_req = new_daily_req
