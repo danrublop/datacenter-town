@@ -134,6 +134,15 @@ def test_moment_thinks_then_acts():
     assert "raise the noise" in f.read("plans.md")
 
 
+def test_search_reaches_the_graph_and_the_town_stream():
+    from mind.graph import MemoryGraph
+    g = MemoryGraph()
+    g.add_memory("r", "I thought it over: Maya only talks about jobs", embed("Maya jobs reflection"))
+    desk = Desk(tom(), [mem(1, "Maya talked about jobs at the market", 2)], embed, graph=g)
+    out = desk.do("search", "Maya jobs", {"now": NOW})
+    assert "I thought it over" in out and "at the market" in out
+
+
 def test_moment_stops_after_max_inner():
     desk = Desk(tom(), [], embed, max_inner=2)
     s = {"now": NOW, "time": "noon", "place": "home", "sees": []}

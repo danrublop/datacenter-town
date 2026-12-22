@@ -104,7 +104,11 @@ class Desk:
         if verb == "read":
             return self.folder.read(arg)
         if verb == "search":
-            hits = search(self.memories, self.embed(QUERY + arg), 4)
+            # the town's memory stream and its own memory graph (reflections, ledger, what people told it)
+            graph = [{"id": i, "text": n["text"], "vec": n["vec"]} for i, n in (self.graph.nodes.items() if self.graph else ())
+                     if n["kind"] == "memory" and n.get("vec")]
+            seen = {m["text"] for m in graph}
+            hits = search(graph + [m for m in self.memories if m["text"] not in seen], self.embed(QUERY + arg), 4)
             return "\n".join(f"- {m['text']}" for m in hits) or "Nothing comes back."
         if verb == "write":
             if ":" not in arg:
