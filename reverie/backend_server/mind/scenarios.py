@@ -52,6 +52,9 @@ def ask_review(name, prompt):
 
 
 MODEL = os.environ.get("SCENARIO_MODEL")   # e.g. qwen3.5:9b; unset: the sim's model (utils.chat_model)
+if MODEL:   # staging sends every call to its own model (run_env.chat_model)
+    import run_env
+    run_env.STAGING_CHAT_MODEL = MODEL
 
 
 def ask(prompt, think=True, max_tokens=200):
