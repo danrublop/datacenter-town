@@ -1648,7 +1648,14 @@ def dashboard_turns(request, sim):
                    "max_inner": b.get("max_inner"), "ended_with": r.get("ended_with"), "copied": r.get("copied"),
                    "trace": [{"verb": s.get("verb"), "arg": s.get("arg"), "valid": s.get("valid"),
                               "result": s.get("result")} for s in r.get("trace") or []]})
-  return JsonResponse({"turns": rows})
+  reviews = []
+  for name in names:
+    for r in _read_jsonl(f"storage/{sim}/minds/{name}/mind_log.jsonl"):
+      convo = next((c[len("conversation@"):] for c in r.get("causes") or [] if str(c).startswith("conversation@")), None)
+      if convo and r.get("action") in ("think", "heard", "stance", "trust", "cause"):
+        reviews.append({"name": name, "convo": convo, "action": r["action"], "target": r.get("target"),
+                        "old": r.get("old"), "new": r.get("new"), "reason": r.get("reason"), "ok": r.get("ok")})
+  return JsonResponse({"turns": rows, "reviews": reviews})
 
 
 MIND_GRAPH_MAX = 400   # ponytail: nodes drawn; past it the memories least linked are left out. A real cut (topic or time) if runs outgrow it

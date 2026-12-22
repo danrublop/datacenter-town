@@ -562,34 +562,59 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .ln-emo.neutral { background: none; color: var(--faint); padding: 0; }
 .ln-end { color: var(--down); }
 .ln-end.muted { color: var(--faint); }
-.turn-before { margin: 0 0 3px; font-size: 12px; color: var(--muted); }
-.turn-before > summary { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 1px 6px; border-radius: 10px; }
-.turn-before > summary::-webkit-details-marker { display: none; }
-.turn-before > summary:hover { background: var(--hover); }
-.turn-before[open] > summary { background: var(--paper); }
+.flow { padding: var(--space-2) 0; }
+.fl-row { display: flex; }
+.fl-row.lane-1 { justify-content: flex-end; }
+.fl-link { display: block; width: 100%; height: 16px; overflow: visible; }
+.fl-link path { fill: none; stroke: var(--faint); stroke-width: 1.2; stroke-opacity: .6; }
+.fl-node { width: 52%; padding: 6px 10px; border-radius: var(--radius-inner); border-left: 3px solid var(--who); background: var(--hover); font-size: 12px; }
+.fl-row.lane-1 .fl-node { border-left: 0; border-right: 3px solid var(--who); }
+.fl-node.has-turn { cursor: pointer; }
+.fl-node.has-turn:hover, .fl-node.open { background: var(--paper); }
+.fl-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fl-who { font-weight: 600; color: var(--who); margin-right: 2px; }
+.fl-said { background: var(--panel); border: 1px solid var(--line); }
+.fl-text { margin-top: 3px; color: var(--ink); line-height: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fl-node.open .fl-text { display: block; }
+.tree { margin: 6px 0 4px; padding: 8px 12px; border-radius: var(--radius-inner); background: var(--hover); border: 1px solid var(--line); font-size: 12px; }
+.tr-root { color: var(--ink); line-height: 17px; }
+.tr-feel { display: block; color: var(--muted); font-size: 11px; }
+.tr-k { color: var(--faint); font-size: 11px; margin-right: 4px; }
+.tree ul { list-style: none; margin: 4px 0 0; padding-left: 14px; border-left: 1px solid var(--line); }
+.tree li { position: relative; margin: 4px 0; line-height: 17px; }
+.tree li::before { content: ""; position: absolute; left: -14px; top: 8px; width: 10px; border-top: 1px solid var(--line); }
+.tree li.off { color: var(--faint); }
+.tree li.off.bad .tr-arg { text-decoration: line-through; }
+.tree li.lit > .tr-cue { color: var(--ink); font-weight: 600; }
+.tree li.leaf { color: var(--ink); }
+.tr-n { margin-left: 6px; color: var(--faint); font-size: 11px; }
+.tr-res { margin: 2px 0 0; padding-left: 8px; border-left: 2px solid var(--line); color: var(--muted); white-space: pre-wrap; }
+.review { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-3) 0; }
+.rv-card { padding: 8px 12px; border-radius: var(--radius-inner); background: var(--hover); border-top: 3px solid var(--who); font-size: 12px; }
+.rv-head { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.rv-head img { width: 16px; height: 16px; image-rendering: pixelated; }
+.rv-head b { color: var(--ink); }
+.rv-think { margin: 6px 0; font-style: italic; color: var(--ink); line-height: 17px; }
+.rv-k { margin-top: 6px; color: var(--faint); font-size: 11px; }
+.rv-heard { display: grid; grid-template-columns: 40px 2.4em 6.5em 1fr; gap: 6px; align-items: start; margin-top: 4px; }
+.rv-bar { height: 5px; margin-top: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.rv-bar > span { display: block; height: 100%; background: var(--who); }
+.rv-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rv-topic { color: var(--ink); }
+.rv-why { color: var(--muted); line-height: 16px; }
+.rv-change { margin-top: 6px; color: var(--ink); }
+.rv-change.bad { color: var(--faint); }
 .tb-mood { width: 7px; height: 7px; border-radius: 50%; background: var(--up); flex: none; }
 .tb-mood.m-stirred { background: var(--amber); }
 .tb-mood.m-heated { background: var(--down); }
 .tb-pill { padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 16px; background: var(--moss-soft); color: var(--ink); }
-.tb-pill.v-open { background: #dbe7f3; } .tb-pill.v-search { background: #d9efec; } .tb-pill.v-read { background: #ece0f0; }
-.tb-pill.v-reflect { background: var(--amber-soft); } .tb-pill.v-note { background: #dcefdc; }
+.tb-pill.v-open { background: color-mix(in srgb, #4e79a7 32%, transparent); } .tb-pill.v-search { background: color-mix(in srgb, #2a9d8f 32%, transparent); }
+.tb-pill.v-read { background: color-mix(in srgb, #9b5de5 30%, transparent); } .tb-pill.v-note { background: color-mix(in srgb, #59a14f 32%, transparent); }
+.tb-pill.v-reflect { background: var(--amber-soft); }
 .tb-pill.v-leave { background: var(--brick-soft); }
 .tb-pill.bad { text-decoration: line-through; opacity: .55; }
 .tb-arrow { color: var(--faint); }
-.tb-none { color: var(--faint); font-style: italic; }
 .tb-rej { color: var(--down); font-size: 11px; margin-left: 4px; }
-.tb-body { margin: 4px 0 6px; padding: 6px 10px; border-left: 2px solid var(--line); background: var(--paper); border-radius: 0 var(--radius-inner) var(--radius-inner) 0; }
-.tb-feel { color: var(--muted); }
-.tb-feel b { color: var(--ink); font-weight: 600; }
-.tb-sec { margin-top: 6px; }
-.tb-k { font-size: 11px; color: var(--faint); margin-bottom: 2px; }
-.tb-cue { color: var(--ink); line-height: 17px; }
-.tb-cue b, .tb-n { display: inline-block; min-width: 14px; color: var(--faint); font-weight: 400; }
-.tb-step { margin-top: 4px; }
-.tb-step-head { display: flex; align-items: baseline; gap: 6px; color: var(--ink); }
-.tb-arg { line-height: 17px; }
-.tb-step.bad .tb-arg { color: var(--faint); text-decoration: line-through; }
-.tb-res { margin: 2px 0 0 20px; padding-left: 8px; border-left: 1px solid var(--line); color: var(--muted); white-space: pre-wrap; line-height: 17px; }
 .convo-fade { position: sticky; bottom: 0; height: 32px; margin-top: -16px; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--panel) 0%, transparent), var(--panel)); }
 /* The date and filter rows: less space above, a little more before the first item. */
@@ -2708,7 +2733,7 @@ function convoReader(c) {
   const end = t && c.duration_min ? new Date(+t + c.duration_min * 60000) : null;
   const hhmm = (d) => d.toTimeString().slice(0, 5);
   const endLine = end ? `Conversation ended · ${hhmm(end)}` : t ? `End of conversation · started ${hhmm(t)}` : "End of conversation";
-  return `<div class="convo-bar reader-bar"><span class="convo-date">${esc(day)}</span><span class="reader-acts">${mapLink(c.step, speakers[0])}<button class="btn back" type="button" data-close-convo>Back</button></span></div>
+  return `<div class="convo-bar reader-bar"><span class="convo-date">${esc(day)}</span><span class="reader-acts">${turns?.length ? mindSeg("data-convo-mode", [["chat", "Chat"], ["flow", "Flow"]], convoMode) : ""}${mapLink(c.step, speakers[0])}<button class="btn back" type="button" data-close-convo>Back</button></span></div>
     <div class="reader-head convo-head">
       <span class="faces">${speakers.slice(0, 2).map((n) => `<img src="${sprite(n)}" alt="" style="--who:${agentColor(n)}">`).join("")}</span>
       <div class="reader-title"><b>${esc(speakers.map(firstName).join(" & "))}</b></div>
@@ -2716,15 +2741,15 @@ function convoReader(c) {
       <div class="reader-sum${convoSumOpen === convoKey(c) ? " open" : ""}"><span class="sum-text">${esc(convoSum(c))}${c.inherited ? " · earlier run" : ""}</span><button class="sum-more" type="button" data-sum-more hidden>${convoSumOpen === convoKey(c) ? "less" : "more"}</button></div>
     </div>
     <div class="reader-scroll">
-    <div class="chat">${groups.map((g) => `
+    ${convoMode === "flow" && turns?.length ? flowHtml(c) : `<div class="chat">${groups.map((g) => `
       <div class="msg ${g.who === speakers[0] ? "left" : "right"}" style="--who:${agentColor(g.who)}">
         <img src="${sprite(g.who)}" alt="">
         <div class="msg-lines"><div class="msg-name">${esc(firstName(g.who))}</div>${g.lines.map((t, k) => {
-          const m = whisperIn(t), before = turnBefore(c, g, k), tags = lineTags(c, g, k);
-          return before + (m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`) + tags;
+          const m = whisperIn(t), tags = lineTags(c, g, k);
+          return (m ? `<div class="msg-text whispered" title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text">${esc(t)}</div>`) + tags;
         }).join("")}</div>
-      </div>`).join("")}</div>
-    ${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
+      </div>`).join("")}</div>`}
+    ${reviewHtml(c, speakers)}${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
 }
 // Mind graph: the open resident's memory graph (mind layer): memories, topics, reasons, stakes, people and causes, and
 // the weighted links between them. Laid out once per load by a small force pass; click a node for its links and weights.
@@ -2811,15 +2836,15 @@ $("p-graph").addEventListener("click", (e) => {
 
 // What a resident saw and chose before a line (mind layer): how it felt, the memories that came to mind, and its
 // inner steps (open, search, read, reflect, note), folded under the line it led to. Fetched once a conversation opens.
-let turns = null, turnsKey = null, turnsFetched = 0;
-const turnsOpen = new Set();
+let turns = null, reviews = [], turnsKey = null, turnsFetched = 0;
+let convoMode = "chat", flowOpen = null;
 function loadTurns() {
   const sim = view || liveSim;
   if (!sim || (sim === turnsKey && (view ? turns : Date.now() - turnsFetched < 15000))) return;
   if (sim !== turnsKey) turns = null;
   turnsKey = sim; turnsFetched = Date.now();
   fetch(`/dashboard/turns/${encodeURIComponent(sim)}/`).then((r) => r.ok ? r.json() : null)
-    .then((d) => { if (turnsKey === sim) { turns = d?.turns || []; renderConvos(); } }).catch(() => {});
+    .then((d) => { if (turnsKey === sim) { turns = d?.turns || []; reviews = d?.reviews || []; renderConvos(); } }).catch(() => {});
 }
 // Under a line: the emotion the listener's classifier read in it (it sets how stirred they get), and who left.
 // The leaver's line is the one before the last: the last is the other's closing reply.
@@ -2831,24 +2856,63 @@ function lineTags(c, g, k) {
   const closing = c.ended_by && i === n - 1 && n > 1 ? `<span class="ln-end muted">closing reply</span>` : "";
   return emo || left || closing ? `<div class="ln-tags">${emo}${left}${closing}</div>` : "";
 }
-function turnBefore(c, g, k) {
-  const other = (c.speakers || []).find((n) => n !== g.who), heard = g.heard[k];
-  const r = heard && (turns || []).find((x) => x.name === g.who && x.with === other && x.heard === heard);
-  if (!r) return "";
-  const key = `${convoKey(c)}|${g.who}|${heard.slice(0, 40)}`, steps = r.trace.filter((s) => s.verb !== "say" && s.verb !== "leave");
-  const state = r.state || "calm", ar = r.arousal != null ? (+r.arousal).toFixed(2) : null;
-  const pill = (s) => `<span class="tb-pill v-${esc(s.verb || "x")}${s.valid ? "" : " bad"}">${esc(s.verb || "?")}</span>`;
-  const cues = r.cues.length ? `<div class="tb-sec"><div class="tb-k">Came to mind</div>${r.cues.map((x, i) => `<div class="tb-cue"><b>${i + 1}</b> ${esc(x)}</div>`).join("")}</div>` : "";
-  const list = steps.map((s, i) => `<div class="tb-step${s.valid ? "" : " bad"}"><div class="tb-step-head"><span class="tb-n">${i + 1}</span>${pill(s)}<span class="tb-arg">${esc(s.arg || "")}</span>${s.valid ? "" : `<span class="tb-rej">rejected</span>`}</div>${s.result && s.verb !== "reflect" ? `<div class="tb-res">${esc(String(s.result).slice(0, 600))}</div>` : ""}</div>`).join("");
-  const trail = (steps.length ? steps.map(pill).join(`<span class="tb-arrow">›</span>`) : `<span class="tb-none">${r.cues.length ? "answered without looking" : "nothing came to mind"}</span>`)
-    + (r.ended_with === "leave" ? `<span class="tb-arrow">›</span><span class="tb-pill v-leave">leave</span>` : "");
-  return `<details class="turn-before" data-turn="${esc(key)}"${turnsOpen.has(key) ? " open" : ""}><summary><span class="tb-mood m-${esc(state)}" title="${esc(state)}${ar ? `, arousal ${ar}` : ""}"></span>${trail}${r.copied ? `<span class="tb-rej">draft dropped: a copy</span>` : ""}</summary>
-    <div class="tb-body"><div class="tb-feel">Felt <b>${esc(state)}</b>${ar ? ` · arousal ${ar}` : ""}${r.max_inner != null ? ` · up to ${r.max_inner} steps` : ""}</div>${cues}${list ? `<div class="tb-sec"><div class="tb-k">Steps</div>${list}</div>` : ""}</div></details>`;
+const turnOf = (c, who, i) => {
+  const other = (c.speakers || []).find((n) => n !== who), heard = i ? c.utterances[i - 1][1] : "";
+  return heard ? (turns || []).find((x) => x.name === who && x.with === other && x.heard === heard) : null;
+};
+const tbPill = (s) => `<span class="tb-pill v-${esc(s.verb || "x")}${s.valid ? "" : " bad"}">${esc(s.verb || "?")}</span>`;
+// Flow: a lane per speaker, a node chain per line (how they felt, their inner steps, what they said), a curve from
+// each line to the reply. A turn with a record opens its decision tree below it.
+function flowHtml(c) {
+  const sp = c.speakers || [], lane = (who) => sp.indexOf(who) === 1 ? 1 : 0;
+  return `<div class="flow">${(c.utterances || []).map(([who, text], i) => {
+    const r = turnOf(c, who, i), key = `${convoKey(c)}|${i}`, open = flowOpen === key && r, x = lane(who) ? 75 : 25;
+    const prev = i ? (lane(c.utterances[i - 1][0]) ? 75 : 25) : null;
+    const link = prev == null ? "" : `<svg class="fl-link" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true"><path d="M${prev} 0 C${prev} 9, ${x} 7, ${x} 16" vector-effect="non-scaling-stroke"/></svg>`;
+    const steps = r ? r.trace.filter((s) => s.verb !== "say" && s.verb !== "leave") : [];
+    const left = c.ended_by === who && i === c.utterances.length - 2;
+    const chain = r ? `<span class="tb-mood m-${esc(r.state || "calm")}" title="${esc(r.state || "calm")}${r.arousal != null ? `, arousal ${(+r.arousal).toFixed(2)}` : ""}"></span>${steps.map(tbPill).join(`<span class="tb-arrow">›</span>`)}${steps.length ? `<span class="tb-arrow">›</span>` : ""}` : "";
+    return `${link}<div class="fl-row lane-${lane(who)}"><div class="fl-node${r ? " has-turn" : ""}${open ? " open" : ""}" style="--who:${agentColor(who)}"${r ? ` data-flow-turn="${esc(key)}" role="button" tabindex="0"` : ""}>
+      <div class="fl-chain"><span class="fl-who">${esc(firstName(who))}</span>${chain}<span class="tb-pill fl-said${left || r?.ended_with === "leave" ? " v-leave" : ""}">${left || r?.ended_with === "leave" ? "left" : "said"}</span>${r?.copied ? `<span class="tb-rej">draft dropped</span>` : ""}</div>
+      <div class="fl-text">${esc(text)}</div>${lineTags(c, {who, lines: [text], idx: [i]}, 0)}</div></div>${open ? treeHtml(r, c.utterances[i - 1][1], text, left || r.ended_with === "leave") : ""}`;
+  }).join("")}</div>`;
 }
-document.addEventListener("toggle", (e) => {
-  const d = e.target;
-  if (d.classList?.contains("turn-before")) d.open ? turnsOpen.add(d.dataset.turn) : turnsOpen.delete(d.dataset.turn);
-}, true);
+// One turn as a decision tree: the line heard, every memory offered (opened ones lit, with what came back), the other
+// steps in order, and what was said.
+function treeHtml(r, heard, said, left) {
+  const opened = new Map(), rest = [];
+  r.trace.forEach((s, n) => {
+    if (s.verb === "say" || s.verb === "leave") return;
+    const k = +s.arg;
+    if (s.verb === "open" && s.valid && k >= 1 && k <= r.cues.length && !opened.has(k)) opened.set(k, {s, n});
+    else rest.push({s, n});
+  });
+  const res = (s) => s.result && s.verb !== "reflect" ? `<div class="tr-res">${esc(String(s.result).slice(0, 700))}</div>` : "";
+  const step = (n) => `<span class="tr-n">step ${n + 1}</span>`;
+  const cues = r.cues.map((label, k) => { const o = opened.get(k + 1);
+    return `<li class="${o ? "lit" : "off"}"><span class="tr-cue">${k + 1}. ${esc(label)}</span>${o ? `${step(o.n)}${res(o.s)}` : `<span class="tr-n">not opened</span>`}</li>`; }).join("");
+  const others = rest.map(({s, n}) => `<li class="${s.valid ? "lit" : "off bad"}">${tbPill(s)} <span class="tr-arg">${esc(s.verb === "open" ? `lead ${s.arg}` : s.arg || "")}</span>${step(n)}${s.valid ? "" : `<span class="tb-rej">rejected</span>`}${res(s)}</li>`).join("");
+  return `<div class="tree"><div class="tr-root"><span class="tr-k">Heard</span> “${esc(heard)}”<span class="tr-feel">felt ${esc(r.state || "calm")}${r.arousal != null ? ` · arousal ${(+r.arousal).toFixed(2)}` : ""}${r.emotion ? ` · read as ${esc(r.emotion)}` : ""}${r.max_inner != null ? ` · up to ${r.max_inner} steps` : ""}</span></div>
+    <ul>${r.cues.length ? `<li class="tr-group"><span class="tr-k">Came to mind</span><ul>${cues}</ul></li>` : `<li class="off"><span class="tr-k">Nothing came to mind</span></li>`}${others}
+      <li class="lit leaf"><span class="tb-pill${left ? " v-leave" : " fl-said"}">${left ? "left" : "said"}</span> ${esc(said)}</li></ul></div>`;
+}
+// After the talk, each one's own review: private thoughts, every point heard and how far it convinced them, and what
+// changed (stance, trust, causes). From the mind log rows caused by this conversation.
+function reviewHtml(c, speakers) {
+  const rows = reviews.filter((r) => r.convo === c.time);
+  if (!rows.length) return "";
+  const num = (v) => v == null || v === "" || isNaN(+v) ? esc(v ?? "–") : (+v).toFixed(2);
+  return `<div class="review">${speakers.slice(0, 2).map((n) => { const mine = rows.filter((r) => r.name === n);
+    if (!mine.length) return "";
+    const of = (a) => mine.filter((r) => r.action === a);
+    const heard = of("heard").map((r) => `<div class="rv-heard"><span class="rv-bar"><span style="width:${Math.round(Math.max(0, Math.min(1, +r.new || 0)) * 100)}%"></span></span><span class="rv-num">${num(r.new)}</span><span class="rv-topic">${esc(String(r.target || "").replace(/_/g, " & "))}</span><span class="rv-why">${esc(r.reason || "")}</span></div>`).join("");
+    const change = (r, what) => `<div class="rv-change${r.ok === false ? " bad" : ""}"><b>${what}</b> ${num(r.old)} → ${num(r.new)}${r.ok === false ? ` <span class="tb-rej">refused</span>` : ""}<div class="rv-why">${esc(r.reason || "")}</div></div>`;
+    return `<section class="rv-card" style="--who:${agentColor(n)}"><div class="rv-head"><img src="${sprite(n)}" alt=""><b>${esc(firstName(n))}</b> afterwards</div>
+      ${of("think").map((r) => `<p class="rv-think">“${esc(r.new || "")}”</p>`).join("")}
+      ${heard ? `<div class="rv-k">Points heard · how far each convinced them</div>${heard}` : ""}
+      ${of("stance").map((r) => change(r, "Stance")).join("")}${of("trust").map((r) => change(r, `Trust in ${esc(firstName(r.target || ""))}`)).join("")}
+      ${of("cause").map((r) => `<div class="rv-change"><b>Cause</b> ${esc(r.target || "")}<div class="rv-why">${esc(r.reason || "")}</div></div>`).join("")}</section>`; }).join("")}</div>`;
+}
 // Under the conversation: each speaker's reading just before it began and the first one after it ended.
 // Not an effect of the talk: other things happen between readings.
 function convoStances(c, speakers) {
@@ -2879,10 +2943,16 @@ function showConvoDate() {
 $("p-convos").addEventListener("scroll", showConvoDate, {passive: true});
 const X_ICON = `<svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px"><path d="M4 4l8 8M12 4l-8 8"/></svg>`;
 
+$("p-convos").addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-flow-turn]")) { e.preventDefault(); e.target.click(); }
+});
 $("p-convos").addEventListener("click", (e) => {
   const row = e.target.closest("[data-open-convo]");
   const pick = e.target.closest("[data-filter-agent]");
   const drop = e.target.closest("[data-unfilter]");
+  const mode = e.target.closest("[data-convo-mode]"), turn = e.target.closest("[data-flow-turn]");
+  if (mode) { convoMode = mode.dataset.convoMode; renderConvos(); return; }
+  if (turn) { flowOpen = flowOpen === turn.dataset.flowTurn ? null : turn.dataset.flowTurn; renderConvos(); return; }
   if (e.target.closest("[data-sum-more]")) {
     convoSumOpen = convoSumOpen === openConvo ? null : openConvo;
     renderConvos();
