@@ -408,18 +408,19 @@ class ReverieServer:
                                facts_for_maze(self.maze.maze_name), embed=get_embedding_vector)
       # Moments that matter (meeting someone, the start of the day) go to the resident's
       # own desk, thinking on; routine prompts stay as they are, thinking off.
-      def ask(prompt, think=True, max_tokens=200):
+      def ask(prompt, think=True, max_tokens=200, format=None):
         was = usage.context.get("source")
         usage.context["source"] = "desk"
         try:
-          text = chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think)
+          text = chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think,
+                                 format=format)
           why = llm_client.last_thinking if think else ""
           return f"<think>{why}</think>{text}" if why else text   # the desk keeps its reasoning in desk.jsonl
         finally:
           usage.context["source"] = was
       feel = globals().get("emotion", False)   # utils.py: emotion = True turns emotion on
       hook = DeskHook(self._minds, ask, get_embedding_vector, # room for the ledger's JSON (at 200 tokens, with its quotes, it was cut off every night); one-line steps stop sooner
-                      ask_fast=lambda prompt: ask(prompt, think=False, max_tokens=700),
+                      ask_fast=lambda prompt, max_tokens=700, **kw: ask(prompt, think=False, max_tokens=max_tokens, **kw),
                       score=line_scorer(feel), emotion_on=feel)
       hook.maze = self.maze
       for persona in self.personas.values():
@@ -436,9 +437,10 @@ class ReverieServer:
       return
     caller = dict(usage.context)
 
-    def ask(name, prompt):
+    def ask(name, prompt, think=True, max_tokens=900, format=None):   # MIND_PROMPTS=v2 passes the last three
       usage.context.update(persona=name, source="mind_review", step=self.step)
-      return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=900, think=True)
+      return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think,
+                             format=format)
 
     try:
       for conversation in conversations:

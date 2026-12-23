@@ -17,6 +17,7 @@ from sim_logging import get_logger
 from llm import usage
 from experiment_logger import get_experiment_logger
 import run_env
+from mind import v2
 
 log = get_logger("llm")
 
@@ -70,13 +71,18 @@ def chat_completion(messages,
                     max_tokens: int = 1024,
                     stop=None,
                     provider: Optional[str] = None,
-                    think=False) -> str:
+                    think=False,
+                    format=None) -> str:
   """
   messages: list of {"role": "system"|"user"|"assistant", "content": str}
   Returns assistant text content.
   think: let a reasoning model (e.g. Qwen3 on the "ollama" provider) reason before it
   answers. Off by default; the reasoning is never part of the returned text.
+  format: a JSON schema the answer must follow (Ollama only).
   """
+  if len(messages) == 1 and v2.SYSTEM_END in (messages[0].get("content") or ""):   # MIND_PROMPTS=v2 resident calls
+    system, user = messages[0]["content"].split(v2.SYSTEM_END, 1)
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
   provider = (provider or globals().get("llm_provider", "openai")).lower()
   # Staging runs use a cheaper model for every chat call (run_env.py).
   model = run_env.chat_model(_chat_model_name(model))
@@ -89,7 +95,7 @@ def chat_completion(messages,
     if provider == "anthropic":
       out, tokens = _anthropic_chat(messages, model, temperature, max_tokens, stop)
     elif provider == "ollama":
-      out, tokens = _ollama_chat(messages, model, temperature, max_tokens, stop, think)
+      out, tokens = _ollama_chat(messages, model, temperature, max_tokens, stop, think, format)
     elif provider == "openai_compatible":
       out, tokens = _openai_chat(
         messages, model, temperature, max_tokens, stop,
@@ -148,7 +154,7 @@ last_thinking = ""   # the latest Ollama call's reasoning, for callers that keep
 NUM_CTX = 8192   # Ollama's default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
 
 
-def _ollama_chat(messages, model, temperature, max_tokens, stop, think):
+def _ollama_chat(messages, model, temperature, max_tokens, stop, think, format=None):
   """Ollama's own chat API, which (unlike its OpenAI-style one) can turn a model's thinking
   on or off per call. The reasoning comes back separately and is dropped here."""
   import json as _json, urllib.request
@@ -161,6 +167,10 @@ def _ollama_chat(messages, model, temperature, max_tokens, stop, think):
     options["stop"] = stop if isinstance(stop, list) else [stop]
   body = {"model": model, "messages": messages, "stream": False, "think": bool(think), "options": options,
           "keep_alive": "2h"}   # stay loaded, so the prompt cache survives between steps
+  if format:
+    body["format"] = format
+  if v2.ON:   # an overflowing prompt is an error, not a silent cut from the front (where the persona is)
+    body["truncate"] = body["shift"] = False
   req = urllib.request.Request(base + "/api/chat", _json.dumps(body).encode(),
                                {"Content-Type": "application/json"})
   r = _json.load(urllib.request.urlopen(req, timeout=900))

@@ -22,6 +22,7 @@ from dataclasses import replace
 from .causal import Link, causal_log_odds, topic_care
 from .engine import public_stance, reading, stance
 from .layers import OTHER, SEED, TOPICS, Argument, Fact
+from .v2 import MV, ON as V2
 
 MAX_TRUST_STEP = 0.1  # per interaction
 GOAL_BASIS_MIN = 0.5
@@ -111,7 +112,8 @@ class Governor:
 
     def _log(self, action, layer, target, old, new, causes=(), ok=True, reason=""):
         self.log.append({"t": self.now, "action": action, "layer": layer, "target": target,
-                         "old": old, "new": new, "causes": list(causes), "ok": ok, "reason": reason})
+                         "old": old, "new": new, "causes": list(causes), "ok": ok, "reason": reason,
+                         **({"mv": MV} if V2 else {})})   # MIND_PROMPTS=v2 rows are stamped (mind/v2.py)
 
     def _reject(self, action, layer, target, reason, causes=()):
         self._log(action, layer, target, None, None, causes, ok=False, reason=reason)
