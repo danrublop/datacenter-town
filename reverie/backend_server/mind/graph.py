@@ -539,25 +539,31 @@ def vec_path(path):
     return os.path.join(os.path.dirname(path), "graph_vecs.npz")
 
 
-def ungrounded(text, sources, people=()):
-    """Names of people, times and street addresses in text that its sources never mention.
+def ungrounded(text, sources, people=(), times=True):
+    """Names of people, times and street addresses in text that its sources never mention. times=False for a text
+    whose own times are the point (a daily plan). "7:00 am" and "7am" count as the same time.
     ponytail: names only from the town's residents; a made-up stranger or place name gets through."""
-    flat = lambda x: re.sub(r"[\s.]", "", x.lower())
+    flat = lambda x: re.sub(r"[\s.]|:00", "", x.lower())
     src = flat(sources)
     bad = [p for p in people if mentions(text, p) and not mentions(sources, p)]
-    return bad + [m for m in TIME.findall(text) + ADDRESS.findall(text) if flat(m) not in src]
+    return bad + [m for m in (TIME.findall(text) if times else []) + ADDRESS.findall(text) if flat(m) not in src]
 
 
-def grounded(ask, prompt, sources, people=()):
+def grounded(ask, prompt, sources, people=(), times=True):
     """(answer, what in it isn't grounded): asked once more if it names someone, a time or an address its sources
     don't. The resident's own model still writes it; this only refuses what it made up."""
     out = ask(prompt) or ""
-    bad = ungrounded(out, sources, people)
+    bad = ungrounded(out, sources, people, times)
     if bad:
         out = ask(prompt + f"\n\nYou mentioned {', '.join(bad)}, which isn't in what you were given. "
                            "Answer again, using only what's there.") or ""
-        bad = ungrounded(out, sources, people)
+        bad = ungrounded(out, sources, people, times)
     return out, bad
+
+
+def sentences(text):
+    """Sentences, and the items of a numbered list ("1. wake up at 7 am, 2. walk"), each kept whole."""
+    return [s for s in re.split(r"(?<![\s\d][.!?])(?<=[.!?])\s+(?!\d+\.\s)|[,;]?\s+(?=\d+\.\s)", text) if s]
 
 
 def mentions(text, name):
@@ -676,6 +682,9 @@ def demo():
     assert ungrounded("Luis said the meeting is at 4 pm at 12 Main Street", "Luis talked", ["Luis Ortega"]) == \
         ["4 pm", "12 Main Street"]
     assert ungrounded("Maya says jobs", "maya okonkwo said jobs at 4:00 PM", ["Maya Okonkwo"]) == []
+    assert ungrounded("up at 7am", "wake at 7:00 am") == [] and ungrounded("up at 9 pm", "q", times=False) == []
+    assert sentences("1. wake up at 7:00 am, 2. walk. 3. cafe at 9 a.m. Then rest! Ok") == \
+        ["1. wake up at 7:00 am", "2. walk.", "3. cafe at 9 a.m.", "Then rest!", "Ok"]
     asks = iter(["Luis thinks so", "she thinks so"])
     assert grounded(lambda p: next(asks), "q", "she said", ["Luis Ortega"]) == ("she thinks so", [])
     # streaming: past FULL_UNDER, close topic centres merge into the biggest, and grown topics are named again

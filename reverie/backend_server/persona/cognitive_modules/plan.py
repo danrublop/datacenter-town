@@ -6,7 +6,6 @@ Description: This defines the "Plan" module for generative agents.
 """
 import datetime
 import math
-import re
 import random 
 import sys
 import time
@@ -440,17 +439,18 @@ def revise_identity(persona, thoughts=()):
   p_name = persona.scratch.name
   hook = getattr(persona, "desk_hook", None)
 
-  def ask(prompt, sources):
+  def ask(prompt, sources, times=True):
     """v2: refuse made-up residents, times and addresses (mind/graph.py grounded): asked once more, then the
-    sentences still naming one are dropped (kept whole, Maya's made-up meeting went into every turn prompt)."""
+    sentences still naming one are dropped (kept whole, Maya's made-up meeting went into every turn prompt).
+    The daily plan's own times aren't checked, and its numbered items are dropped one by one, never split."""
     if not hook:
       return ChatGPT_single_request(prompt)
-    from mind.graph import grounded
+    from mind.graph import grounded, sentences
     from mind_bridge import TOWN
-    out, bad = grounded(ChatGPT_single_request, prompt, sources, [p for p in TOWN if p != p_name])
+    out, bad = grounded(ChatGPT_single_request, prompt, sources, [p for p in TOWN if p != p_name], times)
     if bad:
       get_logger("mind").warning("revise_identity for %s still names %s; those sentences dropped", p_name, bad)
-      out = " ".join(s for s in re.split(r"(?<=[.!?])\s+", out) if not any(b.lower() in s.lower() for b in bad))
+      out = " ".join(s for s in sentences(out) if not any(b.lower() in s.lower() for b in bad))
     return out
 
   g = getattr(getattr(hook, "bridge", None), "graphs", {}).get(p_name) if hook else None
@@ -512,7 +512,7 @@ def revise_identity(persona, thoughts=()):
   daily_req_prompt += f"Follow this format (the list should have 4~6 items but no more):\n"
   daily_req_prompt += f"1. wake up and complete the morning routine at <time>, 2. ..."
 
-  new_daily_req = ask(daily_req_prompt, daily_req_prompt)   # its own times are the point; meetings come from the status
+  new_daily_req = ask(daily_req_prompt, daily_req_prompt, times=False)   # its own times are the point; meetings come from the status
   new_daily_req = new_daily_req.replace('\n', ' ')
   print ("WE ARE HERE!!!", new_daily_req)
   persona.scratch.daily_plan_req = new_daily_req
