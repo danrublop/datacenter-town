@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from mind.desk import Desk, parse
-from mind.folder import MindFolder, personality_words, render
+from mind.folder import BIG_FIVE, MindFolder, personality_words, render
 from mind.governor import Governor
 from mind.layers import Persona
 from mind.recall import comes_to_mind
@@ -40,7 +40,9 @@ def test_parse():
 def test_me_md_speaks_plainly():
     files = render(tom().gov)
     me = files["me.md"]
-    assert "wary of new ideas" in me                      # his real person's very low openness
+    assert "prefer what's familiar and proven" in me      # his real person's very low openness
+    faults = re.compile(r"\b(wary|slow|worry|blunt|resist\w*|stubborn|rigid|closed)\b", re.I)
+    assert not any(faults.search(d) for pair in BIG_FIVE.values() for d in pair)   # tendencies, not flaws
     assert "honesty" in me and "autonomy" in me           # his top values
     assert "In my own words" in me
     assert "1. " in files["beliefs.md"] and "against" in files["beliefs.md"]

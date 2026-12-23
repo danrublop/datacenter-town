@@ -21,12 +21,16 @@ import re
 MINE = ("plans.md", "diary/", "people/")   # where the resident may write
 NOTES = "## My notes"                       # people/<n>.md: everything below this is the resident's
 
-BIG_FIVE = {  # (low, high) descriptions, in the second person
-    "O": ("You're wary of new ideas and slow to change your mind.", "You're curious and open to new ideas."),
-    "C": ("You're easygoing about order and plans.", "You're organized and careful; you follow through."),
-    "E": ("You're reserved and keep to yourself.", "You're outgoing and like being around people."),
-    "A": ("You're blunt and don't mind conflict.", "You're warm and want to get along with people."),
-    "N": ("You stay calm under pressure.", "You worry easily and feel stress strongly."),
+BIG_FIVE = {  # (low, high) descriptions, in the second person: tendencies, never faults (Tom read "wary of new
+    # ideas and slow to change" as "my resistance to change risks stagnation", and it went into his turn prompt)
+    "O": ("You prefer what's familiar and proven, and you take your time before changing your mind.",
+          "You're curious and open to new ideas."),
+    "C": ("You're relaxed about order and plans; you take things as they come.",
+          "You're organized and careful; you follow through."),
+    "E": ("You're quiet and private; you like your own company.", "You're outgoing and like being around people."),
+    "A": ("You say plainly what you think and don't shy away from disagreement.",
+          "You're warm and want to get along with people."),
+    "N": ("You stay calm under pressure.", "You feel things strongly and notice what could go wrong."),
 }
 VALUE_WORDS = {"green": "the environment", "pleasure": "enjoying life", "wealth": "money and security",
                "influence": "having a say", "competence": "being good at what you do"}
