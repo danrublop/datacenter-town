@@ -986,7 +986,7 @@ Your reasons that bear on this, numbered:
 Answer with JSON only, in this shape (the values are only an example of the form):
 {{"settled": ["<letters of open items, if any>"],
  "new": [{{"kind": "<promise, concession or question>", "by": "<{name} or {other}>", "text": "<what was promised, conceded or asked, in a few words>", "line": "<the words from today's talk where it was said>"}}],
- "my_reasons": [{{"number": <a reason's number>, "change": "<stronger or weaker>", "because": "<the words, from tonight's thinking, today's talk or the paper, that changed it>"}}]}}
+ "my_reasons": [{{"number": <a reason's number>, "change": "<stronger or weaker>", "because": "<the words, from tonight's thinking, what {other} said today or the paper, that changed it>"}}]}}
 "settled": letters of the open items above that today's talks dealt with (kept, broken, answered or dropped).
 "new": only what was actually said today and isn't already open above, at most 4, each with the line it was said in. "kind" is "promise" (someone
 said they would do something), "concession" (someone said the other had a point, or moved from their own position;
@@ -994,7 +994,7 @@ an accusation or a criticism is not a concession) or "question" (asked and not a
 gave ground, or asked the question: {name} or {other}.
 "my_reasons": only reasons that tonight's thinking really changed for you, and whether each now counts more
 for you (stronger) or less (weaker), with the words that changed it. Saying a reason again yourself doesn't
-make it stronger.
+make it stronger, and what you said yourself today doesn't change a reason.
 Use an empty list for anything that didn't happen."""
     LEDGER_WORDS = {"promise": "promised", "concession": "gave ground", "question": "still has to answer"}
     LEDGER_SHOWN = 5      # open items a turn prompt shows, newest first
@@ -1026,8 +1026,8 @@ Use an empty list for anything that didn't happen."""
                 n["settled"] = "lapsed"
                 lapsed.append(n["id"])
         before = self.open_items(g, other)
-        said = " ".join(b for c in nodes for a, b in c.filling if a == other)
-        lines = [b for c in nodes for _, b in c.filling]   # today's talk, word for word
+        theirs = [b for c in nodes for a, b in c.filling if a == other]   # what they said today, word for word
+        said = " ".join(theirs)
         read = [r["text"].split(": ", 1)[-1] for r in self.bridge.news_of(name, str(day - timedelta(days=1)))]
         news = "What you read in the local paper today:\n" + "".join(f"- {t}\n" for t in read) + "\n" if read else ""
         prompt = self.LEDGER_PROMPT.format(name=name, other=other, reflection=reflection, talks=talks, news=news,
@@ -1079,7 +1079,8 @@ Use an empty list for anything that didn't happen."""
                 added.append(line)
         gov, moved = self.bridge.govs[name], []
         args = gov.p.arguments
-        grounds = re.split(r"(?<=[.!?])\s+", reflection) + lines + read
+        # its own lines aren't evidence: Maya cut two of Tom's points "because" of a claim only she had made
+        grounds = re.split(r"(?<=[.!?])\s+", reflection) + theirs + read
         for m in [x for x in listed("my_reasons") if isinstance(x, dict)]:
             # only for a reason it can quote: without one, Maya strengthened her reasons the night after doubting them
             if not quoted(m.get("because"), grounds):

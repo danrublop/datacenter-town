@@ -657,7 +657,8 @@ def test_nightly_hook_logs():
     ' {"kind": "promise", "by": "Maya", "text": "will publish the cost numbers", "line": "I will publish them"},'
     ' {"kind": "concession", "by": "Maya", "text": "wants the math", "line": "Then show us the math."}],'
     ' "my_reasons": [{"number": 1, "change": "weaker", "because": "She gave ground on the numbers"},'
-    ' {"number": 2, "change": "stronger", "because": "I just feel it more"}]}',
+    ' {"number": 2, "change": "stronger", "because": "I just feel it more"},'
+    ' {"number": 3, "change": "stronger", "because": "Then show us the math."}]}',
     '{"settled": ["A", "a"], "new": [], "my_reasons": []}'])
   def ask(p):   # the reflection, then the ledger
     asked.append(p)
@@ -681,7 +682,7 @@ def test_nightly_hook_logs():
   assert rows[1]["action"] == "ledger" and rows[1]["new"] == [
     "Maya Okonkwo gave ground: the numbers are not published",
     "Maya Okonkwo still has to answer: show the math"]       # Tom asked: Maya owes it; the unsaid promise is dropped
-  assert [m["number"] for m in rows[1]["reweighed"]] == [1]                       # only the reason it could quote
+  assert [m["number"] for m in rows[1]["reweighed"]] == [1]   # only a reason it could quote, never from its own line
   assert [r["action"] for r in rows][-2:] == ["name", "fade"] and rows[-2]["name"] == "the noise"
   g = b.graphs["Tom Whitaker"]
   r = g.nodes["reflection:Maya Okonkwo:2023-02-13"]
