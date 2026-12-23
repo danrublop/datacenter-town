@@ -77,6 +77,14 @@ def test_changes_md_lists_their_reasons():
     assert "trust in Maya Okonkwo went from 0.5 to 0.3, because she brushed off the noise" in ch
     assert "I moved away from the datacenter (now strongly against it)" in ch and "more sure now" in ch
     assert not re.search(r"[+-]0\.\d", ch + render(f.gov)["beliefs.md"])   # the stance number is never shown
+    rows = [{"action": "heard", "target": "jobs", "old": None, "new": None, "reason": "dismissed: no"},
+            {"action": "heard", "target": "noise", "old": None, "new": 0.3},
+            {"action": "cause", "target": "datacenter -> noise", "old": None, "new": [1, 0.6]},
+            {"action": "trust", "target": "Maya Okonkwo", "old": 0.5, "new": 0.45},
+            {"action": "stance", "target": "datacenter", "old": -0.7, "new": -0.6}]
+    ch = render(f.gov, rows)["changes.md"]   # each row's own text only: the stance one used to crash the others
+    assert "dismissed a point on jobs, because no" in ch and "took in a point on noise (0.3)" in ch
+    assert "now believe datacenter -> noise" in ch and "I moved toward the datacenter (now somewhat against it)" in ch
 
 
 def test_recall_cue_recency_beliefs_association():

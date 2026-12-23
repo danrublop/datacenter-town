@@ -92,11 +92,12 @@ def render(gov, log_rows=()):
     for e in list(log_rows) + list(gov.log):
         if not e.get("ok", True) or e["action"] not in ("stance", "heard", "reweigh", "cause", "trust"):
             continue
-        what = {"stance": f"I moved {'toward' if e['new'] > e['old'] else 'away from'} the datacenter (now {_lean(e['new'])})",
-                "heard": f"took in a point on {e['target']} ({e['new']})" if e["new"] else f"dismissed a point on {e['target']}",
-                "reweigh": f"'{e['target']}' now counts {e['new']} (was {e['old']})",
-                "cause": f"now believe {e['target']} ({e['new']})",
-                "trust": f"trust in {e['target']} went from {e['old']} to {e['new']}"}[e["action"]]
+        # lambdas: only the matching action's text is built (the stance one compares numbers other rows lack)
+        what = {"stance": lambda: f"I moved {'toward' if e['new'] > e['old'] else 'away from'} the datacenter (now {_lean(e['new'])})",
+                "heard": lambda: f"took in a point on {e['target']} ({e['new']})" if e["new"] else f"dismissed a point on {e['target']}",
+                "reweigh": lambda: f"'{e['target']}' now counts {e['new']} (was {e['old']})",
+                "cause": lambda: f"now believe {e['target']} ({e['new']})",
+                "trust": lambda: f"trust in {e['target']} went from {e['old']} to {e['new']}"}[e["action"]]()
         reason = e.get("reason", "").removeprefix("dismissed: ")
         changes.append(f"- {e.get('t') or ''}: {what}" + (f", because {reason}" if reason else ""))
     if len(changes) == 2:
