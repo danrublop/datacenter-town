@@ -56,6 +56,15 @@ def known(name, answer, persona, args):
     return True
 
 
+def logged(name, answer):
+    """A replayed answer is a row in llm_calls too (provider "dev_replay"), so a run shows every planning answer."""
+    from experiment_logger import get_experiment_logger
+    logger = get_experiment_logger()
+    if logger:
+        logger.log_llm([], json.dumps(answer, default=str), "dev_replay", None, None, None, None, None, 0,
+                       operation=name)
+
+
 class Replay:
     def __init__(self, path):
         self.path, self.hits, self.misses = path, 0, 0
@@ -70,13 +79,18 @@ class Replay:
             key = json.dumps([name, world, p.scratch.name, *key_of(*args, **kwargs)], default=str)
             if key in self.store and known(name, self.store[key], p, args):
                 self.hits += 1
+                logged(name, self.store[key])
                 return [self.store[key], None, None, None, None]
             self.misses += 1
+            from persona.prompt_template.gpt_structure import FALLBACKS
+            fell = len(FALLBACKS)
             out = fn(*args, **kwargs)
             # A fallback is kept too: Qwen runs some breakdowns past their length cap, and asking again
             # each day only repeats five failing calls (about 7 minutes per task) for the same fallback.
-            self.store[key] = out[0]
-            self.save()
+            # Not a daily plan: Maya's fell back once and was GA's generic day ever after.
+            if not (name == "run_gpt_prompt_daily_plan" and len(FALLBACKS) > fell):
+                self.store[key] = out[0]
+                self.save()
             return out
         return replayed
 

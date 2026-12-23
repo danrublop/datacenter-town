@@ -1102,7 +1102,7 @@ Use an empty list for anything that didn't happen."""
                                "new": added,
                                "my_reasons": r.get("my_reasons") or [], "reweighed": moved})
 
-    def morning(self, persona):
+    def morning(self, persona, wake_hour=None):
         """The resident thinks its day over on waking; what it plans goes into the day's
         plan requirement, which the original planner builds the schedule from."""
         sc = persona.scratch
@@ -1111,9 +1111,10 @@ Use an empty list for anything that didn't happen."""
         plans = lambda: [l[2:].split(": ", 1)[-1] for l in
                          (open(notes).read().splitlines() if os.path.exists(notes) else []) if l.startswith("- ")]
         before = len(plans())
-        out = self._moment("morning", persona, self._situation(
-            persona, "A new day is starting. Think about what you want to do with it."),
-                           self.MORNING_STEPS)
+        s = self._situation(persona, "A new day is starting. Think about what you want to do with it.")
+        if wake_hour is not None:   # GA plans the day at midnight; the resident sees the hour it wakes, not 12:00 AM
+            s["time"] = sc.curr_time.replace(hour=int(wake_hour) % 24, minute=0).strftime("%-I:%M %p, %A %B %-d")
+        out = self._moment("morning", persona, s, self.MORNING_STEPS)
         if out is None:
             return
         sc.desk_go = None   # planned at midnight: the schedule built from the plan moves it, not a walk now

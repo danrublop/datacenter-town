@@ -169,7 +169,8 @@ def test_desk_hook_decides_and_plans():
   assert "Maya Okonkwo is right here with you now, sitting on a bench." in pages[0] and "Maya pushed the jobs argument" in pages[0]
   assert hook.decide_talk(tom, maya) is False
   assert tom.scratch.chatting_with_buffer["Maya Okonkwo"] > 0   # won't ask again next step
-  hook.morning(tom)
+  hook.morning(tom, 7)
+  assert "It is 7:00 AM" in pages[-1]                           # the hour it wakes, not the midnight it's planned at
   assert tom.scratch.daily_plan_req == "tends to errands. Your own plan for today: raise the noise at the meeting."
   hook.morning(tom)   # nothing new planned: back to the base, no stale plan
   assert tom.scratch.daily_plan_req == "tends to errands."

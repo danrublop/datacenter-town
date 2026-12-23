@@ -553,7 +553,7 @@ def _long_term_planning(persona, new_day):
   # day in broad strokes.
   if new_day == "First day": 
     if hook:
-      hook.morning(persona)
+      hook.morning(persona, wake_up_hour)
     # Bootstrapping the daily plan for the start of then generation:
     # if this is the start of generation (so there is no previous day's 
     # daily requirement, or if we are on a new day, we want to create a new
@@ -569,7 +569,7 @@ def _long_term_planning(persona, new_day):
         get_logger("mind").exception("desk_hook.nightly failed for %s", persona.scratch.name)
     revise_identity(persona, thoughts)
     if hook:   # after revise_identity, which rewrites the plan requirement
-      hook.morning(persona)
+      hook.morning(persona, wake_up_hour)
 
     # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - TODO
     # We need to create a new daily_req here...

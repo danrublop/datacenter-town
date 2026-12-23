@@ -30,5 +30,17 @@ def test_replays_per_resident_and_across_runs():
   sector("drinking coffee", tom, None); sector("drinking coffee", tom, None)
   assert r.hits == 0 and r.misses == 2      # stored "Hobbs Cafe" isn't on his map: never replayed
 
+def test_a_daily_plan_that_fell_back_is_asked_again():
+  from persona.prompt_template import gpt_structure as gs
+  path = os.path.join(tempfile.mkdtemp(), "r.json")
+  r = install.__globals__["Replay"](path)
+  maya = NS(scratch=NS(name="Maya", living_area="Stony Brook:Okonkwo house:bedroom"))
+  generic = ["read a book from 8:00 am to 12:00 pm"]
+  plan = r.wrap("run_gpt_prompt_daily_plan", lambda p, hour: (gs.fell_back("plan?", generic), [generic]))
+  assert plan(maya, 7)[0] == generic and gs.FALLBACKS[-1] == "unknown"   # said, not swallowed
+  assert r.store == {}                                                    # not kept: asked again tomorrow
+  ok = r.wrap("run_gpt_prompt_daily_plan", lambda p, hour: (["work on startup"], []))
+  ok(maya, 7); assert ok(maya, 7)[0] == ["work on startup"] and r.hits == 1
+
 if __name__ == "__main__":
-  test_replays_per_resident_and_across_runs(); print("1 passed")
+  test_replays_per_resident_and_across_runs(); test_a_daily_plan_that_fell_back_is_asked_again(); print("2 passed")

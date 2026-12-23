@@ -23,6 +23,25 @@ def plain(text):
   return (text or "").replace("**", "")
 
 
+FALLBACKS = []   # prompt functions that fell back to their fail-safe, in order (dev_replay reads it)
+
+
+def fell_back(prompt, answer):
+  """A prompt gave up and used its fail-safe: said in the log and in llm_calls, never silently
+  (Maya's day was GA's generic "read a book, take a nap" and nothing said so)."""
+  import inspect
+  from experiment_logger import get_experiment_logger
+  from sim_logging import get_logger
+  op = next((f.function for f in inspect.stack() if f.filename.endswith("run_gpt_prompt.py")), "unknown")
+  FALLBACKS.append(op)
+  get_logger("llm").warning("%s fell back to its fail-safe answer: %s", op, str(answer)[:200])
+  logger = get_experiment_logger()
+  if logger:
+    logger.log_llm(_user_messages(prompt), json.dumps(answer, default=str), "fail_safe", None, None, None, None,
+                   None, 0, ok=False, error=RuntimeError("no valid answer; fail-safe used"), operation=op)
+  return answer
+
+
 def temp_sleep(seconds=0.1):
   time.sleep(seconds)
 
@@ -92,7 +111,7 @@ def GPT4_safe_generate_response(prompt,
     except Exception:
       pass
 
-  return False
+  return fell_back(prompt, False)
 
 
 def ChatGPT_safe_generate_response(prompt,
@@ -127,7 +146,7 @@ def ChatGPT_safe_generate_response(prompt,
     except Exception:
       pass
 
-  return False
+  return fell_back(prompt, False)
 
 
 def ChatGPT_safe_generate_response_OLD(prompt,
@@ -154,7 +173,7 @@ def ChatGPT_safe_generate_response_OLD(prompt,
     except Exception:
       pass
   print("FAIL SAFE TRIGGERED")
-  return fail_safe_response
+  return fell_back(prompt, fail_safe_response)
 
 
 def GPT_request(prompt, gpt_parameter):
@@ -216,7 +235,7 @@ def safe_generate_response(prompt,
       print("---- repeat count: ", i, curr_gpt_response)
       print(curr_gpt_response)
       print("~~~~")
-  return fail_safe_response
+  return fell_back(prompt, fail_safe_response)
 
 
 def get_embedding(text, model=None):
