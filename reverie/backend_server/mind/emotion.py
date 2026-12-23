@@ -67,8 +67,14 @@ SADNESS_WEIGHT = 0.5  # sadness is low-arousal and should rarely reach heated (s
 ANGER_UPTAKE = 0.75   # weight of the provoker's points while angry at them: anger has ~no average attitude effect
                       # (Walter et al. 2018, r = -0.03), so most of it moves to trust (Emotion calibration and
                       # effects.md section 3). Was 0.5. Read by the review through DeskHook.uptake.
-TRUST_NUDGE = 0.05    # trust step, once per talk, toward a speaker uncivil to the resident (Mutz & Reeves 2005:
-                      # about -0.3 SD on trust; Emotion calibration and effects.md section 3)
+TRUST_NUDGE = 0.05    # trust step, once per talk: down toward a speaker uncivil to the resident (Mutz & Reeves 2005:
+                      # about -0.3 SD on trust), up toward one who spoke to its stake (Kalla & Broockman 2020;
+                      # Emotion calibration and effects.md section 3)
+ANXIOUS_UPTAKE = 1.15 # afraid about a stake: more weight on trusted speakers' points on that stake's topic
+                      # (Albertson & Gadarian 2015; MacKuen et al. 2010; same report, section 3)
+HEARD_UPTAKE = 1.1    # a speaker who spoke civilly to one of the resident's stakes (Kalla & Broockman 2020; Santoro &
+                      # Broockman 2022, small effects; same report, section 3)
+UPTAKE_RANGE = (0.75, 1.2)   # every emotion multiplier stays inside this and so never flips a sign (same report, section 3)
 ANGRY = ("anger", "disgust")   # disgust behaves like anger (section 1.3)
 DISMISSIVE = re.compile(r"\b(whatever|who cares|don't care|get over it|you people|nonsense|ridiculous|"
                         r"you don't understand|grow up|naive|liar|lying|idiot|stupid|shut up|shame on you)\b", re.I)

@@ -211,8 +211,8 @@ class Governor:
         speakers are stored by the full name in the conversation ("Pat" -> "Pat Lee").
         Trust is applied first, so each point carries the resident's trust in its speaker from this same
         review; every point is kept, and the stance counts one speaker's points from one conversation as
-        one piece of evidence (engine.evidence). uptake: {speaker: multiplier} for the points of a speaker the
-        resident is still angry at (DeskHook.uptake, emotion.ANGER_UPTAKE; none when emotion is off).
+        one piece of evidence (engine.evidence). uptake: {speaker: multiplier, (speaker, topic): multiplier} from how
+        the resident feels toward that speaker (DeskHook.uptakes; none when emotion is off).
         Malformed items are skipped and logged; nothing here judges whether a change is wise."""
         r, mem = review if isinstance(review, dict) else {}, tuple(memory_ids)
         before = round(self.stance(), 4)
@@ -258,7 +258,8 @@ class Governor:
             if heard_lines is not None and not quoted(h.get("line"), lines_of(heard_lines, who, me)):
                 self._log("heard", "L3", topic, None, None, mem, ok=False, reason="not something they said")
                 continue
-            trust, mult = self.p.relations.people.get(who, {}).get("trust", 0.5), (uptake or {}).get(who, 1.0)
+            up = uptake or {}
+            trust, mult = self.p.relations.people.get(who, {}).get("trust", 0.5), up.get((who, topic), up.get(who, 1.0))
             # the same point from the same person again (another day): its number is updated, not stacked, so
             # saying it again persuades only as far as the resident now says it does
             twin = next((i for i, a in enumerate(self.p.arguments) if a.source_role == OTHER and a.source_person == who
@@ -272,7 +273,7 @@ class Governor:
             self.p.arguments.append(Argument(topic, str(claim)[:200], pol, round(conv * mult, 4), OTHER,
                                              source_person=who or None, memory_ids=mem, t=self.now, trust=trust))
             self._log("heard", "L3", topic, None, round(conv * mult, 4), mem,
-                      reason=why(h) + (f" [x{mult}: still worked up at {who}]" if mult != 1.0 else ""))
+                      reason=why(h) + (f" [x{mult}: how it feels toward {who}]" if mult != 1.0 else ""))
         for m in items("my_reasons"):
             try:
                 i = int(m["number"]) - 1 if "number" in m else self._reason_index(m.get("reason"))

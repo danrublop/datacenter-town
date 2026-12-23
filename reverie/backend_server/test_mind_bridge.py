@@ -864,6 +864,27 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
   assert tom_gov.p.arguments[-1].strength == 0.4
 
 
+def test_fear_and_being_heard_weigh_more():
+  b, hook, tom, asked = _felt_setup(iter(["say: Hm."] * 5))
+  tom_gov, now = b.govs["Tom Whitaker"], tom.scratch.curr_time
+  tom_gov.p.relations.people["Maya Okonkwo"] = {"trust": 0.7, "closeness": 0.0}
+  line = "I'm scared, Tom, terrified! What if your house house floods? DANGER!"   # afraid, about his house, to him
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", line]], TURN_PROMPT)
+  # heard x1.1 on all her points; afraid about the house (noise_property) x1.15 more, capped at 1.2
+  assert hook.uptakes("Tom Whitaker", ["Maya Okonkwo"], now) == {"Maya Okonkwo": 1.1,
+                                                               ("Maya Okonkwo", "noise_property"): 1.2}
+  tom_gov.p.relations.people["Maya Okonkwo"]["trust"] = 0.5               # a stranger's trust: no fear boost
+  assert ("Maya Okonkwo", "noise_property") not in hook.uptakes("Tom Whitaker", ["Maya Okonkwo"], now)
+  tom_gov.p.relations.people["Maya Okonkwo"]["trust"] = 0.7
+  conv = {"time": "t", "speakers": NAMES, "utterances": [["Maya Okonkwo", line], ["Tom Whitaker", "Hm."]]}
+  point = {"heard": [{"speaker": "Maya", "claim": "the house could flood", "topic": "noise_property", "side": "against",
+                      "convinced": 0.5, "line": "What if your house house floods?"}]}
+  b.after_conversation(conv, now, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
+  assert tom_gov.p.arguments[-1].strength == 0.6                          # 0.5 x 1.2
+  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == 0.75      # heard: trust up once
+  assert hook.uptakes("Tom Whitaker", ["Maya Okonkwo"], now) == {"Maya Okonkwo": 1.0}   # cleared after the talk
+
+
 def test_turn_follows_links_and_refuses_repeats():
   """An opened memory offers what it links to, numbered; opening one follows the thread (and strengthens the links
   that led there). Repeating a command, or a second reflect, ends the looking and is not counted as valid."""

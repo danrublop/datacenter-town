@@ -164,7 +164,7 @@ def run(out_path, n_convs, names=None, emotion_on=False):
             before, counts = g.stance(), list(hook.turn_counts)
             chat, thoughts, left, sizes = conversation(hook, me, side, chat_fn)
             r = review(bridge, name, chat, thoughts, ask, f"day1 conv{i + 1}",
-                       {PAT: hook.uptake(name, PAT, me.scratch.curr_time)} if emotion_on else None)
+                       hook.uptakes(name, [PAT], me.scratch.curr_time) if emotion_on else None)
             hook.after_review(name, [PAT], g, [f"conversation@day1 conv{i + 1}"])
             remember(hook, me, chat, i + 1)
             me.scratch.curr_time += timedelta(hours=2)   # the next conversation, later that day

@@ -248,7 +248,7 @@ class MindBridge:
             g.now = stamp
             g._log("prompt", "L5", "review", None, size(prompts[name]), [mem])
             hook = getattr(self, "hook", None)
-            uptake = ({o: hook.uptake(name, o, now) for o in speakers if o != name}
+            uptake = (hook.uptakes(name, [o for o in speakers if o != name], now)
                       if hook and hook.emotion_on and isinstance(now, datetime) else None)
             raw = ask(name, prompts[name])
             reviews[name] = self.parse(raw)
@@ -465,7 +465,9 @@ class DeskHook:
         # resident's last arousal, when and its half-life, so it carries over and decays between conversations;
         # angry_at: (resident, speaker) -> the same, while angry at that speaker (see uptake)
         self.score, self.felt, self.angry_at = functools.lru_cache(4096)(score or emotion.stand_in_score), {}, {}
-        self.uncivil = set()   # (resident, speaker): an aimed angry or dismissive line this talk (after_review)
+        # this talk, until after_review: (resident, speaker) uncivil to it / spoke civilly to one of its stakes;
+        # (resident, stake topic) it grew afraid about
+        self.uncivil, self.heard_by, self.anxious = set(), set(), set()
         bridge.hook = self   # MindBridge.save saves what resuming needs from here
         self.load_state()
 
@@ -647,10 +649,10 @@ class DeskHook:
         reactivity = self.bridge.govs[name].p.weights.reactivity
         # others' lines only: its own heated line must not heat it (report section 5.3, self-feedback ratchet)
         scores = [self.score(u[1]) for u in curr_chat[-6:] if u[0] != name]
-        stakes = [(cosine(vec, n["vec"]), n.get("weight", 0.5), n["text"]) for n in g.nodes.values()
+        stakes = [(cosine(vec, n["vec"]), n.get("weight", 0.5), n["text"], n.get("topic")) for n in g.nodes.values()
                   if n["kind"] == "stake" and n.get("vec")]
-        hit, weight, stake = max([st for st in stakes if st[0] >= emotion.STAKE_AT] or [(0.0, 0.0, "")],
-                                 key=lambda st: st[0] * st[1])
+        hit, weight, stake, topic = max([st for st in stakes if st[0] >= emotion.STAKE_AT] or [(0.0, 0.0, "", None)],
+                                        key=lambda st: st[0] * st[1])
         level0, t0, half = self.felt.get(name, (0.0, now, emotion.HALF_LIFE_MIN))
         before = emotion.carried(level0, (now - t0).total_seconds() / 60, reactivity, half, lines=1)
         label, provoked = scores[-1]["label"], emotion.provocation(heard, name, scores[-1])
@@ -664,6 +666,11 @@ class DeskHook:
             self.angry_at[(name, other)] = (level, now, self.felt[name][2])
         if aimed:
             self.uncivil.add((name, other))
+        elif stake and emotion.addressed(heard, name):
+            # ponytail: "spoke to my stake, not at me" stands in for "acknowledged it"; a review judgement if too loose
+            self.heard_by.add((name, other))
+        if stake and topic and label == "fear" and b["state"] != "calm":
+            self.anxious.add((name, topic))
         return b, {"score": scores[-1], "arousal": level, "parts": parts, "carried": round(before, 3), "stake": stake,
                    "aimed": aimed, "uptake": up}
 
@@ -675,14 +682,31 @@ class DeskHook:
         left = emotion.carried(level, (now - t).total_seconds() / 60, self.bridge.govs[name].p.weights.reactivity, half)
         return emotion.ANGER_UPTAKE if left >= emotion.STIRRED_AT else 1.0
 
+    def uptakes(self, name, others, now):
+        """{speaker: m, (speaker, topic): m} for the review (Governor.self_review): uptake() for anger at them, x
+        HEARD_UPTAKE if they spoke civilly to one of its stakes this talk, and on a stake's topic it grew afraid about
+        this talk x ANXIOUS_UPTAKE for speakers it trusts more than a stranger. Kept inside emotion.UPTAKE_RANGE."""
+        lo, hi = emotion.UPTAKE_RANGE
+        people = self.bridge.govs[name].p.relations.people
+        out = {o: self.uptake(name, o, now) * (emotion.HEARD_UPTAKE if (name, o) in self.heard_by else 1.0)
+               for o in others}
+        out.update({(o, t): out[o] * emotion.ANXIOUS_UPTAKE for n, t in self.anxious if n == name for o in others
+                    if people.get(o, {}).get("trust", 0.5) > 0.5})
+        return {k: round(min(hi, max(lo, v)), 3) for k, v in out.items()}
+
     def after_review(self, name, others, gov, causes):
         """After the resident's own review of a talk, once per talk: trust down emotion.TRUST_NUDGE toward anyone
-        who was angry or dismissive at it during the talk."""
+        who was angry or dismissive at it, up toward anyone who spoke civilly to one of its stakes."""
         for o in others:
             if (name, o) in self.uncivil:
                 self.uncivil.discard((name, o))
                 gov.adjust_trust(o, -1, emotion.TRUST_NUDGE, causes=causes,
                                  reason="angry or dismissive at me this talk (Mutz & Reeves 2005)")
+            if (name, o) in self.heard_by:
+                self.heard_by.discard((name, o))
+                gov.adjust_trust(o, 1, emotion.TRUST_NUDGE, causes=causes,
+                                 reason="spoke to what's at stake for me this talk (Kalla & Broockman 2020)")
+        self.anxious = {x for x in self.anxious if x[0] != name}
 
     def turn_memories(self, persona, retrieved, other=None, curr_chat=None):
         """What a turn prompt carries from memory: the newest reflection on the person it's talking to, then the
