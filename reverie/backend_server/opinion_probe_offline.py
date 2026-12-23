@@ -46,16 +46,19 @@ _CLEAN_DIR = tempfile.mkdtemp(prefix="probe-")
 _MODEL_SEEN = {}
 CALLS = []   # one entry per scorer call, retries included
 
-# The wrapper ChatGPT_safe_generate_response asks for: {"output": {rubric fields}}.
+# The wrapper ChatGPT_safe_generate_response asks for: {"output": {rubric fields}}. One branch
+# per band ties the score to its category: without it mistral answered moderate_opposition 45,
+# which parse_rubric_stance rightly rejects, and at temperature 0 every retry repeats it.
+def _rubric(category, score):
+  return {"type": "object", "required": ["category", "score", "rationale", "conditions"],
+          "properties": {"category": category, "score": score, "rationale": {"type": "string"},
+                         "conditions": {"type": "array", "items": {"type": "string"}}}}
+
 RUBRIC_SCHEMA = {
   "type": "object", "required": ["output"],
-  "properties": {"output": {
-    "type": "object", "required": ["category", "score", "rationale", "conditions"],
-    "properties": {
-      "category": {"enum": [name for name, _, _ in STANCE_BANDS] + [None]},
-      "score": {"type": ["integer", "null"], "minimum": 0, "maximum": STANCE_SCALE},
-      "rationale": {"type": "string"},
-      "conditions": {"type": "array", "items": {"type": "string"}}}}}}
+  "properties": {"output": {"anyOf": [
+    _rubric({"const": name}, {"type": "integer", "minimum": low, "maximum": high})
+    for name, low, high in STANCE_BANDS] + [_rubric({"type": "null"}, {"type": "null"})]}}}
 
 
 def claude_request(model):
