@@ -6,6 +6,7 @@ Description: This defines the "Plan" module for generative agents.
 """
 import datetime
 import math
+import re
 import random 
 import sys
 import time
@@ -435,6 +436,16 @@ def generate_new_decomp_schedule(persona, inserted_act, inserted_act_dur,  start
 # CHAPTER 3: Plan
 ##############################################################################
 
+# v2: words that take a side; a status sentence with one is dropped, the mind is the only place a stance lives
+STANCE = re.compile(r"\b(against|in favou?r|favou?rs?|support\w*|oppos\w*|lean\w*|skeptic\w*|sceptic\w*|"
+                    r"convinced|undecided|stance|opinion|side)\b", re.I)
+
+
+def no_stance(text):
+  from mind.graph import sentences
+  return " ".join(s for s in sentences(text) if not STANCE.search(s))
+
+
 def revise_identity(persona, thoughts=()): 
   p_name = persona.scratch.name
   hook = getattr(persona, "desk_hook", None)
@@ -496,6 +507,8 @@ def revise_identity(persona, thoughts=()):
   currently_prompt += (plan_note + thought_note).replace('\n', '') + "\n\n"
   currently_prompt += f"It is now {persona.scratch.curr_time.strftime('%A %B %d')}. Given the above, write {p_name}'s status for {persona.scratch.curr_time.strftime('%A %B %d')} that reflects {p_name}'s thoughts at the end of {(persona.scratch.curr_time - datetime.timedelta(days=1)).strftime('%A %B %d')}. Write this in third-person talking about {p_name}."
   currently_prompt += f"Only mention plans, meetings or events that appear in the statements above, with the date, time and place they give; never make up a meeting, event, time or place.\n\n"
+  if hook:
+    currently_prompt += f"Say what {p_name} is busy with and doing, not what {p_name} thinks of the datacenter or which side {p_name} is on.\n\n"
   currently_prompt += "Follow this format below:\nStatus: <new status>"
   # print ("DEBUG ;adjhfno;asdjao;asdfsidfjo;af", p_name)
   # print (currently_prompt)
@@ -504,7 +517,7 @@ def revise_identity(persona, thoughts=()):
   # print (new_currently)
   # print (new_currently[10:])
 
-  persona.scratch.currently = new_currently
+  persona.scratch.currently = no_stance(new_currently) if hook else new_currently
 
   daily_req_prompt = persona.scratch.get_str_iss() + "\n"
   daily_req_prompt += f"Today is {persona.scratch.curr_time.strftime('%A %B %d')}. Here is {persona.scratch.name}'s plan today in broad-strokes (with the time of the day. e.g., have a lunch at 12:00 pm, watch TV from 7 to 8 pm).\n\n"

@@ -945,6 +945,13 @@ def test_parse_reads_qwens_slips():
   assert MindBridge.parse('{"a": 1} <think>{"a": 2}') == {"a": 1} and MindBridge.parse('<think>{"a": 2}') == {}   # unclosed think
 
 
+def test_status_keeps_no_stance():
+  from persona.cognitive_modules.plan import no_stance
+  tom = ("Status: Tom Whitaker remains leaning against the datacenter proposal, pushing for transparency. "
+         "He plans to walk through the Town square in the evening. Maya is in favor of it. He opposes it.")
+  assert no_stance(tom) == "He plans to walk through the Town square in the evening."
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()
