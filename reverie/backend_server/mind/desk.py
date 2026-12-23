@@ -16,7 +16,7 @@ because small models follow them far more reliably.
 """
 import re
 
-from .folder import MindFolder, personality_words, values_words
+from .folder import MindFolder, _lean, personality_words, values_words
 from .recall import QUERY, comes_to_mind, search
 
 INNER, OUTER = ("read", "search", "write", "reflect", "plan"), ("talk", "go", "continue")
@@ -79,7 +79,7 @@ class Desk:
         if s.get("event"):
             lines.append(s["event"])
         lines += ["", f"About you: {personality_words(p.disposition.big_five)} {values_words(p.disposition.values, 3)}",
-                  f"On the datacenter you are {'for' if gov.stance() > 0.1 else 'against' if gov.stance() < -0.1 else 'undecided about'} it ({gov.stance():+.2f}).",
+                  f"On the datacenter you are {_lean(gov.stance())}.",   # words only: the number is the measurement
                   "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet"), ""]
         if mind:
             lines += ["Comes to mind:"] + [f"- ({m['ago']}) {m['text']}" for m in mind] + [""]

@@ -71,7 +71,7 @@ def render(gov, log_rows=()):
     me += ["", "## My temperament", personality_words(p.disposition.big_five), "",
            values_words(p.disposition.values)]
 
-    beliefs = [f"# Where I stand on the datacenter", "", f"I am {_lean(gov.stance())} ({gov.stance():+.2f}).", "",
+    beliefs = [f"# Where I stand on the datacenter", "", f"I am {_lean(gov.stance())}.", "",
                "## My reasons (how much each counts for me, 0 to 1)"]
     beliefs += [f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}, {a.strength:.2f}"
                 f"{'' if a.source_person in (None, name) else ', heard from ' + a.source_person})"
@@ -88,7 +88,7 @@ def render(gov, log_rows=()):
     for e in list(log_rows) + list(gov.log):
         if not e.get("ok", True) or e["action"] not in ("stance", "heard", "reweigh", "cause", "trust"):
             continue
-        what = {"stance": f"my stance went from {e['old']} to {e['new']}",
+        what = {"stance": f"I moved {'toward' if e['new'] > e['old'] else 'away from'} the datacenter (now {_lean(e['new'])})",
                 "heard": f"took in a point on {e['target']} ({e['new']})" if e["new"] else f"dismissed a point on {e['target']}",
                 "reweigh": f"'{e['target']}' now counts {e['new']} (was {e['old']})",
                 "cause": f"now believe {e['target']} ({e['new']})",

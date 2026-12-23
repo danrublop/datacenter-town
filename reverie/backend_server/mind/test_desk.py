@@ -1,5 +1,5 @@
 """python3 mind/test_desk.py   (no LLM, no embedding server: both are faked)"""
-import os, sys, tempfile
+import os, re, sys, tempfile
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -73,7 +73,8 @@ def test_changes_md_lists_their_reasons():
                        "stance": "strongly against", "why": "more sure now"}, [], ["conversation@x"])
     ch = render(f.gov)["changes.md"]
     assert "trust in Maya Okonkwo went from 0.5 to 0.3, because she brushed off the noise" in ch
-    assert "my stance went from" in ch and "more sure now" in ch
+    assert "I moved away from the datacenter (now strongly against it)" in ch and "more sure now" in ch
+    assert not re.search(r"[+-]0\.\d", ch + render(f.gov)["beliefs.md"])   # the stance number is never shown
 
 
 def test_recall_cue_recency_beliefs_association():

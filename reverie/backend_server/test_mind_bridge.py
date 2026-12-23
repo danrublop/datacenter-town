@@ -348,6 +348,7 @@ def test_meeting_page_is_neutral():
   hook.decide_talk(tom, maya)
   assert "Maya Okonkwo is right here with you now, spending some time." in pages[0]
   assert "Brooks Supply" not in pages[0] and "Places you know" not in pages[0]
+  assert "On the datacenter you are strongly against it." in pages[0]   # words, never the stance number
 
 
 def test_stance_in_words_and_facts_in_note():
