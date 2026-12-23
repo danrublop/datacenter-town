@@ -171,7 +171,12 @@ def final_prompt(prompt, cues, out, name):
     return insert(prompt, "\n".join(lines))
 
 
+def task_at(prompt):
+    """Where the turn prompt's task starts: its output format, or the MIND_PROMPTS=v2 "## Your turn" before it (task last)."""
+    return prompt.rfind("## Your turn") if "## Your turn" in prompt else prompt.rfind("Output format:")
+
+
 def insert(prompt, text):
-    """text into the turn prompt just before its output format (or at the end if it has none)."""
-    at = prompt.rfind("Output format:")
+    """text into the turn prompt just before its task and output format (or at the end if it has none)."""
+    at = task_at(prompt)
     return prompt[:at] + text + "\n\n" + prompt[at:] if at >= 0 else prompt + "\n" + text

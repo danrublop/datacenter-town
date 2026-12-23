@@ -877,7 +877,7 @@ If you leave, say how you take your leave, the way you really would."""
             ptrs = v2.shuffled(ptrs, seed)
         if ptrs:
             cues = turn.cue_line(ptrs) + "\nYour notes: " + ", ".join(self._folder(name).files())
-            out = turn.inner_loop(self.ask_fast or self.ask, prompt[:prompt.rfind("Output format:")], cues,
+            out = turn.inner_loop(self.ask_fast or self.ask, prompt[:turn.task_at(prompt)], cues,
                                   # ponytail: fear's search "aimed at the threat" = the stake (or the line
                                   # heard) added to its words, a nudge not a filter
                                   lambda verb, arg: self._turn_do(persona, other, g, ptrs, via, verb,

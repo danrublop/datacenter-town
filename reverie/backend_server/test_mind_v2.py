@@ -124,6 +124,9 @@ def test_turn_prompt_v2_shape():
   hook.turn_memories = lambda *a, **k: "- x" * 400     # far over the 300-token memory budget
   sec = hook.turn_prompt(tom, "Maya Okonkwo", chat, {}).split("## What comes to mind\n")[1].split("\n\n")[0]
   assert len(sec) / 4.37 <= 301, len(sec)
+  from mind import turn   # what the inner steps add goes before the task, which stays last
+  assert turn.insert(p, "CUES").index("CUES") < turn.insert(p, "CUES").index("## Your turn")
+  assert "## Your turn" not in p[:turn.task_at(p)]
 
 
 def test_turn_prompt_v2_reaches_the_model_split():
