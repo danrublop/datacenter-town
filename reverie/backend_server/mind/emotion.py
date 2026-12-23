@@ -64,8 +64,11 @@ LINE_HALF = 6         # turns heard for arousal to fall halfway back inside one 
 STIRRED_AT, HEATED_AT = 0.3, 0.65
 SKIP_AT_HEATED, SKIP_AT_MAX = 0.3, 0.8   # P(skip the inner loop) at HEATED_AT and at 1.0 (section 1.9, change 2)
 SADNESS_WEIGHT = 0.5  # sadness is low-arousal and should rarely reach heated (section 1.3, 1.9)
-ANGER_UPTAKE = 0.5    # weight of the provoker's points while angry at them (section 1.9 change 3, section 5;
-                      # MacKuen 2010, Weeks 2015; direction only). Read by the review through DeskHook.uptake.
+ANGER_UPTAKE = 0.75   # weight of the provoker's points while angry at them: anger has ~no average attitude effect
+                      # (Walter et al. 2018, r = -0.03), so most of it moves to trust (Emotion calibration and
+                      # effects.md section 3). Was 0.5. Read by the review through DeskHook.uptake.
+TRUST_NUDGE = 0.05    # trust step, once per talk, toward a speaker uncivil to the resident (Mutz & Reeves 2005:
+                      # about -0.3 SD on trust; Emotion calibration and effects.md section 3)
 ANGRY = ("anger", "disgust")   # disgust behaves like anger (section 1.3)
 DISMISSIVE = re.compile(r"\b(whatever|who cares|don't care|get over it|you people|nonsense|ridiculous|"
                         r"you don't understand|grow up|naive|liar|lying|idiot|stupid|shut up|shame on you)\b", re.I)

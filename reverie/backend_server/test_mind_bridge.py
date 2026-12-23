@@ -788,7 +788,7 @@ def test_calm_stirred_heated_turns():
   assert row["budget"]["state"] == "stirred" and row["parts"]["provocation"] > 0 and think is None
   assert "You feel annoyed." in prompt.split("Output format:")[0] and len(asked) == 1   # not offered: looking ends
   assert "search <words>" not in asked[0] and row["valid"] == 0
-  assert row["uptake"] == hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.5
+  assert row["uptake"] == hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.75
   assert hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time + timedelta(hours=3)) == 1.0
   assert hook.uptake("Tom Whitaker", "Luis Hernandez", tom.scratch.curr_time) == 1.0
 
@@ -845,13 +845,19 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
   b, hook, tom, asked = _felt_setup(iter(["say: No."] * 5))
   line = "You're lying, Tom! Your house house is worth NOTHING and the jobs matter more!"
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", line]], TURN_PROMPT)
-  assert hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.5
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "Liar, Tom!"]], TURN_PROMPT)   # twice: trust still drops once
+  assert hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.75
   conv = {"time": "t", "speakers": NAMES, "utterances": [["Maya Okonkwo", line], ["Tom Whitaker", "No."]]}
   point = {"heard": [{"speaker": "Maya", "claim": "jobs matter more", "side": "for", "convinced": 0.4,
                       "line": "the jobs matter more"}]}
   tom_gov = b.govs["Tom Whitaker"]
+  trust0 = tom_gov.p.relations.people.get("Maya Okonkwo", {}).get("trust", 0.5)
   b.after_conversation(conv, tom.scratch.curr_time, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
-  assert tom_gov.p.arguments[-1].strength == 0.2                         # 0.4 x 0.5: still worked up at her
+  assert tom_gov.p.arguments[-1].strength == 0.3                         # 0.4 x 0.75: still worked up at her
+  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == round(trust0 - 0.05, 4)   # uncivil: trust down once
+  logged = [e for e in tom_gov.log if e["action"] == "adjust_trust"] or [
+    json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "mind_log.jsonl")) if '"adjust_trust"' in l]
+  assert len(logged) == 1 and "Mutz" in logged[0]["reason"]
   hook.emotion_on = False                                                # emotion off: as the resident gave it
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Bye."]]), tom.scratch.curr_time,
                        lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))

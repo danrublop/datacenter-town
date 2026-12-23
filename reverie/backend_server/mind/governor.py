@@ -349,7 +349,7 @@ class Governor:
         self.p.state.goals.append({"goal": goal, "because": because, "t": self.now})
         self._log("set_goal", "L5", "goals", None, goal, causes)
 
-    def adjust_trust(self, target, direction, step=MAX_TRUST_STEP, kind="person", causes=()):
+    def adjust_trust(self, target, direction, step=MAX_TRUST_STEP, kind="person", causes=(), reason=""):
         """direction +1 / -1; step bounded by MAX_TRUST_STEP."""
         if direction not in (1, -1):
             self._reject("adjust_trust", "L2", target, "direction must be +1 or -1", causes)
@@ -361,7 +361,7 @@ class Governor:
         else:
             old = self.p.relations.messengers.get(target, 0.5)
             self.p.relations.messengers[target] = new = round(_clamp(old + delta), 4)
-        self._log("adjust_trust", "L2", f"{kind}:{target}", old, new, causes)
+        self._log("adjust_trust", "L2", f"{kind}:{target}", old, new, causes, reason=reason)
         return new
 
     def commit(self, room_avg, statement="", causes=()):

@@ -259,6 +259,8 @@ class MindBridge:
                 g._log("review", "L3", "unreadable", None, (raw or "")[:800], [mem], ok=False,
                        reason="no JSON object in the answer")
             g.self_review(reviews[name], nodes, [mem], heard_lines, uptake)
+            if hook:
+                hook.after_review(name, [o for o in speakers if o != name], g, [mem])
             self.remember_told(name, reviews[name], heard_lines, now)
         self.log_stances(stamp, conv)
         return reviews
@@ -463,6 +465,7 @@ class DeskHook:
         # resident's last arousal, when and its half-life, so it carries over and decays between conversations;
         # angry_at: (resident, speaker) -> the same, while angry at that speaker (see uptake)
         self.score, self.felt, self.angry_at = functools.lru_cache(4096)(score or emotion.stand_in_score), {}, {}
+        self.uncivil = set()   # (resident, speaker): an aimed angry or dismissive line this talk (after_review)
         bridge.hook = self   # MindBridge.save saves what resuming needs from here
         self.load_state()
 
@@ -659,6 +662,8 @@ class DeskHook:
         up = emotion.uptake(b["state"], aimed)
         if up != 1.0:
             self.angry_at[(name, other)] = (level, now, self.felt[name][2])
+        if aimed:
+            self.uncivil.add((name, other))
         return b, {"score": scores[-1], "arousal": level, "parts": parts, "carried": round(before, 3), "stake": stake,
                    "aimed": aimed, "uptake": up}
 
@@ -669,6 +674,15 @@ class DeskHook:
         level, t, half = self.angry_at.get((name, speaker), (0.0, now, emotion.HALF_LIFE_MIN))
         left = emotion.carried(level, (now - t).total_seconds() / 60, self.bridge.govs[name].p.weights.reactivity, half)
         return emotion.ANGER_UPTAKE if left >= emotion.STIRRED_AT else 1.0
+
+    def after_review(self, name, others, gov, causes):
+        """After the resident's own review of a talk, once per talk: trust down emotion.TRUST_NUDGE toward anyone
+        who was angry or dismissive at it during the talk."""
+        for o in others:
+            if (name, o) in self.uncivil:
+                self.uncivil.discard((name, o))
+                gov.adjust_trust(o, -1, emotion.TRUST_NUDGE, causes=causes,
+                                 reason="angry or dismissive at me this talk (Mutz & Reeves 2005)")
 
     def turn_memories(self, persona, retrieved, other=None, curr_chat=None):
         """What a turn prompt carries from memory: the newest reflection on the person it's talking to, then the
