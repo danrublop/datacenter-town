@@ -103,7 +103,18 @@ def agent_chat_v1(maze, init_persona, target_persona):
                       summarized_ideas[1])
 
 
-def generate_one_utterance(maze, init_persona, target_persona, retrieved, curr_chat, leaving=False): 
+def generate_one_utterance(maze, init_persona, target_persona, retrieved, curr_chat, leaving=False):
+  # Log this turn's model calls under the speaker, not the resident whose step started the chat.
+  from llm import usage
+  before = usage.context.get("persona")
+  usage.context["persona"] = init_persona.scratch.name
+  try:
+    return _one_utterance(maze, init_persona, target_persona, retrieved, curr_chat, leaving)
+  finally:
+    usage.context["persona"] = before
+
+
+def _one_utterance(maze, init_persona, target_persona, retrieved, curr_chat, leaving=False):
   # Chat version optimized for speed via batch generation
   curr_context = (f"{init_persona.scratch.name} " + 
               f"was {init_persona.scratch.act_description} " + 
