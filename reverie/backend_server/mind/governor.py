@@ -218,9 +218,10 @@ class Governor:
         before = round(self.stance(), 4)
         items = lambda k: [x for x in (r.get(k) if isinstance(r.get(k), list) else []) if isinstance(x, dict)]
         why = lambda x: str(x.get("why", ""))[:300]
-        # the prompt's example copied back ("<why>" left in, or the example's own values): applied, it moved
-        # reason 1 to 0.40 and set trust in the example's "Sam Ortiz"
-        real = lambda x: not re.fullmatch(r"\s*<[^>]*>\s*", why(x)) and str(x.get("claim", "")) != "the cooling towers use well water"
+        # the prompt's shape copied back ("<why>" or "<their point...>" left in): applied, an old example's values
+        # moved reason 1 to 0.40 and set trust in its "Sam Ortiz"
+        blank = lambda v: re.fullmatch(r"\s*<[^>]*>\s*", str(v))
+        real = lambda x: not blank(why(x)) and not blank(x.get("claim", ""))
         items_ = items
         items = lambda k: [x for x in items_(k) if real(x)]
         me = self.p.identity.name

@@ -1,5 +1,5 @@
 """python3 test_mind_bridge.py   (no LLM: each resident's review is faked)"""
-import json, os, tempfile
+import json, os, re, tempfile
 from mind.governor import stance_word
 from mind_bridge import MindBridge
 
@@ -970,6 +970,13 @@ def test_status_keeps_no_stance():
   tom = ("Status: Tom Whitaker remains leaning against the datacenter proposal, pushing for transparency. "
          "He plans to walk through the Town square in the evening. Maya is in favor of it. He opposes it.")
   assert no_stance(tom) == "He plans to walk through the Town square in the evening."
+
+
+def test_review_example_takes_no_side():
+  from mind_bridge import SELF_REVIEW
+  shape = SELF_REVIEW.split("Answer with JSON only")[1].split('"side" is')[0]
+  assert not re.search(r"\b(for|against)\b\"|\d\.\d", shape.replace("<for or against>", ""))   # no side, no number
+  assert "cooling" not in SELF_REVIEW and "Sam Ortiz" not in SELF_REVIEW
 
 
 if __name__ == "__main__":

@@ -57,14 +57,14 @@ You do not have to be persuaded, and you do not have to be fair or polite here.
 Change a belief only if you really would. What you said yourself is not evidence for you; count only
 what the other person said, and only as far as you believe it.
 
-Answer with JSON only, in this shape (the values here are only an example of the form):
+Answer with JSON only, in this shape (fill in each <...>):
 {{"thoughts": "<what you honestly make of the talk, in your own words>",
- "heard": [{{"speaker": "Sam Ortiz", "claim": "the cooling towers use well water", "topic": "<one of the topics>",
-            "side": "against", "convinced": 0.3, "line": "<their words that made the point, copied from the conversation>",
+ "heard": [{{"speaker": "<who said it>", "claim": "<their point, in a few words>", "topic": "<one of the topics>",
+            "side": "<for or against>", "convinced": <0 to 1>, "line": "<their words that made the point, copied from the conversation>",
             "why": "<why it does or doesn't count for you>"}}],
- "my_reasons": [{{"number": 1, "counts": 0.4, "why": "<why>"}}],
- "causes": [{{"from": "<X>", "to": "<Y>", "effect": "more", "sure": 0.6, "why": "<why>"}}],
- "trust": [{{"name": "Sam Ortiz", "trust": 0.55, "why": "<why>"}}],
+ "my_reasons": [{{"number": <a reason's number>, "counts": <0 to 1>, "why": "<why>"}}],
+ "causes": [{{"from": "<X>", "to": "<Y>", "effect": "<more or less>", "sure": <0 to 1>, "why": "<why>"}}],
+ "trust": [{{"name": "<their name>", "trust": <0 to 1>, "why": "<why>"}}],
  "i_said": ["<a position you took>"],
  "stance": "<how you feel you stand: strongly against, against, leaning against, undecided, leaning for, for, strongly for>",
  "why": "<why you stand there>"}}
@@ -74,7 +74,7 @@ their side, so if you reject a point, give it 0. List every point they made, the
 you remember what was said even when it didn't move you. Each needs "line": what they actually said,
 copied from the conversation; use an empty list only if they made no point at all. "effect" is "more" if more of the first means more of the second, "less"
 if it means less. topic is one of {topics}. List only reasons, causes and trust that actually changed;
-use empty lists if nothing did. Write your own thoughts, not the example's.
+use empty lists if nothing did.
 In causes, X and Y must be copied from: {nodes}"""
 
 
