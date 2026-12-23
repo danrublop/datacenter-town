@@ -750,9 +750,19 @@ def test_arousal_budget_table():
   assert emotion.provocation("You're a liar, Tom.", "Tom Whitaker", sc(0.6, "anger")) == 0.6
   assert emotion.provocation("The noise study is out.", "Tom Whitaker", sc(0.6, "anger")) == 0.0
   # the discount is for anger aimed at the resident, not at the developer or the process (report section 5.1)
-  aimed = lambda line, label="anger": emotion.aimed(line, "Tom Whitaker", sc(0.6, label))
-  assert aimed("You're a liar, Tom.") and aimed("Who cares what you think.", "neutral")
+  aimed = lambda line: emotion.aimed(line, "Tom Whitaker")
+  assert aimed("You're a liar, Tom.") and aimed("Who cares what you think.")
   assert not aimed("The developer is lying to all of us!") and not aimed("It was decided behind closed doors.")
+  # the 3-day run (audit B8): an insult or dismissal at the listener, in the same clause as "you" or the name
+  assert aimed("If you can\u2019t stomach that, maybe you should\u2019ve stayed in your house and not worried about it.")
+  assert aimed("You can spin numbers all you want, Maya, but the lake's water is just the tip of the iceberg.")
+  for line in ("Tom, I get that you're worried, but let's not forget the bigger picture.",
+               "You're worried about property values, but you're not considering the bigger picture.",
+               "I get your concerns about property values, but let's talk about what's at stake for the whole town.",
+               "Tom, I hear your fear, but I also see the chance to build something that works for everyone.",
+               "You talk about transparency, Maya, but where's the data? The developer is lying to us.",
+               "You know, the developer is lying."):
+    assert not aimed(line), line
   assert uptake("stirred", True) == uptake("heated", True) == emotion.ANGER_UPTAKE and uptake("calm", True) == 1
   assert uptake("heated", False) == 1.0
   assert stand_in_score("You're LYING and it's ridiculous!")["label"] == "anger"
@@ -867,6 +877,11 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Bye."]]), tom.scratch.curr_time,
                        lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
   assert tom_gov.p.arguments[-1].strength == 0.4
+  hook.emotion_on = True                                                 # a second uncivil talk the same day:
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "Liar, Tom!"]], TURN_PROMPT)
+  b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Liar, Tom!"]]),
+                       tom.scratch.curr_time, lambda name, p: "{}")
+  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == round(trust0 - 0.05, 4)   # capped: once a day
 
 
 def test_fear_and_being_heard_weigh_more():

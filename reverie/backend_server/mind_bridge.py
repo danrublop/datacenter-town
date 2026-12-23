@@ -260,7 +260,7 @@ class MindBridge:
                        reason="no JSON object in the answer")
             g.self_review(reviews[name], nodes, [mem], heard_lines, uptake)
             if hook:
-                hook.after_review(name, [o for o in speakers if o != name], g, [mem])
+                hook.after_review(name, [o for o in speakers if o != name], g, [mem], now)
             self.remember_told(name, reviews[name], heard_lines, now)
         self.log_stances(stamp, conv)
         return reviews
@@ -468,6 +468,7 @@ class DeskHook:
         # this talk, until after_review: (resident, speaker) uncivil to it / spoke civilly to one of its stakes;
         # (resident, stake topic) it grew afraid about
         self.uncivil, self.heard_by, self.anxious = set(), set(), set()
+        self.dropped = {}   # (resident, speaker) -> the day trust last fell for incivility: at most once a day
         bridge.hook = self   # MindBridge.save saves what resuming needs from here
         self.load_state()
 
@@ -656,7 +657,7 @@ class DeskHook:
         level0, t0, half = self.felt.get(name, (0.0, now, emotion.HALF_LIFE_MIN))
         before = emotion.carried(level0, (now - t0).total_seconds() / 60, reactivity, half, lines=1)
         label, provoked = scores[-1]["label"], emotion.provocation(heard, name, scores[-1])
-        aimed = emotion.aimed(heard, name, scores[-1])
+        aimed = emotion.aimed(heard, name)
         level, parts = emotion.arousal(reactivity, emotion.room_temperature(scores), hit, weight, provoked, before,
                                        label)
         self.felt[name] = (level, now, emotion.half_life(parts, label))
@@ -694,18 +695,21 @@ class DeskHook:
                     if people.get(o, {}).get("trust", 0.5) > 0.5})
         return {k: round(min(hi, max(lo, v)), 3) for k, v in out.items()}
 
-    def after_review(self, name, others, gov, causes):
+    def after_review(self, name, others, gov, causes, now=None):
         """After the resident's own review of a talk, once per talk: trust down emotion.TRUST_NUDGE toward anyone
-        who was angry or dismissive at it, up toward anyone who spoke civilly to one of its stakes."""
+        who insulted or dismissed it (at most once per speaker a game day), up toward anyone who spoke civilly to
+        one of its stakes."""
+        day = str(now)[:10]
         for o in others:
-            if (name, o) in self.uncivil:
-                self.uncivil.discard((name, o))
+            if (name, o) in self.uncivil and self.dropped.get((name, o)) != day:
+                self.dropped[(name, o)] = day   # ponytail: not saved, so a resume mid-day may drop once more
                 gov.adjust_trust(o, -1, emotion.TRUST_NUDGE, causes=causes,
                                  reason="angry or dismissive at me this talk (Mutz & Reeves 2005)")
             if (name, o) in self.heard_by:
                 self.heard_by.discard((name, o))
                 gov.adjust_trust(o, 1, emotion.TRUST_NUDGE, causes=causes,
                                  reason="spoke to what's at stake for me this talk (Kalla & Broockman 2020)")
+        self.uncivil -= {(name, o) for o in others}
         self.anxious = {x for x in self.anxious if x[0] != name}
 
     def turn_memories(self, persona, retrieved, other=None, curr_chat=None):

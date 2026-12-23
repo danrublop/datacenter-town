@@ -77,7 +77,12 @@ HEARD_UPTAKE = 1.1    # a speaker who spoke civilly to one of the resident's sta
 UPTAKE_RANGE = (0.75, 1.2)   # every emotion multiplier stays inside this and so never flips a sign (same report, section 3)
 ANGRY = ("anger", "disgust")   # disgust behaves like anger (section 1.3)
 DISMISSIVE = re.compile(r"\b(whatever|who cares|don't care|get over it|you people|nonsense|ridiculous|"
-                        r"you don't understand|grow up|naive|liar|lying|idiot|stupid|shut up|shame on you)\b", re.I)
+                        r"you don't understand|grow up|naive|liar|lying|idiot|stupid|shut up|shame on you|"
+                        r"all you want|should(?:'ve| have) stayed|can't stomach|clueless|fool\w*|selfish|pathetic|"
+                        r"hypocrit\w*)\b", re.I)
+# a clause: what's between sentence marks, dashes, or a ", but" / " and "; "you know" is filler, not "you"
+CLAUSE = re.compile(r"[.!?;:\u2014]+|--|,\s*(?:but|and|so)\b|\s(?:but|and)\s", re.I)
+FILLER = re.compile(r"\byou know\b|\byou see\b", re.I)
 # STAND-IN phrase list for the process-unfairness cue (section 1.8: at real data-centre hearings anger is often
 # about process). The phrases find the topic; the scorer's valence decides it is a complaint. Not validated.
 PROCESS = re.compile(r"\b(rigged|behind closed doors|done deal|rubber[- ]stamp\w*|railroad\w*|rushed|"
@@ -102,9 +107,11 @@ def addressed(line, me):
     return bool(re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line or "", re.I))
 
 
-def aimed(line, me, score):
-    """An angry or dismissive line aimed at the resident (anger at the developer or officials is not)."""
-    return addressed(line, me) and bool(DISMISSIVE.search(line or "") or score["label"] in ANGRY)
+def aimed(line, me):
+    """An insult or dismissal aimed at the resident: "you" (or its name) and a DISMISSIVE phrase in the same clause.
+    An angry label plus "you" anywhere was 32 of 37 lines in a 3-day run, so a trust drop would have fired in most
+    talks; anger at the developer or officials is not aimed either."""
+    return any(addressed(c, me) and DISMISSIVE.search(c) for c in CLAUSE.split(FILLER.sub("", (line or "").replace("\u2019", "'"))))
 
 
 def provocation(line, me, score):
@@ -113,7 +120,7 @@ def provocation(line, me, score):
     out = 0.0
     if PROCESS.search(line) and score["valence"] <= 0:
         out = max(PROVOKED_MIN, score["arousal"])
-    if aimed(line, me, score):
+    if aimed(line, me):
         out = max(out, PROVOKED_MIN if DISMISSIVE.search(line) else 0.0, score["arousal"])
     return round(out, 3)
 
