@@ -16,6 +16,7 @@ because small models follow them far more reliably.
 """
 import re
 
+from . import v2
 from .folder import MindFolder, _lean, personality_words, values_words
 from .recall import QUERY, comes_to_mind, search
 
@@ -80,7 +81,10 @@ class Desk:
             lines.append(s["event"])
         lines += ["", f"About you: {personality_words(p.disposition.big_five)} {values_words(p.disposition.values, 3)}",
                   f"On the datacenter you are {_lean(gov.stance())}.",   # words only: the number is the measurement
-                  "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet"), ""]
+                  "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet")]
+        if v2.ON and s.get("so_far"):   # MIND_PROMPTS=v2: one line of what it has done today
+            lines.append(s["so_far"])
+        lines.append("")
         if mind:
             lines += ["Comes to mind:"] + [f"- ({m['ago']}) {m['text']}" for m in mind] + [""]
         lines += ["Your notes: " + ", ".join(self.folder.files()), ""]
@@ -94,8 +98,15 @@ class Desk:
         if s.get("places") and s.get("show_places", True):
             lines += [f"Places you know: {', '.join(s.get('places_shown') or s['places'])}.", ""]
         lines += ["Choose what to do next. When you're ready to get on with things, choose talk, go or continue.",
-                  "Answer with exactly ONE line, one of:", COMMANDS]
-        return "\n".join(lines)
+                  "Answer with exactly ONE line, one of:",
+                  "\n".join(v2.shuffled(COMMANDS.splitlines(), self.seed(s, done)) if v2.ON else COMMANDS.splitlines())]
+        text = "\n".join(lines)
+        return s["system"] + text if v2.ON and s.get("system") else text   # the shared system block first (client splits it)
+
+    @staticmethod
+    def seed(s, done):
+        """MIND_PROMPTS=v2: the seed the menu order is fixed by; logged on the moment's trace row."""
+        return f"{s.get('name', '')}|{s['now']}|desk|{len(done)}"
 
     def do(self, verb, arg, s):
         """Run an inner command; returns what the resident gets back."""
@@ -142,13 +153,17 @@ class Desk:
         Returns {"action": (verb, arg), "trace": [{"prompt_chars", "answer", "verb", "arg", "think", "result"}]}."""
         self.folder.sync()
         done, trace = [], []
+        if v2.ON:   # MIND_PROMPTS=v2: every desk step without thinking (98% of its output was hidden thinking)
+            ask_fast = ask_fast or ask
         for _ in range((self.max_inner if max_inner is None else max_inner) + 1):
             prompt = self.page(s, done)
-            think = ask_fast is None or not trace or trace[-1]["verb"] in ("read", "search", None)
-            answer = (ask if think else ask_fast)(prompt)
+            think = False if v2.ON else (ask_fast is None or not trace or trace[-1]["verb"] in ("read", "search", None))
+            answer = (ask if think else ask_fast or ask)(prompt)
             verb, arg = parse(answer)
             row = {"prompt_chars": len(prompt), "answer": strip_thinking(answer)[:300], "verb": verb, "arg": arg,
                    "think": think}
+            if v2.ON:
+                row["seed"] = self.seed(s, done)
             why = re.search(r"<think>(.*?)</think>", answer or "", re.S)
             if why:
                 row["thinking"] = why.group(1).strip()[:3000]

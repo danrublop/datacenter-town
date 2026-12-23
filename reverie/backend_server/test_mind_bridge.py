@@ -990,6 +990,57 @@ def test_review_example_takes_no_side():
   assert "cooling" not in SELF_REVIEW and "Sam Ortiz" not in SELF_REVIEW
 
 
+def _v1_prompts():
+  """Every prompt kind v2 changes, built with MIND_PROMPTS off, for test_v1_prompts_unchanged."""
+  from datetime import datetime
+  from types import SimpleNamespace as NS
+  import persona.prompt_template.run_gpt_prompt as rgp
+  from mind_bridge import DeskHook
+  out, b = {}, bridge()
+  out["review"] = b.review_prompt("Tom Whitaker", ["Maya Okonkwo"], "Maya Okonkwo: jobs\nTom Whitaker: noise", ["hm"])
+  pages = []
+  embed = lambda t: [t.count("Maya"), t.count("garden"), 0.1]
+  hook = DeskHook(b, lambda p: pages.append(p) or "continue", embed)
+  hook.decide_talk(_persona("Tom Whitaker"), _persona("Maya Okonkwo"))
+  out["desk"] = pages[0]
+  b2, hook2, tom, asked = _turn_setup(iter(["open 1", "say: Not with my house that close."]))
+  out["turn_final"] = hook2.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine, honestly."]], TURN_PROMPT)[0]
+  out["turn_inner"] = asked[0]
+  b3, asked3 = bridge(), []
+  ask = lambda p: asked3.append(p) or ('{"settled": [], "new": [], "my_reasons": []}' if '"settled"' in p else "I keep thinking about it.")
+  hook3 = DeskHook(b3, ask, lambda t: [1, 0, 0], ask_fast=lambda p: ask(p) if '"settled"' in p else "Name: x\nSummary: y")
+  chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11),
+            filling=[["Maya Okonkwo", "Numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
+  hook3.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  out["reflect"], out["ledger"] = asked3[0], asked3[1]
+  seen, saved = [], rgp.ChatGPT_safe_generate_response_OLD
+  rgp.ChatGPT_safe_generate_response_OLD = lambda prompt, *a, **k: seen.append(prompt) or {"utterance": "Hi.", "end": False}
+  sc = lambda name: NS(name=name, curr_time=datetime(2023, 2, 13, 9), curr_tile=(1, 1), get_str_iss=lambda: name + " iss")
+  plain = NS(turn=lambda p, o, c, prompt: (prompt, None), turn_memories=lambda *a: "- a memory\n", said={})
+  try:
+    rgp.run_gpt_generate_iterative_chat_utt(
+      NS(access_tile=lambda t: {"world": "Stony Brook", "sector": "Town square", "arena": "square"}),
+      NS(scratch=sc("Tom Whitaker"), a_mem=NS(seq_chat=[]), desk_hook=plain), NS(scratch=sc("Maya Okonkwo")),
+      {}, "They meet.", [["Maya Okonkwo", "Morning, Tom."]])
+  finally:
+    rgp.ChatGPT_safe_generate_response_OLD = saved
+  out["turn"] = seen[0]
+  return out
+
+
+V1_HASHES = {"review": "01303a2582a8a7ba", "desk": "a777fe48b99bc825", "turn_final": "fd07f2551675ea96",
+             "turn_inner": "971a91546b47bbaa", "reflect": "878ac6372fda3d50", "ledger": "fbfb371ede772fa6",
+             "turn": "431432ba2110b60f"}   # sha256 prefixes of each prompt before MIND_PROMPTS existed
+
+
+def test_v1_prompts_unchanged():
+  import hashlib
+  from mind import v2
+  assert not v2.ON, "run the tests with MIND_PROMPTS unset (v1)"
+  got = {k: hashlib.sha256(p.encode()).hexdigest()[:16] for k, p in _v1_prompts().items()}
+  assert got == V1_HASHES, {k: got[k] for k in got if got[k] != V1_HASHES[k]}
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()
