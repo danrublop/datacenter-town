@@ -56,6 +56,40 @@ def values_words(values, n=4):
             f"What matters least to you: {', '.join(word(k) for _, k in low)}.")
 
 
+def top_values(values, n=3):
+    """The values a person rates highest, whole tie groups in the dataset's item order (never cut by alphabet): a
+    group that would take the list past n is left out, unless it is the first."""
+    from .causal import VALUE_KEYS
+    out = []
+    for level in sorted({values[k] for k in VALUE_KEYS if k in values}, reverse=True):
+        group = [k for k in VALUE_KEYS if values.get(k) == level]
+        if out and len(out) + len(group) > n:
+            break
+        out += group
+        if len(out) >= n:
+            break
+    return [VALUE_WORDS.get(k, k) for k in out]
+
+
+STYLE = {  # how they talk, from Big Five (low < 0.4, high > 0.6; the middle says nothing), never as a fault
+    "E": ("You speak when you have something to say.", "You talk easily and like to keep a conversation going."),
+    "A": ("You say plainly what you think and don't mind disagreeing.", "You look for common ground and keep it friendly."),
+    "C": ("You go where the conversation goes.", "You like to stick to specifics."),
+}
+
+
+def style_words(big_five):
+    out = [high if big_five.get(k, 0.5) > 0.6 else low for k, (low, high) in STYLE.items()
+           if abs(big_five.get(k, 0.5) - 0.5) > 0.1]
+    return " ".join(out) or "You can disagree without making it personal."
+
+
+def who_lines(disposition):
+    """The two lines the turn, review and reflect prompts carry: what they weigh most, and how they talk."""
+    return [f"What you weigh most: {', '.join(top_values(disposition.values))}.",
+            f"How you talk: {style_words(disposition.big_five)}"]
+
+
 def _lean(s):
     if abs(s) <= 0.1:
         return "undecided"

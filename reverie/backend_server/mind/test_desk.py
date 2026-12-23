@@ -41,6 +41,11 @@ def test_me_md_speaks_plainly():
     files = render(tom().gov)
     me = files["me.md"]
     assert "prefer what's familiar and proven" in me      # his real person's very low openness
+    from mind.folder import style_words, top_values
+    assert top_values({"honesty": .75, "autonomy": .75, "status": .6, "harmony": .6}) == ["honesty", "autonomy"]
+    assert top_values({"wealth": 1, "trust": 1, "loyalty": 1, "autonomy": 1}) == [
+        "money and security", "trust", "loyalty", "autonomy"]   # a first tie group stays whole
+    assert not any(faults_ in style_words({"E": .1, "A": .1, "C": .1}) for faults_ in ("stubborn", "rude", "cold"))
     faults = re.compile(r"\b(wary|slow|worry|blunt|resist\w*|stubborn|rigid|closed)\b", re.I)
     assert not any(faults.search(d) for pair in BIG_FIVE.values() for d in pair)   # tendencies, not flaws
     assert "honesty" in me and "autonomy" in me           # his top values

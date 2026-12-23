@@ -236,7 +236,7 @@ def demo():
     assert "pat:1:0" in g.nodes and g.nodes["pat:1:0"]["text"] == "Pat Lee said: The noise will be fine, Tom."
     gov, before = bridge.govs["Tom Whitaker"], bridge.govs["Tom Whitaker"].stance()
     r = review(bridge, "Tom Whitaker", chat, thoughts, lambda _p: '{"stance": "strongly against", "why": "same as ever"}', "t")
-    assert r["stance"] == "strongly against" and steps(gov.stance()) == steps(before) == 0
+    assert r["stance"] == "strongly against" and steps(gov.stance()) == steps(before)   # a felt word moves nothing
     assert any(e["action"] == "prompt" for e in gov.log)
     assert not os.path.exists(os.path.join(HERE, "personas", "Tom Whitaker", "mind_log.jsonl"))
     print("ok")

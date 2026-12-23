@@ -19,7 +19,7 @@ import json
 import re
 from dataclasses import replace
 
-from .causal import Link, causal_log_odds
+from .causal import Link, causal_log_odds, topic_care
 from .engine import public_stance, reading, stance
 from .layers import OTHER, SEED, TOPICS, Argument, Fact
 
@@ -121,14 +121,15 @@ class Governor:
         """Where they stand: computed from their reasons and causal beliefs (engine.stance). The
         resident moves it by what it takes in and how much its reasons count, never by naming a
         number (stability test, reports/Synthetic Qwens baseline results.md)."""
-        w = self.p.weights
-        causal = causal_log_odds(self.p.causal, w.stakes_weight, self.p.disposition.values, topic)
-        return stance(self.p.arguments, w, topic, causal)
+        w, values = self.p.weights, self.p.disposition.values
+        causal = causal_log_odds(self.p.causal, w.stakes_weight, values, topic)
+        return stance(self.p.arguments, w, topic, causal, topic_care(w.stakes_weight, values))
 
     def reading(self):
         """Where they stand as a distribution (engine.reading), plus the last stance they said they felt."""
-        w = self.p.weights
-        out = reading(self.p.arguments, w, causal_log_odds(self.p.causal, w.stakes_weight, self.p.disposition.values))
+        w, values = self.p.weights, self.p.disposition.values
+        out = reading(self.p.arguments, w, causal_log_odds(self.p.causal, w.stakes_weight, values),
+                      topic_care(w.stakes_weight, values))
         felt = [h["word"] for h in self.p.stance_history if h["kind"] == "felt"]
         return {**out, "felt": felt[-1] if felt else None}
 

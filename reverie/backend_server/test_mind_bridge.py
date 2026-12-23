@@ -258,7 +258,10 @@ def test_one_speaker_one_conversation_is_one_piece_of_evidence():
   assert [a.strength for a in took] == [0.3, 0.5, 0.2] and {a.source_person for a in took} == {"Pat Lee"}
   assert {a.trust for a in took} == {0.5} and "Pat" not in maya.p.relations.people   # stored under the full name
   assert maya.p.relations.people["Pat Lee"]["trust"] == 0.5
-  one = 0.5 * (1 - 0.7 * 0.5 * 0.8)   # noisy-OR of what she gave, times her trust in Pat
+  from mind.causal import topic_care
+  c = topic_care(maya.p.weights.stakes_weight, maya.p.disposition.values)   # how much each topic counts for her
+  # noisy-OR of what she gave, each point scaled by its topic's care, times her trust in Pat (water's c applied below)
+  one = 0.5 * (1 - (1 - 0.3 * c["water"]) * (1 - 0.5 * c["bills"]) * (1 - 0.2 * c["water"])) / c["water"]
   alone = _stance_of(maya, maya.p.arguments[:n] + [Argument("water", "x", -1, one, OTHER, "Pat Lee", memory_ids=("c1",))])
   assert abs(maya.stance() - alone) < 1e-9 and maya.stance() < before
   maya.self_review(_pat_review([0.3]), set(), ("c2",), PAT_LINES)   # the same point again, same number:
@@ -266,10 +269,10 @@ def test_one_speaker_one_conversation_is_one_piece_of_evidence():
 
 
 def _stance_of(gov, args):
-  from mind.causal import causal_log_odds
+  from mind.causal import causal_log_odds, topic_care
   from mind.engine import stance
-  w = gov.p.weights
-  return stance(args, w, None, causal_log_odds(gov.p.causal, w.stakes_weight, gov.p.disposition.values))
+  w, v = gov.p.weights, gov.p.disposition.values
+  return stance(args, w, None, causal_log_odds(gov.p.causal, w.stakes_weight, v), topic_care(w.stakes_weight, v))
 
 
 def test_typical_review_moves_a_stance_as_much_as_people_move():
@@ -681,6 +684,7 @@ def test_nightly_hook_logs():
   assert rows[0]["action"] == "reflect" and rows[0]["on"] == "Maya Okonkwo"      # reflects first, on yesterday only
   assert len(asked) == 2 and "numbers aren't published" in asked[0] and '"No."' not in asked[0]
   assert "She gave ground on the numbers" in asked[1] and "1. " in asked[1]       # the ledger sees the reflection, reasons
+  assert "What you weigh most: honesty, autonomy." in asked[0] and "How you talk:" in asked[0]   # reflect knows who he is
   assert "counts" not in asked[1].split("numbered:")[-1].split("Answer with")[0]  # no numbers to copy back
   assert b.govs["Tom Whitaker"].p.arguments[0].strength == round(first - 0.1, 4)  # one night: one step weaker
   assert rows[1]["action"] == "ledger" and rows[1]["new"] == [
@@ -970,6 +974,13 @@ def test_status_keeps_no_stance():
   tom = ("Status: Tom Whitaker remains leaning against the datacenter proposal, pushing for transparency. "
          "He plans to walk through the Town square in the evening. Maya is in favor of it. He opposes it.")
   assert no_stance(tom) == "He plans to walk through the Town square in the evening."
+
+
+def test_values_and_style_reach_turn_and_review():
+  b = bridge()
+  note = b.note("Maya Okonkwo")
+  assert "What you weigh most: being good at what you do, achievement, loyalty, autonomy." in note   # one tie group
+  assert "How you talk: You talk easily" in note and note in b.review_prompt("Maya Okonkwo", ["Tom Whitaker"], "x: y")
 
 
 def test_review_example_takes_no_side():

@@ -209,6 +209,28 @@ def test_care_weights_the_causal_term():
     assert causal_log_odds(g, {"water": 1.0}, {}, topic="bills") == 0.0
 
 
+def test_values_ranked_within_person_and_topic_care_is_bounded():
+    import re
+    from mind import causal
+    from mind.engine import evidence
+    r = causal.normalised({"honesty": 1.0, "autonomy": 1.0, "wealth": 0.5, "power": 0.0})
+    assert r == {"wealth": 1 / 3, "power": 0.0, "honesty": 5 / 6, "autonomy": 5 / 6}   # ties share a rank
+    high = {k: 0.9 for k in causal.VALUE_KEYS}
+    assert causal.normalised(high) == causal.normalised({k: 0.1 for k in causal.VALUE_KEYS})   # level doesn't matter
+    for o in causal.OUTCOMES.values():
+        assert abs(sum(o.values.values()) - 1) < 1e-9 and set(o.values) <= set(causal.VALUE_KEYS)
+    # every value is mapped, or named in the "left unmapped" comment
+    unmapped = re.search(r"Left unmapped[^:]*: ([^.]*)\.", open(causal.__file__).read().replace("\n#", "")).group(1)
+    mapped = {v for o in causal.OUTCOMES.values() for v in o.values}
+    assert mapped | {v.strip() for v in unmapped.split(",")} == set(causal.VALUE_KEYS) and not mapped & set(unmapped.split(", "))
+    care = causal.topic_care({"water": 1.0, "bills": 0.0}, {"green": 1.0, "wealth": 0.0, "loyalty": 0.0})
+    assert all(0 <= c <= 1 for c in care.values())
+    w = starting_weights({"O": .5, "C": .5, "E": .5, "A": .5, "N": .5}, {"water": 1.0}, {})
+    args = [Argument("water", "a", -1, 0.9, SEED), Argument("bills", "b", +1, 0.6, OTHER, "Ann", trust=1.0)]
+    for x, y in zip(evidence(args, w, care), evidence(args, w)):   # care only shrinks a term, never flips it
+        assert abs(x) <= abs(y) and x * y >= 0
+
+
 def test_learn_link_new_firms_weakens_and_flips():
     p = make(seeds=())
     g = Governor(p)

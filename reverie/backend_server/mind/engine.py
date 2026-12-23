@@ -27,28 +27,31 @@ def gamma(arg, w):
     return w.uptake
 
 
-def evidence(args, w):
-    """[signed log-odds term] per piece of evidence (see the module note)."""
+def evidence(args, w, care=None):
+    """[signed log-odds term] per piece of evidence (see the module note). care: topic -> 0..1, how much the
+    resident cares about each topic (causal.topic_care); it scales a point's strength, so it can only shrink a term,
+    never flip its sign. None: every topic counts fully."""
+    c = lambda a: 1.0 if care is None else care.get(a.topic, 1.0)
     out, groups = [], {}
     for a in args:
         if a.source_role == OTHER and a.source_person:
             groups.setdefault((a.source_person, tuple(a.memory_ids), a.polarity), []).append(a)
         else:
-            out.append(a.polarity * math.log1p(a.strength * gamma(a, w)))
+            out.append(a.polarity * math.log1p(a.strength * c(a) * gamma(a, w)))
     for (_, _, pol), xs in groups.items():
-        s = (1 if xs[0].trust is None else xs[0].trust) * (1 - math.prod(1 - a.strength for a in xs))
+        s = (1 if xs[0].trust is None else xs[0].trust) * (1 - math.prod(1 - a.strength * c(a) for a in xs))
         out.append(pol * math.log1p(s * w.uptake))
     return out
 
 
-def log_odds(args, w, topic=None):
-    return sum(evidence([a for a in args if topic is None or a.topic == topic], w))
+def log_odds(args, w, topic=None, care=None):
+    return sum(evidence([a for a in args if topic is None or a.topic == topic], w, care))
 
 
-def stance(args, w, topic=None, extra=0.0):
+def stance(args, w, topic=None, extra=0.0, care=None):
     """Private stance in [-1, 1]. topic=None gives the headline over all sub-claims.
     extra: further log-odds, e.g. the causal model's term (causal.causal_log_odds)."""
-    return 2.0 / (1.0 + math.exp(-(log_odds(args, w, topic) + extra))) - 1.0
+    return 2.0 / (1.0 + math.exp(-(log_odds(args, w, topic, care) + extra))) - 1.0
 
 
 def public_stance(private, room_avg, conformity):
@@ -107,9 +110,9 @@ def ambivalence(pro, con):
     return round((pro + con) / 2 - abs(pro - con), 4)
 
 
-def reading(args, w, extra=0.0):
+def reading(args, w, extra=0.0, care=None):
     """A stance as a distribution: p(for), the 7-step and Gallup answer distributions, ambivalence."""
-    parts = evidence(args, w) + [extra]
+    parts = evidence(args, w, care) + [extra]
     pro, con = sum(x for x in parts if x > 0), -sum(x for x in parts if x < 0)
     L = pro - con
     return {"stance": round(2.0 / (1.0 + math.exp(-L)) - 1.0, 4), "p_for": round(1.0 / (1.0 + math.exp(-L)), 4),

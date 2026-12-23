@@ -27,7 +27,7 @@ from datetime import datetime, timedelta
 from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
 from mind.desk import Desk, strip_thinking, talks_to
-from mind.folder import MindFolder
+from mind.folder import MindFolder, who_lines
 from mind.graph import REASON_AT, SOURCE, MemoryGraph, grounded
 from mind.governor import Governor, full_name, lines_of, quoted, stance_word
 from mind.layers import SEED, SELF, TOPICS, Persona
@@ -140,6 +140,7 @@ class MindBridge:
             lines.append(f"In your own words: {words['actual']}")
         if words.get("aspire"):
             lines.append(f"Who you want to be: {words['aspire']}")
+        lines += who_lines(p.disposition)
         lines.append(f"On the proposed datacenter you {_lean(g.stance())}.")
         reasons = sorted(p.arguments, key=lambda a: -abs(a.strength * gamma(a, w)))
         reasons = [a for a in reasons if a.source_role != SELF][:3]
@@ -868,7 +869,8 @@ class DeskHook:
             persona, f"You have some free time ({sc.act_description}). Where do you want to spend it?"),
             max_inner=2, fast=True)
 
-    REFLECT_PROMPT = """You are {name}. {day} is over. Today you talked with {other}.
+    REFLECT_PROMPT = """You are {name}. {who}
+{day} is over. Today you talked with {other}.
 
 What you made of {other} the last time you thought it over{when}:
 {prev}
@@ -936,6 +938,7 @@ Write as yourself, with "I" and "me"; never call yourself {name}. Three to five 
             earlier = "".join(f"- {g.nodes[i]['text']}\n" for i in told) or "(Nothing yet.)\n"
             prompt = self.REFLECT_PROMPT.format(
                 name=name, other=other, day=day.strftime("%A %B %d"),
+                who=" ".join(who_lines(self.bridge.govs[name].p.disposition)),
                 when=f" ({prev['created'][:10]})" if prev else "",
                 prev=prev["text"] if prev else "(You haven't thought it over before.)", earlier=earlier, talks=talks,
                 open=self.open_lines(g, other), news="".join(f"- {r['text']}\n" for r in read).join(

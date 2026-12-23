@@ -46,15 +46,23 @@ class Link:
 
 # Outcomes residents can care about. values: which of their value ratings make them care.
 # This mapping is our judgement, not from the dataset.
+# Left unmapped, no clear link to a datacenter outcome: politeness, power, humility, forgiveness, excitement,
+# recognition, superiority.
 OUTCOMES = {
     "aquifer level": Outcome("water", +1, {"green": .4, "harmony": .2, "compassion": .2, "tradition": .2}),
     "electric bills": Outcome("bills", -1, {"wealth": .6, "loyalty": .4}),
-    "permanent jobs": Outcome("jobs_tax", +1, {"wealth": .3, "ambition": .3, "altruism": .4}),
+    # achievement, competence: getting ahead through skilled work, which permanent jobs offer
+    "permanent jobs": Outcome("jobs_tax", +1, {"wealth": .25, "ambition": .2, "altruism": .3, "achievement": .15,
+                                               "competence": .1}),
     "tax revenue": Outcome("jobs_tax", +1, {"influence": .3, "altruism": .3, "equality": .4}),
     "local business": Outcome("jobs_tax", +1, {"wealth": .4, "loyalty": .3, "ambition": .3}),
     "noise": Outcome("noise_property", -1, {"pleasure": .4, "harmony": .4, "tradition": .2}),
     "property values": Outcome("noise_property", +1, {"wealth": .7, "status": .3}),
     "community benefits": Outcome("developer", +1, {"altruism": .4, "equality": .3, "trust": .3}),
+    # honesty: the developer telling the truth about water, power and taxes; trust and civility: dealing in good faith
+    "developer transparency": Outcome("developer", +1, {"honesty": .6, "trust": .2, "civility": .2}),
+    # autonomy: deciding for yourself, here the town deciding for itself; influence: having a say in it
+    "local control": Outcome("developer", +1, {"autonomy": .7, "influence": .3}),
     "emissions": Outcome("environment", -1, {"green": .7, "compassion": .3}),
     "open land": Outcome("environment", +1, {"green": .5, "tradition": .3, "harmony": .2}),
 }
@@ -128,14 +136,35 @@ class CausalGraph:
         return cls(Link(**{**r, "memory_ids": tuple(r.get("memory_ids", ()))}) for r in rows)
 
 
+def normalised(values):
+    """Value ratings ranked within the person, 0 (their lowest) .. 1 (their highest), ties sharing a rank: someone
+    who rates everything high (Maya, mean 0.55 vs Tom's 0.39) no longer cares more about every outcome."""
+    xs = [values[k] for k in VALUE_KEYS if k in values]
+    if len(xs) < 2:
+        return {}
+    return {k: (sum(x < values[k] for x in xs) + (sum(x == values[k] for x in xs) - 1) / 2) / (len(xs) - 1)
+            for k in VALUE_KEYS if k in values}
+
+
 def care(outcome, stakes, values):
     """How much a resident cares about an outcome, 0..1: their stake in its topic, and,
-    when they have real value ratings, how strongly they hold the values behind it."""
+    when they have real value ratings, how highly they rank the values behind it."""
     o = OUTCOMES[outcome]
     stake = stakes.get(o.topic, 0.0)
-    if not any(v in values for v in VALUE_KEYS):
+    ranks = normalised(values)
+    if not ranks:
         return stake
-    return 0.5 * stake + 0.5 * sum(w * values.get(v, 0.0) for v, w in o.values.items())
+    return 0.5 * stake + 0.5 * sum(w * ranks.get(v, 0.0) for v, w in o.values.items())
+
+
+def topic_care(stakes, values):
+    """topic -> 0..1: the mean care for that topic's outcomes (the stake alone if it has none). It scales each
+    argument's weight in the stance (engine.evidence), so stakes and values decide which points count."""
+    out = {}
+    for t in stakes:
+        cs = [care(n, stakes, values) for n, o in OUTCOMES.items() if o.topic == t]
+        out[t] = sum(cs) / len(cs) if cs else stakes[t]
+    return out
 
 
 def expected_impact(graph, stakes, values):
