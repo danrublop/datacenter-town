@@ -122,6 +122,8 @@ def server(folder, on_move=None):
   rs.sec_per_step = 10
   rs.server_sleep = 0
   rs.maze = StubMaze()
+  rs.town_rules = rs._minds = rs.rule_log = rs.encounter_log = None
+  rs.news_ids = set()
   rs.experiment_logger = StubLogger()
   rs.personas = {n: StubPersona(n, on_move) for n in NAMES}
   rs.personas_tile = {n: (1, 1) for n in NAMES}

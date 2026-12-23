@@ -24,6 +24,7 @@ from datetime import datetime
 import utils
 from utils import fs_temp_storage
 from llm import usage
+from sim_logging import get_logger
 import run_env
 
 DASH_DIR = f"{fs_temp_storage}/dashboard"
@@ -223,7 +224,7 @@ def _persona_state(p):
     try:
       schedule_idx = s.get_f_daily_schedule_index()
     except Exception:
-      pass
+      get_logger("dashboard").exception("schedule index failed for %s", s.name)
   return {
     "name": s.name, "first_name": s.first_name, "age": s.age,
     "innate": s.innate, "learned": s.learned, "lifestyle": s.lifestyle,

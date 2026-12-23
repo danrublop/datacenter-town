@@ -73,7 +73,7 @@ import re
 from persona.cognitive_modules.retrieve import cos_sim, extract_relevance
 from persona.prompt_template.gpt_structure import get_embedding
 from persona.prompt_template.run_gpt_prompt import (
-  STANCE_QUESTION, STANCE_SCALE, STANCE_SCORING_VERSION,
+  STANCE_QUESTION, STANCE_SCORING_VERSION,
   run_gpt_prompt_datacenter_stance)
 
 # Memories each rating is based on, the same number a normal retrieval uses.

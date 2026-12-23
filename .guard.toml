@@ -1,0 +1,16 @@
+[[rule]]
+files = ["reverie/backend_server/*.py", "scripts/*.py"]
+pattern = 'SequenceMatcher\((?!.*autojunk=False)(?!.*,\s*$)'
+message = "pass autojunk=False on this line: without it, near-identical lines over 200 characters score about 0.06 and repeats get through."
+
+[[rule]]
+files = ["environment/frontend_server/translator/*.py"]
+except = ["environment/frontend_server/translator/test_*.py", "environment/frontend_server/translator/social_network.py"]
+pattern = '''["'/]opinions\.jsonl["']'''
+message = "use opinions_name(sim) from social_network.py: a run scored afterwards keeps its readings in opinions_offline.jsonl."
+
+[[rule]]
+files = ["reverie/backend_server/*.py"]
+except = ["reverie/backend_server/mind/v2.py", "reverie/backend_server/test_*.py"]
+pattern = '''(environ|getenv).*MIND_PROMPTS'''
+message = "import v2 from mind and read v2.ON: the prompt switch is read in one place."

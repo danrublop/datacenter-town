@@ -147,6 +147,12 @@ class NetworkTests(SimpleTestCase):
     self.assertEqual(self.summary(1)["nodes"][0]["score"], 0)
     self.assertIsNone(self.summary(0)["nodes"][0]["score"])
 
+  def test_scores_made_after_the_run_replace_the_in_sim_ones(self):
+    self.append("opinions.jsonl", self.opinion(1, 35, "moderate_opposition"))
+    self.assertEqual(self.summary()["nodes"][0]["score"], 35)
+    self.append("opinions_offline.jsonl", self.opinion(1, 27, "moderate_opposition"))
+    self.assertEqual(self.summary()["nodes"][0]["score"], 27)
+
   def test_all_rubric_band_colors_at_both_boundaries(self):
     colors = ["#A32834", "#DD645D", "#EFAA86", "#D5B55C", "#A0CAA0", "#48A276", "#17754E"]
     step = 0

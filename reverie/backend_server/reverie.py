@@ -37,7 +37,8 @@ from utils import *
 from maze import *
 from persona.persona import *
 from experiment_logger import ExperimentLogger, set_experiment_logger, get_experiment_logger
-from opinion_probe import probe as probe_opinion, STANCE_SCALE, is_asleep
+from opinion_probe import probe as probe_opinion, is_asleep
+from persona.prompt_template.run_gpt_prompt import STANCE_SCALE
 from sim_logging import get_logger, setup_logging
 from dashboard_bridge import CommandFeed, record_result, write_state, load_settings
 from llm import usage

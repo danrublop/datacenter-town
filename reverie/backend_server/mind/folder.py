@@ -108,7 +108,7 @@ def render(gov, log_rows=()):
     me += ["", "## My temperament", personality_words(p.disposition.big_five), "",
            values_words(p.disposition.values)]
 
-    beliefs = [f"# Where I stand on the datacenter", "", f"I am {_lean(gov.stance())}.", "",
+    beliefs = ["# Where I stand on the datacenter", "", f"I am {_lean(gov.stance())}.", "",
                "## My reasons (how much each counts for me, 0 to 1)"]
     beliefs += [f"{i}. {a.claim.rstrip('.')} ({'for' if a.polarity > 0 else 'against'}, {a.strength:.2f}"
                 f"{'' if a.source_person in (None, name) else ', heard from ' + a.source_person})"

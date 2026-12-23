@@ -71,7 +71,10 @@ def load_nodes(sim, name):
     return json.load(f)
 
 
-def sleeping_at(sim, step, name, _cache={}):
+_cache = {}
+
+
+def sleeping_at(sim, step, name):
   """Whether act_description said sleep for this persona at this step.
 
   movement/<step>.json's description is act_description with the conversation

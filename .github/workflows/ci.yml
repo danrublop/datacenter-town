@@ -31,6 +31,9 @@ jobs:
       - name: Repository rules (runs, file sizes, personal paths)
         run: python scripts/ci/check_repo.py
 
+      - name: Lint
+        run: pipx run ruff==0.15.9 check .
+
       - name: Python compiles
         run: python -m compileall -q reverie/backend_server environment/frontend_server scripts
 
@@ -52,8 +55,8 @@ jobs:
       - name: Dashboard memory category rules
         run: python scripts/ci/check_memory_categories.py
 
-      - name: Planned whisper rules
-        run: python scripts/ci/check_whisper_plan.py
+      - name: Resident minds and planned whispers
+        run: python scripts/ci/check_minds.py
 
       - name: Django checks and tests
         working-directory: environment/frontend_server

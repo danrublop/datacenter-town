@@ -2,12 +2,14 @@
 
   python scripts/dev/prompt_ab.py gen v1        # replay states through the v1 turn -> data/prompt_ab/turns_v1.jsonl
   python scripts/dev/prompt_ab.py gen v2        # the same states through v2      -> data/prompt_ab/turns_v2.jsonl
-  python scripts/dev/prompt_ab.py judge         # Claude: pairwise (order shuffled) + a move label per line
-  python scripts/dev/prompt_ab.py report        # per-arm table (works on partial results)
+  python scripts/dev/prompt_ab.py gen v2b       # v2 again after a prompt change (any name starting v2)
+  python scripts/dev/prompt_ab.py judge v1 v2   # Claude: pairwise (order shuffled) + a move label per line
+  python scripts/dev/prompt_ab.py report v1 v2  # per-arm table (works on partial results)
 
 A state is a point in a stg-tom-maya-3d conversation where a resident is about to speak: what it had heard so
-far, and its memories as of that moment (memory stream and graph cut at the conversation's time). Its beliefs are
-the end-of-run ones in both arms, so the arms differ only in the prompts. Emotion is off in both. Resumable: done
+far, and only what it knew before that talk (memory stream, graph, news and reasons cut at the talk's time; what the
+talk's own review wrote is stamped with that same time, so the cut is strict). Reason strengths, trust and link weights
+are still the end-of-run ones, in both arms. Emotion is off in both. Resumable: done
 (state, sample) pairs are skipped. Nothing here changes the sim.
 """
 import copy
@@ -47,11 +49,11 @@ def states():
 
 
 def gen(arm):
-    os.environ["MIND_PROMPTS"] = arm
+    os.environ["MIND_PROMPTS"] = arm[:2]
     os.chdir(BACKEND)
     sys.path.insert(0, str(BACKEND))
     from mind import v2
-    assert v2.ON == (arm == "v2")
+    assert v2.ON == arm.startswith("v2")
     from mind.graph import MemoryGraph
     from mind_bridge import MindBridge, DeskHook
     from persona.persona import Persona
@@ -73,7 +75,20 @@ def gen(arm):
     def graph_at(name, t):
         """The resident's memory graph as it stood at t: nothing created later."""
         nodes, links = full[name]
-        keep = {i: copy.deepcopy(n) for i, n in nodes.items() if str(n.get("created") or "") <= str(t)}
+        t_ = str(t)
+        keep = {i: copy.deepcopy(n) for i, n in nodes.items() if not n.get("created") or str(n["created"]) < t_}
+        for i, n in keep.items():
+            for k in ("opened", "seen"):
+                if n.get(k):
+                    n[k] = [x for x in n[k] if str(x) < t_]
+            for k in ("superseded", "retired"):
+                if n.get(k) and str(n[k]) >= t_:
+                    del n[k]
+            if n.get("settled") and not str(n["settled"]) < t_[:10]:
+                del n["settled"]
+            if n["kind"] == "cluster":
+                past = [x for x in keep.values() if x["kind"] == "summary" and x.get("cluster") == i]
+                n["name"] = max(past, key=lambda x: x["created"])["name"] if past else None
         g = MemoryGraph()
         for i, n in keep.items():
             g.nodes[i] = n
@@ -82,6 +97,21 @@ def gen(arm):
             if s in keep and d in keep:
                 g.link(s, d, k, w)
         return g
+
+    news, args = bridge.news, {n: list(g.p.arguments) for n, g in bridge.govs.items()}
+
+    def mind_at(name, t):
+        """News read and reasons taken in before t."""
+        bridge.news = [r for r in news if r["time"] < str(t)]
+        def later(m):
+            try:
+                return datetime.strptime(m.split("@", 1)[1], TIME_FMT) >= t
+            except (IndexError, ValueError):
+                return False
+        bridge.govs[name].p.arguments[:] = [a for a in args[name] if not any(later(m) for m in a.memory_ids or ())]
+        bridge.graphs[name] = graph_at(name, t)
+        late = [i for i, n in bridge.graphs[name].nodes.items() if str(n.get("created") or "") >= str(t)]
+        assert not late, late
 
     def as_of(p, t):
         view = copy.copy(p)
@@ -104,7 +134,7 @@ def gen(arm):
             if (s["id"], k) in done:
                 continue
             me, them = as_of(people[s["speaker"]], t), as_of(people[s["other"]], t)
-            bridge.graphs[s["speaker"]] = graph_at(s["speaker"], t)
+            mind_at(s["speaker"], t)
             hook.said.clear()
             seen.clear()
             place = (me.scratch.act_address or "Stony Brook:Seawolf Cafe:cafe").split(":")
@@ -125,7 +155,8 @@ def gen(arm):
             last = json.loads(turns.read_text().splitlines()[-1]) if turns.exists() and turns.read_text() else {}
             row = {"state": s["id"], "sample": k, "arm": arm, "speaker": s["speaker"], "utterance": out.get("utterance"),
                    "end": out.get("end"), "thought": (me.scratch.chat_thoughts or [[None, None]])[-1][1],
-                   "seconds": round(time.time() - t0, 1), "prompt_chars": len(seen[0]) if seen else None,
+                   "seconds": round(time.time() - t0, 1), "reasons": len(bridge.govs[s["speaker"]].p.arguments),
+                   "memories": sum(n["kind"] == "memory" for n in bridge.graphs[s["speaker"]].nodes.values()), "prompt_chars": len(seen[0]) if seen else None,
                    "from_inner_draft": not seen, "inner_steps": [r.get("verb") for r in last.get("trace") or []]
                    if last.get("t") == str(t) else [], "error": err}
             with open(path, "a") as f:
@@ -157,33 +188,37 @@ Answer as JSON: {{"why": "<two sentences>", "person": "", "holds": "", "fresh": 
 CRITERIA = ["person", "holds", "fresh", "grounded", "overall"]
 
 
-def judge(model="sonnet"):
+def judged_path(one, two):
+    return OUT / ("judged.jsonl" if (one, two) == ("v1", "v2") else f"judged_{one}_{two}.jsonl")
+
+
+def judge(one_, two_, model="sonnet"):
     sys.path.insert(0, str(ROOT / "scripts/dev"))
     from judge_run import PROMPT, ask_claude
     from judge_labels import persona_summary
     st = {s["id"]: s for s in states()}
     arms = {a: {(r["state"], r["sample"]): r for r in map(json.loads, open(OUT / f"turns_{a}.jsonl"))}
-            for a in ("v1", "v2")}
-    path = OUT / "judged.jsonl"
+            for a in (one_, two_)}
+    path = judged_path(one_, two_)
     done = {(r["state"], r["sample"]) for r in map(json.loads, open(path))} if path.exists() else set()
-    keys = [k for k in arms["v1"] if k in arms["v2"] and k not in done
-            and arms["v1"][k]["utterance"] and arms["v2"][k]["utterance"]]
+    keys = [k for k in arms[one_] if k in arms[two_] and k not in done
+            and arms[one_][k]["utterance"] and arms[two_][k]["utterance"]]
     persona = {n: persona_summary(n) for n in ("Tom Whitaker", "Maya Okonkwo")}
 
     def one(key):
         s, rng = st[key[0]], random.Random(f"{SEED}|{key}")
         flip = rng.random() < 0.5
-        a, b = (arms["v2"][key], arms["v1"][key]) if flip else (arms["v1"][key], arms["v2"][key])
+        a, b = (arms[two_][key], arms[one_][key]) if flip else (arms[one_][key], arms[two_][key])
         context = "\n".join(f"{x}: {y}" for x, y in s["chat"][-6:])
         j = ask_claude(PAIR.format(persona=persona[s["speaker"]], context=context, a=a["utterance"], b=b["utterance"]), model)
-        win = {c: {"A": "v2" if flip else "v1", "B": "v1" if flip else "v2"}.get(j.get(c), "tie") for c in CRITERIA}
+        win = {c: {"A": two_ if flip else one_, "B": one_ if flip else two_}.get(j.get(c), "tie") for c in CRITERIA}
         moves = {}
-        for arm in ("v1", "v2"):
+        for arm in (one_, two_):
             it = {"persona": persona[s["speaker"]], "context": s["chat"][-3:], "speaker": s["speaker"],
                   "line": arms[arm][key]["utterance"]}
             m = ask_claude(PROMPT.format(**{**it, "context": "\n".join(f"{x}: {y}" for x, y in it["context"])}), model)
             moves[arm] = {"move": m.get("move"), "in_character": m.get("in_character")}
-        return {"state": key[0], "sample": key[1], "v2_shown_as": "A" if flip else "B", "win": win,
+        return {"state": key[0], "sample": key[1], "second_shown_as": "A" if flip else "B", "win": win,
                 "why": j.get("why"), "moves": moves, "model": model}
 
     with ThreadPoolExecutor(6) as pool, open(path, "a") as f:
@@ -197,16 +232,16 @@ def grams(text, n=3):
     return {tuple(w[i:i + n]) for i in range(len(w) - n + 1)}
 
 
-def report():
+def report(one="v1", two="v2"):
     st = {s["id"]: s for s in states()}
-    print(f"{'':28}{'v1':>10}{'v2':>10}")
-    for arm in ("v1", "v2"):
+    print(f"{'':28}{one:>10}{two:>10}")
+    rows = {}
+    for arm in (one, two):
         path = OUT / f"turns_{arm}.jsonl"
-        globals()[arm] = [json.loads(l) for l in open(path)] if path.exists() else []
-    rows = {"v1": globals()["v1"], "v2": globals()["v2"]}
+        rows[arm] = [json.loads(l) for l in open(path)] if path.exists() else []
 
     def line(label, f, fmt="{:.2f}"):
-        vals = [f(rows[a]) if rows[a] else None for a in ("v1", "v2")]
+        vals = [f(rows[a]) if rows[a] else None for a in (one, two)]
         print(f"{label:28}" + "".join((fmt.format(v) if v is not None else "-").rjust(10) for v in vals))
 
     ok = lambda rs: [r for r in rs if r["utterance"]]
@@ -224,17 +259,17 @@ def report():
     line("line from inner draft", lambda rs: mean([r["from_inner_draft"] for r in ok(rs)]))
     line("language switch", lambda rs: mean([bool(re.search(r"[\u4e00-\u9fff]", (r["utterance"] or "") + (r["thought"] or "")))
                                             for r in ok(rs)]))
-    path = OUT / "judged.jsonl"
+    path = judged_path(one, two)
     if not path.exists():
         return
     j = [json.loads(l) for l in open(path)]
-    print(f"\nClaude, blind pairwise on {len(j)} matched pairs (v2 shown first in {sum(r['v2_shown_as'] == 'A' for r in j)}):")
-    print(f"{'':12}{'v1 wins':>10}{'v2 wins':>10}{'tie':>8}")
+    print(f"\nClaude, blind pairwise on {len(j)} matched pairs ({two} shown first in {sum((r.get('second_shown_as') or r.get('v2_shown_as')) == 'A' for r in j)}):")
+    print(f"{'':12}{one + ' wins':>10}{two + ' wins':>10}{'tie':>8}")
     for c in CRITERIA:
         n = Counter(r["win"][c] for r in j)
-        print(f"{c:12}{n['v1']:>10}{n['v2']:>10}{n['tie']:>8}")
+        print(f"{c:12}{n[one]:>10}{n[two]:>10}{n['tie']:>8}")
     print("\nmove labels (Claude):")
-    for arm in ("v1", "v2"):
+    for arm in (one, two):
         m = Counter(r["moves"][arm]["move"] for r in j)
         ic = Counter(r["moves"][arm]["in_character"] for r in j)
         print(f"  {arm}: {dict(m.most_common())}  in character {ic['yes']}/{len(j)}")
@@ -246,6 +281,6 @@ if __name__ == "__main__":
     if cmd == "gen":
         gen(sys.argv[2])
     elif cmd == "judge":
-        judge(sys.argv[2] if len(sys.argv) > 2 else "sonnet")
+        judge(*(sys.argv[2:4] or ["v1", "v2"]))
     else:
-        report()
+        report(*(sys.argv[2:4] or ["v1", "v2"]))

@@ -16,7 +16,6 @@ Two layers:
   log = RuleLog(path); log.update(name, sector, when, rules)   # writes a line when a break starts
 """
 import json, os
-from datetime import datetime
 
 
 def _assets_dir():
@@ -111,7 +110,7 @@ class EncounterLog:
     lines, names = [], sorted(where)
     for i, a in enumerate(names):
       for b in names[i + 1:]:
-        (ta, sa, ca), (tb, sb, cb) = where[a], where[b]
+        (ta, sa, ca), (tb, _, cb) = where[a], where[b]
         pair, close = (a, b), max(abs(ta[0] - tb[0]), abs(ta[1] - tb[1])) <= self.near
         talking = ca == b or cb == a
         if close and pair not in self.active:

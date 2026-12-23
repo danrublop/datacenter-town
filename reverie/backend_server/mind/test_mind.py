@@ -207,7 +207,6 @@ def test_care_weights_the_causal_term():
 
 
 def test_values_ranked_within_person_and_topic_care_is_bounded():
-    import re
     from mind import causal
     from mind.engine import evidence
     r = causal.normalised({"honesty": 1.0, "autonomy": 1.0, "wealth": 0.5, "power": 0.0})
@@ -216,9 +215,8 @@ def test_values_ranked_within_person_and_topic_care_is_bounded():
     assert causal.normalised(high) == causal.normalised({k: 0.1 for k in causal.VALUE_KEYS})
     for o in causal.OUTCOMES.values():
         assert abs(sum(o.values.values()) - 1) < 1e-9 and set(o.values) <= set(causal.VALUE_KEYS)
-    unmapped = re.search(r"Left unmapped[^:]*: ([^.]*)\.", open(causal.__file__).read().replace("\n#", "")).group(1)
     mapped = {v for o in causal.OUTCOMES.values() for v in o.values}
-    assert mapped | {v.strip() for v in unmapped.split(",")} == set(causal.VALUE_KEYS) and not mapped & set(unmapped.split(", "))
+    assert mapped | causal.UNMAPPED_VALUES == set(causal.VALUE_KEYS) and not mapped & causal.UNMAPPED_VALUES
     care = causal.topic_care({"water": 1.0, "bills": 0.0}, {"green": 1.0, "wealth": 0.0, "loyalty": 0.0})
     assert all(0 <= c <= 1 for c in care.values())
     w = starting_weights({"O": .5, "C": .5, "E": .5, "A": .5, "N": .5}, {"water": 1.0}, {})

@@ -94,7 +94,7 @@
 	const frameHeight = () => innerWidth < 50 ? 800 : Math.round(config.width * innerHeight / innerWidth);
 	if (embedded) config.height = frameHeight();
 	const game = new Phaser.Game(config);
-	if (embedded) addEventListener("resize", () => { config.height = frameHeight(); game.scale.resize(config.width, config.height); });
+	if (embedded) game.events.once("ready", () => addEventListener("resize", () => { config.height = frameHeight(); game.scale.resize(config.width, config.height); }));
 	let cursors;
 	let player;
 	let camera, mapW, mapH;

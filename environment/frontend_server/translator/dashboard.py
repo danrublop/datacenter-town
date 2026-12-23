@@ -28,7 +28,7 @@ from django.views.decorators.http import require_POST
 from urllib.parse import urlparse
 
 from translator.views import _pid_alive as _alive
-from translator.social_network import network_summary, broadcast_summary
+from translator.social_network import network_summary, broadcast_summary, opinions_name
 from translator.activity_timeline import activity_timeline
 
 
@@ -157,12 +157,6 @@ def _read_jsonl(path):
   while len(_jsonl_cache) > JSONL_CACHED:
     _jsonl_cache.popitem(last=False)
   return hit[1]
-
-
-def _opinions_name(sim):
-  """opinions_offline.jsonl (opinion_probe_offline.py, scored after the run) when it exists, else the in-sim file."""
-  offline = f"storage/{sim}/experiment/opinions_offline.jsonl"
-  return "opinions_offline.jsonl" if os.path.exists(offline) else "opinions.jsonl"
 
 
 def _run_log(sim, name, n, start):
@@ -384,7 +378,7 @@ def dashboard_run(request, sim):
     "roster": [{k: agents[n].get(k) for k in ROSTER_FIELDS} for n in names],
     "agent": agents.get(agent),
   }
-  opinions = _run_log(sim, _opinions_name(sim), None, start)
+  opinions = _run_log(sim, opinions_name(sim), None, start)
   if view["agent"]:
     view["agent"]["history"] = _view_history(sim, agent)
     view["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
@@ -522,7 +516,7 @@ def agent_memory(sim, name):
   # The whole file, not a tail: any reading on the stance chart can be clicked.
   readings = []
   try:
-    with open(f"storage/{sim}/experiment/{_opinions_name(sim)}", encoding="utf-8") as f:
+    with open(f"storage/{sim}/experiment/{opinions_name(sim)}", encoding="utf-8") as f:
       for line in f:
         if name not in line:
           continue
@@ -789,7 +783,7 @@ def _knowledge_sig(sim, names):
       except OSError:
         sig.append(None)
   try:
-    sig.append(os.path.getmtime(f"storage/{sim}/experiment/{_opinions_name(sim)}"))
+    sig.append(os.path.getmtime(f"storage/{sim}/experiment/{opinions_name(sim)}"))
   except OSError:
     sig.append(None)
   return sig
@@ -802,7 +796,7 @@ def _build_knowledge(sim, names):
   from sklearn.decomposition import PCA
   from sklearn.pipeline import make_pipeline
   t0 = time.time()
-  readings_rows = _read_jsonl(f"storage/{sim}/experiment/{_opinions_name(sim)}")
+  readings_rows = _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}")
   by_agent = {name: _saved_nodes(sim, name) for name in names}
   cited = _cited_counts(readings_rows, by_agent)
   points, vecs, keys, skipped, coverage = [], [], [], {}, {}
@@ -906,7 +900,7 @@ def _run_question(sim, entry):
   import numpy as np
   row = {k: i for i, k in enumerate(entry["keys"])}
   cos = {}
-  for r in _read_jsonl(f"storage/{sim}/experiment/{_opinions_name(sim)}"):
+  for r in _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}"):
     sel, nodes = r.get("selection") or {}, _saved_nodes(sim, r.get("name")) or {}
     for m in (sel.get("memories") or []) + (sel.get("rejected") or []):
       n = nodes.get(m.get("id"))
@@ -1621,7 +1615,7 @@ def reflections(sim, names):
   """Every saved reflection in a run with the memories it came from, newest first."""
   whispers = _whispers(sim)
   cited = collections.Counter()
-  for r in _read_jsonl(f"storage/{sim}/experiment/{_opinions_name(sim)}"):
+  for r in _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}"):
     for node_id in r.get("evidence") or []:
       cited[(r.get("name"), node_id)] += 1
   out = []
@@ -1773,7 +1767,7 @@ def dashboard_state(request):
     state["agent"] = personas.get(agent)
     sim = state["sim_code"]
     state["start_step"] = start = _run_start(sim)
-    opinions = _run_log(sim, _opinions_name(sim), None, start)
+    opinions = _run_log(sim, opinions_name(sim), None, start)
     if state["agent"]:
       state["agent"]["history"] = _view_history(sim, agent)
       state["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)

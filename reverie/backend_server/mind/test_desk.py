@@ -187,7 +187,6 @@ def test_thinks_when_it_matters():
 
 
 def test_write_cannot_escape_through_dotdot():
-    import tempfile
     f = tom()
     for bad in ("diary/../me.md", "people/../../x.md", "../plans.md"):
         try:

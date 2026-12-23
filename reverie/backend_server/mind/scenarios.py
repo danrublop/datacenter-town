@@ -80,7 +80,7 @@ def run(out_path):
         g = b.graphs[n]
         told = [x["text"] for i, x in g.nodes.items() if i.startswith("told:")]
         others = [u for a, u in TALK if a != n]
-        fake = [t for t in told if not quoted(t.split(': "', 1)[-1].rstrip('" I didn\'t buy it.'), others)]
+        fake = [t for t in told if not quoted(t.split(': "', 1)[-1].removesuffix(" I didn't buy it.").rstrip('"'), others)]
         check("review", f"{n}'s told memories quote real lines", told and not fake,
               {"told": told, "not quoted": fake, "heard": (reviews.get(n) or {}).get("heard")})
         said = [x["text"] for i, x in g.nodes.items() if i.startswith("said:")]

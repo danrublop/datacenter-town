@@ -1,0 +1,23 @@
+target-version = "py311"
+line-length = 160
+extend-exclude = [
+  "environment",
+  "reverie/global_methods.py",
+  "reverie/backend_server/test.py",
+  "reverie/backend_server/persona",
+  "reverie/backend_server/path_finder.py",
+  "reverie/backend_server/maze.py",
+  "reverie/backend_server/reverie.py",
+  "reverie/backend_server/global_methods.py",
+]
+
+[lint]
+select = ["E9", "F", "B", "PLE", "S110", "S112"]
+ignore = ["F403", "F405", "B007", "B011", "B905"]
+
+[lint.per-file-ignores]
+"reverie/backend_server/mind/folder.py" = ["B023"]
+"reverie/backend_server/mind/cold_poll.py" = ["B023"]
+"reverie/backend_server/mind/twin_match.py" = ["B023"]
+"reverie/backend_server/mind_bridge.py" = ["B019", "B023"]
+"scripts/dev/prompt_ab.py" = ["B023"]

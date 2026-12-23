@@ -245,7 +245,6 @@ def _pat_review(points, trust=0.5, side="against"):
 
 
 def test_one_speaker_one_conversation_is_one_piece_of_evidence():
-  import math
   from mind.layers import OTHER, Argument
   b = bridge()
   maya = b.govs["Maya Okonkwo"]
@@ -631,7 +630,7 @@ def test_topic_clusters_and_nightly_naming():
   jobs_id = g.cluster_of("j1")
   answers = iter(["Name: Will this mean real work for us?\nSummary: Luis thinks the crew needs it.\nI want a fair deal."])
   prompts = []
-  log = g.nightly_clusters(lambda p: prompts.append(p) or next(answers), "Luis Hernandez", "2023-02-14")
+  g.nightly_clusters(lambda p: prompts.append(p) or next(answers), "Luis Hernandez", "2023-02-14")
   assert g.cluster_of("j1") == jobs_id
   assert len(prompts) == 1 and "You are Luis Hernandez" in prompts[0] and "who said what" in prompts[0]
   jobs = g.nodes[jobs_id]
@@ -643,7 +642,7 @@ def test_topic_clusters_and_nightly_naming():
   assert g.nightly_clusters(lambda p: 1 / 0, "Luis Hernandez") == []
   for i in range(3):
     g.add_memory(f"n{i}", f"the hum at night {i}", v(0, 1, 0, 0.05 * i))
-  log = g.nightly_clusters(lambda p: "Name: the noise\nSummary: It hums.", "Luis Hernandez", "2023-02-15")
+  g.nightly_clusters(lambda p: "Name: the noise\nSummary: It hums.", "Luis Hernandez", "2023-02-15")
   assert g.nodes[g.cluster_of("n0")]["name"] == "the noise" and g.nodes[jobs_id]["name"].startswith("Will this")
 
 

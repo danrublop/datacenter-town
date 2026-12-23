@@ -42,6 +42,7 @@ class Link:
     memory_ids: tuple = ()
 
 
+UNMAPPED_VALUES = {"politeness", "power", "humility", "forgiveness", "excitement", "recognition", "superiority"}
 OUTCOMES = {
     "aquifer level": Outcome("water", +1, {"green": .4, "harmony": .2, "compassion": .2, "tradition": .2}),
     "electric bills": Outcome("bills", -1, {"wealth": .6, "loyalty": .4}),

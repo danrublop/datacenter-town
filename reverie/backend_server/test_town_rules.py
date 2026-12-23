@@ -1,5 +1,5 @@
 """python3 test_town_rules.py"""
-import json, os, tempfile
+import os, tempfile
 from datetime import datetime
 from town_rules import TownRules, RuleLog
 

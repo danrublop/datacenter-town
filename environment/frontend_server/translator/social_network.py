@@ -148,6 +148,14 @@ class _History:
     self.stamp = stamp
 
 
+def opinions_file(folder):
+  return "opinions_offline.jsonl" if os.path.exists(os.path.join(folder, "opinions_offline.jsonl")) else "opinions.jsonl"
+
+
+def opinions_name(sim):
+  return opinions_file(os.path.join("storage", sim, "experiment"))
+
+
 class NetworkHistory:
   def __init__(self):
     self.conversations, self.opinions = _History(), _History()
@@ -155,7 +163,7 @@ class NetworkHistory:
 
   def summary(self, folder, names, step):
     self.conversations.read(os.path.join(folder, "conversations.jsonl"), _conversation)
-    self.opinions.read(os.path.join(folder, "opinions.jsonl"), _opinion)
+    self.opinions.read(os.path.join(folder, opinions_file(folder)), _opinion)
     # Once all existing records are eligible, clock-only polls reuse the result.
     cutoff = min(step, max(self.conversations.max_step, self.opinions.max_step))
     key = (tuple(names), cutoff, self.conversations.revision, self.opinions.revision)

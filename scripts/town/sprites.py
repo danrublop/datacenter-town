@@ -43,7 +43,6 @@ class Art:
     with a strip of wall colour on the room side of side walls."""
     grid, d = b["grid"], self.d
     face, face_d, skirt = SAGE if b.get("kind") == "home" else (P["face"], P["face_d"], P["base"])
-    floor = {t for t, ch in grid.items() if ch != "#"}
     room = {t for t, ch in grid.items() if ch not in "#D"}
     wall = {t for t, ch in grid.items() if ch == "#"}
     low = {(x, y) for x, y in wall if (x, y + 1) in room}
