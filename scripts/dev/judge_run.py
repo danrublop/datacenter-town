@@ -2,14 +2,21 @@
 
   python scripts/dev/judge_run.py                       # judge -> data/judge/mistral.jsonl
   python scripts/dev/judge_run.py --labels labels.json  # agreement, Cohen's kappa, confusion per task
+  python scripts/dev/judge_run.py --claude [sonnet]     # the same prompt to Claude -> data/judge/claude.jsonl
+  python scripts/dev/judge_run.py --labels data/judge/claude.jsonl   # mistral scored against Claude's labels
   python scripts/dev/judge_run.py --selftest
 
 Never qwen judging qwen: the judge is a different family (mistral). Trust it only at kappa >= 0.7.
 """
 import json
+import os
+import re
+import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -58,6 +65,33 @@ def judge(it):
     return json.loads(r.json()["message"]["content"])
 
 
+CLAUDE = os.environ.get("CLAUDE_BIN", os.path.expanduser("~/.local/bin/claude"))
+CLEAN = tempfile.mkdtemp(prefix="judge-")   # a neutral cwd: no repo path, no CLAUDE.md, no tools
+
+
+def ask_claude(prompt, model="sonnet"):
+    """One clean `claude -p` call (no tools, settings, memory or session); the JSON object in its answer."""
+    cmd = [CLAUDE, "-p", "--model", model, "--output-format", "json", "--tools", "",
+           "--system-prompt", "You are a careful annotator. Answer with the JSON object only.",
+           "--safe-mode", "--setting-sources", "", "--strict-mcp-config",
+           "--no-session-persistence", "--disable-slash-commands"]
+    for _ in range(3):
+        out = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300, cwd=CLEAN)
+        try:
+            text = json.loads(out.stdout).get("result") or ""
+            return json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+        except (ValueError, AttributeError):
+            continue
+    raise RuntimeError(f"claude gave no JSON: {out.stdout[:300]} {out.stderr[:300]}")
+
+
+def judge_claude(it, model="sonnet"):
+    context = "\n".join(f"{s}: {t}" for s, t in it["context"])
+    j = ask_claude(PROMPT.format(**{**it, "context": context}), model)
+    assert j.get("move") in MOVES and j.get("in_character") in ("yes", "no"), j
+    return j
+
+
 def kappa(a, b):
     """Cohen's kappa and raw agreement for two equal-length label lists."""
     n = len(a)
@@ -68,7 +102,10 @@ def kappa(a, b):
 
 
 def score(labels_path):
-    human = json.loads(Path(labels_path).read_text())
+    text = Path(labels_path).read_text()
+    # the page's export ({id: labels}), or a judge's own .jsonl (Claude's labels as the reference)
+    human = ({r["id"]: r for r in map(json.loads, filter(str.strip, text.splitlines()))}
+             if labels_path.endswith(".jsonl") else json.loads(text))
     judged = {j["id"]: j for j in map(json.loads, open(OUT))}
     for task, cats in TASKS.items():
         ids = [i for i in judged if human.get(i, {}).get(task)]
@@ -95,6 +132,17 @@ def selftest():
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         selftest()
+    elif "--claude" in sys.argv:
+        i = sys.argv.index("--claude")
+        model = sys.argv[i + 1] if len(sys.argv) > i + 1 else "sonnet"
+        items, t0 = [json.loads(l) for l in open(ITEMS)], time.time()
+        with ThreadPoolExecutor(6) as pool:
+            out = list(pool.map(lambda it: judge_claude(it, model), items))
+        with open(ROOT / "data/judge/claude.jsonl", "w") as f:
+            for it, j in zip(items, out):
+                f.write(json.dumps({"id": it["id"], "speaker": it["speaker"], **j, "model": model}) + "\n")
+        print(Counter(j["move"] for j in out), Counter(j["in_character"] for j in out))
+        print(f"{len(items)} items in {time.time() - t0:.0f} s")
     elif "--labels" in sys.argv:
         score(sys.argv[sys.argv.index("--labels") + 1])
     else:
