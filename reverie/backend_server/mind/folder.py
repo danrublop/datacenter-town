@@ -18,11 +18,10 @@ stays measurable. Notes, plans and the diary are the resident's own text.
 import os
 import re
 
-MINE = ("plans.md", "diary/", "people/")   # where the resident may write
-NOTES = "## My notes"                       # people/<n>.md: everything below this is the resident's
+MINE = ("plans.md", "diary/", "people/")
+NOTES = "## My notes"
 
-BIG_FIVE = {  # (low, high) descriptions, in the second person: tendencies, never faults (Tom read "wary of new
-    # ideas and slow to change" as "my resistance to change risks stagnation", and it went into his turn prompt)
+BIG_FIVE = {
     "O": ("You prefer what's familiar and proven, and you take your time before changing your mind.",
           "You're curious and open to new ideas."),
     "C": ("You're relaxed about order and plans; you take things as they come.",
@@ -71,7 +70,7 @@ def top_values(values, n=3):
     return [VALUE_WORDS.get(k, k) for k in out]
 
 
-STYLE = {  # how they talk, from Big Five (low < 0.4, high > 0.6; the middle says nothing), never as a fault
+STYLE = {
     "E": ("You speak when you have something to say.", "You talk easily and like to keep a conversation going."),
     "A": ("You say plainly what you think and don't mind disagreeing.", "You look for common ground and keep it friendly."),
     "C": ("You go where the conversation goes.", "You like to stick to specifics."),
@@ -126,7 +125,6 @@ def render(gov, log_rows=()):
     for e in list(log_rows) + list(gov.log):
         if not e.get("ok", True) or e["action"] not in ("stance", "heard", "reweigh", "cause", "trust"):
             continue
-        # lambdas: only the matching action's text is built (the stance one compares numbers other rows lack)
         what = {"stance": lambda: f"I moved {'toward' if e['new'] > e['old'] else 'away from'} the datacenter (now {_lean(e['new'])})",
                 "heard": lambda: f"took in a point on {e['target']} ({e['new']})" if e["new"] else f"dismissed a point on {e['target']}",
                 "reweigh": lambda: f"'{e['target']}' now counts {e['new']} (was {e['old']})",
@@ -151,7 +149,7 @@ class MindFolder:
         """Rewrite the rendered files; keep the resident's own notes, plans and diary."""
         for rel, text in render(self.gov, self.log_rows).items():
             try:
-                rel, full = self._safe(rel)   # a person's name becomes a path: keep it inside the folder
+                rel, full = self._safe(rel)
             except ValueError:
                 continue
             os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -173,16 +171,16 @@ class MindFolder:
         full = os.path.realpath(os.path.join(base, rel))
         if not full.startswith(base + os.sep):
             raise ValueError(f"{rel}: outside your mind")
-        if any(len(part) > 100 for part in rel.split("/")):   # the OS refuses names past 255 bytes (an OSError)
+        if any(len(part) > 100 for part in rel.split("/")):
             raise ValueError(f"{rel[:60]}...: name too long")
-        return os.path.relpath(full, base), full   # normalised, so "diary/../me.md" is checked as "me.md"
+        return os.path.relpath(full, base), full
 
     def read(self, rel):
         rel, full = self._safe(rel)
         if not os.path.exists(full):
             near = [f for f in self.files() if os.path.basename(rel).lower().split(".")[0] in f.lower()]
             raise ValueError(f"{rel}: no such file" + (f" (did you mean {', '.join(near)}?)" if near else ""))
-        if os.path.isdir(full):   # "read diary": an IsADirectoryError stopped the run
+        if os.path.isdir(full):
             raise ValueError(f"{rel} is a folder: {', '.join(f for f in self.files() if f.startswith(rel + '/')) or 'empty'}")
         return open(full).read()
 

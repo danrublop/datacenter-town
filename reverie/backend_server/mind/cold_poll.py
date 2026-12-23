@@ -33,10 +33,7 @@ QUESTIONS = {
             ["Extremely comfortable", "Very comfortable", "Somewhat comfortable", "Not too comfortable",
              "Not at all comfortable"]),
 }
-# Real toplines, as shares of substantive answers. Pew: 60% not too/not at all of all adults,
-# 12% hadn't heard of data centers, so ~68% (60/88) among those asked.
 REAL = {"gallup": {"oppose": 71, "strongly oppose": 48}, "pew": {"uncomfortable": 68}}
-# ponytail: keyword coding of the "why", a stand-in until the non-Qwen judge is chosen.
 REASONS = {"water": r"\bwater", "energy": r"energy|electric|power grid|\bgrid\b|\bpower\b",
            "bills": r"\bbills?\b|\brates?\b|utility|cost of living|prices?",
            "quality of life": r"noise|traffic|quality of life|neighbou?rhood|property|home values?|character",
@@ -62,7 +59,7 @@ def residents():
     from mind_bridge import MindBridge
     from town_rules import facts_for_maze
     names = sorted(n for n in os.listdir(PERSONAS) if os.path.exists(os.path.join(PERSONAS, n, "identity.json")))
-    bridge = MindBridge(names, tempfile.mkdtemp(), facts_for_maze("stony_brook"))   # empty sim folder: seeds
+    bridge = MindBridge(names, tempfile.mkdtemp(), facts_for_maze("stony_brook"))
     for name in names:
         gov = bridge.govs[name]
         yield name, gov.stance(), render(gov)["me.md"], mind_text(bridge, name)

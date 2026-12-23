@@ -1,6 +1,5 @@
 """Persona layers L0-L5 for the v2 synthetic-human mind.
 
-Spec: reports/Town and persona architecture plan.md, Part B (B1, B3, B7).
 Plain dataclasses plus JSON load/save. Nothing here mutates a persona at
 runtime; that is the governor's job (governor.py).
 """
@@ -10,72 +9,70 @@ from dataclasses import asdict, dataclass, field
 
 from .causal import CausalGraph
 
-# Sub-claims of the datacenter issue. Argument polarity is always relative to
-# the headline "the datacenter should be built": +1 for, -1 against.
 TOPICS = ("water", "bills", "jobs_tax", "noise_property", "developer", "environment")
-SEED, SELF, OTHER = "seed", "self", "other"  # argument source roles
+SEED, SELF, OTHER = "seed", "self", "other"
 
 
 @dataclass(frozen=True)
-class Identity:  # L0: fixed. frozen=True makes any attribute write raise.
+class Identity:
     name: str
     age: int
     occupation: str
     background: str
     traits: tuple = ()
     routine: str = ""
-    home: str = None  # left neutral until the v2 town map exists
+    home: str = None
     family: str = None
     formative_experiences: tuple = ()
-    self_description: dict = None  # the real respondent's own words: aspire / ought / actual self
-    stakes: tuple = ()  # personal stakes, [{text, weight, topic, place, reasons, causes, grounded, guess}] (seed_personas.STAKES)
+    self_description: dict = None
+    stakes: tuple = ()
 
 
 @dataclass
-class Disposition:  # L1: changes only through Governor.nightly_drift
-    big_five: dict  # O, C, E, A, N in [0, 1]
-    values: dict  # named value weights in [0, 1]
-    kahan: dict  # {"hierarchy": -1..1, "individualism": -1..1}
+class Disposition:
+    big_five: dict
+    values: dict
+    kahan: dict
     institutional_trust: float = 0.5
     week: int = 0
-    week_start: dict = field(default_factory=dict)  # "big_five.O" -> value at start of `week`
-    grounding: dict = field(default_factory=dict)  # which real respondent the numbers come from
+    week_start: dict = field(default_factory=dict)
+    grounding: dict = field(default_factory=dict)
 
 
 @dataclass
-class Weights:  # B3 per-person weights
-    anchoring: float  # gamma for seed arguments
-    uptake: float  # gamma for new arguments from others
-    confidence_gate: float  # 0 = hears everything; arguments with |p - S| > 2 - gate are dropped
-    conformity: float  # 0..1, pull of public stance toward the room average
-    reactivity: float  # 0..1, caps note() importance at 1 + 9 * reactivity
-    drift_cap: float  # max change of any L1 number per week
-    messenger_trust: dict  # starting trust by source type (live values are in Relations)
-    stakes_weight: dict  # topic -> 0..1, how much that sub-claim matters
+class Weights:
+    anchoring: float
+    uptake: float
+    confidence_gate: float
+    conformity: float
+    reactivity: float
+    drift_cap: float
+    messenger_trust: dict
+    stakes_weight: dict
 
 
 @dataclass
-class Relations:  # L2
-    people: dict  # name -> {"trust": 0..1, "closeness": 0..1}
-    messengers: dict  # source type -> trust 0..1
+class Relations:
+    people: dict
+    messengers: dict
 
 
 @dataclass
-class Argument:  # L3 record. Also the input shape the judge produces.
+class Argument:
     topic: str
     claim: str
-    polarity: int  # +1 for the datacenter, -1 against
-    strength: float  # 0..1
-    source_role: str  # seed / self / other
+    polarity: int
+    strength: float
+    source_role: str
     source_person: str = None
-    source_type: str = None  # messenger type, used when the person is unknown
+    source_type: str = None
     memory_ids: tuple = ()
     t: str = None
-    trust: float = None  # the resident's trust in source_person when it took this in (engine.evidence)
+    trust: float = None
 
 
 @dataclass
-class Fact:  # L4
+class Fact:
     fact: str
     source: str
     date: str = None
@@ -84,7 +81,7 @@ class Fact:  # L4
 
 
 @dataclass
-class State:  # L5
+class State:
     mood: str = "neutral"
     goals: list = field(default_factory=list)
     plans: list = field(default_factory=list)
@@ -108,12 +105,12 @@ class Persona:
     disposition: Disposition
     weights: Weights
     relations: Relations
-    arguments: list = field(default_factory=list)  # [Argument]
-    stance_history: list = field(default_factory=list)  # dicts, see Governor
-    knowledge: list = field(default_factory=list)  # [Fact]
+    arguments: list = field(default_factory=list)
+    stance_history: list = field(default_factory=list)
+    knowledge: list = field(default_factory=list)
     state: State = field(default_factory=State)
-    note: str = ""  # provenance note written into every file
-    causal: CausalGraph = field(default_factory=CausalGraph)  # L4 cause-and-effect beliefs (causal.py)
+    note: str = ""
+    causal: CausalGraph = field(default_factory=CausalGraph)
 
     def save(self, d):
         os.makedirs(d, exist_ok=True)
@@ -137,7 +134,7 @@ class Persona:
             rel = json.load(f)
         i = ident["identity"]
         for k in ("traits", "formative_experiences", "stakes"):
-            i[k] = tuple(i.get(k, ()))   # stakes came later: older saves have none
+            i[k] = tuple(i.get(k, ()))
         args, history = [], []
         for r in _jsonl_read(os.path.join(d, "beliefs.jsonl")):
             if r["kind"] == "argument":

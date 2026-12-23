@@ -20,7 +20,7 @@ from datetime import datetime
 
 
 def _assets_dir():
-  from utils import maze_assets_loc   # utils.py is per-machine (gitignored)
+  from utils import maze_assets_loc
   return maze_assets_loc
 
 

@@ -22,7 +22,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 PERSONAS = os.path.join(HERE, "personas")
 
-# QID29, the 24 values each respondent rated 1-9 "as a guiding principle in my life", in order.
 VALUE_ITEMS = ("wealth", "pleasure", "forgiveness", "influence", "trust", "competence", "humility",
                "achievement", "altruism", "ambition", "loyalty", "politeness", "power", "harmony",
                "excitement", "honesty", "compassion", "status", "civility", "autonomy", "equality",
@@ -33,7 +32,6 @@ NO_DEGREE = {"High school graduate", "Some college, no degree", "Associate's deg
 FULL, SELF = {"Full-time employment"}, {"Self-employed"}
 BOT_TELLS = ("language model", "as an ai", "generating information", "my responses", "i am an ai")
 
-# What each character needs from a real match (sex from the pronouns in their v1 profile).
 NEEDS = {
     "Aisha Rahman": dict(sex="Female", work=FULL, edu=COLLEGE),
     "Denise Brooks": dict(sex="Female", work=SELF),
@@ -41,7 +39,7 @@ NEEDS = {
     "Luis Hernandez": dict(sex="Male", work=FULL, edu=NO_DEGREE),
     "Marcus Williams": dict(sex="Male", work=FULL | SELF),
     "Maya Okonkwo": dict(sex="Female", work=SELF, edu=COLLEGE),
-    "Rachel Nguyen": dict(sex="Female", work=FULL, edu=COLLEGE, household=3),   # has kids
+    "Rachel Nguyen": dict(sex="Female", work=FULL, edu=COLLEGE, household=3),
     "Tom Whitaker": dict(sex="Male", work=FULL | SELF),
 }
 
@@ -62,7 +60,7 @@ def load_people(twin_dir):
     scores = {}
     for wave in (1, 2, 3):
         with open(os.path.join(twin_dir, f"wave_{wave}_scores.csv")) as f:
-            for row in csv.DictReader(f):   # earlier waves win: wave 2 re-asks conscientiousness on another scale
+            for row in csv.DictReader(f):
                 scores.setdefault(row["TWIN_ID"], {}).update({k: v for k, v in row.items()
                                                               if k not in scores.get(row["TWIN_ID"], {})})
     people = []
@@ -81,7 +79,7 @@ def load_people(twin_dir):
                      for k, q in (("aspire", "QID268"), ("ought", "QID269"), ("actual", "QID270"))
                      if "describe" in ans.get(q, ("", {}))[0]}
             if any(t in " ".join(words.values()).lower() for t in BOT_TELLS):
-                continue   # the self-description reads as written by an AI, not the person
+                continue
             hh = text("QID23")
             people.append({
                 "pid": r["pid"], "age_band": text("QID13"), "sex": text("QID12"), "education": text("QID14"),
@@ -154,7 +152,7 @@ if __name__ == "__main__":
                   f"top values {', '.join(v for v, _ in vals)}  (distance {p['distance']})")
             print(f"         actual self: {p['own_words'].get('actual', '')[:220]}")
     proposal = propose(result)
-    for name in NEEDS:   # keep each resident's proposed person in the shortlist shown
+    for name in NEEDS:
         top = result[name]["candidates"]
         result[name]["candidates"] = [c for c in top if c["pid"] == proposal.get(name)] + \
                                      [c for c in top if c["pid"] != proposal.get(name)][:2]

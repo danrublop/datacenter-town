@@ -21,12 +21,7 @@ from sprites import Art, SIZE
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "../../environment/frontend_server/static_dirs/assets/stony_brook")
 T = 32
-COLLISION_ID = "32125"   # must match collision_block_id in utils.py
-# Home floor plans, drawn as text, walls included. # = wall, D = front door,
-# t = bathroom, b = bedroom, . = living room / kitchen, : = inner doorway,
-# space = outside (lets a house be an L or have a step). A wall with floor
-# below it shows its face, so back walls are two rows deep. Objects are at
-# (x, y) from the plan's top-left corner. `mirror = true` flips a plan.
+COLLISION_ID = "32125"
 HOMES = {
   "ell": {"rows": ["######      ",
                    "######      ",
@@ -92,8 +87,8 @@ def rect_rows(w, h, door):
 def build(cfg):
   W, H = cfg["width"], cfg["height"]
   ground = [["grass"] * W for _ in range(H)]
-  block = [[False] * W for _ in range(H)]   # walls, water, trunks
-  used = [[False] * W for _ in range(H)]    # keep trees off
+  block = [[False] * W for _ in range(H)]
+  used = [[False] * W for _ in range(H)]
   sec, arena, obj, spawn = {}, {}, {}, {}
   things, buildings, areas, trees, yards = [], [], [], [], []
   inside = lambda x, y: 0 <= x < W and 0 <= y < H
@@ -121,7 +116,6 @@ def build(cfg):
         for x in range(int(cx - rad) - 1, int(cx + rad) + 2):
           if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= rad * rad:
             mark(x, y, "road")
-  # lake: an ellipse whose radius wobbles with angle, so the shore is irregular
   lk = cfg["lake"]
   lr = random.Random(cfg["seed"] + 7)
   waves = [(k, lr.uniform(0.08, 0.22), lr.uniform(0, 6.28)) for k in (2, 3, 5)]
@@ -146,7 +140,7 @@ def build(cfg):
       for yy in range(oy + dy, oy + dy + sh):
         for xx in range(ox + dx, ox + dx + sw):
           obj[(xx, yy)] = name; used[yy][xx] = True
-      if name in ("big tree", "tree"):   # its trunk blocks
+      if name in ("big tree", "tree"):
         block[oy + dy + sh - 1][ox + dx + sw // 2] = block[oy + dy + sh - 1][ox + dx + sw // 2 - 1] = True
       things.append((name, ox + dx, oy + dy))
 
@@ -156,17 +150,16 @@ def build(cfg):
     dx = (x + 0.5 - a["x"] - a["w"] / 2) / (a["w"] / 2)
     dy = (y + 0.5 - a["y"] - a["h"] / 2) / (a["h"] / 2)
     ang = math.atan2(dy, dx)
-    rr = 0.82 + sum(amp * math.sin(k * ang + ph) for k, amp, ph in a["_waves"]) * 0.6  # stays inside the box
+    rr = 0.82 + sum(amp * math.sin(k * ang + ph) for k, amp, ph in a["_waves"]) * 0.6
     return math.hypot(dx, dy) <= rr
 
-  # areas: ground = road (a paved square) | soil | lawn; fence / crops are optional
   for a in cfg.get("area", []):
     ar = random.Random(a["name"])
     a["_waves"] = [(k, ar.uniform(0.07, 0.15), ar.uniform(0, 6.28)) for k in (2, 3, 5, 9)]
     room = a.get("room", a["name"].split()[-1].lower())
     for y in range(a["y"], a["y"] + a["h"]):
       for x in range(a["x"], a["x"] + a["w"]):
-        if ground[y][x] not in ("road", "water") and in_shape(a, x, y):   # paths and the lake stay
+        if ground[y][x] not in ("road", "water") and in_shape(a, x, y):
           mark(x, y, a["ground"])
         sec[(x, y)], arena[(x, y)] = a["name"], room
     put_objects(a, a["x"], a["y"])
@@ -174,13 +167,13 @@ def build(cfg):
     register(a, room)
 
   for p in cfg["place"]:
-    if "plan" in p:   # a home from HOMES
+    if "plan" in p:
       plan = HOMES[p["plan"]]
       rows, objs = plan["rows"], [list(o) for o in plan["objects"]]
       if p.get("mirror"):
         rows = [r[::-1] for r in rows]
         objs = [[n, len(rows[0]) - x - SIZE[n][0], y] for n, x, y in objs]
-    else:             # a plain rectangle; its objects are given from the first floor tile
+    else:
       rows = rect_rows(p["w"], p["h"], p.get("door", "bottom"))
       objs = [[n, x + 1, y + 2] for n, x, y in p.get("objects", [])]
     x0, y0 = p["x"], p["y"]
@@ -208,7 +201,6 @@ def build(cfg):
     put_objects(p, x0, y0)
     p["grid"] = grid
     buildings.append(p)
-    # path from the front door to the nearest road, the shortest way round
     out = [(n, (n[0] - d[0], n[1] - d[1])) for d in doors for n in ((d[0] + 1, d[1]), (d[0] - 1, d[1]), (d[0], d[1] + 1), (d[0], d[1] - 1))
            if n not in grid and inside(*n)]
     start, step = out[0]
@@ -225,11 +217,10 @@ def build(cfg):
     vertical = step[0] == 0
     while c:
       mark(c[0], c[1], "road")
-      w2 = (c[0] + 1, c[1]) if vertical else (c[0], c[1] + 1)   # two tiles wide like the doorway
+      w2 = (c[0] + 1, c[1]) if vertical else (c[0], c[1] + 1)
       if w2 not in grid: mark(*w2, "road")
       c = prev[c]
     if p.get("kind") == "home":
-      # a small backyard behind the house (the side away from the door): veg patch or flower bed
       bh, top_door = 4, step == (0, -1)
       yy0 = y1 + 2 if top_door else y0 - bh - 1
       xs = range(x0 + 1, x1)
@@ -242,11 +233,9 @@ def build(cfg):
             sec[(x, y)], arena[(x, y)], obj[(x, y)] = p["name"], "backyard", "garden bed"
         arena_rows.append((p["name"], "backyard")); places[p["name"]]["rooms"].append("backyard")
         yards.append(yard)
-      # the owner spawns on the floor just below the bed
       bx, by = min((x, y) for (x, y), o in obj.items() if o == "bed" and sec.get((x, y)) == p["name"])
       spawn[(bx, by + SIZE["bed"][1])] = (p["name"], "bedroom", p["owner"])
 
-  # trees (2x2): a thick belt round the edge, a few on open grass
   rnd = random.Random(cfg["seed"]); belt = cfg["border"]
   def free(x, y, pad):
     return all(inside(xx, yy) and not used[yy][xx] and ground[yy][xx] == "grass"
@@ -261,8 +250,6 @@ def build(cfg):
         block[y + 1][x] = block[y + 1][x + 1] = True
         trees.append((x, y))
 
-  # --- paint ground, then draw everything else on top, then double the pixels ---
-  # walls get grass under them: the wall art covers only the part next to the floor
   base = paint_ground(W, H, [["grass" if g == "wall" else g for g in row] for row in ground], cfg["seed"]).convert("RGBA")
   over = Image.new("RGBA", base.size)
   art = Art(base, over, cfg["seed"])
@@ -272,7 +259,6 @@ def build(cfg):
   for a in yards:
     art.crops(a) if a["crops"] else art.flowerbed(a)
     art.fence(a)
-  # greenery: bushes, flower patches and rocks on open grass
   for y in range(H):
     for x in range(W):
       if ground[y][x] == "grass" and not used[y][x]:
@@ -311,7 +297,6 @@ def write(cfg, W, H, block, sec, arena, obj, spawn, arena_rows, places, base, ov
           "spawning_location": [[v, world, k[0], k[1], f"{k[2]} sp"] for k, v in pid.items()]}
   for fn, rs in rows.items():
     open(f"{OUT}/matrix/special_blocks/{fn}_blocks.csv", "w").write("\n".join(", ".join(r) for r in rs))
-  # The pathfinder blocks tiles whose value is utils.collision_block_id (the original map's 32125).
   grids = {"collision": lambda x, y: COLLISION_ID if block[y][x] else "0",
            "sector": lambda x, y: sid.get(sec.get((x, y)), "0"),
            "arena": lambda x, y: aid.get((sec.get((x, y)), arena.get((x, y))), "0"),
@@ -320,7 +305,6 @@ def write(cfg, W, H, block, sec, arena, obj, spawn, arena_rows, places, base, ov
   for fn, f in grids.items():
     open(f"{OUT}/matrix/maze/{fn}_maze.csv", "w").write(", ".join(f(x, y) for y in range(H) for x in range(W)))
 
-  # cut the two images into tiles; identical tiles share one id
   uniq, layers = {}, {}
   for lname, im in (("Bottom Ground", base), ("Foreground L1", over)):
     data = []

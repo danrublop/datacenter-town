@@ -18,12 +18,9 @@ Never on for research runs: replayed routines ignore what changed in the residen
 import json
 import os
 
-# prompt function -> which of its arguments identify "the same routine" (persona is added).
 ROUTINE = {
     "run_gpt_prompt_wake_up_hour": lambda p: (),
-    # ponytail: yesterday's plan every day; key on the day's reflections if plans must change
     "run_gpt_prompt_daily_plan": lambda p, wake_up_hour, *a, **k: (wake_up_hour,),
-    # the same hour of the same day plan: a new plan (its own morning plan included) asks again
     "run_gpt_prompt_generate_hourly_schedule": lambda p, hour, *a, **k: (hour, p.scratch.daily_req),
     "run_gpt_prompt_task_decomp": lambda p, task, duration, *a, **k: (task, duration),
     "run_gpt_prompt_action_sector": lambda act, p, maze, *a, **k: (act,),
@@ -75,7 +72,7 @@ class Replay:
 
         def replayed(*args, **kwargs):
             p = args[at]
-            world = (p.scratch.living_area or "").split(":")[0]   # one store, several maps
+            world = (p.scratch.living_area or "").split(":")[0]
             key = json.dumps([name, world, p.scratch.name, *key_of(*args, **kwargs)], default=str)
             if key in self.store and known(name, self.store[key], p, args):
                 self.hits += 1
@@ -85,9 +82,6 @@ class Replay:
             from persona.prompt_template.gpt_structure import FALLBACKS
             fell = len(FALLBACKS)
             out = fn(*args, **kwargs)
-            # A fallback is kept too: Qwen runs some breakdowns past their length cap, and asking again
-            # each day only repeats five failing calls (about 7 minutes per task) for the same fallback.
-            # Not a daily plan: Maya's fell back once and was GA's generic day ever after.
             if not (name == "run_gpt_prompt_daily_plan" and len(FALLBACKS) > fell):
                 self.store[key] = out[0]
                 self.save()

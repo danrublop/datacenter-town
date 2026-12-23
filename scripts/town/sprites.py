@@ -9,7 +9,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from paint import P, R
 
 INK = P["ink"]
-SAGE = ((120, 152, 138), (100, 130, 118), (82, 106, 96))   # home wall face, its shadow, skirting
+SAGE = ((120, 152, 138), (100, 130, 118), (82, 106, 96))
 FLOOR = dict(f=(229, 185, 114), l=(255, 216, 153), d=(178, 137, 71), m=(216, 175, 108))
 WOOD, WOOD_L, WOOD_D = (214, 150, 92), (236, 182, 120), (160, 100, 56)
 BLANKETS = [(120, 170, 230), (230, 120, 130), (150, 200, 140), (240, 200, 110), (180, 150, 220)]
@@ -37,7 +37,6 @@ class Art:
       d.rectangle([x0 + 1, y1 - fh, x1 - 1, y1 - 1], fill=front)
       d.line([x0 + 1, y1 - fh - 1, x1 - 1, y1 - fh - 1], fill=INK)
 
-  # --- buildings ---
   def building(self, b):
     """Any shape from its tile grid, walls the original's way: a wall with floor below shows its
     face (white cap, then the face, skirting); every other wall is a thin white cap hugging the floor,
@@ -45,16 +44,16 @@ class Art:
     grid, d = b["grid"], self.d
     face, face_d, skirt = SAGE if b.get("kind") == "home" else (P["face"], P["face_d"], P["base"])
     floor = {t for t, ch in grid.items() if ch != "#"}
-    room = {t for t, ch in grid.items() if ch not in "#D"}          # doors don't raise wall faces
+    room = {t for t, ch in grid.items() if ch not in "#D"}
     wall = {t for t, ch in grid.items() if ch == "#"}
-    low = {(x, y) for x, y in wall if (x, y + 1) in room}             # face down to the floor
-    up = {(x, y) for x, y in wall if (x, y + 1) in low}               # cap and top of a two-row face
-    for row in (low, up):   # a wall tile between two face tiles is part of that face
+    low = {(x, y) for x, y in wall if (x, y + 1) in room}
+    up = {(x, y) for x, y in wall if (x, y + 1) in low}
+    for row in (low, up):
       row |= {(x, y) for x, y in wall if (x - 1, y) in row and (x + 1, y) in row}
     up -= low
     thin = wall - low - up
     near = lambda x, y: [(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
-    inner = {t for t in thin if all(n in grid for n in near(*t))}  # partitions inside the building
+    inner = {t for t in thin if all(n in grid for n in near(*t))}
     xs = [x for x, _ in grid]; ys = [y for _, y in grid]
     OX, OY = (min(xs) - 1) * R, (min(ys) - 1) * R
     MW, MH = (max(xs) - min(xs) + 3) * R, (max(ys) - min(ys) + 3) * R
@@ -68,10 +67,8 @@ class Art:
       if (t[0], t[1] - 1) in up: fill(facem, t)
       else: fill(capm, t, 0, 4); fill(facem, t, 5)
     for t in thin - inner: fill(thinm, t)
-    # outside walls: a 6px cap on the room side
     src = ImageChops.lighter(ImageChops.lighter(fm, facem), capm)
     capm = ImageChops.lighter(capm, ImageChops.multiply(src.filter(ImageFilter.MaxFilter(13)), thinm))
-    # inside walls: an 8px band down the middle, with arms to the walls it joins
     for x, y in inner:
       fill(capm, (x, y), 4, 11, 4, 11)
       if (x - 1, y) in wall: fill(capm, (x, y), 4, 11, 0, 11)
@@ -79,11 +76,9 @@ class Art:
       if (x, y - 1) in wall: fill(capm, (x, y), 0, 11, 4, 11)
       if (x, y + 1) in wall: fill(capm, (x, y), 4, R - 1, 4, 11)
     F, FA, C = fm.load(), facem.load(), capm.load()
-    # floors: planks, bathroom tiles, a mat at the front door
     for (x, y), ch in grid.items():
       if ch == "t": self.tiles(x * R, y * R)
       elif ch != "#" or (x, y) in inner: self.planks(x * R, y * R)
-    # faces
     for x, y in low | up:
       X, Y = x * R, y * R
       for yy in range(R):
@@ -97,14 +92,12 @@ class Art:
       X, Y = x * R, y * R
       self.rect(X, Y + 5, X + R - 1, Y + 6, face_d)
       if x % 2 == 0: d.line([X + 4, Y + 9, X + 4, Y + 2 * R - 4], fill=light(face_d, 8))
-    # side strips: wall colour on the room side of a thin wall, 3px wide
     for py in range(MH):
       for px in range(MW):
         if F[px, py] and not C[px, py]:
           for k in (1, 2, 3):
             if (px - k >= 0 and C[px - k, py] and not F[px - k, py]) or (px + k < MW and C[px + k, py] and not F[px + k, py]):
               self.base.putpixel((OX + px, OY + py), face_d if k == 1 else face); break
-    # caps: white, outlined in ink wherever they meet anything else
     for py in range(MH):
       for px in range(MW):
         if C[px, py]:
@@ -118,7 +111,6 @@ class Art:
       if (x, y - 1) not in grid: self.rect(X, Y, X + R - 1, Y + 2, P["soil_d"])
       if (x - 1, y) not in grid: self.rect(X, Y, X + 2, Y + R - 1, P["soil_d"])
       if (x + 1, y) not in grid: self.rect(X + R - 3, Y, X + R - 1, Y + R - 1, P["soil_d"])
-    # the top row of each back wall draws over agents
     for x, y in up:
       self.over.paste(self.base.crop((x * R, y * R, x * R + R, y * R + R)), (x * R, y * R))
 
@@ -166,7 +158,6 @@ class Art:
           for i in range(4): self.rect(x + i * 4, Y0 + 12, x + i * 4 + 2, Y0 + 17, rnd.choice(ITEMS))
           d.line([x - 1, Y0 + 11, x + 15, Y0 + 11], fill=WOOD_D)
 
-  # --- furniture: draw(name, x, y) in tiles ---
   def thing(self, name, tx, ty):
     X, Y = tx * R, ty * R
     w, h = SIZE[name]
@@ -310,7 +301,6 @@ class Art:
   def f_big_tree(self, X, Y, W, H):
     self.tree(X, Y, W, H)
 
-  # --- outdoors ---
   def tree(self, X, Y, W, H):
     """Round canopy made of leaf clusters, each lit from the top-left, on a short trunk."""
     rnd, cx = self.rnd, X + W // 2

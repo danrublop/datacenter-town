@@ -18,10 +18,10 @@ from datetime import datetime
 
 import numpy as np
 
-QUERY = "search_query: "   # nomic-embed-text's task prefix for cues and searches (stored text: llm.client)
-DECAY = 0.5   # ACT-R's d (lab data); calibrate to how long residents should remember in sim time
+QUERY = "search_query: "
+DECAY = 0.5
 WEIGHTS = {"cue": 1.0, "recent": 0.6, "important": 0.5, "belief": 0.8}
-ASSOCIATE_AT = 0.8   # a neighbour this similar to a recalled memory comes up with it
+ASSOCIATE_AT = 0.8
 
 
 def cosine(a, b):
@@ -54,22 +54,22 @@ def comes_to_mind(memories, cue_vec, now, beliefs=(), n=4, graph=None):
     act = graph.activate(cue_vec)[0] if graph is not None and cue_vec else {}
     if not memories:
         return []
-    mat = unit([m["vec"] for m in memories])   # one matrix product for the cue and for each belief
+    mat = unit([m["vec"] for m in memories])
     cue = mat @ unit([cue_vec])[0] if cue_vec else np.zeros(len(memories))
     bel = np.max([mat @ unit([v])[0] * w for v, w in beliefs], axis=0) if beliefs else np.zeros(len(memories))
     scored = []
     for k, m in enumerate(memories):
         node = graph.nodes.get(m["id"], {}) if graph is not None else {}
-        opened = node.get("opened") or ([node["last_used"]] if node.get("last_used") else [])   # older saves
+        opened = node.get("opened") or ([node["last_used"]] if node.get("last_used") else [])
         times = [m["created"]] + [datetime.fromisoformat(t) for t in opened]
         hours = max(0.0, (now - m["created"]).total_seconds() / 3600)
         direct = float(cue[k])
         parts = {"cue": max(direct, act.get(m["id"], 0.0)),
-                 "recent": min(1.0, math.exp(base_level(times, now))),   # = sum t^-d: 1 within the hour
+                 "recent": min(1.0, math.exp(base_level(times, now))),
                  "important": (m.get("importance") or 5) / 10,
                  "belief": float(bel[k]) if beliefs else 0.0}
         score = sum(WEIGHTS[k] * v for k, v in parts.items())
-        scored.append((score, hours, parts, m, parts["cue"] > 2 * direct))   # mostly along links: an association
+        scored.append((score, hours, parts, m, parts["cue"] > 2 * direct))
     scored.sort(key=lambda s: -s[0])
     out, chosen = [], set()
     for score, hours, parts, m, spread in scored[:n]:
@@ -79,7 +79,7 @@ def comes_to_mind(memories, cue_vec, now, beliefs=(), n=4, graph=None):
         why = max(parts, key=lambda k: WEIGHTS[k] * parts[k])
         out.append({"id": m["id"], "text": m["text"], "ago": ago(hours),
                     "why": "association" if spread else why})
-        if graph is not None:   # the graph's links already did the associating
+        if graph is not None:
             continue
         near = max(((cosine(m["vec"], o["vec"]), h, o) for _, h, _, o, _ in scored if o["id"] not in chosen),
                    key=lambda t: t[0], default=None)

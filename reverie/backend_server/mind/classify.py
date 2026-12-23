@@ -39,19 +39,17 @@ INSTALL = "see the install steps at the top of reverie/backend_server/mind/class
 GO = ("admiration", "amusement", "anger", "annoyance", "approval", "caring", "confusion", "curiosity", "desire",
       "disappointment", "disapproval", "disgust", "embarrassment", "excitement", "fear", "gratitude", "grief", "joy",
       "love", "nervousness", "optimism", "pride", "realization", "relief", "remorse", "sadness", "surprise", "neutral")
-# GoEmotions' ekman_mapping.json (google-research/goemotions)
 FAMILY = {"anger": ("anger", "annoyance", "disapproval"), "disgust": ("disgust",), "fear": ("fear", "nervousness"),
           "joy": ("joy", "amusement", "approval", "excitement", "gratitude", "love", "optimism", "relief", "pride",
                   "admiration", "desire", "caring"),
           "sadness": ("sadness", "disappointment", "embarrassment", "grief", "remorse"),
           "surprise": ("surprise", "realization", "confusion", "curiosity"), "neutral": ("neutral",)}
 EKMAN = {g: fam for fam, gs in FAMILY.items() for g in gs}
-# research report 3.5 (first guesses, not fitted)
 PRIOR = {"anger": 0.8, "fear": 0.75, "disgust": 0.65, "surprise": 0.5, "sadness": 0.3, "joy": 0.5, "neutral": 0.1}
 PRIOR_GO = {g: {"annoyance": 0.45, "disapproval": 0.45}.get(g, PRIOR[EKMAN[g]]) for g in GO}
 NEGATIVE = ("anger", "disgust", "fear", "sadness")
-POLAR = 0.333       # the NRC README's polar cut: terms nearer 0 are "neutralish" and dilute every mean toward 0
-LEX_WEIGHT = 0.5    # heat_check.py: lexicon arousal adds nothing measurable on the check set; kept, weighted down
+POLAR = 0.333
+LEX_WEIGHT = 0.5
 HOT = [g for g in GO if EKMAN[g] in NEGATIVE]
 
 
@@ -62,7 +60,7 @@ def _model():
         from huggingface_hub import hf_hub_download
         from tokenizers import Tokenizer
         get = lambda f: hf_hub_download(REPO, f, revision=REVISION, local_files_only=True)
-        tok = Tokenizer.from_file(get("onnx/tokenizer.json")).compile()   # truncates at 128 tokens
+        tok = Tokenizer.from_file(get("onnx/tokenizer.json")).compile()
         sess = ort.InferenceSession(get("onnx/model_quantized.onnx"), providers=["CPUExecutionProvider"])
     except Exception as e:
         raise RuntimeError(f"GoEmotions classifier not installed ({type(e).__name__}: {e}); {INSTALL}") from e

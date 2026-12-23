@@ -26,16 +26,13 @@ import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-# The backend's logging writes to stdout, and its handlers take hold of it on import: only the
-# answer may go there, so everything else is pointed at stderr before anything is imported.
 _answer, sys.stdout = sys.stdout, sys.stderr
 
 OLLAMA = "http://localhost:11434"
-# DASH_EMBED picks the local embedding model (nomic-embed-text, mxbai-embed-large, embeddinggemma; ollama pull it first).
 OLLAMA_EMBED, OLLAMA_CHAT = os.environ.get("DASH_EMBED", "nomic-embed-text"), "mistral"
 
 
-def chat_completion(*a, **k):  # imported only when OpenAI is asked, so the local backend works without a key
+def chat_completion(*a, **k):
   from llm.client import chat_completion as f
   return f(*a, **k)
 
@@ -65,7 +62,7 @@ def backend(_=None, up=ollama_up):
     return want
   return "ollama" if up() else "openai"
 
-EMBED_THREADS = 8  # ~2,900 memories in a couple of minutes, well under the API's rate limit
+EMBED_THREADS = 8
 
 LABEL_PROMPT = (
   "Below are memories from residents of a small town, all grouped together because they "
@@ -92,9 +89,8 @@ def embed(texts):
 
 
 def _heading(name):
-  # The first line, less any "(...)" aside, cut to five words: the model doesn't always keep to the brief.
   line = re.sub(r"\s*\(.*?(\)|$)", "", (name or "").strip().split("\n")[0]).strip().strip('"*').strip(".")
-  line = re.split(r"[,;:]| - ", line)[0]  # "Community Concerns, particularly..." -> "Community Concerns"
+  line = re.split(r"[,;:]| - ", line)[0]
   words = line.split()[:5]
   while words and words[-1].lower() in ("and", "or", "of", "in", "for", "the", "with", "to", "on", "about", "&"):
     words.pop()
@@ -102,7 +98,6 @@ def _heading(name):
 
 
 def _group(g, n=12, cut=200):
-  # A group is its memories, or {"words": its telling words, "memories": [...]} (BERTopic's way: words and examples).
   g = g if isinstance(g, dict) else {"words": "", "memories": g}
   return (f"Key words: {g['words']}\n" if g.get("words") else "") + "\n".join(f"- {m[:cut]}" for m in g["memories"][:n])
 
@@ -116,20 +111,16 @@ def label(groups):
     return list(pool.map(one, groups))
 
 
-NAME_PER_CALL = 15  # topics per Ollama call: six short samples each stays well inside its 8k context
+NAME_PER_CALL = 15
 
 
 def name_topics(groups):
-  # The map's and Focus's topics: named by whoever answers ask (Mistral when Ollama runs), so naming costs nothing.
   if backend() == "openai":
     return label(groups)
-  # Many topics a call: Ollama runs calls one at a time, so this is ~2x faster than a call each, and
-  # seeing the groups together makes the names tell them apart.
   out = []
   for at in range(0, len(groups), NAME_PER_CALL):
     chunk = groups[at:at + NAME_PER_CALL]
     text = "\n\n".join(f"{i + 1}.\n" + _group(g, 6, 120) for i, g in enumerate(chunk))
-    # A lone group gets the one-topic prompt: asked for a numbered list of one, Mistral invents more groups.
     prompt = LABEL_PROMPT.format(memories=text[3:]) if len(chunk) == 1 else NAME_PROMPT.format(groups=text)
     reply = _ollama("/api/chat", {"model": OLLAMA_CHAT, "stream": False, "options": {"temperature": 0, "num_ctx": 8192},
                                   "messages": [{"role": "user", "content": prompt}]}, timeout=80)["message"]["content"]
@@ -137,11 +128,10 @@ def name_topics(groups):
       out.append(_heading(reply))
       continue
     names = [_numbered(reply, cut=False).get(i, "") for i in range(len(chunk))]
-    # Mistral writes headings, not the short tags asked for; asked only to shorten its own, it does.
     short = _numbered(_ollama("/api/chat", {"model": OLLAMA_CHAT, "stream": False, "options": {"temperature": 0, "num_ctx": 8192},
                                             "messages": [{"role": "user", "content": SHORTEN_PROMPT.format(labels="\n".join(
                                               f"{i + 1}. {n}" for i, n in enumerate(names)))}]}, timeout=80)["message"]["content"])
-    out += [short.get(i) or n for i, n in enumerate(names)]  # a missing name sends the dashboard back to words
+    out += [short.get(i) or n for i, n in enumerate(names)]
   return out
 
 
@@ -155,7 +145,6 @@ def _numbered(reply, cut=True):
 
 
 def question(_):
-  # The question the stance probe embeds to pick a reading's memories (opinion_probe.py).
   from persona.prompt_template.run_gpt_prompt import STANCE_QUESTION
   return embed([STANCE_QUESTION])
 
@@ -221,13 +210,13 @@ def ask(item):
 def key(_):
   """Whether the simulation's embedding key works, before a run is started: listing models is free and not logged."""
   try:
-    from llm import client as c  # imports utils.py, which may be missing or broken
+    from llm import client as c
     g = vars(c)
     compat = g.get("embedding_provider", "openai").lower() == "openai_compatible"
     c._openai_client(base_url=g.get("openai_compatible_base_url") or None if compat else None,
                      api_key=(g.get("openai_compatible_api_key") if compat else None) or g.get("openai_api_key")).models.list()
     return {"ok": True}
-  except Exception as e:  # the class only: the message can quote part of the key
+  except Exception as e:
     return {"ok": False, "error": type(e).__name__}
 
 

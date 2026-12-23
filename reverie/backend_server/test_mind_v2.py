@@ -22,7 +22,6 @@ def bridge():
 
 def _persona(name, act="Stony Brook:Town square:square:bench", doing="sitting on a bench"):
   nodes = []
-  vec = lambda t: [t.count("Maya"), t.count("garden"), 0.1]
   am = NS(seq_event=nodes, seq_thought=[], seq_chat=[], embeddings={})
   sc = NS(name=name, act_address=act, act_description=doing, curr_time=datetime(2023, 2, 13, 9),
           daily_plan_req="tends to errands.", chatting_with_buffer={})
@@ -41,9 +40,9 @@ def test_word_levels_round_trip():
        "my_reasons": [{"reason": label, "why": "said so", "counts": "a lot"}]}
   out = b.from_words("Tom Whitaker", r, [], labels)
   assert out["my_reasons"] == [{"number": number, "counts": 0.8, "why": "said so"}]
-  r["my_reasons"][0]["counts"] = v2.level_word(a.strength)   # its word answered back unchanged: no change
+  r["my_reasons"][0]["counts"] = v2.level_word(a.strength)
   assert b.from_words("Tom Whitaker", r, [], labels)["my_reasons"] == []
-  r["my_reasons"][0]["counts"] = "lots"                      # not one of the words: ignored
+  r["my_reasons"][0]["counts"] = "lots"
   assert b.from_words("Tom Whitaker", r, [], labels)["my_reasons"] == []
 
 
@@ -55,7 +54,7 @@ def test_v2_review_asks_in_words_and_stamps_mv():
 
   def ask(name, prompt, think=True, max_tokens=900, format=None):
     calls.append((name, prompt, think, format))
-    if format and "points" in format["properties"]:   # call 1: the points the other made
+    if format and "points" in format["properties"]:
       return json.dumps({"points": [{"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs",
                                      "point": "brings permanent jobs", "topic": "jobs_tax", "side": "for"}],
                          "i_said": ["the noise"]})
@@ -66,7 +65,7 @@ def test_v2_review_asks_in_words_and_stamps_mv():
 
   out = b.after_conversation(CONV, None, ask)
   assert [c[0] for c in calls] == ["Tom Whitaker", "Tom Whitaker", "Maya Okonkwo", "Maya Okonkwo"]
-  assert [c[2] for c in calls] == [False, True, False, True]   # points without thinking, judgement with it
+  assert [c[2] for c in calls] == [False, True, False, True]
   assert calls[1][3]["properties"]["heard"]["items"]["properties"]["counts"]["enum"] == list(v2.LEVELS)
   tom_review = out["Tom Whitaker"]
   assert tom_review["heard"][0]["claim"] == "brings permanent jobs" and tom_review["heard"][0]["convinced"] == 0.5
@@ -94,7 +93,7 @@ def test_shuffling_is_seeded_and_logged():
   chat = [["Maya Okonkwo", "The noise will be fine, and the jobs will be real."]]
   seen = []
   natural = v2.shuffled
-  v2.shuffled = lambda xs, seed: seen.append((list(xs), seed)) or list(reversed(list(xs)))   # visible order
+  v2.shuffled = lambda xs, seed: seen.append((list(xs), seed)) or list(reversed(list(xs)))
   try:
     hook.turn(tom, "Maya Okonkwo", chat, "TURN")
   finally:
@@ -102,7 +101,7 @@ def test_shuffling_is_seeded_and_logged():
   row = json.loads(open(os.path.join(b.folder, "Tom Whitaker", "turns.jsonl")).readline())
   assert row["seed"] == f"Tom Whitaker|{tom.scratch.curr_time}|turn|{len(chat)}"
   assert seen and seen[0][1] == row["seed"] and len(seen[0][0]) >= 2
-  assert row["cues"] == [p["label"] for p in seen[0][0]][::-1]   # offered in the seeded (here reversed) order
+  assert row["cues"] == [p["label"] for p in seen[0][0]][::-1]
 
 
 def test_turn_prompt_v2_shape():
@@ -118,13 +117,13 @@ def test_turn_prompt_v2_shape():
                                    "## Your turn", "Output format:")]
   assert order == sorted(order)
   assert "Me: Not with trucks all night." in user and "Maya Okonkwo: The noise will be fine." in user
-  assert "Here is a brief description of" not in p and "is their own person" not in p   # no GA ISS, no 13 rules
+  assert "Here is a brief description of" not in p and "is their own person" not in p
   assert "Output format:" in p.split("## Your turn")[1] and p.count("Output format:") == 1
   assert "Maya Okonkwo is leaving now: this is your last line" in hook.turn_prompt(tom, "Maya Okonkwo", chat, {}, leaving=True)
-  hook.turn_memories = lambda *a, **k: "- x" * 400     # far over the 300-token memory budget
+  hook.turn_memories = lambda *a, **k: "- x" * 400
   sec = hook.turn_prompt(tom, "Maya Okonkwo", chat, {}).split("## What comes to mind\n")[1].split("\n\n")[0]
   assert len(sec) / 4.37 <= 301, len(sec)
-  from mind import turn   # what the inner steps add goes before the task, which stays last
+  from mind import turn
   assert turn.insert(p, "CUES").index("CUES") < turn.insert(p, "CUES").index("## Your turn")
   assert "## Your turn" not in p[:turn.task_at(p)]
 
@@ -159,8 +158,8 @@ def test_desk_page_v2_shuffles_menu_thinks_off_and_says_so_far():
   tom, maya = _persona("Tom Whitaker"), _persona("Maya Okonkwo")
   hook.decide_talk(tom, maya)
   page = calls[0][1]
-  assert calls and all(k == "fast" for k, _ in calls)   # v2: every desk step thinking off
-  assert page.startswith("You are Tom Whitaker.") and v2.SYSTEM_END in page   # the shared system block first
+  assert calls and all(k == "fast" for k, _ in calls)
+  assert page.startswith("You are Tom Whitaker.") and v2.SYSTEM_END in page
   menu = page.split("Answer with exactly ONE line, one of:\n")[1]
   assert sorted(menu.splitlines()) == sorted(COMMANDS.splitlines()) and menu != COMMANDS
   assert "So far today:" in page

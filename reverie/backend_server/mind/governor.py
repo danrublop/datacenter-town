@@ -24,9 +24,9 @@ from .engine import public_stance, reading, stance
 from .layers import OTHER, SEED, TOPICS, Argument, Fact
 from .v2 import MV, ON as V2
 
-MAX_TRUST_STEP = 0.1  # per interaction
+MAX_TRUST_STEP = 0.1
 GOAL_BASIS_MIN = 0.5
-FLIP_AT = 0.15  # a link this unsure gives way to contrary evidence and flips sign  # a goal must rest on a value or stake at least this strong
+FLIP_AT = 0.15
 
 
 TOPIC_WORDS = {"water": ("water", "aquifer", "well", "drought", "cooling"),
@@ -48,12 +48,12 @@ class Rejected(Exception):
     pass
 
 
-MAX_HEARD = 12     # points taken from one review (a model listing 200 would add 200 reasons)
-SAME_CLAIM = 0.75  # ponytail: difflib ratio for "the same point again"; embeddings if rewordings slip through
+MAX_HEARD = 12
+SAME_CLAIM = 0.75
 
 
 def _clamp(x, lo=0.0, hi=1.0):
-    if x != x:   # NaN: max/min would make it hi
+    if x != x:
         raise ValueError("not a number")
     return max(lo, min(hi, x))
 
@@ -107,22 +107,20 @@ def side_of(side):
 class Governor:
     def __init__(self, persona, now=None):
         self.p = persona
-        self.now = now  # caller sets the game time string; stamped on every log entry
+        self.now = now
         self.log = []
 
     def _log(self, action, layer, target, old, new, causes=(), ok=True, reason=""):
         self.log.append({"t": self.now, "action": action, "layer": layer, "target": target,
                          "old": old, "new": new, "causes": list(causes), "ok": ok, "reason": reason,
-                         **({"mv": MV} if V2 else {})})   # MIND_PROMPTS=v2 rows are stamped (mind/v2.py)
+                         **({"mv": MV} if V2 else {})})
 
     def _reject(self, action, layer, target, reason, causes=()):
         self._log(action, layer, target, None, None, causes, ok=False, reason=reason)
         raise Rejected(reason)
 
     def stance(self, topic=None):
-        """Where they stand: computed from their reasons and causal beliefs (engine.stance). The
-        resident moves it by what it takes in and how much its reasons count, never by naming a
-        number (stability test, reports/Synthetic Qwens baseline results.md)."""
+        """Where they stand, computed from their reasons and causal beliefs."""
         w, values = self.p.weights, self.p.disposition.values
         causal = causal_log_odds(self.p.causal, w.stakes_weight, values, topic)
         return stance(self.p.arguments, w, topic, causal, topic_care(w.stakes_weight, values))
@@ -135,7 +133,6 @@ class Governor:
         felt = [h["word"] for h in self.p.stance_history if h["kind"] == "felt"]
         return {**out, "felt": felt[-1] if felt else None}
 
-    # --- perception inputs -------------------------------------------------
     def hear(self, arg):
         """Take an argument the judge extracted (layers.Argument). Returns the stored record or None if gated."""
         if arg.source_role == SEED:
@@ -189,7 +186,6 @@ class Governor:
                   reason=f"from {source} (trust {trust}); stance {before:+.3f} -> {self.stance():+.3f}")
         return new
 
-    # --- the resident's own review ------------------------------------------
     def _reason_index(self, text):
         """A reason named by its words instead of its number."""
         t = str(text or "").lower().strip(" .")
@@ -221,8 +217,6 @@ class Governor:
         before = round(self.stance(), 4)
         items = lambda k: [x for x in (r.get(k) if isinstance(r.get(k), list) else []) if isinstance(x, dict)]
         why = lambda x: str(x.get("why", ""))[:300]
-        # the prompt's shape copied back ("<why>" or "<their point...>" left in): applied, an old example's values
-        # moved reason 1 to 0.40 and set trust in its "Sam Ortiz"
         blank = lambda v: re.fullmatch(r"\s*<[^>]*>\s*", str(v))
         real = lambda x: not blank(why(x)) and not blank(x.get("claim", ""))
         items_ = items
@@ -235,9 +229,9 @@ class Governor:
                 name, val = full_name(heard_lines, t["name"], me), round(_clamp(float(t["trust"])), 4)
             except (KeyError, TypeError, ValueError):
                 continue
-            if not name or re.search(r"[/\\]|\.\.", name) or len(name) > 80:   # a name, not a path
+            if not name or re.search(r"[/\\]|\.\.", name) or len(name) > 80:
                 continue
-            if heard_lines is not None and name not in heard_lines:   # only someone in this talk (not the example's)
+            if heard_lines is not None and name not in heard_lines:
                 continue
             entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
             if entry["trust"] == val:
@@ -264,8 +258,6 @@ class Governor:
                 continue
             up = uptake or {}
             trust, mult = self.p.relations.people.get(who, {}).get("trust", 0.5), up.get((who, topic), up.get(who, 1.0))
-            # the same point from the same person again (another day): its number is updated, not stacked, so
-            # saying it again persuades only as far as the resident now says it does
             twin = next((i for i, a in enumerate(self.p.arguments) if a.source_role == OTHER and a.source_person == who
                          and a.topic == topic and a.polarity == pol
                          and difflib.SequenceMatcher(None, a.claim.lower(), str(claim)[:200].lower()).ratio() >= SAME_CLAIM), None)
@@ -300,7 +292,7 @@ class Governor:
                 assert src in nodes and dst in nodes and sign in (1, -1)
                 old = self.p.causal.links.get((src, dst))
                 if old and old.sign == sign and old.confidence == round(sure, 4):
-                    continue   # restated, not changed
+                    continue
                 new = Link(src, dst, sign, old.strength if old else 0.5, round(sure, 4), "self", mem)
                 self.p.causal.add(new)
             except (KeyError, TypeError, ValueError, AssertionError) as e:
@@ -314,14 +306,13 @@ class Governor:
             self.p.stance_history.append({"kind": "said", "said": said, "t": self.now, "causes": list(mem)})
         felt = r.get("stance")
         felt = stance_word(felt) if isinstance(felt, (str, int, float)) and not isinstance(felt, bool) else None
-        if felt:   # how it says it feels; compared with the computed stance, never written into it
+        if felt:
             self.p.stance_history.append({"kind": "felt", "word": felt, "why": why(r), "t": self.now,
                                           "causes": list(mem)})
         after = round(self.stance(), 4)
         if after != before:
             self._log("stance", "L3", "datacenter", before, after, mem, reason=why(r))
 
-    # --- mind actions ------------------------------------------------------
     def note(self, memory_id, importance):
         """Importance (1-10 scale) capped by reactivity."""
         cap = 1 + 9 * self.p.weights.reactivity
@@ -379,7 +370,6 @@ class Governor:
         self._log("commit", "L3", "public_stance", round(private, 4), round(public, 4), causes)
         return public
 
-    # --- nightly L1 drift --------------------------------------------------
     def nightly_drift(self, week, changes, causes=()):
         """changes: {"big_five.O": 0.71, "values.environment": 0.6, "institutional_trust": 0.4}.
         Each number may move at most drift_cap from its value at the start of `week`."""
@@ -407,7 +397,6 @@ class Governor:
                       reason="capped by drift_cap" if new != round(value, 4) else "")
         return applied
 
-    # --- direct edits ------------------------------------------------------
     def write(self, layer, name, value, causes=()):
         if layer == "L0":
             self._reject("write", "L0", name, "L0 identity is fixed", causes)

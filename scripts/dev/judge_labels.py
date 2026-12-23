@@ -1,6 +1,6 @@
 """Sample 50 resident lines for validating the LLM judge, and write a local labelling page.
 
-Writes data/judge/items.jsonl and reports/judge-labels.html (self-contained; labels live in
+Writes data/judge/items.jsonl and data/judge/labels.html (self-contained; labels live in
 localStorage, Export downloads labels.json). Score with scripts/dev/judge_run.py --labels.
 
   python scripts/dev/judge_labels.py
@@ -13,7 +13,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 STORAGE = ROOT / "environment/frontend_server/storage"
 PERSONAS = ROOT / "reverie/backend_server/mind/personas"
-# 3d first; the rest are recent runs whose llm_calls log the keep-talking-or-leave answer
 RUNS = ["stg-tom-maya-3d", "stg-tom-maya-v7", "stg-tom-maya-v6b", "stg-tom-maya-short2", "stg-tom-maya-short1", "stg-tom-maya-v6"]
 N, N_LEAVE, PER_CONV, SEED = 50, 8, 4, 20261222
 MOVES = ["agree", "concede", "validate", "push back", "question", "new topic", "leave"]
@@ -47,7 +46,7 @@ def candidates():
         leaves = leave_lines(run)
         for conv in map(json.loads, open(STORAGE / run / "experiment/conversations.jsonl")):
             u = conv["utterances"]
-            for k in range(1, len(u)):   # skip openers: the move label needs a line before it
+            for k in range(1, len(u)):
                 yield {"run": run, "conv": conv["step"], "time": conv["time"], "turn": k,
                        "speaker": u[k][0], "line": u[k][1], "context": u[max(0, k - 3):k],
                        "logged_leave": u[k][1].strip() in leaves}
@@ -57,7 +56,7 @@ def sample():
     rng = random.Random(SEED)
     pool = list(candidates())
     rng.shuffle(pool)
-    pool.sort(key=lambda c: c["run"] != RUNS[0])   # stable: 3d lines first, shuffled within
+    pool.sort(key=lambda c: c["run"] != RUNS[0])
     picked, per_conv = [], {}
 
     def take(c):
@@ -70,7 +69,7 @@ def sample():
     for c in [c for c in pool if c["logged_leave"]]:
         if sum(p["logged_leave"] for p in picked) < N_LEAVE:
             take(c)
-    for c in pool:   # the rest: no more leaves, half per speaker
+    for c in pool:
         if len(picked) < N and not c["logged_leave"] and sum(p["speaker"] == c["speaker"] for p in picked) < N // 2:
             take(c)
     rng.shuffle(picked)
@@ -123,7 +122,7 @@ if __name__ == "__main__":
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(json.dumps(it) + "\n" for it in items))
     page = PAGE.replace("__ITEMS__", json.dumps(items).replace("</", "<\\/")).replace("__MOVES__", json.dumps(MOVES))
-    (ROOT / "reports/judge-labels.html").write_text(page)
+    (ROOT / "data/judge/labels.html").write_text(page)
     from collections import Counter
     print(len(items), "items", dict(Counter(it["speaker"] for it in items)), dict(Counter(it["run"] for it in items)),
           "logged leaves:", sum(it["logged_leave"] for it in items))

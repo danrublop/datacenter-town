@@ -1,4 +1,4 @@
-"""Cues and choices inside a conversation turn (step 3 of reports/Memory graph and emotion plan.md).
+"""Cues and choices inside a conversation turn.
 
 Each line a resident hears lights up its memory graph (graph.py activate). Every turn, whatever is
 active enough (POINTER_AT) is shown as pointers, not contents (CUE_AT is only logged, as "fired"),
@@ -19,12 +19,9 @@ import re
 
 from .desk import strip_thinking
 
-# ponytail: the top memory a heard line ("search_query: ") cues runs median 0.85, p90 0.91 in datacenter talk
-# (unprefixed 0.83 / 0.89; graph.py's Dec 20 measurement). 0.72 was p12 of that unprefixed, so p12 prefixed:
-# in all-datacenter talk the cue fires on most lines. Refit with step 7's runs, which have mundane talk too.
 CUE_AT = 0.77
-POINTER_AT = CUE_AT / 2   # a memory must be at least this active to be offered (one strong hop from a cue)
-OFFER_AT = 0.05   # ponytail: once a line brings anything up, what one hop reaches (~0.1 in v6) is offered too; refit on runs
+POINTER_AT = CUE_AT / 2
+OFFER_AT = 0.05
 MAX_CUES = 3
 INNER, FINAL = ("open", "search", "read", "reflect", "note"), ("say", "leave")
 COMMANDS = """open <number>          look at what that brings back (a number that came to mind, or a lead)
@@ -34,9 +31,6 @@ reflect: <thought>     think it through, once (private, never said; to answer, u
 note: <text>           write it down for later
 say: <what you'll say> answer now
 leave: <last words>    say a last line and end the conversation"""
-# A command only in its exact form, so ordinary sentences aren't read as one ("Note that I disagree",
-# "Leave it, Pat"): open and a number; search and words; reflect, note and say with a colon; leave alone
-# (or "leave: <why>").
 VERB = re.compile(r"^[-*>`\s]*(?:(open)\s+\[?(\d+)\b.*|(search)(?:\s*:\s*|\s+)(\S.*)|(read)(?:\s*:\s*|\s+)(\S+)\s*"
                   r"|(reflect|note|say)\s*:\s*(\S.*)|(leave)(?:\s*:\s*(.*)|\W*))$", re.I)
 LINE_KEYS = ("say", "utterance", "line", "answer", "response")
@@ -63,7 +57,7 @@ def parse(answer, name=None):
     for line in text.splitlines():
         m = VERB.match(line.strip())
         if m:
-            i = next(i for i in range(0, 10, 2) if m.group(i + 1))   # groups come in (verb, argument) pairs
+            i = next(i for i in range(0, 10, 2) if m.group(i + 1))
             return m.group(i + 1).lower(), (m.group(i + 2) or "").strip().strip("`\"* ").strip()
     return None, text[:200]
 
@@ -102,7 +96,6 @@ def relabel(graph, p):
              else f"what {owed.group(1)} {owed.group(2)}" if owed
              else "the local paper" if "the local paper" in t else "a talk" if t.startswith("A talk I had")
              else "my own thought" if n.get("source") == "inferred" else "something I noticed")
-    # no topic named yet (clusters are named overnight): its first words, enough to tell what it is about
     topic = name or " ".join(re.sub(r"^(I told \S+ \S+: |.+? told me |A talk I had: |\S+ \S+ read in the local paper[^:]*: |.+? (promised|gave ground|still has to answer): )", "", t).split()[:5]) + "..."
     return dict(p, label=f"{topic}: {whose}" + f", {when}" * bool(when))
 
@@ -139,8 +132,6 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
         if verb in FINAL:
             return {"done": done, "verb": verb, "draft": arg or None, "trace": trace}
         cmd = f"{verb or '?'} {arg}".strip()
-        # ponytail: anything unusable (not a command, a repeat, not offered) ends the looking; the turn prompt
-        # answers from what it did. Told "you already did that", Qwen copied its own line again (29 of 29 in a run).
         if verb is None or verb not in allowed or any(c.lower() == cmd.lower() for c, _ in done):
             row["valid"] = False
             break
@@ -151,7 +142,7 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
             break
         row["result"] = result[:300]
         done.append((cmd, result))
-        if verb == "reflect":   # once a turn: a second one only restates the first
+        if verb == "reflect":
             allowed = tuple(v for v in allowed if v != "reflect")
     return {"done": done, "verb": None, "draft": None, "trace": trace, "ran_out": bool(trace)}
 

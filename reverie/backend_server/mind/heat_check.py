@@ -31,7 +31,7 @@ def ranks(xs):
     order = sorted(range(len(xs)), key=lambda i: xs[i])
     r = [0.0] * len(xs)
     i = 0
-    while i < len(order):   # ties get their average rank
+    while i < len(order):
         j = i
         while j + 1 < len(order) and xs[order[j + 1]] == xs[order[i]]:
             j += 1
@@ -76,7 +76,7 @@ def turns():
     for path in sorted(glob.glob(STABILITY)):
         for row in map(json.loads, open(path)):
             for conv in row["convs"]:
-                chat, felt = conv["chat"], {}   # ponytail: each conversation starts cool; the gaps aren't recorded
+                chat, felt = conv["chat"], {}
                 for i, (speaker, line) in enumerate(chat):
                     listener = next((s for s, _ in chat if s != speaker), None)
                     if listener is None:
@@ -140,7 +140,7 @@ def main():
         for name, lines in (("MeetingBank", random.Random(0).sample(sents, 500)), ("sim lines", sim)):
             got = Counter(map(cold, lines))
             print(f"4. {name}: {len(lines)} lines heard cold -> " + ", ".join(f"{k} {got[k] / len(lines):.1%}" for k in ORDER))
-    assert share["calm"] >= 0.80 and share["heated"] <= 0.05, share   # research report section 5 targets
+    assert share["calm"] >= 0.80 and share["heated"] <= 0.05, share
     return share
 
 

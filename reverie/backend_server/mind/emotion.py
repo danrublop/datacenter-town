@@ -1,4 +1,4 @@
-"""Emotion (step 6 of reports/Memory graph and emotion plan.md), as harness structure, like a body: it shapes
+"""Emotion as harness structure, like a body: it shapes
 what is offered and how much thinking capacity there is, and says plainly how the resident feels. It never
 writes a line or a belief.
 
@@ -12,16 +12,12 @@ writes a line or a belief.
   budget             stirred narrows what is offered (stake-linked cues first); heated may skip the inner loop;
                      anger loses search; a plain felt-state line. The resident may still choose to stay calm.
 
-Mostly UNCALIBRATED: the constants are first guesses from reports/research/Emotion and persuasion
-calibration.md; STIRRED_AT and HEATED_AT are set by mind/heat_check.py.
+Mostly UNCALIBRATED: the constants are first guesses from persuasion research; STIRRED_AT and HEATED_AT are set by mind/heat_check.py.
 """
 import random, re
 
 LABELS = ("anger", "fear", "sadness", "disgust", "joy", "surprise", "neutral")
 
-# --- STAND-IN scorer ---------------------------------------------------------------------------------
-# NOT a classifier: a handful of hand-picked words so the wiring can run and be tested without installing
-# models. Swap in a real one through DeskHook(score=...) before reading anything into the numbers.
 _WORDS = {
     "anger": r"angry|furious|outrage\w*|ridiculous|nonsense|liar|lying|lies|stupid|idiot|shut up|how dare|sick of|fed up|damn|hell",
     "fear": r"afraid|scared|worried|worry|terrif\w*|frighten\w*|nervous|anxious|panic\w*|what if|danger\w*",
@@ -43,54 +39,33 @@ def stand_in_score(line):
     return {"arousal": round(min(1.0, arousal), 3), "valence": _VALENCE[label], "label": label}
 
 
-# --- the resident's arousal --------------------------------------------------------------------------
-# Sources: reports/research/Emotion and persuasion calibration.md (section numbers below). The evidence gives
-# directions, not weights: every number is a first guess unless it says otherwise.
-LATEST = 0.6          # room temperature: each older line counts this much less than the next
-BASELINE = 0.2        # resting arousal = BASELINE x reactivity
-STAKE_AT = 0.633      # a line this similar to a stake starts to hit it (on-topic lines run ~0.6 vs reasons, graph.py)
-HALF_LIFE_MIN = 60    # irritation: game minutes to fall halfway back to baseline (section 5; Verduyn & Lavrijsen 2015)
-STAKE_HALF_LIFE_MIN = 150   # stake-linked anger, anxiety or sadness: 120-180 min (section 5; Sentipolis uses 120)
-LINE_HALF = 6         # turns heard for arousal to fall halfway back inside one conversation, where game time stands
-                      # still (~4 min of talk; anger recovery takes minutes, Glynn et al. 2002; Emotion calibration and
-                      # effects.md section 2). Was 3; heat_check with own lines dropped: 3, 6, 8, 10 -> heated 3.6,
-                      # 4.3, 4.3, 4.8%, so 6 leaves the most room for stake hits, which heat_check lacks
-# Set by distribution (research report section 5: a normal day >= 80-85% calm, 10-15% stirred, <= 3-5% heated),
-# by mind/heat_check.py with mind/classify.py on the 244 turns of data/stability/*.jsonl, Dec 2026: 0.3 / 0.65 gave
-# 84.4% calm, 13.5% stirred, 2.0% heated (0.4 / 0.7 gave 91.4 / 7.8 / 0.8). Rechecked Dec 22 on 393 turns, with the
-# resident's own lines out of the room and LINE_HALF 6: 84.7 / 10.9 / 4.3, still on target, not refitted. Those turns have no stake term (it needs
-# embeddings), so heated is kept low to leave room for stake hits. The hand labels of the same lines read 83% calm,
-# 16% stirred, 0.4% heated. Rerun heat_check.py with stakes, and on real meeting transcripts, before trusting them.
+LATEST = 0.6
+BASELINE = 0.2
+STAKE_AT = 0.633
+HALF_LIFE_MIN = 60
+STAKE_HALF_LIFE_MIN = 150
+LINE_HALF = 6
 STIRRED_AT, HEATED_AT = 0.3, 0.65
-SKIP_AT_HEATED, SKIP_AT_MAX = 0.3, 0.8   # P(skip the inner loop) at HEATED_AT and at 1.0 (section 1.9, change 2)
-SADNESS_WEIGHT = 0.5  # sadness is low-arousal and should rarely reach heated (section 1.3, 1.9)
-ANGER_UPTAKE = 0.75   # weight of the provoker's points while angry at them: anger has ~no average attitude effect
-                      # (Walter et al. 2018, r = -0.03), so most of it moves to trust (Emotion calibration and
-                      # effects.md section 3). Was 0.5. Read by the review through DeskHook.uptake.
-TRUST_NUDGE = 0.05    # trust step, once per talk: down toward a speaker uncivil to the resident (Mutz & Reeves 2005:
-                      # about -0.3 SD on trust), up toward one who spoke to its stake (Kalla & Broockman 2020;
-                      # Emotion calibration and effects.md section 3)
-ANXIOUS_UPTAKE = 1.15 # afraid about a stake: more weight on trusted speakers' points on that stake's topic
-                      # (Albertson & Gadarian 2015; MacKuen et al. 2010; same report, section 3)
-HEARD_UPTAKE = 1.1    # a speaker who spoke civilly to one of the resident's stakes (Kalla & Broockman 2020; Santoro &
-                      # Broockman 2022, small effects; same report, section 3)
-UPTAKE_RANGE = (0.75, 1.2)   # every emotion multiplier stays inside this and so never flips a sign (same report, section 3)
-ANGRY = ("anger", "disgust")   # disgust behaves like anger (section 1.3)
+SKIP_AT_HEATED, SKIP_AT_MAX = 0.3, 0.8
+SADNESS_WEIGHT = 0.5
+ANGER_UPTAKE = 0.75
+TRUST_NUDGE = 0.05
+ANXIOUS_UPTAKE = 1.15
+HEARD_UPTAKE = 1.1
+UPTAKE_RANGE = (0.75, 1.2)
+ANGRY = ("anger", "disgust")
 DISMISSIVE = re.compile(r"\b(whatever|who cares|don't care|get over it|you people|nonsense|ridiculous|"
                         r"you don't understand|grow up|naive|liar|lying|idiot|stupid|shut up|shame on you|"
                         r"all you want|should(?:'ve| have) stayed|can't stomach|clueless|fool\w*|selfish|pathetic|"
                         r"hypocrit\w*)\b", re.I)
-# a clause: what's between sentence marks, dashes, or a ", but" / " and "; "you know" is filler, not "you"
 CLAUSE = re.compile(r"[.!?;:\u2014]+|--|,\s*(?:but|and|so)\b|\s(?:but|and)\s", re.I)
 FILLER = re.compile(r"\byou know\b|\byou see\b", re.I)
-# STAND-IN phrase list for the process-unfairness cue (section 1.8: at real data-centre hearings anger is often
-# about process). The phrases find the topic; the scorer's valence decides it is a complaint. Not validated.
 PROCESS = re.compile(r"\b(rigged|behind closed doors|done deal|rubber[- ]stamp\w*|railroad\w*|rushed|"
                      r"no (?:one|body) (?:is |was )?listen\w*|nobody listen\w*|not listening|never asked us|"
                      r"without (?:any |proper |real )?(?:public |community )?(?:input|notice|say|hearing)|"
                      r"no (?:public )?(?:notice|say|input|hearing)|decided (?:already|before)|already decided|"
                      r"sold (?:us )?out|back ?room|in secret|secret deal|cut (?:it |us )?to two minutes)\b", re.I)
-PROVOKED_MIN = 0.3    # a dismissal or process complaint provokes at least this much
+PROVOKED_MIN = 0.3
 
 
 def room_temperature(scores):
@@ -103,7 +78,6 @@ def room_temperature(scores):
 
 def addressed(line, me):
     """The line speaks to the resident: says "you" or its first name."""
-    # ponytail: "you know, the developer lied" counts too; an appraisal of the target if that misfires often
     return bool(re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line or "", re.I))
 
 
@@ -154,12 +128,6 @@ def half_life(parts, label):
     return STAKE_HALF_LIFE_MIN if parts["stake"] > 0 and label in ANGRY + ("fear", "sadness") else HALF_LIFE_MIN
 
 
-# --- what arousal does to thinking (section 1.9) -----------------------------------------------------
-# Stirred narrows what is offered (stake-linked cues first), not how much the resident thinks (ELM, Petty et al.
-# 1981; arousal-biased competition). Heated skips the inner loop with a probability rising with arousal (acute
-# stress costs working memory only g ~ -0.2, Shields 2016). Anger loses `search` (Valentino 2008, MacKuen 2010);
-# fear keeps one step of search aimed at the threat (Albertson & Gadarian 2015). The emotion is the label of
-# the line just heard: a stand-in for the resident's own, which nothing here measures.
 FELT = {"anger": ("You feel annoyed.", "You feel angry."), "fear": ("You feel uneasy.", "You feel afraid."),
         "sadness": ("You feel sad.", "You feel very low."), None: ("You feel tense.", "You feel worked up.")}
 

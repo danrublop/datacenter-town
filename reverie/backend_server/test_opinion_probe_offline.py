@@ -33,12 +33,11 @@ def test_time_filter_and_row_shape():
   reading = opinion_probe.probe(off.as_of(p, T, asleep=False), with_metadata=True)
   assert reading["evidence"] == ["node_1"], reading["evidence"]
   assert "FUTURE" not in seen[0] and "lake" in seen[0] and "against it" in seen[0]
-  assert p.a_mem.seq_event[0].node_id == "node_2" and p.scratch.curr_time.day == 16  # untouched
+  assert p.a_mem.seq_event[0].node_id == "node_2" and p.scratch.curr_time.day == 16
   assert opinion_probe.probe(off.as_of(p, T, asleep=True), with_metadata=True)["withheld"] == "asleep_daytime"
   assert off.asleep_in_hour(["sleeping", "sleeping"]) and not off.asleep_in_hour(["sleeping", "eating"])
   assert not off.asleep_in_hour([])
 
-  # Row shape: in-sim keys (reverie.probe_opinions + log_opinions) plus "scorer".
   sim = tempfile.mkdtemp()
   os.makedirs(f"{sim}/reverie"); os.makedirs(f"{sim}/experiment")
   json.dump({"curr_time": "February 14, 2023, 12:00:00", "sec_per_step": 10,

@@ -1,6 +1,6 @@
 """Belief Engine stance arithmetic and starting weights.
 
-Stance (reports/Sandbox world and persona architecture.md, Belief Engine):
+Stance:
     L = sum_i p_i * ln(1 + s_i * gamma_i),   S = 2 * sigmoid(L) - 1  in [-1, 1]
 gamma = anchoring for seed arguments, uptake for arguments heard from others,
 SELF_GAMMA for the resident's own statements (they are not evidence; see GEM
@@ -68,34 +68,23 @@ def starting_weights(big_five, stakes, messenger_trust, drift_cap=0.02):
     o, a, n = big_five["O"], big_five["A"], big_five["N"]
     top_stake = max(stakes.values(), default=0.0)
     return Weights(
-        anchoring=round(0.5 + 1.5 * (1 - o) + 1.0 * top_stake, 3),  # 0.5..3.0
-        # 0.1..0.35. Calibrated to persuasion studies (reports/research/Emotion and persuasion calibration.md
-        # 4a): one engaged conversation moves a stance 0.02-0.06 on -1..1, about 0.2 at most and rarely.
-        # Near S = 0, dS = 0.5 * ln(1 + s * uptake); a typical review (2-3 points at 0.3-0.7 from one speaker,
-        # trust 0.5) gives s = 0.33-0.45, so 0.02-0.06 needs uptake about 0.1-0.35. A fully convinced point
-        # from a fully trusted speaker (s = 1) moves an open mind (0.35) about 0.15. Was 0.5 + 2 * O, which
-        # moved residents 0.1-0.3 per conversation. Still a first guess; fit to DEBATE data.
+        anchoring=round(0.5 + 1.5 * (1 - o) + 1.0 * top_stake, 3),
         uptake=round(0.1 + 0.25 * o, 3),
-        confidence_gate=round(0.8 * (1 - o), 3),  # 0..0.8
-        conformity=round(0.6 * a, 3),  # 0..0.6
-        reactivity=round(0.3 + 0.7 * n, 3),  # 0.3..1.0
+        confidence_gate=round(0.8 * (1 - o), 3),
+        conformity=round(0.6 * a, 3),
+        reactivity=round(0.3 + 0.7 * n, 3),
         drift_cap=drift_cap,
         messenger_trust=dict(messenger_trust),
         stakes_weight={t: stakes.get(t, 0.0) for t in TOPICS},
     )
 
 
-# --- probabilistic reading --------------------------------------------------
-# The stance is a log-odds sum L, so it reads naturally as a distribution: ordered logit over the
-# 7-step scale, P(step <= k) = sigmoid((cut_k - L) / NOISE). ponytail: cuts sit midway between the
-# steps' stance values (governor.WORD_STANCE) and NOISE = 0.3 (at 1 the distribution is nearly flat,
-# far less consistent than people re-asked); fit both to polls and test-retest data.
 NOISE = 0.3
 STEP_NAMES = ("strongly against", "against", "leaning against", "undecided", "leaning for", "for", "strongly for")
 GALLUP = ("Strongly oppose", "Somewhat oppose", "Somewhat favor", "Strongly favor")
 _logit = lambda s: math.log((1 + s) / (1 - s))
 STEP_CUTS = tuple(_logit(s) for s in (-0.75, -0.45, -0.15, 0.15, 0.45, 0.75))
-GALLUP_CUTS = tuple(_logit(s) for s in (-0.5, 0.0, 0.5))   # no "no opinion": Gallup had 3%
+GALLUP_CUTS = tuple(_logit(s) for s in (-0.5, 0.0, 0.5))
 
 
 def ordered(L, cuts, names):

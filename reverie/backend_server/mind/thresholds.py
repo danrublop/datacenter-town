@@ -59,7 +59,7 @@ for name, p in people.items():
         dists["mem-mem"][cond] += list(mm[np.triu_indices(len(M), 1)])
         dists["mem-reason"][cond] += list((M @ R.T).ravel())
         dists["cue-stake"][cond] += list((Q @ S.T).ravel())
-        qm = Q @ M.T   # a cue's best memory, leaving out the memory made from that very line
+        qm = Q @ M.T
         for i, cue in enumerate(p["cue"]):
             qm[i, [j for j, m in enumerate(p["mem"]) if cue in m]] = -1
         dists["cue-top-mem"][cond] += list(qm.max(axis=1))

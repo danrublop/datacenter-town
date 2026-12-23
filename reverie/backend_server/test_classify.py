@@ -25,7 +25,7 @@ def test_calm_annoyed_furious():
     "I'm absolutely furious. This whole thing was rigged from the start!"))
   assert calm["arousal"] < annoyed["arousal"] < furious["arousal"], (calm, annoyed, furious)
   assert calm["label"] == "neutral" and furious["label"] == "anger" and furious["valence"] < 0
-  assert set(calm) >= {"arousal", "valence", "label"} and len(calm["raw"]) == 28   # stand_in_score's shape, plus the raw 28
+  assert set(calm) >= {"arousal", "valence", "label"} and len(calm["raw"]) == 28
 
 
 if __name__ == "__main__":

@@ -20,15 +20,14 @@ import argparse
 import json
 import os
 
-WINDOW = 360  # steps: an hour at 10 s a step
+WINDOW = 360
 
 
 def main(trace, run):
   out = f"{run}/experiment/recalls.jsonl"
-  rows, pending = [], {}  # agent -> rows still waiting for what they made
+  rows, pending = [], {}
   with open(trace, encoding="utf-8") as f:
     for line in f:
-      # Cheap skip; the trace is gigabytes.
       if '"scored_retrieve"' not in line and '"memory_write"' not in line:
         continue
       r = json.loads(line)

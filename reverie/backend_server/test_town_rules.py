@@ -23,7 +23,7 @@ def test_log_start_and_end():
   path = os.path.join(tempfile.mkdtemp(), "breaks.jsonl")
   log = RuleLog(path)
   assert [l["event"] for l in log.update("Maya Okonkwo", "Seawolf Cafe", night, R)] == ["start"]
-  assert log.update("Maya Okonkwo", "Seawolf Cafe", night, R) == []          # still breaking: no new line
+  assert log.update("Maya Okonkwo", "Seawolf Cafe", night, R) == []
   assert [l["event"] for l in log.update("Maya Okonkwo", "Town square", night, R)] == ["end"]
   assert len(open(path).read().splitlines()) == 2
 
@@ -39,7 +39,7 @@ def test_encounter_log():
   path = os.path.join(tempfile.mkdtemp(), "e.jsonl")
   log, t = EncounterLog(path), datetime(2023, 2, 13, 9)
   log.update({"Tom": ((10, 10), "Town square", None), "Maya": ((30, 30), "Lake park", None)}, t)
-  assert not os.path.exists(path)                                                    # far apart
+  assert not os.path.exists(path)
   log.update({"Tom": ((10, 10), "Town square", "Maya"), "Maya": ((12, 11), "Town square", "Tom")}, t)
   log.update({"Tom": ((10, 10), "Town square", None), "Maya": ((40, 40), "Lake park", None)}, t + timedelta(minutes=5))
   rows = [_json.loads(l) for l in open(path)]

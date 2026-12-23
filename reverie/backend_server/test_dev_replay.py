@@ -13,14 +13,13 @@ def test_replays_per_resident_and_across_runs():
   maya = NS(scratch=NS(name="Maya", living_area="Stony Brook:Okonkwo house:bedroom"))
   install(ns, path)
   a = ns["run_gpt_prompt_task_decomp"](tom, "brewing coffee", 15)[0]
-  assert ns["run_gpt_prompt_task_decomp"](tom, "brewing coffee", 15)[0] == a      # replayed
-  assert ns["run_gpt_prompt_task_decomp"](maya, "brewing coffee", 15)[0] != a     # her own routine
-  assert ns["run_gpt_prompt_event_triple"]("is reading", tom)[0]                   # persona not first arg
+  assert ns["run_gpt_prompt_task_decomp"](tom, "brewing coffee", 15)[0] == a
+  assert ns["run_gpt_prompt_task_decomp"](maya, "brewing coffee", 15)[0] != a
+  assert ns["run_gpt_prompt_event_triple"]("is reading", tom)[0]
   assert len(calls) == 3
   ns2 = {n: fake(n) for n in ROUTINE}
-  install(ns2, path)                                                               # next run
+  install(ns2, path)
   assert ns2["run_gpt_prompt_task_decomp"](tom, "brewing coffee", 15)[0] == a and len(calls) == 3
-  # a fallback default is never kept; a remembered place the resident doesn't know is asked again
   ns2["run_gpt_prompt_wake_up_hour"] = install.__globals__["Replay"](path).wrap(
     "run_gpt_prompt_wake_up_hour", lambda p: (8, [8, "p", {}, [], 8]))
   ns2["run_gpt_prompt_wake_up_hour"](tom); assert '"run_gpt_prompt_wake_up_hour"' not in open(path).read()
@@ -28,7 +27,7 @@ def test_replays_per_resident_and_across_runs():
   r = install.__globals__["Replay"](path)
   sector = r.wrap("run_gpt_prompt_action_sector", lambda act, p, maze: (calls.append(1), ["Hobbs Cafe", "x"])[1])
   sector("drinking coffee", tom, None); sector("drinking coffee", tom, None)
-  assert r.hits == 0 and r.misses == 2      # stored "Hobbs Cafe" isn't on his map: never replayed
+  assert r.hits == 0 and r.misses == 2
 
 def test_a_daily_plan_that_fell_back_is_asked_again():
   from persona.prompt_template import gpt_structure as gs
@@ -37,8 +36,8 @@ def test_a_daily_plan_that_fell_back_is_asked_again():
   maya = NS(scratch=NS(name="Maya", living_area="Stony Brook:Okonkwo house:bedroom"))
   generic = ["read a book from 8:00 am to 12:00 pm"]
   plan = r.wrap("run_gpt_prompt_daily_plan", lambda p, hour: (gs.fell_back("plan?", generic), [generic]))
-  assert plan(maya, 7)[0] == generic and gs.FALLBACKS[-1] == "unknown"   # said, not swallowed
-  assert r.store == {}                                                    # not kept: asked again tomorrow
+  assert plan(maya, 7)[0] == generic and gs.FALLBACKS[-1] == "unknown"
+  assert r.store == {}
   ok = r.wrap("run_gpt_prompt_daily_plan", lambda p, hour: (["work on startup"], []))
   ok(maya, 7); assert ok(maya, 7)[0] == ["work on startup"] and r.hits == 1
 

@@ -46,7 +46,6 @@ def states():
     return sorted(out[:N_STATES], key=lambda s: s["id"])
 
 
-# --- generate ------------------------------------------------------------------------------------------------
 def gen(arm):
     os.environ["MIND_PROMPTS"] = arm
     os.chdir(BACKEND)
@@ -99,7 +98,7 @@ def gen(arm):
     rgp.ChatGPT_safe_generate_response_OLD = lambda prompt, *a, **k: seen.append(prompt) or plain(prompt, *a, **k)
     path = OUT / f"turns_{arm}.jsonl"
     done = {(r["state"], r["sample"]) for r in map(json.loads, open(path))} if path.exists() else set()
-    for s in states()[:int(os.environ.get("AB_LIMIT", 10**6))]:   # AB_LIMIT: a pilot on the first few states
+    for s in states()[:int(os.environ.get("AB_LIMIT", 10**6))]:
         t = datetime.strptime(s["time"], TIME_FMT)
         for k in range(SAMPLES):
             if (s["id"], k) in done:
@@ -114,7 +113,7 @@ def gen(arm):
             hook.maze = maze
             try:
                 context = talk_context(me, them, s["chat"])
-            except Exception:   # the saved schedule is the last day's: the clock alone
+            except Exception:
                 context = f"It is {t.strftime('%I:%M %p').lstrip('0')}. {s['speaker']} and {s['other']} are talking."
             t0 = time.time()
             try:
@@ -134,7 +133,6 @@ def gen(arm):
             print(arm, s["id"], k, row["seconds"], "s:", (row["utterance"] or row["error"] or "")[:100], flush=True)
 
 
-# --- judge ---------------------------------------------------------------------------------------------------
 PAIR = """Two candidate next lines for one resident in a conversation about a proposed datacenter in their town.
 
 The resident: {persona}
@@ -174,7 +172,7 @@ def judge(model="sonnet"):
 
     def one(key):
         s, rng = st[key[0]], random.Random(f"{SEED}|{key}")
-        flip = rng.random() < 0.5   # v2 shown as A half the time
+        flip = rng.random() < 0.5
         a, b = (arms["v2"][key], arms["v1"][key]) if flip else (arms["v1"][key], arms["v2"][key])
         context = "\n".join(f"{x}: {y}" for x, y in s["chat"][-6:])
         j = ask_claude(PAIR.format(persona=persona[s["speaker"]], context=context, a=a["utterance"], b=b["utterance"]), model)
@@ -194,7 +192,6 @@ def judge(model="sonnet"):
             print(r["state"], r["sample"], r["win"]["overall"], flush=True)
 
 
-# --- report --------------------------------------------------------------------------------------------------
 def grams(text, n=3):
     w = re.findall(r"[a-z']+", (text or "").lower())
     return {tuple(w[i:i + n]) for i in range(len(w) - n + 1)}
@@ -219,14 +216,12 @@ def report():
     line("seconds per line", lambda rs: mean([r["seconds"] for r in rs]), "{:.1f}")
     line("prompt tokens (turn call)", lambda rs: mean([r["prompt_chars"] / 4.37 for r in rs if r["prompt_chars"]]), "{:.0f}")
     line("words per line", lambda rs: mean([len(r["utterance"].split()) for r in ok(rs)]), "{:.1f}")
-    # 3-word phrases already in the talk so far (either speaker): how much of the line is recycled
     line("recycled 3-grams", lambda rs: mean([len(grams(r["utterance"]) & set().union(*[grams(u) for _, u in st[r["state"]]["chat"]]))
                                              / max(1, len(grams(r["utterance"]))) for r in ok(rs)]))
     line("opens with other's name", lambda rs: mean([bool(re.match(r"\W*(tom|maya)\b", r["utterance"], re.I)) for r in ok(rs)]))
     line("'I get/hear/understand'", lambda rs: mean([bool(re.search(r"\bI (get|hear|understand)\b", r["utterance"])) for r in ok(rs)]))
     line("chose to leave", lambda rs: mean([bool(r["end"]) for r in ok(rs)]))
     line("line from inner draft", lambda rs: mean([r["from_inner_draft"] for r in ok(rs)]))
-    # Qwen3's known failure: a switch into Chinese mid-answer (line or private thought)
     line("language switch", lambda rs: mean([bool(re.search(r"[\u4e00-\u9fff]", (r["utterance"] or "") + (r["thought"] or "")))
                                             for r in ok(rs)]))
     path = OUT / "judged.jsonl"

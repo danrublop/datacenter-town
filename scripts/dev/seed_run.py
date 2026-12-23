@@ -35,7 +35,7 @@ def main():
     if len(tiles) < len(meta["persona_names"]):
         raise SystemExit(f"no room for everyone in {a.place!r}")
     mid = tiles[len(tiles) // 2]
-    tiles.sort(key=lambda t: abs(t[0] - mid[0]) + abs(t[1] - mid[1]))   # side by side, near the middle
+    tiles.sort(key=lambda t: abs(t[0] - mid[0]) + abs(t[1] - mid[1]))
     step, now = meta["step"], datetime.datetime.strptime(meta["curr_time"], FMT)
     env = json.load(open(f"{dst}/environment/{step}.json"))
     for name, tile in zip(meta["persona_names"], tiles):

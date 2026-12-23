@@ -58,9 +58,9 @@ def test_reading_is_a_distribution():
     for r in (t, c, f):
         assert abs(sum(r["steps"].values()) - 1) < 1e-3 and abs(sum(r["gallup"].values()) - 1) < 1e-3
     assert t["stance"] == c["stance"] == 0 and max(t["steps"], key=t["steps"].get) == "undecided"
-    assert t["ambivalence"] > c["ambivalence"]                       # torn is not the same as indifferent
+    assert t["ambivalence"] > c["ambivalence"]
     assert f["p_for"] < 0.2 and f["gallup"]["Strongly oppose"] > f["gallup"]["Strongly favor"]
-    assert f["stance"] == round(stance(firm, w), 4)                  # same number as the point stance
+    assert f["stance"] == round(stance(firm, w), 4)
 
 
 def test_stance_signs_and_bounds():
@@ -70,11 +70,9 @@ def test_stance_signs_and_bounds():
     con = [Argument("water", "c", -1, 1.0, SEED)] * 50
     assert 0.99 < stance(pro, w) <= 1.0 and -1.0 <= stance(con, w) < -0.99
     assert abs(stance(pro[:3] + con[:3], w)) < 1e-12
-    # anchoring scales seed arguments, uptake scales new ones
     seed, new = [Argument("water", "c", +1, 0.5, SEED)], [Argument("water", "c", +1, 0.5, OTHER)]
     hi_anchor = dataclasses.replace(w, anchoring=3.0, uptake=0.5)
     assert stance(seed, hi_anchor) > stance(new, hi_anchor) > 0
-    # own statements are not evidence
     assert stance([Argument("water", "c", +1, 1.0, SELF)], w) == 0.0
 
 
@@ -91,14 +89,14 @@ def test_uptake_vs_anchoring():
 
 
 def test_confidence_gate_drops_far_arguments():
-    p = make(seeds=((-1, 1.0), (-1, 1.0)), confidence_gate=0.8)  # stance about -0.8
+    p = make(seeds=((-1, 1.0), (-1, 1.0)), confidence_gate=0.8)
     g = Governor(p)
     assert g.stance() < -0.6
     assert g.hear(heard(+1, mem="far")) is None
     assert len(p.arguments) == 2 and g.log[-1]["ok"] is False and g.log[-1]["causes"] == ["far"]
-    assert g.hear(heard(-1, mem="near")) is not None  # same side passes
+    assert g.hear(heard(-1, mem="near")) is not None
     p2 = make(seeds=((-1, 1.0), (-1, 1.0)), confidence_gate=0.0)
-    assert Governor(p2).hear(heard(+1)) is not None  # open person hears it
+    assert Governor(p2).hear(heard(+1)) is not None
 
 
 def test_messenger_trust_and_stakes_scale_strength():
@@ -127,9 +125,9 @@ def test_l1_drift_is_capped():
     p = make(drift_cap=0.02)
     g = Governor(p)
     g.nightly_drift(1, {"big_five.O": 0.9})
-    g.nightly_drift(1, {"big_five.O": 0.9})  # second night same week: still capped from week start
+    g.nightly_drift(1, {"big_five.O": 0.9})
     assert p.disposition.big_five["O"] == 0.52
-    g.nightly_drift(2, {"big_five.O": 0.9})  # new week, new allowance
+    g.nightly_drift(2, {"big_five.O": 0.9})
     assert p.disposition.big_five["O"] == 0.54
     try:
         g.nightly_drift(2, {"identity.name": 1})
@@ -145,7 +143,7 @@ def test_public_vs_private_stance():
     g = Governor(p)
     private = g.stance()
     public = g.commit(room_avg=0.8, statement="I could live with it", causes=["m5"])
-    assert public > private and g.stance() == private  # saying it did not change the belief
+    assert public > private and g.stance() == private
     assert p.stance_history[-1]["private"] != p.stance_history[-1]["public"]
 
 
@@ -177,7 +175,6 @@ def test_save_load_round_trip():
     assert q == p
 
 
-# --- causal graph ---------------------------------------------------------
 def test_effect_multiplies_along_paths_and_sums_over_them():
     g = CausalGraph([Link(ROOT, "water use", +1, .8, 1.0), Link("water use", "aquifer level", -1, .5, 1.0),
                      Link(ROOT, "aquifer level", +1, .1, 1.0)])
@@ -203,7 +200,7 @@ def test_loops_are_refused():
 
 
 def test_care_weights_the_causal_term():
-    g = CausalGraph([Link(ROOT, "aquifer level", -1, 1.0, 1.0)])   # the datacenter drains the aquifer
+    g = CausalGraph([Link(ROOT, "aquifer level", -1, 1.0, 1.0)])
     assert causal_log_odds(g, {"water": 1.0}, {}) < causal_log_odds(g, {"water": 0.2}, {}) < 0
     assert causal_log_odds(g, {"water": 0.0}, {}) == 0.0
     assert causal_log_odds(g, {"water": 1.0}, {}, topic="bills") == 0.0
@@ -214,12 +211,11 @@ def test_values_ranked_within_person_and_topic_care_is_bounded():
     from mind import causal
     from mind.engine import evidence
     r = causal.normalised({"honesty": 1.0, "autonomy": 1.0, "wealth": 0.5, "power": 0.0})
-    assert r == {"wealth": 1 / 3, "power": 0.0, "honesty": 5 / 6, "autonomy": 5 / 6}   # ties share a rank
+    assert r == {"wealth": 1 / 3, "power": 0.0, "honesty": 5 / 6, "autonomy": 5 / 6}
     high = {k: 0.9 for k in causal.VALUE_KEYS}
-    assert causal.normalised(high) == causal.normalised({k: 0.1 for k in causal.VALUE_KEYS})   # level doesn't matter
+    assert causal.normalised(high) == causal.normalised({k: 0.1 for k in causal.VALUE_KEYS})
     for o in causal.OUTCOMES.values():
         assert abs(sum(o.values.values()) - 1) < 1e-9 and set(o.values) <= set(causal.VALUE_KEYS)
-    # every value is mapped, or named in the "left unmapped" comment
     unmapped = re.search(r"Left unmapped[^:]*: ([^.]*)\.", open(causal.__file__).read().replace("\n#", "")).group(1)
     mapped = {v for o in causal.OUTCOMES.values() for v in o.values}
     assert mapped | {v.strip() for v in unmapped.split(",")} == set(causal.VALUE_KEYS) and not mapped & set(unmapped.split(", "))
@@ -227,7 +223,7 @@ def test_values_ranked_within_person_and_topic_care_is_bounded():
     assert all(0 <= c <= 1 for c in care.values())
     w = starting_weights({"O": .5, "C": .5, "E": .5, "A": .5, "N": .5}, {"water": 1.0}, {})
     args = [Argument("water", "a", -1, 0.9, SEED), Argument("bills", "b", +1, 0.6, OTHER, "Ann", trust=1.0)]
-    for x, y in zip(evidence(args, w, care), evidence(args, w)):   # care only shrinks a term, never flips it
+    for x, y in zip(evidence(args, w, care), evidence(args, w)):
         assert abs(x) <= abs(y) and x * y >= 0
 
 
@@ -235,10 +231,10 @@ def test_learn_link_new_firms_weakens_and_flips():
     p = make(seeds=())
     g = Governor(p)
     new = g.learn_link(ROOT, "aquifer level", -1, .8, "Ann", trust=1.0, memory_ids=["m1"])
-    assert 0 < new.confidence < 1 and g.stance() < 0             # now expects the water to suffer
+    assert 0 < new.confidence < 1 and g.stance() < 0
     firmer = g.learn_link(ROOT, "aquifer level", -1, .8, "Ann", trust=1.0, memory_ids=["m2"])
     assert firmer.confidence > new.confidence
-    for i in range(30):                                            # steady contrary evidence
+    for i in range(30):
         last = g.learn_link(ROOT, "aquifer level", +1, .5, "Ann", trust=1.0, memory_ids=[f"x{i}"])
     assert last.sign == +1 and g.stance() > 0
     entry = g.log[0]
@@ -250,7 +246,7 @@ def test_prior_links_resist_more_than_learned_ones():
         p = make(seeds=(), anchoring=3.0)
         p.causal = CausalGraph([Link(ROOT, "noise", +1, .5, .5, source)])
         return Governor(p).learn_link(ROOT, "noise", -1, .5, "Ann", trust=1.0).confidence
-    assert moved("prior") > moved("Bob")                          # the prior lost less confidence
+    assert moved("prior") > moved("Bob")
 
 
 def test_causal_graph_saves_and_loads():
@@ -281,7 +277,7 @@ def test_every_resident_has_grounded_placed_stakes():
             assert st["place"] is None or st["place"] in places, (name, st["place"])
             assert 0 < st["weight"] <= 1 and st["guess"] and st["grounded"]
     old = Persona.load(os.path.join(seeds, "Tom Whitaker"))
-    with tempfile.TemporaryDirectory() as d:   # a save from before stakes existed still loads
+    with tempfile.TemporaryDirectory() as d:
         old.save(d)
         ident = json.load(open(os.path.join(d, "identity.json")))
         del ident["identity"]["stakes"]

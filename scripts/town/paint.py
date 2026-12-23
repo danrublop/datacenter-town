@@ -9,7 +9,7 @@ import math, random
 from PIL import Image
 
 R = 16
-P = dict(  # colours sampled from the original tilesets
+P = dict(
   grass=(152, 255, 106), grass_d=(131, 222, 109), grass_dd=(110, 196, 96),
   lawn=(136, 230, 104), lawn_d=(116, 206, 96),
   sand=(255, 253, 149), sand_e=(222, 214, 140), sand_d=(244, 236, 132),
@@ -23,7 +23,7 @@ P = dict(  # colours sampled from the original tilesets
   leaf_l=(131, 222, 109), leaf=(123, 193, 127), leaf_d=(109, 171, 143), leaf_dd=(87, 136, 134), leaf_ink=(45, 76, 37),
   trunk=(209, 88, 66), trunk_d=(102, 69, 20),
 )
-FLOORS = {"floor", "wall"}  # left unpainted; sprites.py draws buildings
+FLOORS = {"floor", "wall"}
 FLOWERS = [(255, 255, 255), (255, 216, 127), (255, 105, 50), (240, 150, 200)]
 BLANKETS = [(120, 170, 230), (230, 120, 130), (150, 200, 140), (240, 200, 110), (180, 150, 220)]
 ITEMS = [(230, 90, 80), (90, 150, 230), (250, 210, 90), (120, 200, 120), (240, 150, 70), (200, 120, 200)]
@@ -41,9 +41,6 @@ def paint(W, H, ground, seed):
   img = Image.new("RGB", (w, h), P["grass"])
   px = img.load()
 
-  # --- ground: material per pixel, edges wobbled (buildings stay crisp) ---
-  # each material's tile mask, blurred into a soft field; the strongest field wins
-  # per pixel, nudged by wobble noise, so edges come out round and uneven
   from PIL import ImageFilter
   fx, fy = wobble(seed, 4), wobble(seed + 1, 0.18)
   mats = sorted({m for row in ground for m in row} - FLOORS)
@@ -96,7 +93,6 @@ def paint(W, H, ground, seed):
       else:
         c = P["grass"]
       px[x, y] = c
-  # grass tufts and flowers
   for _ in range(W * H * 2):
     x, y = rnd.randrange(1, w - 1), rnd.randrange(1, h - 1)
     if mat[y][x] in ("grass", "lawn") and mat[y - 1][x] == mat[y][x]:
@@ -106,7 +102,6 @@ def paint(W, H, ground, seed):
     x, y = rnd.randrange(1, w - 1), rnd.randrange(1, h - 1)
     if mat[y][x] == "grass" and mat[y + 1][x] == "grass":
       px[x, y] = rnd.choice(FLOWERS); px[x, y + 1] = P["grass_dd"]
-  # water ripples
   for _ in range(W * H // 12):
     x, y = rnd.randrange(2, w - 5), rnd.randrange(2, h - 2)
     if all(mat[y][x + i] == "water" and not edge(x + i, y, "water", 2) for i in range(4)):

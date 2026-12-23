@@ -46,7 +46,7 @@ def same_command(a, b):
 def strip_thinking(text):
     """Drop a reasoning model's <think>...</think> block; keep what it decided."""
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
-    return re.sub(r"<think>.*", "", text, flags=re.S).strip()   # never closed (cut off): all of it was thinking
+    return re.sub(r"<think>.*", "", text, flags=re.S).strip()
 
 
 def parse(answer):
@@ -61,7 +61,7 @@ def parse(answer):
 class Desk:
     def __init__(self, folder: MindFolder, memories, embed, max_inner=4, graph=None):
         self.folder, self.memories, self.embed, self.max_inner = folder, memories, embed, max_inner
-        self.graph = graph   # the resident's MemoryGraph: recall spreads along its links
+        self.graph = graph
         self._belief_vecs = None
 
     def beliefs(self):
@@ -80,9 +80,9 @@ class Desk:
         if s.get("event"):
             lines.append(s["event"])
         lines += ["", f"About you: {personality_words(p.disposition.big_five)} {values_words(p.disposition.values, 3)}",
-                  f"On the datacenter you are {_lean(gov.stance())}.",   # words only: the number is the measurement
+                  f"On the datacenter you are {_lean(gov.stance())}.",
                   "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet")]
-        if v2.ON and s.get("so_far"):   # MIND_PROMPTS=v2: one line of what it has done today
+        if v2.ON and s.get("so_far"):
             lines.append(s["so_far"])
         lines.append("")
         if mind:
@@ -101,7 +101,7 @@ class Desk:
                   "Answer with exactly ONE line, one of:",
                   "\n".join(v2.shuffled(COMMANDS.splitlines(), self.seed(s, done)) if v2.ON else COMMANDS.splitlines())]
         text = "\n".join(lines)
-        return s["system"] + text if v2.ON and s.get("system") else text   # the shared system block first (client splits it)
+        return s["system"] + text if v2.ON and s.get("system") else text
 
     @staticmethod
     def seed(s, done):
@@ -115,7 +115,6 @@ class Desk:
         if verb == "read":
             return self.folder.read(arg)
         if verb == "search":
-            # the town's memory stream and its own memory graph (reflections, ledger, what people told it)
             graph = [{"id": i, "text": n["text"], "vec": n["vec"]} for i, n in (self.graph.nodes.items() if self.graph else ())
                      if n["kind"] == "memory" and n.get("vec")]
             seen = {m["text"] for m in graph}
@@ -153,7 +152,7 @@ class Desk:
         Returns {"action": (verb, arg), "trace": [{"prompt_chars", "answer", "verb", "arg", "think", "result"}]}."""
         self.folder.sync()
         done, trace = [], []
-        if v2.ON:   # MIND_PROMPTS=v2: every desk step without thinking (98% of its output was hidden thinking)
+        if v2.ON:
             ask_fast = ask_fast or ask
         for _ in range((self.max_inner if max_inner is None else max_inner) + 1):
             prompt = self.page(s, done)
@@ -178,7 +177,6 @@ class Desk:
                 result = "You already did exactly that just now. Do something else, or act."
                 row["rejected"] = True
             elif verb == "reflect" and any(c.startswith("reflect") for c, _ in done):
-                # once a moment, as in a turn: Tom wrote ~19 near-identical thoughts, up to 4 in one moment
                 result = "You've already thought it through just now. Act on it: talk, go or continue."
                 row["rejected"] = True
             elif verb is None:
@@ -190,6 +188,6 @@ class Desk:
                     result = f"Couldn't: {e}"
             row["result"] = result[:300]
             done.append((f"{verb or '?'} {arg}".strip(), result))
-            if len(trace) >= 3 and all(r.get("rejected") for r in trace[-3:]):   # stuck (a morning took 9 calls): carry on
+            if len(trace) >= 3 and all(r.get("rejected") for r in trace[-3:]):
                 return {"action": ("continue", ""), "trace": trace, "stuck": True}
         return {"action": ("continue", ""), "trace": trace, "ran_out": True}

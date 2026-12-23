@@ -1,14 +1,10 @@
-"""MIND_PROMPTS=v2: the second prompt and measurement version (reports/Prompt and context engineering for Qwen3
-residents.md). The switch is read here and only here; unset (or "v1") keeps every original prompt byte for byte."""
+"""MIND_PROMPTS=v2: the second prompt and measurement version. The switch is read here and only here; unset (or "v1") keeps every original prompt byte for byte."""
 import os
 import random
 
 ON = os.environ.get("MIND_PROMPTS", "v1").strip().lower() == "v2"
-MV = 2   # stamped as "mv" on the stance, review and ledger rows written under v2
+MV = 2
 
-# The resident answers in words; code turns them into the 0..1 numbers the v1 prompts asked for (convinced, counts,
-# trust, sure), so the stance math (engine.py) is unchanged. 0 stays "doesn't count at all" (v1: any number above 0
-# moves you). ponytail: roughly equal bins over 0..1, a first guess; fit on the planted-argument battery (E3).
 LEVELS = {"not at all": 0.0, "a little": 0.2, "somewhat": 0.5, "a lot": 0.8}
 
 
@@ -17,7 +13,7 @@ def level_word(x):
     return min(LEVELS, key=lambda w: abs(LEVELS[w] - x))
 
 
-SYSTEM_END = "\n<<<end of system>>>\n"   # llm/client.py splits a prompt here into a system and a user message
+SYSTEM_END = "\n<<<end of system>>>\n"
 
 BIAS = ("Like anyone, you tend to believe what fits what you already think and what you have seen for yourself, "
         "and you want more than someone's word before you accept something that goes against it.")

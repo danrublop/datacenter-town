@@ -22,8 +22,6 @@ NOTE = ("GUESS: Big Five, values, Kahan position, stakes, messenger trust, seed-
         "starting weights are inferred from the v1 scratch.json one-liners and are uncalibrated. "
         "Home/family left null until the v2 town map exists.")
 
-# name: (big_five O C E A N, values, kahan (hierarchy, individualism), institutional_trust,
-#        stakes per topic, messenger trust, seed args [(topic, polarity, strength, claim)])
 GUESSES = {
     "Aisha Rahman": (
         (.70, .80, .55, .50, .55), {"environment": .9, "fair_process": .6, "evidence": .7, "economic_growth": .3},
@@ -89,8 +87,6 @@ GUESSES = {
          ("jobs_tax", +1, .2, "It might lower property taxes.")]),
 }
 
-# GUESS: cause-and-effect beliefs each resident holds beyond the town's shared prior
-# (causal.BASE_LINKS), from their background: (from, to, sign, strength, confidence).
 PRIORS = {
     "Aisha Rahman": [(ROOT, "water use", +1, .9, .9), ("water use", "aquifer level", -1, .8, .8),
                      ("power demand", "emissions", +1, .8, .8)],
@@ -104,12 +100,6 @@ PRIORS = {
 }
 
 
-# Personal stakes (plan step 5): 2-4 concrete things each resident stands to gain or lose, consistent with its
-# real Twin-2K-500 respondent (disposition.grounding: age band, employment, household size) and placed on the
-# Stony Brook map (places.json). "grounded" says what comes from data; "guess" says what is invented.
-# reasons: seed-argument claims it bears on (exact text); causes: causal-graph nodes it touches.
-# to_site_tiles: straight-line tiles from the place to the centre of Lake park, where facts.txt puts the
-# proposed site. The map has no scale, so no metres are claimed. weight: how much it matters, 0-1 (GUESS).
 STAKES = {
     "Aisha Rahman": [
         {"text": "Lake park is where I run nearly every morning and go to think; the site would sit right beside it.",
@@ -249,7 +239,7 @@ def build(name):
     big_five = dict(zip("OCEAN", bf))
     twin = json.load(open(TWIN)).get(name) if os.path.exists(TWIN) else None
     grounding, words, note = {}, None, NOTE
-    if twin:   # a real respondent replaces the guessed personality and values
+    if twin:
         big_five, values, words, note = twin["big_five"], twin["values"], twin["own_words"], TWIN_NOTE
         grounding = {"dataset": json.load(open(TWIN))["_source"], "respondent": twin["pid"],
                      **{k: twin[k] for k in ("age_band", "sex", "education", "employment", "party", "ideology",

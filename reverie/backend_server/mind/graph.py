@@ -1,4 +1,4 @@
-"""A resident's memory graph (step 1 of reports/Memory graph and emotion plan.md).
+"""A resident's memory graph.
 
 One graph per resident: its memories, the people in them, its reasons (L3) and the things
 its causal model is about (L4), joined by stored links that are made when a memory is written:
@@ -36,33 +36,20 @@ from datetime import datetime, timedelta
 
 from .recall import base_level, cosine
 
-K_SIMILAR = 3          # links to the nearest earlier memories
-# ponytail: thresholds kept at the percentile they had before nomic's task prefixes (Dec 20, 64 batched calls on
-# 8 residents' stability lines and seed-run memories, both texts "search_document: "; cues "search_query: "):
-# memory pairs median 0.73, p90 0.85 (unprefixed 0.70 / 0.86); memory vs reason or stake median 0.62, p90 0.71
-# (unprefixed 0.49 / 0.60). SIMILAR_AT was p81 of memory pairs, REASON_AT p77 of memory-reason. Refit on long runs.
+K_SIMILAR = 3
 SIMILAR_AT = 0.81
 REASON_AT = 0.66
-MIN_IMPORTANCE = 2     # "bench is idle" (poignancy 1) stays in the memory stream, not in the graph
-# ponytail: uncalibrated first guesses for recall (step 2); fit them when step 7's multi-day runs exist.
-SEEDS = 3              # nodes most like the cue start active
-HOPS = 2               # activation spreads this many links out
-SPREAD = 0.5           # share of activation passed along a link of weight 1
-LEARN = 0.2            # a link that brought up an opened memory moves this far toward 1
-FADE = 0.02            # a link unused all day loses this share at night...
-FLOOR = 0.05           # ...but never drops below this, and is never deleted
-# ponytail: topic clusters (step 4), uncalibrated; 0.7 was p51 of unprefixed memory pairs, so p51 of prefixed
-# ones (see above). A centroid sits closer to its members than they do to each other. Refit on step 7's runs.
-# ponytail: 0.80 from v6 (Dec 21), where the graph is all datacenter talk: at 0.74, 45 of Tom's 65 memories were one topic
-CLUSTER_AT = 0.80      # a new memory joins the nearest cluster whose centre is this close, else starts one;
-                       # nightly, clusters are cut where average-linkage similarity falls below it
-MIN_NAMED = 3          # a cluster is named only once it has this many memories
-SAME_CLUSTER = 0.5     # a nightly cluster sharing this much (Jaccard) with one of yesterday's takes its place and name
-RENAME_BELOW = 0.7     # ...and is named again only if its members overlap yesterday's less than this
-# ponytail: streaming topics (CluStream's two phases). Online, each memory joins the nearest topic centre (_join, the
-# micro-clusters). Nightly, up to FULL_UNDER memories are re-clustered from scratch (n^2: 3k memories ~10 s, 20k ~6 min
-# and 1.6 GB); past it, only the topic centres are clustered (close ones merge), and each Sunday the last WINDOW_DAYS
-# of memories are re-clustered to undo the drift online clusters get (Zep). Topics never used again stay as they are.
+MIN_IMPORTANCE = 2
+SEEDS = 3
+HOPS = 2
+SPREAD = 0.5
+LEARN = 0.2
+FADE = 0.02
+FLOOR = 0.05
+CLUSTER_AT = 0.80
+MIN_NAMED = 3
+SAME_CLUSTER = 0.5
+RENAME_BELOW = 0.7
 FULL_UNDER = 3000
 WINDOW_DAYS = 30
 NAME_PROMPT = """You are {name}. These memories of yours seem to go together:
@@ -72,25 +59,24 @@ In your own words, what are they about for you? Keep who said what and how sure 
 "maybe"); don't turn what someone claimed into fact. Answer with exactly two lines:
 Name: <what you'd call this, a few words, the way you'd think of it>
 Summary: <what it comes down to for you, one or two short sentences>"""
-DUP_AT = 0.97          # a memory this like one from the same day is the same thing seen again (it reinforces that one)
-REFLECTED = 0.25       # a memory a reflection or summary was drawn from counts this much more (up to twice)
-LEADS = 3              # links an opened memory offers to follow next
+DUP_AT = 0.97
+REFLECTED = 0.25
+LEADS = 3
 TIME = re.compile(r"\b\d{1,2}(?::\d{2})?\s*[ap]\.?m\b\.?", re.I)
 ADDRESS = re.compile(r"\b\d+\s+[A-Z][a-z]+\s+(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr)\b")
-SOURCE = {"event": "saw", "chat": "told", "thought": "inferred"}   # memory stream node type -> how it was learned
+SOURCE = {"event": "saw", "chat": "told", "thought": "inferred"}
 
 
 class MemoryGraph:
     def __init__(self):
-        self.nodes = {}   # id -> {"kind", "text", "vec", ...}
-        self.links = {}   # (src, dst, kind) -> weight
-        self.used = set()  # links strengthened since the last fade (not saved: a resumed day fades them too)
-        self._adj, self._adj_n = {}, -1   # node -> [(other, link key)], rebuilt when links are added
-        self.home = {}     # memory -> the cluster its live "in" link goes to
-        self._ids, self._buf = [], np.zeros((0, 0), np.float32)   # memories with a vector, and their unit vectors
-        self._near, self._summaries, self._clusters = [], [], []  # reasons and stakes; summaries; clusters (ids)
+        self.nodes = {}
+        self.links = {}
+        self.used = set()
+        self._adj, self._adj_n = {}, -1
+        self.home = {}
+        self._ids, self._buf = [], np.zeros((0, 0), np.float32)
+        self._near, self._summaries, self._clusters = [], [], []
 
-    # --- building --------------------------------------------------------------
     def add(self, nid, kind, text="", vec=None, **meta):
         if nid not in self.nodes:
             self.nodes[nid] = {"kind": kind, "text": text, "vec": vec, **meta}
@@ -102,7 +88,7 @@ class MemoryGraph:
         n = self.nodes[nid]
         if n["kind"] == "memory" and n.get("vec"):
             v = np.asarray(n["vec"], np.float32)
-            if len(self._ids) == len(self._buf):   # room doubles: adding stays cheap however many there are
+            if len(self._ids) == len(self._buf):
                 grow = np.zeros((max(64, 2 * len(self._buf)), len(v)), np.float32)
                 if len(self._buf):
                     grow[:len(self._buf)] = self._buf
@@ -123,7 +109,7 @@ class MemoryGraph:
     def link(self, src, dst, kind, weight=1.0):
         if src != dst and src in self.nodes and dst in self.nodes:
             key = (src, dst, kind)
-            if key not in self.links and self._adj_n == len(self.links):   # keep the cached adjacency current
+            if key not in self.links and self._adj_n == len(self.links):
                 self._adj.setdefault(src, []).append((dst, key))
                 self._adj.setdefault(dst, []).append((src, key))
                 self._adj_n += 1
@@ -141,15 +127,14 @@ class MemoryGraph:
         if mid in self.nodes or (importance or 0) < MIN_IMPORTANCE:
             return False
         ids, mat = self.memvecs()
-        prev = ids[-1] if ids else None   # memories come in time order (ingest sorts each step's by creation)
+        prev = ids[-1] if ids else None
         sims = None
-        if ids:   # ponytail: one matrix product over all earlier memories (20k: ~5 ms); an ANN index past ~1M
+        if ids:
             v = np.asarray(vec, np.float32)
             sims = mat @ (v / (np.linalg.norm(v) + 1e-12))
             j = int(np.argmax(sims))
             twin = self.nodes[ids[j]]
-            if sims[j] >= DUP_AT and created:   # any day: the same thing again is that memory again, not a new one
-                # seen again: a time on the first one (its recency), and a record node so it isn't ingested twice
+            if sims[j] >= DUP_AT and created:
                 twin["seen"] = twin.get("seen", []) + [str(created)]
                 self.add(mid, "seen", text, None, created=str(created), same_as=ids[j])
                 return False
@@ -164,7 +149,7 @@ class MemoryGraph:
         for name in people:
             if mentions(text, name):
                 self.link(mid, self.add(f"person:{name}", "person", name), "about")
-        for rid in self._near:   # reasons, and personal stakes (step 5), it is close to
+        for rid in self._near:
             sim = cosine(vec, self.nodes[rid]["vec"])
             if sim >= REASON_AT:
                 self.link(mid, rid, "bears_on", sim)
@@ -173,7 +158,6 @@ class MemoryGraph:
         self._join(mid, vec)
         return True
 
-    # --- topic clusters (step 4) ---------------------------------------------------
     def clusters(self):
         return [c for c in self._clusters if not self.nodes[c].get("merged_into") and not self.nodes[c].get("retired")]
 
@@ -268,7 +252,6 @@ class MemoryGraph:
                 if home != cid:
                     self._move(m, home, cid)
             self._centre(cid)
-            # named again when it changed, or outgrew its name (Tom's grew 6 -> 44 under its day-2 name)
             if len(ms) >= MIN_NAMED and (not self.nodes[cid].get("name") or best[0] < RENAME_BELOW
                                          or self.nodes[cid].get("named_size", 0) < RENAME_BELOW * len(ms)):
                 rename.append(cid)
@@ -278,7 +261,7 @@ class MemoryGraph:
         for c in old:
             if c in kept:
                 continue
-            if self.members(c):   # it still has memories from before the window: they stay with it
+            if self.members(c):
                 self._centre(c)
             else:
                 self.nodes[c]["retired"] = str(when)
@@ -336,7 +319,7 @@ class MemoryGraph:
                 continue
             n = self.nodes[c]
             n["name"], n["names"], n["named_size"] = got["name"], n.get("names", []) + [got["name"]], n.get("size", 0)
-            for o in self.nodes.values():   # the cluster's older summaries stay, but recall starts from the newest
+            for o in self.nodes.values():
                 if o["kind"] == "summary" and o.get("cluster") == c:
                     o["superseded"] = str(when)
             text = got.get("summary", "")
@@ -360,7 +343,7 @@ class MemoryGraph:
         for l in gov.p.causal.links.values():
             src, dst = (self.add(f"cause:{x}", "cause", x) for x in (l.src, l.dst))
             self.link(src, dst, "causes", l.strength * l.confidence)
-        for i, st in enumerate(gov.p.identity.stakes, 1):   # personal stakes (step 5): fixed, like the identity
+        for i, st in enumerate(gov.p.identity.stakes, 1):
             sid = f"stake:{i}"
             if sid not in self.nodes:
                 self.add(sid, "stake", st["text"], embed(st["text"]), weight=st.get("weight", 0.5),
@@ -370,7 +353,6 @@ class MemoryGraph:
                 for c in st.get("causes", ()):
                     self.link(sid, self.add(f"cause:{c}", "cause", c), "touches")
 
-    # --- reading ---------------------------------------------------------------
     def neighbors(self, nid, kind=None):
         """[(other id, link kind, weight)] in either direction."""
         return [(d if s == nid else s, k, w) for (s, d, k), w in self.links.items()
@@ -402,12 +384,12 @@ class MemoryGraph:
             for nid, a in frontier.items():
                 out = [(o, k, self.links[k]) for o, k in adjacency.get(nid, ()) if self.links[k] > 0]
                 for o, key, w in out:
-                    if o in came.get(nid, ()):   # never straight back to where it came from
+                    if o in came.get(nid, ()):
                         continue
                     b = a * min(w, 1.0) * SPREAD / len(out)
                     nxt[o] = nxt.get(o, 0.0) + b
                     got.setdefault(o, set()).add(nid)
-                    if b > best.get(o, 0.0) and via.get(o) != []:   # a seed's own path stays empty
+                    if b > best.get(o, 0.0) and via.get(o) != []:
                         best[o], via[o] = b, via[nid] + [key]
             for o, b in nxt.items():
                 act[o] = min(1.0, act.get(o, 0.0) + b)
@@ -439,7 +421,7 @@ class MemoryGraph:
         if now is not None and times:
             try:
                 rec = 0.5 + 0.5 * min(1.0, math.exp(base_level([datetime.fromisoformat(t) for t in times], now)))
-            except ValueError:   # a stamp in another format: no recency
+            except ValueError:
                 pass
         cited = sum(1 for o, k in self.adjacency().get(nid, ()) if k[1] == nid and k[2] == "from"
                     and (self.nodes[o]["kind"] == "summary" or self.nodes[o].get("reflects_on")))
@@ -464,7 +446,6 @@ class MemoryGraph:
                     out[o] = (s, key)
         return [(o, key) for o, (s, key) in sorted(out.items(), key=lambda kv: -kv[1][0])[:n]]
 
-    # --- use and fading (add-only: weights change, nothing is removed) ----------
     def use(self, nid, path=(), when=None):
         """The resident opened this memory: the time goes into its recency (recall.base_level), and the links
         that brought it up get stronger."""
@@ -486,7 +467,6 @@ class MemoryGraph:
         self.used = set()
         return n
 
-    # --- saving ----------------------------------------------------------------
     def save(self, path):
         """Nodes and links as JSON lines (path); vectors in one float32 matrix beside it (graph_vecs.npz), ~20x
         smaller and faster than vectors as JSON text. ponytail: both rewritten whole each save (~60 MB at 20k
@@ -501,7 +481,7 @@ class MemoryGraph:
             for (s, d, k), w in self.links.items():
                 f.write(json.dumps({"link": [s, d, k], "w": w}) + "\n")
         arrays = {}
-        for dim, ids in vecs.items():   # one matrix per vector length (only tests mix lengths)
+        for dim, ids in vecs.items():
             arrays[f"ids{dim}"] = np.array(ids)
             arrays[f"vecs{dim}"] = np.array([self.nodes[i]["vec"] for i in ids], np.float32)
         with open(vec_path(path) + ".tmp", "wb") as f:
@@ -517,7 +497,7 @@ class MemoryGraph:
                 r = json.loads(line)
                 if "node" in r:
                     nid = r.pop("node")
-                    g.nodes[nid] = {"vec": None, **r}   # older saves keep the vector in the line
+                    g.nodes[nid] = {"vec": None, **r}
                 else:
                     g.links[tuple(r["link"])] = r["w"]
             if os.path.exists(vec_path(path)):
@@ -587,7 +567,7 @@ def from_saved_run(sim, name, embed, people):
         vec = vecs.get(n["embedding_key"]) or embed(n["description"])
         g.add_memory(nid, n["description"], vec, n["created"], n["poignancy"],
                      [p for p in people if p != name],
-                     [x for x in n.get("filling") or () if isinstance(x, str)],   # a chat's filling is its transcript
+                     [x for x in n.get("filling") or () if isinstance(x, str)],
                      SOURCE.get(n.get("type")))
     return g
 
@@ -630,46 +610,44 @@ def demo():
     h = MemoryGraph.load(p)
     strip = lambda gr: {i: {k: v for k, v in n.items() if k != "vec"} for i, n in gr.nodes.items()}
     assert strip(h) == strip(g) and h.links == g.links and h.home == g.home and h._ids == g._ids
-    assert all(np.allclose(h.nodes[i]["vec"], n["vec"]) for i, n in g.nodes.items() if n["vec"])   # float32 on disk
-    act, via = g.activate(vec(0, 1, 0))   # a jobs cue: m1, m2 directly; m3 (drawn from m1) by spreading
+    assert all(np.allclose(h.nodes[i]["vec"], n["vec"]) for i, n in g.nodes.items() if n["vec"])
+    act, via = g.activate(vec(0, 1, 0))
     assert act["m1"] > act["m3"] > 0 and via["m3"] == [("m3", "m1", "from")]
     sim_w = g.links[("m2", "m1", "similar")]
     g.fade()
-    assert g.links[("m2", "m1", "similar")] < sim_w and g.links[("m3", "m1", "from")] < 1   # unused: weaker
+    assert g.links[("m2", "m1", "similar")] < sim_w and g.links[("m3", "m1", "from")] < 1
     w = g.links[("m3", "m1", "from")]
     g.use("m3", via["m3"], when="2023-02-14 09:00:00")
-    assert g.links[("m3", "m1", "from")] > w and g.nodes["m3"]["opened"] == ["2023-02-14 09:00:00"]   # stronger
+    assert g.links[("m3", "m1", "from")] > w and g.nodes["m3"]["opened"] == ["2023-02-14 09:00:00"]
     g.fade()
-    assert g.links[("m3", "m1", "from")] > w                                     # used today: not faded
+    assert g.links[("m3", "m1", "from")] > w
     for _ in range(500):
         g.fade()
-    assert len(g.links) == len(h.links) and min(g.links.values()) >= FLOOR   # faded, never deleted
-    s = MemoryGraph()   # spreading: memory-only seeds, fan normalization, convergence adds up
-    s.add("cluster:1", "cluster", "", vec(0, 1, 0))                           # a centre right on the cue
+    assert len(g.links) == len(h.links) and min(g.links.values()) >= FLOOR
+    s = MemoryGraph()
+    s.add("cluster:1", "cluster", "", vec(0, 1, 0))
     for i, v in (("a", vec(0, 1, 0)), ("b", vec(0, 0.9, 0.1)), ("c", vec(1, 0, 0)), ("d", vec(0.9, 0, 0.1))):
         s.add(i, "memory", i, v)
     s.add("person:Maya", "person", "Maya")
     for x, y in (("c", "a"), ("c", "b"), ("d", "a"), ("a", "person:Maya")):
         s.link(x, y, "from")
-    for k in range(10):                                                       # Maya is in ten other memories
+    for k in range(10):
         s.add(f"o{k}", "memory", "o", vec(1, 0, 0))
         s.link(f"o{k}", "person:Maya", "about")
     act, _ = s.activate(vec(0, 1, 0), seeds=2)
-    assert "cluster:1" not in act or act["cluster:1"] < act["a"]             # the centre took no seed slot
-    assert act["c"] > act["d"] > 0                                            # linked to both cued memories
-    assert act["o0"] < act["d"] / 10                                          # a hub passes on a share
-    t = MemoryGraph()   # next links within a day; how a memory was learned
+    assert "cluster:1" not in act or act["cluster:1"] < act["a"]
+    assert act["c"] > act["d"] > 0
+    assert act["o0"] < act["d"] / 10
+    t = MemoryGraph()
     t.add_memory("x1", "first", vec(1, 0, 0), "2023-02-13 09:00:00", source="told")
     t.add_memory("x2", "second", vec(0, 1, 0), "2023-02-13 09:05:00", source="saw")
     t.add_memory("x3", "next day", vec(0, 0, 1), "2023-02-14 08:00:00")
     assert ("x1", "x2", "next") in t.links and ("x2", "x3", "next") not in t.links
     assert t.nodes["x1"]["source"] == "told"
-    # the same thing seen again, that day or any other, reinforces the first
     assert not t.add_memory("x4", "first again", vec(1, 0, 0.01), "2023-02-13 10:00:00")
     assert t.nodes["x1"]["seen"] == ["2023-02-13 10:00:00"] and t.nodes["x4"]["kind"] == "seen"
     assert not t.add_memory("x5", "first, next day", vec(1, 0, 0.01), "2023-02-14 09:00:00")
     assert t.nodes["x1"]["seen"][-1] == "2023-02-14 09:00:00"
-    # worth: a reflection drawn from x1 makes it count more; leads follow links, never back to what's open
     now = datetime(2023, 2, 14, 12)
     w0 = t.worth("x1", now)
     t.add_memory("r", "what I made of it", vec(0.5, 0.5, 0), "2023-02-14 10:00:00", 8, sources=["x1"])
@@ -677,8 +655,7 @@ def demo():
     assert t.worth("x1", now) > w0
     assert [o for o, _ in t.leads(["x1"], now=now)][:1] == ["r"] and "x1" not in dict(t.leads(["r"], ["x1"], now))
     t.add("person:x", "person", "x")
-    assert t.rank({"x1": 0.5, "x3": 0.5, "person:x": 0.9}, now)[0] == "x1"   # cited and seen again: worth more
-    # grounding: a resident, time or address the sources don't have
+    assert t.rank({"x1": 0.5, "x3": 0.5, "person:x": 0.9}, now)[0] == "x1"
     assert ungrounded("Luis said the meeting is at 4 pm at 12 Main Street", "Luis talked", ["Luis Ortega"]) == \
         ["4 pm", "12 Main Street"]
     assert ungrounded("Maya says jobs", "maya okonkwo said jobs at 4:00 PM", ["Maya Okonkwo"]) == []
@@ -687,7 +664,6 @@ def demo():
         ["1. wake up at 7:00 am", "2. walk.", "3. cafe at 9 a.m.", "Then rest!", "Ok"]
     asks = iter(["Luis thinks so", "she thinks so"])
     assert grounded(lambda p: next(asks), "q", "she said", ["Luis Ortega"]) == ("she thinks so", [])
-    # streaming: past FULL_UNDER, close topic centres merge into the biggest, and grown topics are named again
     global FULL_UNDER
     keep, FULL_UNDER = FULL_UNDER, 2
     u = MemoryGraph()
@@ -695,11 +671,11 @@ def demo():
     u.add_memory("a2", "a again", vec(1, 0.4, 0), "2023-02-13 09:01:00")
     u.add_memory("b1", "b", vec(0, 1, 0), "2023-02-13 09:02:00")
     ca, cb = u.cluster_of("a1"), u.cluster_of("b1")
-    u.nodes[cb]["vec"] = vec(0.8, 0.2, 0)   # as if online drift had brought b's centre close to a's
+    u.nodes[cb]["vec"] = vec(0.8, 0.2, 0)
     log = u.nightly_clusters(lambda p: "Name: the a things\nSummary: a.", "Tom", "2023-02-14 00:00:00")
     assert {"action": "merge", "cluster": cb, "into": ca} in log and u.cluster_of("b1") == ca
     assert u.nodes[ca]["name"] == "the a things" and u.nodes[ca]["named_size"] == 3
-    assert u.nightly_clusters(lambda p: 1 / 0, "Tom", "2023-02-15 00:00:00") == []    # nothing new: no calls
+    assert u.nightly_clusters(lambda p: 1 / 0, "Tom", "2023-02-15 00:00:00") == []
     FULL_UNDER = keep
     print("ok")
 

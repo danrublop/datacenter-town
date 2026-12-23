@@ -39,16 +39,10 @@ CLAUDE = os.environ.get("CLAUDE_BIN", os.path.expanduser("~/.local/bin/claude"))
 TIME_FMT = "%B %d, %Y, %H:%M:%S"
 POOL = 6
 
-# A neutral, empty cwd: the CLI tells the model its working directory, and the repo path
-# carries the user's name. With no tools, no settings, no CLAUDE.md, no memory and no MCP,
-# the only thing Claude sees is the probe prompt (residents' sim memories).
 _CLEAN_DIR = tempfile.mkdtemp(prefix="probe-")
 _MODEL_SEEN = {}
-CALLS = []   # one entry per scorer call, retries included
+CALLS = []
 
-# The wrapper ChatGPT_safe_generate_response asks for: {"output": {rubric fields}}. One branch
-# per band ties the score to its category: without it mistral answered moderate_opposition 45,
-# which parse_rubric_stance rightly rejects, and at temperature 0 every retry repeats it.
 def _rubric(category, score):
   return {"type": "object", "required": ["category", "score", "rationale", "conditions"],
           "properties": {"category": category, "score": score, "rationale": {"type": "string"},
@@ -64,7 +58,6 @@ RUBRIC_SCHEMA = {
 def claude_request(model):
   def request(prompt, temperature=None, think=False):
     CALLS.append(1)
-    # ponytail: the CLI has no temperature flag, so repeat readings can differ slightly.
     cmd = [CLAUDE, "-p", "--model", model, "--output-format", "json", "--tools", "",
            "--system-prompt", "You rate stance evidence. Answer with the JSON object only.",
            "--safe-mode", "--setting-sources", "", "--strict-mcp-config",
@@ -75,7 +68,7 @@ def claude_request(model):
       reply = json.loads(out.stdout)
     except (subprocess.SubprocessError, ValueError) as e:
       print(f"claude call failed: {e}", file=sys.stderr)
-      return ""   # the safe wrapper retries, then uses the evaluator_invalid fail-safe
+      return ""
     if reply.get("is_error"):
       print(f"claude error: {reply.get('result')}", file=sys.stderr)
       return ""
@@ -111,8 +104,6 @@ def as_of(persona, t, asleep):
     setattr(view.a_mem, seq, [n for n in getattr(persona.a_mem, seq) if n.created <= t])
   view.scratch = copy.copy(persona.scratch)
   view.scratch.curr_time = t
-  # The saved schedule is the last day's, so is_asleep falls back to act_description,
-  # which carries the verdict asleep_in_hour already reached for t.
   view.scratch.f_daily_schedule = None
   view.scratch.act_description = "sleeping" if asleep else ""
   return view
@@ -135,7 +126,7 @@ def main(argv=None):
   args = ap.parse_args(argv)
   sim = args.sim_folder.rstrip("/")
   model = args.model or ("haiku" if args.scorer == "claude" else "mistral:latest")
-  run_gpt_prompt.debug = False   # utils' debug prints every prompt
+  run_gpt_prompt.debug = False
   gpt_structure.ChatGPT_request = (claude_request if args.scorer == "claude"
                                    else mistral_request)(model)
 

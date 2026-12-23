@@ -18,7 +18,7 @@ import argparse, glob, json, os, random, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from mind.folder import personality_words, values_words
 
-BIG_BLOCK = 12   # questions per call; the 40-item pricing block is split
+BIG_BLOCK = 12
 
 
 def prepare(twin_dir):
@@ -70,7 +70,7 @@ def items(blocks):
                 rg = q.get("Range") or {"Min": 0, "Max": 100}
                 its = [(qid, float(a["Values"][0]), rg["Min"], rg["Max"], "num", qid, None)]
             elif t == "TE" and re.fullmatch(r"\s*-?\d+(\.\d+)?\s*", str(a.get("Text", ""))):
-                its = [(qid, float(a["Text"]), None, None, "num", qid, None)]   # range from the population, below
+                its = [(qid, float(a["Text"]), None, None, "num", qid, None)]
             else:
                 continue
             out.append((b["BlockName"].strip(), q, its))
@@ -192,7 +192,7 @@ def run(twin_dir, n_people, out_path, seed=0, conds=("profile", "none"), save_ra
             result[cond] = [s for s in scores if s is not None]
             result[f"{cond}_missing"] = sum(s is None for s in scores)
             if save_raw:
-                result[f"{cond}_scores"] = scores   # aligned with meta (None where missing)
+                result[f"{cond}_scores"] = scores
                 result[f"{cond}_preds"] = preds
         if save_raw:
             result["meta"] = meta
@@ -224,7 +224,7 @@ def demo():
     ans = {"Q1": [1, 2]}
     got = [score(predicted(ans, qid, row), a, lo, hi) for _, a, lo, hi, _, qid, row in its]
     assert got == [1.0, 0.5], got
-    assert predicted({"QID9_1": 2}, "QID9_1") == 2.0          # an id with _1 is not a table row
+    assert predicted({"QID9_1": 2}, "QID9_1") == 2.0
     assert predicted({"QID164": "20"}, "QID164") == 20.0 and abs(score(150, 20, 0, 100) - 0.2) < 1e-9
     print("ok")
 

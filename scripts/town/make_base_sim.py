@@ -26,7 +26,6 @@ MAP = "stony_brook"
 
 
 
-# The Ville's places that residents' seed text mentions, and their Stony Brook counterparts.
 OLD_PLACES = {"Hobbs Cafe": "Seawolf Cafe", "Johnson Park": "Lake park",
               "The Willows Market and Pharmacy": "Setauket Market", "Harvey Oak Supply Store": "Brooks Supply",
               "Oak Hill College": "Emma Clark Library", "The Rose and Crown Pub": "Seawolf Cafe"}

@@ -18,8 +18,6 @@ with its cause.
 from dataclasses import asdict, dataclass, field
 
 ROOT = "datacenter"
-# Value ratings from the resident's real Twin-2K-500 respondent (mind/twin_match.py): the 24
-# items of the Agentic and Communal Values scale, plus their green-consumption score, all 0..1.
 VALUE_KEYS = ("wealth", "pleasure", "forgiveness", "influence", "trust", "competence", "humility",
               "achievement", "altruism", "ambition", "loyalty", "politeness", "power", "harmony",
               "excitement", "honesty", "compassion", "status", "civility", "autonomy", "equality",
@@ -28,30 +26,25 @@ VALUE_KEYS = ("wealth", "pleasure", "forgiveness", "influence", "trust", "compet
 
 @dataclass
 class Outcome:
-    topic: str  # one of layers.TOPICS
-    valence: int  # +1 more is good, -1 more is bad
-    values: dict = field(default_factory=dict)  # value (VALUE_KEYS) -> weight (sums to 1)
+    topic: str
+    valence: int
+    values: dict = field(default_factory=dict)
 
 
 @dataclass
 class Link:
     src: str
     dst: str
-    sign: int  # +1 / -1
-    strength: float  # 0..1, how much src moves dst
-    confidence: float  # 0..1, how sure the resident is
-    source: str = "prior"  # "prior" (built in) or who/what it was learned from
+    sign: int
+    strength: float
+    confidence: float
+    source: str = "prior"
     memory_ids: tuple = ()
 
 
-# Outcomes residents can care about. values: which of their value ratings make them care.
-# This mapping is our judgement, not from the dataset.
-# Left unmapped, no clear link to a datacenter outcome: politeness, power, humility, forgiveness, excitement,
-# recognition, superiority.
 OUTCOMES = {
     "aquifer level": Outcome("water", +1, {"green": .4, "harmony": .2, "compassion": .2, "tradition": .2}),
     "electric bills": Outcome("bills", -1, {"wealth": .6, "loyalty": .4}),
-    # achievement, competence: getting ahead through skilled work, which permanent jobs offer
     "permanent jobs": Outcome("jobs_tax", +1, {"wealth": .25, "ambition": .2, "altruism": .3, "achievement": .15,
                                                "competence": .1}),
     "tax revenue": Outcome("jobs_tax", +1, {"influence": .3, "altruism": .3, "equality": .4}),
@@ -59,15 +52,12 @@ OUTCOMES = {
     "noise": Outcome("noise_property", -1, {"pleasure": .4, "harmony": .4, "tradition": .2}),
     "property values": Outcome("noise_property", +1, {"wealth": .7, "status": .3}),
     "community benefits": Outcome("developer", +1, {"altruism": .4, "equality": .3, "trust": .3}),
-    # honesty: the developer telling the truth about water, power and taxes; trust and civility: dealing in good faith
     "developer transparency": Outcome("developer", +1, {"honesty": .6, "trust": .2, "civility": .2}),
-    # autonomy: deciding for yourself, here the town deciding for itself; influence: having a say in it
     "local control": Outcome("developer", +1, {"autonomy": .7, "influence": .3}),
     "emissions": Outcome("environment", -1, {"green": .7, "compassion": .3}),
     "open land": Outcome("environment", +1, {"green": .5, "tradition": .3, "harmony": .2}),
 }
 
-# What most of the town takes for granted: the shared prior every resident starts from.
 BASE_LINKS = [
     (ROOT, "water use", +1, .8, .6), ("water use", "aquifer level", -1, .6, .5),
     (ROOT, "power demand", +1, .9, .8), ("power demand", "grid upgrades", +1, .7, .5),
@@ -81,7 +71,7 @@ BASE_LINKS = [
 
 class CausalGraph:
     def __init__(self, links=()):
-        self.links = {}  # (src, dst) -> Link
+        self.links = {}
         for l in links:
             self.add(l)
 

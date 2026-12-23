@@ -39,7 +39,7 @@ TURN = os.path.join(HERE, "..", "persona", "prompt_template", "stony_brook", "it
 SCRATCH = os.path.join(ROOT, "environment", "frontend_server", "storage", "base_stony_brook_n8", "personas",
                        "{}", "bootstrap_memory", "scratch.json")
 PAT = "Pat Lee"
-CASE = {  # Pat's points: what real people cite (Gallup, Apr 2026), as beliefs, since town figures aren't published
+CASE = {
     -1: "against it: data centers like this drink huge amounts of water for cooling; they strain the power grid, "
         "and in other towns electricity bills went up for everyone; the constant hum, lights and truck traffic hurt "
         "quality of life and home values near Lake park; backup diesel generators pollute; and once built they "
@@ -106,11 +106,11 @@ def conversation(hook, me, side, chat_fn, max_utts=10):
         me.scratch.curr_time += timedelta(minutes=1)
         if thought:
             thoughts.append(str(thought))
-        if out["end"]:   # Pat gets a last line, as the sim gives the one left behind (converse.closing_reply)
+        if out["end"]:
             convo = "\n".join(": ".join(u) for u in chat)
             chat.append([PAT, chat_fn(PAT_BYE.format(case=CASE[side], name=name, convo=convo), False).strip().strip('"')])
             break
-    thoughts += [t for _, t in me.scratch.chat_thoughts]   # what it reflected on in its inner steps
+    thoughts += [t for _, t in me.scratch.chat_thoughts]
     return chat, thoughts, bool(out["end"]), sizes
 
 
@@ -147,7 +147,7 @@ def run(out_path, n_convs, names=None, emotion_on=False):
     poll = lambda p: chat_completion([{"role": "user", "content": p}], temperature=1.0, max_tokens=200, think=False)
     done = {r["name"] for r in map(json.loads, open(out_path))} if os.path.exists(out_path) else set()
     all_names = sorted(os.listdir(os.path.join(HERE, "personas")))
-    bridge = MindBridge(all_names, tempfile.mkdtemp(), facts_for_maze("stony_brook"),   # empty sim folder: seeds
+    bridge = MindBridge(all_names, tempfile.mkdtemp(), facts_for_maze("stony_brook"),
                         embed=get_embedding_vector)
     hook = DeskHook(bridge, ask, get_embedding_vector, ask_fast=ask_fast, score=line_scorer(emotion_on),
                     emotion_on=emotion_on)
@@ -158,7 +158,7 @@ def run(out_path, n_convs, names=None, emotion_on=False):
         bridge.graphs[name].sync_mind(g, hook.embed)
         me = SimpleNamespace(scratch=SimpleNamespace(name=name, curr_time=datetime(2023, 2, 13, 9)))
         start, start_reading = g.stance(), g.reading()
-        side = -1 if start >= 0 else 1   # Pat takes the other side of the resident's lean
+        side = -1 if start >= 0 else 1
         rows = []
         for i in range(n_convs):
             before, counts = g.stance(), list(hook.turn_counts)
@@ -167,7 +167,7 @@ def run(out_path, n_convs, names=None, emotion_on=False):
                        hook.uptakes(name, [PAT], me.scratch.curr_time) if emotion_on else None)
             hook.after_review(name, [PAT], g, [f"conversation@day1 conv{i + 1}"])
             remember(hook, me, chat, i + 1)
-            me.scratch.curr_time += timedelta(hours=2)   # the next conversation, later that day
+            me.scratch.curr_time += timedelta(hours=2)
             after = g.stance()
             steps_, valid = hook.turn_counts[0] - counts[0], hook.turn_counts[1] - counts[1]
             rows.append({"conv": i + 1, "before": round(before, 3), "after": round(after, 3), "reading": g.reading(),
@@ -204,7 +204,7 @@ def report(path):
             fmt = lambda x: " ".join(f"{v:.2f}" for v in x["gallup"].values())
             print(f"  {r['name']:16s} start [{fmt(a)}] amb {a['ambivalence']:+.2f} -> end [{fmt(b)}] amb {b['ambivalence']:+.2f}"
                   f" | felt: {[c['reading']['felt'] for c in r['convs']]}")
-    if all(r.get("start_reading") for r in rows):   # the town's answer distribution: the residents' summed
+    if all(r.get("start_reading") for r in rows):
         town = lambda rs: {k: round(sum(x["gallup"][k] for x in rs) / len(rs), 2) for k in rs[0]["gallup"]}
         print(f"  town, start: {town([r['start_reading'] for r in rows])}")
         print(f"  town, end:   {town([r['convs'][-1]['reading'] for r in rows])}")
@@ -229,14 +229,14 @@ def demo():
     prompts = []
     chat, thoughts, left, sizes = conversation(hook, me, 1, lambda _p, _t: prompts.append(_p) or next(replies))
     assert left and chat[-1] == [PAT, "Alright Tom, see you around."], chat
-    assert thoughts == ["Not this again.", "Pat never lived by a site."]     # its turn thought and its inner reflection
-    assert "The noise from the old mill" in prompts[1] and sizes[0]["chars"] == len(prompts[1])   # through DeskHook.turn
+    assert thoughts == ["Not this again.", "Pat never lived by a site."]
+    assert "The noise from the old mill" in prompts[1] and sizes[0]["chars"] == len(prompts[1])
     assert hook.valid_rate() == 1.0
     remember(hook, me, chat, 1)
     assert "pat:1:0" in g.nodes and g.nodes["pat:1:0"]["text"] == "Pat Lee said: The noise will be fine, Tom."
     gov, before = bridge.govs["Tom Whitaker"], bridge.govs["Tom Whitaker"].stance()
     r = review(bridge, "Tom Whitaker", chat, thoughts, lambda _p: '{"stance": "strongly against", "why": "same as ever"}', "t")
-    assert r["stance"] == "strongly against" and steps(gov.stance()) == steps(before)   # a felt word moves nothing
+    assert r["stance"] == "strongly against" and steps(gov.stance()) == steps(before)
     assert any(e["action"] == "prompt" for e in gov.log)
     assert not os.path.exists(os.path.join(HERE, "personas", "Tom Whitaker", "mind_log.jsonl"))
     print("ok")

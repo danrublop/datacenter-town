@@ -19,7 +19,7 @@ import re
 import sys
 from collections import Counter
 
-KINDS = [("inner", "can look into what comes to mind, or just answer"),   # before "turn": its page holds the turn
+KINDS = [("inner", "can look into what comes to mind, or just answer"),
          ("turn", "Here is the memory that is in"),
          ("review", "Go over it privately and honestly"),
          ("reflect", "Think it over honestly, in your own words"),

@@ -14,9 +14,9 @@ def test_wake_hour():
 
 def test_triple():
     p = "Input: Tom Whitaker is walking to the market.\nOutput: (Tom Whitaker,"
-    assert triple_rest("walk, Setauket Market)", p) == ["walk", "Setauket Market"]          # completion
-    assert triple_rest("(Tom Whitaker, walk, Setauket Market)", p) == ["walk", "Setauket Market"]  # chat
-    assert len(triple_rest("(Someone Else, walk, market)", p)) == 3                          # not ours: rejected
+    assert triple_rest("walk, Setauket Market)", p) == ["walk", "Setauket Market"]
+    assert triple_rest("(Tom Whitaker, walk, Setauket Market)", p) == ["walk", "Setauket Market"]
+    assert len(triple_rest("(Someone Else, walk, market)", p)) == 3
 
 
 def test_subtasks():
@@ -40,9 +40,9 @@ def test_revised_schedule():
             "12:00 ~ 12:06 -- at the cafe (conversing)\n12:06 ~ 13:00 -- at the cafe (meeting)\n\nLet me know!")
     assert revised_schedule_lines(PROMPT, plain(chat))[-1] == ("12:06", "13:00", "at the cafe (meeting)")
     assert len(revised_schedule_lines(PROMPT, plain(chat))) == 3
-    cont = "Here is what happens next:\n12:06 ~ 13:00 -- at the cafe (meeting)"   # chat, only the rest
+    cont = "Here is what happens next:\n12:06 ~ 13:00 -- at the cafe (meeting)"
     assert len(revised_schedule_lines(PROMPT, cont)) == 3
-    bare = chat.split("\n\n")[1]   # restated from the first line, no preamble: no glued, duplicated line
+    bare = chat.split("\n\n")[1]
     assert len(revised_schedule_lines(PROMPT, bare)) == 3
 
 
@@ -66,7 +66,7 @@ def test_chat_turn():
                                                  "Same pitch again.")
     t[k] = "Leave"
     assert chat_turn(t, "Tom Whitaker")[0]["end"] is True
-    del t["Tom Whitaker"]; t["Tom"] = "Bye."                     # name drift: still the utterance
+    del t["Tom Whitaker"]; t["Tom"] = "Bye."
     assert chat_turn(t, "Tom Whitaker")[0]["utterance"] == "Bye."
     old = {"Tom Whitaker": "Hi.", "Did the conversation end with Tom Whitaker's utterance?": "false"}
     assert chat_turn(old, "Tom Whitaker") == ({"utterance": "Hi.", "end": False}, None, None)

@@ -28,7 +28,7 @@ MOVES = ["agree", "concede", "validate", "push back", "question", "new topic", "
 TASKS = {"move": MOVES, "in_character": ["yes", "no"]}
 
 SCHEMA = {"type": "object", "properties": {
-    "why": {"type": "string"},   # explain before the labels
+    "why": {"type": "string"},
     "move": {"type": "string", "enum": MOVES},
     "in_character": {"type": "string", "enum": ["yes", "no"]}},
     "required": ["why", "move", "in_character"]}
@@ -66,7 +66,7 @@ def judge(it):
 
 
 CLAUDE = os.environ.get("CLAUDE_BIN", os.path.expanduser("~/.local/bin/claude"))
-CLEAN = tempfile.mkdtemp(prefix="judge-")   # a neutral cwd: no repo path, no CLAUDE.md, no tools
+CLEAN = tempfile.mkdtemp(prefix="judge-")
 
 
 def ask_claude(prompt, model="sonnet"):
@@ -103,7 +103,6 @@ def kappa(a, b):
 
 def score(labels_path):
     text = Path(labels_path).read_text()
-    # the page's export ({id: labels}), or a judge's own .jsonl (Claude's labels as the reference)
     human = ({r["id"]: r for r in map(json.loads, filter(str.strip, text.splitlines()))}
              if labels_path.endswith(".jsonl") else json.loads(text))
     judged = {j["id"]: j for j in map(json.loads, open(OUT))}
@@ -122,9 +121,9 @@ def score(labels_path):
 
 def selftest():
     assert kappa(list("aabb"), list("aabb")) == (1.0, 1.0)
-    k, po = kappa(list("aabb"), list("abab"))   # chance-level: po .5, pe .5
+    k, po = kappa(list("aabb"), list("abab"))
     assert po == 0.5 and abs(k) < 1e-9
-    k, po = kappa(list("aaab"), list("aabb"))   # po .75, pe (3*2+1*2)/16 = .5 -> .5
+    k, po = kappa(list("aaab"), list("aabb"))
     assert po == 0.75 and abs(k - 0.5) < 1e-9
     print("selftest ok")
 
