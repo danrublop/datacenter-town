@@ -35,9 +35,10 @@ SETTINGS_FILE = f"{DASH_DIR}/settings.json"
 # budget_usd: stop and save once this run's estimated API cost reaches it
 # (None = no cap). Written by the dashboard, re-read after every step.
 # opinion_steps: read every agent's position on the datacenter every N steps
-# (0 = off). 360 steps is one game hour.
+# (0 = off). 360 steps is one game hour. Off by default: the probe now runs after
+# the run (opinion_probe_offline.py) on a different model; "Probe now" still works.
 DEFAULT_SETTINGS = {"autosave_steps": 360, "budget_usd": None,
-                    "opinion_steps": 360}
+                    "opinion_steps": 0}
 _settings_cache = {"mtime": None, "value": dict(DEFAULT_SETTINGS)}
 
 # Recent LLM calls per persona: the closest thing to watching an agent think.

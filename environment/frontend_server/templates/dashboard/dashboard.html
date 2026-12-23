@@ -7728,7 +7728,7 @@ function renderSettings() {
 function openSettings() {
   const st = data?.settings || {};
   $("s-autosave").value = st.autosave_steps ?? 360;
-  $("s-opinion").value = st.opinion_steps ?? 360;
+  $("s-opinion").value = st.opinion_steps ?? 0;
   $("s-budget").value = st.budget_usd ?? "";
   const spent = view ? null : data?.sim?.run_cost;
   $("s-budget-hint").textContent = spent != null ? `${usd(spent)} spent so far` : "Stops and saves at the cap";
