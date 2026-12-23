@@ -650,19 +650,20 @@ class DeskHook:
         level0, t0, half = self.felt.get(name, (0.0, now, emotion.HALF_LIFE_MIN))
         before = emotion.carried(level0, (now - t0).total_seconds() / 60, reactivity, half, lines=1)
         label, provoked = scores[-1]["label"], emotion.provocation(heard, name, scores[-1])
+        aimed = emotion.aimed(heard, name, scores[-1])
         level, parts = emotion.arousal(reactivity, emotion.room_temperature(scores), hit, weight, provoked, before,
                                        label)
         self.felt[name] = (level, now, emotion.half_life(parts, label))
         b = emotion.budget(level, label, seed=f"{name}|{now}|{heard}")
-        up = emotion.uptake(b["state"], label, provoked)
+        up = emotion.uptake(b["state"], aimed)
         if up != 1.0:
             self.angry_at[(name, other)] = (level, now, self.felt[name][2])
         return b, {"score": scores[-1], "arousal": level, "parts": parts, "carried": round(before, 3), "stake": stake,
-                   "uptake": up}
+                   "aimed": aimed, "uptake": up}
 
     def uptake(self, name, speaker, now):
-        """emotion.ANGER_UPTAKE while `name` is still worked up at `speaker` (an angry or provoking line from them
-        while stirred or heated, and the arousal since then, decayed, still at least STIRRED_AT), else 1.0. For the
+        """emotion.ANGER_UPTAKE while `name` is still worked up at `speaker` (an angry or dismissive line from them
+        aimed at it while stirred or heated, and the arousal since then, decayed, still at least STIRRED_AT), else 1.0. For the
         review to weigh that speaker's points (research report section 1.9, change 3)."""
         level, t, half = self.angry_at.get((name, speaker), (0.0, now, emotion.HALF_LIFE_MIN))
         left = emotion.carried(level, (now - t).total_seconds() / 60, self.bridge.govs[name].p.weights.reactivity, half)

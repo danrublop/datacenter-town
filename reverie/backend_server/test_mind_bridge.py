@@ -744,7 +744,12 @@ def test_arousal_budget_table():
   assert emotion.provocation("Nobody is listening to us, it's rigged.", "Tom Whitaker", sc(0.2, v=0.4)) == 0.0
   assert emotion.provocation("You're a liar, Tom.", "Tom Whitaker", sc(0.6, "anger")) == 0.6
   assert emotion.provocation("The noise study is out.", "Tom Whitaker", sc(0.6, "anger")) == 0.0
-  assert uptake("stirred", "anger", 0) == uptake("heated", "neutral", 0.3) == 0.5 and uptake("calm", "anger", 0.3) == 1
+  # the discount is for anger aimed at the resident, not at the developer or the process (report section 5.1)
+  aimed = lambda line, label="anger": emotion.aimed(line, "Tom Whitaker", sc(0.6, label))
+  assert aimed("You're a liar, Tom.") and aimed("Who cares what you think.", "neutral")
+  assert not aimed("The developer is lying to all of us!") and not aimed("It was decided behind closed doors.")
+  assert uptake("stirred", True) == uptake("heated", True) == emotion.ANGER_UPTAKE and uptake("calm", True) == 1
+  assert uptake("heated", False) == 1.0
   assert stand_in_score("You're LYING and it's ridiculous!")["label"] == "anger"
   assert stand_in_score("See you at the market.")["label"] == "neutral"
 
@@ -786,6 +791,12 @@ def test_calm_stirred_heated_turns():
   assert row["uptake"] == hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time) == 0.5
   assert hook.uptake("Tom Whitaker", "Maya Okonkwo", tom.scratch.curr_time + timedelta(hours=3)) == 1.0
   assert hook.uptake("Tom Whitaker", "Luis Hernandez", tom.scratch.curr_time) == 1.0
+
+  # stirred by an ally's anger at the developer: no discount on the ally
+  b, hook, tom, asked = _felt_setup(iter(["say: Right."]))
+  hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The developer is LYING to all of us, it's an outrage!"]], TURN_PROMPT)
+  row = _turn_rows(b)[-1]
+  assert row["budget"]["state"] != "calm" and row["aimed"] is False and row["uptake"] == 1.0
 
   # heated by an insult that hits his house: stake picked by cos x weight, ramped and scaled by reactivity
   b, hook, tom, asked = _felt_setup(iter(["say: Get out."]))

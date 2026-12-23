@@ -84,18 +84,25 @@ def room_temperature(scores):
     return round(sum(w * s["arousal"] for w, s in zip(ws, scores)) / sum(ws), 3)
 
 
+def addressed(line, me):
+    """The line speaks to the resident: says "you" or its first name."""
+    # ponytail: "you know, the developer lied" counts too; an appraisal of the target if that misfires often
+    return bool(re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line or "", re.I))
+
+
+def aimed(line, me, score):
+    """An angry or dismissive line aimed at the resident (anger at the developer or officials is not)."""
+    return addressed(line, me) and bool(DISMISSIVE.search(line or "") or score["label"] in ANGRY)
+
+
 def provocation(line, me, score):
-    """An angry or dismissive line aimed at the resident (says "you" or its first name), or a complaint that
-    the process is unfair (aimed or not)."""
+    """An angry or dismissive line aimed at the resident, or a complaint that the process is unfair (aimed or not)."""
     line = line or ""
     out = 0.0
     if PROCESS.search(line) and score["valence"] <= 0:
         out = max(PROVOKED_MIN, score["arousal"])
-    if re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line, re.I):
-        if DISMISSIVE.search(line):
-            out = max(out, PROVOKED_MIN, score["arousal"])
-        elif score["label"] in ANGRY:
-            out = max(out, score["arousal"])
+    if aimed(line, me, score):
+        out = max(out, PROVOKED_MIN if DISMISSIVE.search(line) else 0.0, score["arousal"])
     return round(out, 3)
 
 
@@ -163,7 +170,7 @@ def budget(level, label="neutral", seed=None):
             "search": True, "felt": None, "p_skip": 0.0, "skipped": False}
 
 
-def uptake(state, label, provoked):
-    """ANGER_UPTAKE for the points of a speaker the resident is worked up at (an angry or provoking line while
-    stirred or heated), else 1.0."""
-    return ANGER_UPTAKE if state != "calm" and (label in ANGRY or provoked > 0) else 1.0
+def uptake(state, aimed):
+    """ANGER_UPTAKE for the points of a speaker the resident is worked up at (a line aimed at it, angry or
+    dismissive, while stirred or heated), else 1.0. Anger at a third party or the process does not count."""
+    return ANGER_UPTAKE if state != "calm" and aimed else 1.0
