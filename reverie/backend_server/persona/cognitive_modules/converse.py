@@ -172,6 +172,8 @@ NEXT_UP_MIN = 20   # minutes: a next task closer than this isn't mentioned to so
 
 # ponytail: a runaway guard, not a decision point; v2 residents end it themselves (leave).
 MAX_ROUNDS_V2 = 20
+# a leave before this many lines isn't honoured: openers made a point, marked it leave, and 2 of 6 talks were one exchange
+MIN_LINES_V2 = 3
 
 
 def closing_reply(maze, speaker, other, curr_chat):
@@ -204,12 +206,13 @@ def agent_chat_v2(maze, init_persona, target_persona):
   left_behind = None
   print ("July 23")
 
-  for i in range(MAX_ROUNDS_V2 if getattr(init_persona, "desk_hook", None) else 8): 
+  v2 = getattr(init_persona, "desk_hook", None)
+  for i in range(MAX_ROUNDS_V2 if v2 else 8): 
     retrieved = {} if _graph_turns(init_persona) else _retrieve_for_turn(init_persona, target_persona, curr_chat)
     utt, end = generate_one_utterance(maze, init_persona, target_persona, retrieved, curr_chat)
 
     curr_chat += [[init_persona.scratch.name, utt]]
-    if end:
+    if end and not (v2 and len(curr_chat) < MIN_LINES_V2):
       left_behind = (target_persona, init_persona)
       break
 
@@ -218,13 +221,13 @@ def agent_chat_v2(maze, init_persona, target_persona):
     utt, end = generate_one_utterance(maze, target_persona, init_persona, retrieved, curr_chat)
 
     curr_chat += [[target_persona.scratch.name, utt]]
-    if end:
+    if end and not (v2 and len(curr_chat) < MIN_LINES_V2):
       left_behind = (init_persona, target_persona)
       break
 
   # who chose to leave (None: it ran out of rounds), for the conversation log
   init_persona.last_chat_ended_by = left_behind[1].scratch.name if left_behind else None
-  if left_behind and getattr(init_persona, "desk_hook", None):   # v2 maps only
+  if left_behind and v2:   # v2 maps only
     curr_chat += [closing_reply(maze, *left_behind, curr_chat)]
 
   print ("July 23 PU")

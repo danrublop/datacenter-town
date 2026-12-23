@@ -382,8 +382,8 @@ def test_a_point_counts_only_if_they_said_it():
 def test_the_one_left_behind_gets_a_last_line():
   from types import SimpleNamespace as NS
   import persona.cognitive_modules.converse as cv
-  said = iter([("We need those jobs.", False), ("I've heard enough, Maya. I need to get home.", True),
-               ("Fair enough, Tom. Think about it.", True)])
+  said = iter([("We need those jobs. Goodbye.", True), ("Jobs don't pay my bills.", False), ("They do.", False),
+               ("I've heard enough, Maya. I need to get home.", True), ("Fair enough, Tom. Think about it.", True)])
   saved = cv.new_retrieve, cv.generate_summarize_agent_relationship, cv.generate_one_utterance
   cv.new_retrieve, cv.generate_summarize_agent_relationship = (lambda *a, **k: {}), (lambda *a: "neighbors")
   cv.generate_one_utterance = lambda maze, sp, other, r, chat, leaving=False: next(said)
@@ -393,7 +393,9 @@ def test_the_one_left_behind_gets_a_last_line():
     chat = cv.agent_chat_v2(None, maya, tom)
   finally:
     cv.new_retrieve, cv.generate_summarize_agent_relationship, cv.generate_one_utterance = saved
-  assert chat == [["Maya Okonkwo", "We need those jobs."], ["Tom Whitaker", "I've heard enough, Maya. I need to get home."],
+  # the opener's leave on its first line isn't honoured: a talk takes at least MIN_LINES_V2 lines
+  assert chat == [["Maya Okonkwo", "We need those jobs. Goodbye."], ["Tom Whitaker", "Jobs don't pay my bills."],
+                  ["Maya Okonkwo", "They do."], ["Tom Whitaker", "I've heard enough, Maya. I need to get home."],
                   ["Maya Okonkwo", "Fair enough, Tom. Think about it."]]
 
 
