@@ -809,7 +809,7 @@ def test_calm_stirred_heated_turns():
   assert len(row["cues"]) == 1 and row["cues"][0].startswith("My house is all I...") and "jobs" not in prompt.split("Comes to mind:")[1].split("\n")[0]
   # the same talk calming down: arousal falls line by line though game time stands still
   states = []
-  for _ in range(10):
+  for _ in range(20):
     hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "See you."]], TURN_PROMPT)
     states.append(_turn_rows(b)[-1]["budget"]["state"])
   assert states[0] == "heated" and states[-1] == "calm" and states.index("calm") > states.index("stirred")
@@ -829,6 +829,16 @@ def test_calm_stirred_heated_turns():
   row = _turn_rows(b)[-1]
   assert row["budget"]["state"] == "heated" and row["budget"]["search"] == "stake" and row["steps"] == 1
   assert "My house is all I have" in row["trace"][0]["result"]                      # "noise" + the house stake
+
+
+def test_own_shouting_does_not_heat_the_resident():
+  levels = []
+  for chat in ([["Maya Okonkwo", "See you."]],
+               [["Tom Whitaker", "You're LYING! It's an OUTRAGE, damn it!"], ["Maya Okonkwo", "See you."]]):
+    b, hook, tom, asked = _felt_setup(iter(["say: Bye."]))
+    hook.turn(tom, "Maya Okonkwo", chat, TURN_PROMPT)
+    levels.append(_turn_rows(b)[-1]["arousal"])
+  assert levels[0] == levels[1]
 
 
 def test_points_from_someone_it_is_angry_at_weigh_less():

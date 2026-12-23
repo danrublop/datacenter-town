@@ -51,11 +51,14 @@ BASELINE = 0.2        # resting arousal = BASELINE x reactivity
 STAKE_AT = 0.633      # a line this similar to a stake starts to hit it (on-topic lines run ~0.6 vs reasons, graph.py)
 HALF_LIFE_MIN = 60    # irritation: game minutes to fall halfway back to baseline (section 5; Verduyn & Lavrijsen 2015)
 STAKE_HALF_LIFE_MIN = 150   # stake-linked anger, anxiety or sadness: 120-180 min (section 5; Sentipolis uses 120)
-LINE_HALF = 3         # GUESS: turns heard for arousal to fall halfway back inside one conversation, where game time
-                      # stands still; without it arousal could only ratchet up during a talk
+LINE_HALF = 6         # turns heard for arousal to fall halfway back inside one conversation, where game time stands
+                      # still (~4 min of talk; anger recovery takes minutes, Glynn et al. 2002; Emotion calibration and
+                      # effects.md section 2). Was 3; heat_check with own lines dropped: 3, 6, 8, 10 -> heated 3.6,
+                      # 4.3, 4.3, 4.8%, so 6 leaves the most room for stake hits, which heat_check lacks
 # Set by distribution (research report section 5: a normal day >= 80-85% calm, 10-15% stirred, <= 3-5% heated),
 # by mind/heat_check.py with mind/classify.py on the 244 turns of data/stability/*.jsonl, Dec 2026: 0.3 / 0.65 gave
-# 84.4% calm, 13.5% stirred, 2.0% heated (0.4 / 0.7 gave 91.4 / 7.8 / 0.8). Those turns have no stake term (it needs
+# 84.4% calm, 13.5% stirred, 2.0% heated (0.4 / 0.7 gave 91.4 / 7.8 / 0.8). Rechecked Dec 22 on 393 turns, with the
+# resident's own lines out of the room and LINE_HALF 6: 84.7 / 10.9 / 4.3, still on target, not refitted. Those turns have no stake term (it needs
 # embeddings), so heated is kept low to leave room for stake hits. The hand labels of the same lines read 83% calm,
 # 16% stirred, 0.4% heated. Rerun heat_check.py with stakes, and on real meeting transcripts, before trusting them.
 STIRRED_AT, HEATED_AT = 0.3, 0.65

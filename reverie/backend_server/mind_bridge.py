@@ -642,7 +642,8 @@ class DeskHook:
     def _feel(self, name, other, curr_chat, heard, vec, now, g):
         """How stirred the line just heard leaves the resident (mind/emotion.py): (budget, what to log)."""
         reactivity = self.bridge.govs[name].p.weights.reactivity
-        scores = [self.score(u[1]) for u in curr_chat[-6:]]
+        # others' lines only: its own heated line must not heat it (report section 5.3, self-feedback ratchet)
+        scores = [self.score(u[1]) for u in curr_chat[-6:] if u[0] != name]
         stakes = [(cosine(vec, n["vec"]), n.get("weight", 0.5), n["text"]) for n in g.nodes.values()
                   if n["kind"] == "stake" and n.get("vec")]
         hit, weight, stake = max([st for st in stakes if st[0] >= emotion.STAKE_AT] or [(0.0, 0.0, "")],

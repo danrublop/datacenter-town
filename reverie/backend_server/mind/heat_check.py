@@ -82,7 +82,7 @@ def turns():
                     if listener is None:
                         continue
                     r = reactivity(listener)
-                    scores = [score(l) for _, l in chat[max(0, i - 5):i + 1]]
+                    scores = [score(l) for s, l in chat[max(0, i - 5):i + 1] if s != listener]
                     before = emotion.carried(felt.get(listener, 0.0), 0, r, lines=1)
                     level, _ = emotion.arousal(r, emotion.room_temperature(scores), 0.0, 0.0,
                                                emotion.provocation(line, listener, scores[-1]), before,
