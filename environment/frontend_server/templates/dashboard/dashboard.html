@@ -129,11 +129,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .find-list { height: min(360px, 50vh); overflow-y: auto; padding-top: var(--space-2); border-top: 1px solid var(--line); scrollbar-width: thin; }
 .find-list .run-opt { align-items: center; min-height: 34px; padding-block: 0; }
 .find-list .run-opt-name { font-weight: var(--w-regular); }
-.side.folded { width: 62px; }
+.side.folded { width: 50px; }
 .side.folded :is(.side-label, .side-title, .side-drop, .pin-list, .run-list) { display: none; }
 .side.folded .side-top { position: relative; padding: 0; }
 .side.folded .side-fold { width: 100%; }
-.side.folded .side-logo { position: absolute; inset: 0 0 0 var(--space-2); align-items: center; pointer-events: none; }
+.side.folded .side-logo { position: absolute; inset: 0; align-items: center; justify-content: center; pointer-events: none; }
 .side.folded .logo-row { display: none; }
 .side.folded .logo-row + .face-grid { display: block; }
 .side.folded .side-top:has(#side-fold:is(:hover, :focus-visible)) .side-logo { opacity: 0; }
@@ -932,7 +932,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .u-kpis { flex: none; display: flex; align-items: baseline; gap: var(--space-3); white-space: nowrap; }
 .u-tools { flex: none; display: flex; align-items: center; gap: var(--space-2); }
 .u-tools .seg { flex: none; display: flex; }
-.u-tools h3 { margin: 0 auto 0 0; font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--ink); }
 .u-tools .seg button { min-width: 0; padding-inline: var(--space-2); }
 .u-kpis > div { display: flex; align-items: baseline; }
 .u-kpis b { font-size: var(--fs-head); line-height: 1.25; font-weight: var(--w-medium); letter-spacing: -0.01em; margin-right: var(--space-1); font-variant-numeric: tabular-nums; }
@@ -944,8 +943,9 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .u-fails-link { font-size: var(--fs-meta); }
 .u-time { min-height: 0; }
 .u-card { min-height: 0; display: flex; flex-direction: column; position: relative; padding: var(--space-2) var(--inner-x); border-radius: var(--radius-card); background: var(--hover); }
-.us-key { flex: none; display: flex; justify-content: space-between; gap: var(--space-2); min-width: 0; margin-top: var(--space-2); padding: 0 var(--space-2); color: var(--muted); font-size: var(--fs-meta); }
-.us-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.us-key { margin-right: auto; display: flex; flex-wrap: wrap; gap: 2px var(--space-3); min-width: 0; color: var(--muted); font-size: var(--fs-meta); }
+.us-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+@media (max-width: 1400px) { .us-key { column-gap: 6px; font-size: var(--fs-axis); } }
 .us-key i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
 .us-key .maker, .us-tip .maker { width: 12px; height: 12px; }
 .us-tip { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; color: var(--c); }
@@ -1756,25 +1756,26 @@ body { background: var(--panel); }
 :is(#activity, #console-card) .reader > .reader-bar { margin-inline: calc(-1 * var(--inner-x)); margin-bottom: 0; }
 :is(#activity, #console-card) .reader > .reader-bar::after { display: none; }
 :is(#activity, #console-card) .reader > .reader-bar .back { padding: 0 var(--space-3); font-size: var(--fs-meta); }
-:is(#activity, #console-card) .reader > .reader-head { height: auto; align-items: flex-start; padding-block: 12px 14px; }
-:is(#activity, #console-card) .reader > .reader-head > .faces { margin-top: 2px; }
-:is(#activity, #console-card) .reader > .reader-head .reader-title { gap: 2px; line-height: 1.5; }
-:is(#activity, #console-card) .reader > .reader-head .reader-title > span { white-space: normal; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
+:is(#activity, #console-card) .reader .reader-head { height: auto; align-items: flex-start; padding-block: 12px 14px; }
+:is(#activity, #console-card) .reader .reader-head > .faces { margin-top: 2px; }
+:is(#activity, #console-card) .reader .reader-head .reader-title { gap: 2px; line-height: 1.5; }
+:is(#activity, #console-card) .reader .reader-head .reader-title > span { white-space: normal; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
 /* Conversation: names and place on the first row, the summary under them across the full width. */
-:is(#activity, #console-card) .reader > .reader-head.convo-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: start; }
-:is(#activity, #console-card) .reader > .reader-head.convo-head > .faces { grid-row: 1 / 3; }
+:is(#activity, #console-card) .reader .reader-head.convo-head { padding-block: 0 30px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: start; }
+:is(#activity, #console-card) .reader .reader-head.convo-head > .faces { grid-row: 1 / 3; }
 /* The whisper tag on the place's line, just before it. */
-:is(#activity, #console-card) .reader > .reader-head.convo-head > .reader-where { display: flex; align-items: baseline; gap: var(--space-2); }
-:is(#activity, #console-card) .reader > .reader-head.convo-head > .reader-sum { grid-column: 2 / 4; display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
+:is(#activity, #console-card) .reader .reader-head.convo-head > .reader-where { display: flex; align-items: baseline; gap: var(--space-2); }
+:is(#activity, #console-card) .reader .reader-head.convo-head > .reader-sum { grid-column: 2 / 4; display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
 /* One line until More; the whole summary after. */
 .convo-head .sum-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .convo-head .reader-sum.open .sum-text { white-space: normal; }
 .convo-head .sum-more { flex: none; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-meta); color: var(--faint); cursor: pointer; }
 .convo-head .sum-more:hover { color: var(--muted); }
-:is(#activity, #console-card) .reader > .reader-head .reader-where { margin-left: auto; flex: none; display: grid; justify-items: end; line-height: 1.5; padding-top: 3px; color: var(--faint); font-size: var(--fs-meta); }
-:is(#activity, #console-card) .reader > .reader-head .w-actions + .reader-where { margin-left: var(--space-2); }
-:is(#activity, #console-card) .reader > .reader-head .reader-flag { line-height: 1.35; }
+:is(#activity, #console-card) .reader .reader-head .reader-where { margin-left: auto; flex: none; display: grid; justify-items: end; line-height: 1.5; padding-top: 3px; color: var(--faint); font-size: var(--fs-meta); }
+:is(#activity, #console-card) .reader .reader-head .w-actions + .reader-where { margin-left: var(--space-2); }
+:is(#activity, #console-card) .reader .reader-head .reader-flag { line-height: 1.35; }
 :is(#activity, #console-card) .reader .reader-scroll { padding-top: var(--space-4); }
+:is(#activity, #console-card) .reader .reader-scroll:has(> .convo-head) { padding-top: 12px; }
 :is(#activity, #console-card) .reader .reader-scroll > :first-child { margin-top: 0; }
 
 /* Every tab sits in one gray card, as the panes beside it do, its top level with theirs: the agents, then the stance
@@ -2758,6 +2759,13 @@ function renderConvos() {
   if (!$("social-card").hidden) renderNetwork();  // it follows the open conversation
 }
 
+function redrawConvo() {
+  const top = $("p-convos").querySelector(".reader-scroll")?.scrollTop;
+  renderConvos();
+  const now = $("p-convos").querySelector(".reader-scroll");
+  if (now) now.scrollTop = top;
+}
+
 function convoReader(c) {
   const speakers = c.speakers || [];
   const found = (data?.mentions || []).filter((r) => convoKey(r) === convoKey(c)).flatMap((r) => r.mentions || []);
@@ -2777,13 +2785,13 @@ function convoReader(c) {
   const hhmm = (d) => d.toTimeString().slice(0, 5);
   const endLine = end ? `Conversation ended · ${hhmm(end)}` : t ? `End of conversation · started ${hhmm(t)}` : "End of conversation";
   return `<div class="convo-bar reader-bar"><span class="convo-date">${esc(day)}</span><span class="reader-acts">${mapLink(c.step, speakers[0])}<button class="btn back" type="button" data-close-convo>Back</button></span></div>
+    <div class="reader-scroll">
     <div class="reader-head convo-head">
       <span class="faces">${speakers.slice(0, 2).map((n) => `<img src="${sprite(n)}" alt="" style="--who:${agentColor(n)}">`).join("")}</span>
       <div class="reader-title"><b>${esc(speakers.map(firstName).join(" & "))}</b></div>
       <span class="reader-where">${whispered ? `<span class="reader-flag">◆ whisper</span>` : ""}${esc(place(c.location))}</span>
       <div class="reader-sum${convoSumOpen === convoKey(c) ? " open" : ""}"><span class="sum-text">${esc(convoSum(c))}${c.inherited ? " · earlier run" : ""}</span><button class="sum-more" type="button" data-sum-more hidden>${convoSumOpen === convoKey(c) ? "less" : "more"}</button></div>
     </div>
-    <div class="reader-scroll">
     <div class="chat">${groups.map((g) => `
       <div class="msg ${g.who === speakers[0] ? "left" : "right"}" style="--who:${agentColor(g.who)}">
         <img src="${sprite(g.who)}" alt="">
@@ -2793,7 +2801,7 @@ function convoReader(c) {
           return (m ? `<div class="msg-text whispered${cls}"${at} title="${esc(whisperText(m))}">${esc(t)}</div><div class="msg-flag">◆ whisper</div>` : `<div class="msg-text${cls}"${at}>${esc(t)}</div>`) + tags + loop.panel;
         }).join("")}</div>
       </div>`).join("")}</div>
-    ${convoStances(c, speakers)}<div class="chat-end">${esc(endLine)}</div></div>`;
+    ${convoStances(c, speakers)}<div class="chat-end">${esc([endLine, place(c.location)].filter(Boolean).join(" · "))}</div></div>`;
 }
 
 
@@ -2886,11 +2894,8 @@ $("p-convos").addEventListener("click", (e) => {
   const loop = e.target.closest("[data-loop]"), res = e.target.closest("[data-lp-res]");
   if (res) { res.classList.toggle("full"); return; }
   if (loop) {
-    const sc = $("p-convos").querySelector(".reader-scroll"), top = sc?.scrollTop;
     loopOpen = loopOpen === loop.dataset.loop ? null : loop.dataset.loop;
-    renderConvos();
-    const sc2 = $("p-convos").querySelector(".reader-scroll");
-    if (sc2) sc2.scrollTop = top;
+    redrawConvo();
     return;
   }
   const row = e.target.closest("[data-open-convo]");
@@ -2898,7 +2903,7 @@ $("p-convos").addEventListener("click", (e) => {
   const drop = e.target.closest("[data-unfilter]");
   if (e.target.closest("[data-sum-more]")) {
     convoSumOpen = convoSumOpen === openConvo ? null : openConvo;
-    renderConvos();
+    redrawConvo();
   } else if (pick) {
     const n = pick.dataset.filterAgent;
     convoFilter = convoFilter.includes(n) ? [] : [n];  // one person at a time
@@ -7499,19 +7504,19 @@ function spendHtml(m, empty) {
   const top = Math.max(1e-9, ...rows.map((r) => r.total));
   return `<div class="us-main"><div class="us-chart" id="us-chart"></div><div class="us-rows">${rows.map((r) =>
     `<button class="us-row" type="button" data-us-agent="${esc(r.key)}" aria-pressed="${spendAgent === r.key}" data-tip-html="${spendTip(r.title, r.cells, m, r.models)}">${r.icon}<span class="us-name"><span>${esc(r.name)}</span>${r.models.map((n) => maker(n)).join("")}<b>${m.fmt(r.total)}</b></span><span class="us-bar">${now.groups.filter((g) => r.sums.get(g.key)).map((g) => `<i style="--v:${r.sums.get(g.key) / top * 100}%;--c:${SPEND_COLORS[g.key]}"></i>`).join("")}</span></button>`).join("")}
-    ${now.split ? "" : `<div class="us-note">This older run kept no prompts, so talks and nights are counted under Daily and Choosing.</div>`}</div></div>${spendKey()}`;
+    ${now.split ? "" : `<div class="us-note">This older run kept no prompts, so talks and nights are counted under Daily and Choosing.</div>`}</div></div>`;
 }
 function drawSpend() {
   const box = $("us-chart"), now = spendNow(), sim = data?.sim, m = MEASURES[usageMeasure];
   if (!box || !now || !sim || !box.clientWidth) return;
-  const W = box.clientWidth, H = box.clientHeight, L = 44, R = W - 8, T = 8, B = H - 44, an_hour = 3600 / (sim.sec_per_step || 10);
+  const W = box.clientWidth, H = box.clientHeight, L = 44, R = W - 8, T = 26, B = H - 24, an_hour = 3600 / (sim.sec_per_step || 10);
   const cells = spendAgent != null ? now.cells.filter(spendOf(spendAgent)) : now.cells, hours = new Map();
   const F0 = Math.min(...now.cells.map((c) => c[3])) * an_hour, F1 = Math.max(F0 + an_hour, sim.step || 0), [x0, x1] = spendZoom || [F0, F1];
   spendGeom = {F0, F1, z0: x0, z1: x1, zoomed: !!spendZoom, least: STANCE_MIN_HOURS * an_hour, L, w: R - L};
   const px = (step) => L + (Math.min(step, F1) - x0) / (x1 - x0) * (R - L);
   for (const c of cells) if ((c[3] + 1) * an_hour > x0 && c[3] * an_hour < x1) hours.set(c[3], [...(hours.get(c[3]) || []), c]);
   const sum = (cs) => cs.reduce((a, c) => a + c[spendAt[usageMeasure]], 0), axis = niceAxis(Math.max(0, ...[...hours.values()].map(sum)), Math.max(2, Math.floor((B - T) / 45)));
-  const py = (v) => B - v / axis.top * (B - T), time = stanceTimeAxis(x0, x1, timeAtStep, sim.sec_per_step || 10, px, T, B);
+  const py = (v) => B - v / axis.top * (B - T), time = stanceTimeAxis(x0, x1, timeAtStep, sim.sec_per_step || 10, px, 0, B);
   let bars = "", hits = "";
   for (const [hour, cs] of hours) {
     const a = px(hour * an_hour), w = Math.max(1, px((hour + 1) * an_hour) - a), sums = spendSums(cs, 1), at = timeAtStep(hour * an_hour);
@@ -7520,8 +7525,8 @@ function drawSpend() {
     hits += `<rect class="us-hour" x="${a.toFixed(1)}" y="${T}" width="${w.toFixed(1)}" height="${B - T}" data-tip-html="${spendTip(esc(at ? netDay(at) : `Hour ${hour}`), cs, m)}"/>`;
   }
   const grid = Array.from({length: axis.ticks + 1}, (_, k) => axis.top * k / axis.ticks).map((v) => `<line x1="${L}" x2="${R}" y1="${py(v)}" y2="${py(v)}" stroke="var(--line)"/><text class="axis y" x="${L - 8}" y="${py(v) + 4}" text-anchor="end">${m.axis(v)}</text>`).join("");
-  const range = spendZoom && timeAtStep(x0) && zoomRange(0, H - 6, timeAtStep(x0).getTime(), timeAtStep(x1).getTime());
-  const html = `<svg class="trail-axis" width="${W}" height="${H}" role="img" aria-label="${m.title} by game hour and purpose">${time.under}${grid}<svg x="${L}" y="0" width="${R - L}" height="${H}" viewBox="${L} 0 ${R - L} ${H}">${bars}${hits}</svg>${time.labels}${zoomHint(L, H - 6, !!spendZoom)}${range ? `<g transform="translate(${R - range.w} 0)">${range.svg}</g>` : ""}</svg>`;
+  const range = spendZoom && timeAtStep(x0) && zoomRange(0, 15, timeAtStep(x0).getTime(), timeAtStep(x1).getTime());
+  const html = `<svg class="trail-axis" width="${W}" height="${H}" role="img" aria-label="${m.title} by game hour and purpose">${time.under}${grid}<svg x="${L}" y="0" width="${R - L}" height="${H}" viewBox="${L} 0 ${R - L} ${H}">${bars}${hits}</svg>${time.labels}${zoomHint(L + 6, 15, !!spendZoom)}${range ? `<g transform="translate(${R - range.w - 6} 0)">${range.svg}</g>` : ""}</svg>`;
   if (box.drawn !== html) { box.drawn = html; box.innerHTML = html; }
 }
 function renderUsage() {
@@ -7550,7 +7555,7 @@ function renderUsage() {
         ${live ? `<div class="u-live" data-tip-html="${esc(tipTable("Last 5 minutes", [["Tokens per real hour", num(perMin(r5.in + r5.out) * 60)], ...(lat.p95 != null ? [["Slowest 5%", `over ${lat.p95.toFixed(1)}s`]] : [])]))}"><b>${perMin(r5.calls).toFixed(1)}</b><span>calls/min${lat.avg != null ? ` · ${lat.avg.toFixed(1)}s avg` : ""}</span></div>` : ""}`);
   paint($("p-usage"), `
     <div class="u-grid">
-      <div class="u-tools"><h3>${usageFailsOpen ? "Failed calls" : `${m.title} over time`}</h3>${sc.errors.length ? `<button class="w-link u-fails-link" type="button" data-u-fails>${usageFailsOpen ? "Back to charts" : `${sc.errors.length} failed call${sc.errors.length === 1 ? "" : "s"}`}</button>` : ""}${usageFailsOpen ? "" : segs("Measure", Object.entries(MEASURES).map(([k, x]) => [k, x.label, x.title]), usageMeasure)}</div>
+      <div class="u-tools">${usageFailsOpen ? "" : spendKey()}${sc.errors.length ? `<button class="w-link u-fails-link" type="button" data-u-fails>${usageFailsOpen ? "Back to charts" : `${sc.errors.length} failed call${sc.errors.length === 1 ? "" : "s"}`}</button>` : ""}${usageFailsOpen ? "" : segs("Measure", Object.entries(MEASURES).map(([k, x]) => [k, x.label, x.title]), usageMeasure)}</div>
       ${usageFailsOpen && sc.errors.length ? "" : spendHtml(m, noCalls)}
       ${usageFailsOpen && sc.errors.length ? `<section class="u-card u-fails"><div class="u-errlog">${sc.errors.map((e, i) => `
         <div class="result err" data-tip-html="${esc(tipTable(e.status ? `HTTP ${e.status}` : "Error", [["Model", esc(e.model || "?")], ["When", esc(when(e.ts))], ...(e.persona ? [["Agent", esc(e.persona)]] : [])]) + `<span class="tip-quote">${esc(e.error || "")}</span>`)}">
