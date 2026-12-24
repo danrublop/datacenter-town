@@ -19,6 +19,8 @@
   --paper: #f1f2f4;
   --panel: #ffffff;
   --hover: color-mix(in srgb, var(--paper) 55%, var(--panel));
+  --row-hover: color-mix(in srgb, var(--ink) 3%, var(--panel));
+  --row-on: color-mix(in srgb, var(--ink) 7%, var(--panel));
   --ink: #1f2328;
   --muted: #5f6670;
   --faint: #8b929b;
@@ -107,11 +109,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- sidebar ---------- */
 .side { flex: none; width: 240px; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-2); background: var(--panel); border-right: 1px solid var(--divider); }
-.side-top { display: flex; align-items: center; min-height: 32px; padding-left: var(--space-2); }
+.side-top { margin-top: calc(-1 * var(--space-1)); display: flex; align-items: center; min-height: 32px; padding-left: var(--space-2); }
 .side-logo { flex: 1; min-width: 0; display: flex; }
+.side-logo img { box-sizing: border-box; border: 2px solid var(--who); background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.logo-row { display: flex; }
+.logo-row img { width: 30px; height: 30px; border-radius: var(--radius-sm); box-shadow: 0 0 0 2px var(--panel); }
+.logo-row img + img { margin-left: -4px; }
+.logo-row + .face-grid { display: none; }
 .side-actions { display: flex; flex-direction: column; gap: 2px; }
 .side-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: var(--fs-body); text-align: left; cursor: pointer; }
-.side-row:hover:not(:disabled), .side-row:focus-within { background: var(--hover); }
+.side-row:hover:not(:disabled), .side-row:focus-visible { background: var(--row-hover); }
+.side .side-row[aria-current="page"] { background: var(--row-on); }
 .side-row:disabled { opacity: .45; cursor: default; }
 .side-row svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .side-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -121,26 +129,45 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .find-list { height: min(360px, 50vh); overflow-y: auto; padding-top: var(--space-2); border-top: 1px solid var(--line); scrollbar-width: thin; }
 .find-list .run-opt { align-items: center; min-height: 34px; padding-block: 0; }
 .find-list .run-opt-name { font-weight: var(--w-regular); }
-.find-list .run-opt[aria-selected="true"] { background: var(--hover); }
-.side.folded { width: 50px; }
-.side.folded :is(.side-label, .side-logo, .side-title, .side-drop, .run-list) { display: none; }
-.side.folded .side-top { flex-direction: column-reverse; padding: 0; }
-.side.folded #btn-settings { margin-top: auto; }
+.side.folded { width: 62px; }
+.side.folded :is(.side-label, .side-title, .side-drop, .pin-list, .run-list) { display: none; }
+.side.folded .side-top { position: relative; padding: 0; }
+.side.folded .side-fold { width: 100%; }
+.side.folded .side-logo { position: absolute; inset: 0 0 0 var(--space-2); align-items: center; pointer-events: none; }
+.side.folded .logo-row { display: none; }
+.side.folded .logo-row + .face-grid { display: block; }
+.side.folded .side-top:has(#side-fold:is(:hover, :focus-visible)) .side-logo { opacity: 0; }
+.side.folded .side-logo:has(img) ~ #side-fold:not(:hover, :focus-visible) svg { opacity: 0; }
 .stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .side-title { padding-block: 0; margin-bottom: calc(-1 * var(--space-2)); }
-.side-sub { min-height: 0; overflow: hidden; display: flex; flex-direction: column; margin-left: 16px; padding-left: var(--space-2); border-left: 1px solid var(--line); }
-.side-sub .side-row { min-height: 30px; gap: var(--space-2); }
-.side-sub img { width: 20px; height: 20px; border: 1.5px solid var(--who); border-radius: 5px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
-.side-drop { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms ease-in-out, opacity 220ms ease-in-out; }
-.side-drop:not([inert]) { grid-template-rows: 1fr; opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .side-drop { transition: none; } }
+.pin-list { flex: none; max-height: 30%; overflow-y: auto; scrollbar-width: none; }
+.run-row { position: relative; }
+.run-more { position: absolute; top: 3px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+.run-more svg { width: 16px; height: 16px; fill: currentColor; }
+.run-more:hover, .run-more[aria-expanded="true"] { background: var(--row-on); color: var(--ink); }
+.run-row:is(:hover, :focus-within) .run-more, .run-more[aria-expanded="true"] { opacity: 1; }
+.run-row:is(:hover, :focus-within, :has(.run-more[aria-expanded="true"])) .run-opt { padding-right: 32px; }
+.run-row:hover .run-opt[aria-selected="false"] { background: var(--row-hover); }
+.run-edit { box-sizing: border-box; width: 100%; height: 30px; padding: 0 calc(var(--space-2) - 1px); border: 1px solid var(--faint); border-radius: var(--radius-inner); background: var(--paper); color: var(--ink); font: inherit; font-size: var(--fs-body); outline: none; }
+#run-actions { position: fixed; z-index: 30; width: 150px; }
+#run-actions button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 30px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-inner); background: none; color: var(--ink); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
+#run-actions button:is(:hover, :focus-visible) { background: var(--row-hover); outline: none; }
+#run-actions svg { width: 15px; height: 15px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side-sub { position: relative; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.side-sub::after { content: ""; position: absolute; top: 0; bottom: 0; left: 16px; border-left: 1px solid var(--line); pointer-events: none; }
+.side-sub .side-row { position: relative; padding-left: calc(var(--space-2) + 17px + var(--space-3)); }
+.side-sub .side-row[aria-current="page"]::before { content: ""; position: absolute; z-index: 1; left: 16px; top: 6px; bottom: 6px; width: 1px; background: var(--ink); }
+.side-sub .side-row { height: 32px; min-height: 0; overflow: hidden; transition: height 220ms ease-in-out, margin 220ms ease-in-out, opacity 220ms ease-in-out, background-color 120ms ease-out; }
+.side-drop.closed .side-row:not([aria-current="page"]) { height: 0; margin-top: -2px; opacity: 0; visibility: hidden; transition: height 220ms ease-in-out, margin 220ms ease-in-out, opacity 220ms ease-in-out, visibility 0s 220ms; }
+.side-drop.closed:not(:has([aria-current="page"])) { margin-top: -2px; }
+@media (prefers-reduced-motion: reduce) { .side-drop .side-row, .side-drop.closed .side-row:not([aria-current="page"]) { transition: none; } }
 .run-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; --fade-t: 0px; --fade-b: var(--space-6);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent); }
 .run-list.at-end { --fade-b: 0px; }
 .run-list.scrolled { --fade-t: var(--space-5); }
-.run-list .run-opt { align-items: center; min-height: 30px; padding-block: 0; }
-.run-list .run-opt-name { font-size: var(--fs-body); font-weight: var(--w-regular); }
+.side .run-opt { align-items: center; min-height: 30px; padding-block: 0; }
+.side .run-opt-name { font-size: var(--fs-body); font-weight: var(--w-regular); }
 .status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--w-medium); }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
 .status[data-s="running"] { color: var(--moss); }
@@ -150,7 +177,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .status[data-s="starting"]::before { background: var(--amber); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
 
-.clock { position: absolute; z-index: 5; top: var(--space-2); right: var(--space-3); color: var(--muted); font-size: var(--fs-meta); line-height: 28px; }
+.clock { position: absolute; z-index: 5; top: calc(var(--card-y) - var(--space-2)); left: var(--space-2); right: var(--space-2); display: flex; justify-content: space-between; pointer-events: none; font-family: var(--pixel); font-size: 24px; line-height: var(--bar-h); letter-spacing: 0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clock .date { color: var(--muted); text-transform: uppercase; }
 .clock.blank { display: none; }
 #w-new { border-color: transparent; background: none; color: var(--muted); }
 #w-new:hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--ink); }
@@ -179,7 +207,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tw-dot { cursor: pointer; }
 .tw-dot circle { fill: var(--paper); stroke: var(--who); stroke-width: 2; }
 .tw-dot .tw-edge { fill: var(--panel); stroke: none; }
-.tw-dot.on .tw-edge { fill: var(--ink); }
 .tw-dot image { image-rendering: pixelated; }
 .map-empty {
   position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
@@ -189,9 +216,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .map-empty .btn, .map-empty input { color: var(--ink); }
 .map-empty p { margin: 0 0 12px; font-size: var(--fs-body); }
 
-#inspector, #charts, #activity { padding-block: var(--card-y); }
+#inspector, #charts, :is(#activity, #console-card) { padding-block: var(--card-y); }
 /* Keeps scrolling lists clear of the card's rounded bottom corner. */
-#inspector, #activity { padding-bottom: var(--list-bottom); }
+#inspector, :is(#activity, #console-card) { padding-bottom: var(--list-bottom); }
 /* Bottom fade only while more is below, top fade once scrolled; .at-end and .scrolled are set from script. */
 #inspector > .pane:is(#a-stance, #a-mind, #a-profile) {
   --fade-t: 0px; --fade-b: var(--space-6);
@@ -208,24 +235,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .tab:hover { color: var(--muted); }
 .tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: var(--ink); background: var(--paper); border-radius: 8px; }
-/* Console and Log share one tab, switched from the seg left of each one's filter; the Log tab itself stays hidden. */
-.tabs:has([data-pane="p-log"][aria-selected="true"]) [data-pane="p-console"] { color: var(--ink); background: var(--paper); border-radius: 8px; }
-#activity > .tabs { position: relative; }
+:is(#activity, #console-card) > .tabs { position: relative; }
 /* Starts one card inset after the last tab and shrinks to the space the tabs leave, so the row never overflows the card. */
 .tabs-search { flex: 0 1 280px; min-width: 0; margin: 0 auto 0 var(--space-3); display: flex; padding: 0; overflow: hidden; }
 .tabs-search > .search-line.open { min-width: 120px; }
 /* The tab row doesn't fit at full padding on narrower screens. */
-@media (max-width: 1599px) { #activity > .tabs .tab { padding-inline: var(--space-2); } }
+@media (max-width: 1599px) { :is(#activity, #console-card) > .tabs .tab { padding-inline: var(--space-2); } }
 .tabs-search > .search-line, .tabs-search > #usage-kpis { display: none; }
 /* The tabs sit right, so the figures can take all the room left of them; faded only if even that's too narrow. */
-#activity:has(#p-usage:not([hidden])) .tabs-search { flex: 1 1 auto; }
-#activity:has(#p-usage:not([hidden])) #usage-kpis { display: flex; align-self: center; min-width: 0; max-width: 100%; overflow: hidden; padding-right: 16px;
+:is(#activity, #console-card):has(#p-usage:not([hidden])) .tabs-search { flex: 1 1 auto; }
+:is(#activity, #console-card):has(#p-usage:not([hidden])) #usage-kpis { display: flex; align-self: center; min-width: 0; max-width: 100%; overflow: hidden; padding-right: 16px;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
-#activity:has(#p-convos:not([hidden])) .search-line[data-for="p-convos"],
-#activity:has(#p-refl:not([hidden])) .search-line[data-for="p-refl"],
-#activity:has(#p-console:not([hidden])) .search-line[data-for="p-console"],
-#activity:has(#p-events:not([hidden])) .search-line[data-for="p-events"],
-#activity:has(#p-log:not([hidden])) .search-line[data-for="p-log"] { display: flex; }
+:is(#activity, #console-card):has(#p-convos:not([hidden])) .search-line[data-for="p-convos"],
+:is(#activity, #console-card):has(#p-refl:not([hidden])) .search-line[data-for="p-refl"],
+:is(#activity, #console-card):has(#p-console:not([hidden])) .search-line[data-for="p-console"],
+:is(#activity, #console-card):has(#p-events:not([hidden])) .search-line[data-for="p-events"],
+:is(#activity, #console-card):has(#p-log:not([hidden])) .search-line[data-for="p-log"] { display: flex; }
 /* The search is a filled pill, like the selected tab beside it. */
 .tabs-search > .search-line { position: relative; z-index: 1; width: 100%; align-self: center; gap: var(--space-2); border-bottom: 0;
   padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--paper); transition: box-shadow 120ms ease-out; }
@@ -241,7 +266,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs-search .s-label { font-size: var(--fs-head); font-weight: var(--w-medium); white-space: nowrap; }
 .tabs-search .s-icon { flex: none; width: 14px; height: 14px; color: var(--faint); }
 /* Pushed right by margin-right: auto, not flex-end, so an overflowing row can still scroll. */
-#charts > .tabs, #activity > .tabs { justify-content: flex-start; }
+#charts > .tabs, :is(#activity, #console-card) > .tabs { justify-content: flex-start; }
 /* The chart title shows in the tab row; the chart's own heading stays for screen readers only. */
 .tabs-title { align-self: center; margin-right: auto; min-width: 0; padding: 0 var(--space-2) 0 var(--space-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink-head); }
 .charts-body :is(.stance-head, .trail-head, .social-head) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -641,14 +666,13 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .faces { display: flex; flex: none; padding-top: 2px; position: relative; }
 /* Two faces wide even with one, so row text aligns. */
 .convo-row .faces { min-width: var(--faces-w); }
-.faces img { width: 30px; height: 30px; border-radius: var(--radius-sm); background: var(--paper); box-shadow: 0 0 0 2px var(--panel); image-rendering: pixelated; object-fit: contain; }
-.faces img + img { margin-left: -4px; }
-/* Larger groups: packed bubbles inside one round badge, placed by FACE_PACK. */
-.faces.pack { --pack: 48px; width: var(--pack); height: var(--pack); min-width: 0; margin-right: calc(var(--faces-w) - var(--pack)); padding: 0;
-  border-radius: 50%; background: color-mix(in srgb, var(--ink) 7%, var(--panel)); }
-.faces.pack img { position: absolute; margin: 0; border-radius: 50%; box-shadow: none; object-fit: cover; object-position: 50% 20%;
-  background: color-mix(in srgb, var(--who) 18%, var(--panel)); border-width: 1.5px; }
-.faces.pack .more { position: absolute; display: grid; place-items: center; border-radius: 50%; background: var(--line); color: var(--muted); font-size: 8px; font-weight: var(--w-medium); }
+.faces > img { width: 30px; height: 30px; border-radius: var(--radius-sm); background: var(--paper); box-shadow: 0 0 0 2px var(--panel); image-rendering: pixelated; object-fit: contain; }
+.faces > img + img { margin-left: -4px; }
+.face-grid { --grid: 30; position: relative; flex: none; align-self: center; width: calc(var(--grid) * 1px); height: calc(var(--grid) * 1px); }
+.face-grid > span { position: absolute; top: 0; left: 0; width: 300px; height: 300px; transform: scale(calc(var(--grid) / 300)); transform-origin: 0 0; }
+.face-grid img { position: absolute; box-sizing: border-box; width: var(--cell); height: var(--cell); border: max(10px, calc(var(--cell) * .09)) solid var(--who); border-radius: calc(var(--cell) * .31); background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.faces .face-grid { align-self: flex-start; }
+.faces .face-grid img { margin: 0; box-shadow: none; }
 .convo-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .convo-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
 .convo-top .pair { color: var(--ink-head); font-weight: var(--w-medium); font-size: var(--fs-title); }
@@ -661,7 +685,6 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
   background: var(--hover); border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 .reader-head .faces { padding-top: 0; min-width: var(--faces-w); }
-.reader-head .faces.pack { min-width: 0; }
 .reader-title { min-width: 0; display: grid; line-height: 1.25; }
 .reader-title b { font-size: var(--fs-title); font-weight: var(--w-medium); color: var(--ink-head); }
 .reader-title > span { color: var(--faint); font-size: var(--fs-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -692,7 +715,7 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 }
 .msg-text.whispered { box-shadow: inset 0 0 0 1.5px var(--amber); }
 .msg-flag { margin-top: calc(-1 * var(--space-half)); padding: 0 var(--space-1); font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--amber); }
-.faces img, .msg > img, .w-pick img { border: 2px solid var(--who, transparent); }
+.faces > img, .msg > img, .w-pick img { border: 2px solid var(--who, transparent); }
 
 .result .cmd { font-family: var(--mono); font-size: var(--fs-meta); font-weight: var(--w-medium); }
 #p-console { padding-top: 0; padding-bottom: 0; overscroll-behavior: none; position: relative; }
@@ -720,7 +743,7 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .c-try button code { font-family: var(--sans); font-size: var(--fs-sub); font-weight: var(--w-medium); }
 .c-try button span { color: var(--muted); margin-left: var(--space-2); }
 .c-try button:hover code { text-decoration: underline; text-underline-offset: 3px; }
-#activity { position: relative; }
+:is(#activity, #console-card) { position: relative; }
 #console-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; }
 #console-foot::before {
   content: ""; position: absolute; inset: calc(-1 * var(--space-5)) 0 0; z-index: -1; pointer-events: none;
@@ -829,14 +852,13 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .run-opt:focus-visible { background: var(--hover); outline: none; }
 .run-opt-name { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); font-size: var(--fs-title); font-weight: var(--w-medium); color: var(--ink); }
 .run-opt-note { flex: none; color: var(--faint); font-size: var(--fs-meta); }
-#btn-whisper[aria-disabled="true"] { opacity: .45; cursor: default; }
-:is(.run-menu, .convo-menu, .log-menu, .slash-menu) {
+:is(.run-menu, .convo-menu, .log-menu, .slash-menu, .rp-speed-menu) {
   padding: var(--space-1); background: var(--panel); border: 1px solid var(--line);
   border-radius: var(--radius-card); box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
 }
 :is(.run-opt, .who-opt, .log-menu label, .s-opt) { border-radius: var(--radius-inner); }
-:is(.run-opt, .who-opt, .log-menu label, .s-opt):hover { background: var(--hover); }
-.run-opt[aria-selected="true"], .who-opt[aria-pressed="true"], .s-opt[aria-selected="true"] { background: var(--paper); color: var(--ink); }
+:is(.run-opt, .who-opt, .log-menu label, .s-opt):hover { background: var(--row-hover); }
+.run-opt[aria-selected="true"], .who-opt[aria-pressed="true"], .s-opt[aria-selected="true"] { background: var(--row-on); color: var(--ink); }
 .status[data-s="saved"]::before { background: var(--amber); }
 .viewing {
   display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap;
@@ -851,16 +873,22 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .rp-btn svg { width: 13px; height: 13px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 /* One speed button; its menu opens above the bar. */
 .rp-speed { position: relative; flex: none; }
-.rp-speed-btn { min-width: 32px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-weight: var(--w-regular); padding: 2px 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.rp-speed-btn { display: inline-flex; padding: 4px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.rp-speed-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .rp-speed-btn:hover, .rp-speed-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 10%, var(--panel)); color: var(--ink); }
-.rp-speed-menu { position: absolute; left: 0; bottom: calc(100% + 10px); display: grid; gap: 2px; min-width: 210px; padding: 4px; border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .25);
-  background: rgb(31 35 40 / .92); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+.rp-speed-menu { position: absolute; left: 0; bottom: calc(100% + var(--space-2)); z-index: 6; display: grid; gap: 2px; width: 240px; }
 .rp-speed-menu[hidden] { display: none; }
-.rp-speed-menu button { display: flex; align-items: baseline; gap: var(--space-2); border: 0; border-radius: 6px; background: none; color: #fff; font: inherit; text-align: left; padding: 5px 8px; cursor: pointer; }
+.rp-speed-menu button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 30px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-inner); background: none; color: var(--ink); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
 .rp-speed-menu button b { min-width: 32px; font-weight: var(--w-medium); font-variant-numeric: tabular-nums; }
-.rp-speed-menu button span { color: rgb(255 255 255 / .6); }
-.rp-speed-menu button:hover { background: rgb(255 255 255 / .12); }
-.rp-speed-menu button[aria-checked="true"] { background: rgb(255 255 255 / .2); }
+.rp-speed-menu button span { color: var(--muted); font-size: var(--fs-sub); }
+.rp-speed-menu button:hover { background: var(--row-hover); }
+.rp-speed-menu [data-stride][aria-checked="true"] { background: var(--row-on); }
+.rp-head { padding: var(--space-1) var(--space-2); color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-medium); }
+.rp-speed-menu .rp-toggle { justify-content: space-between; }
+.rp-toggle i { position: relative; width: 26px; height: 16px; border-radius: 8px; background: var(--line); transition: background-color 120ms ease-out; }
+.rp-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); transition: transform 120ms ease-out; }
+.rp-toggle[aria-checked="true"] i { background: var(--ink); }
+.rp-toggle[aria-checked="true"] i::after { transform: translateX(10px); }
 .rp-scrub { flex: 1; min-width: 60px; height: 3px; margin: 0; border-radius: 2px; accent-color: var(--ink); cursor: pointer; -webkit-appearance: none; appearance: none; background: var(--rp-track, color-mix(in srgb, var(--ink) 30%, transparent)); }
 .rp-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
 .rp-scrub:hover::-webkit-slider-thumb { background: var(--ink); }
@@ -904,7 +932,7 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .u-kpis { flex: none; display: flex; align-items: baseline; gap: var(--space-3); white-space: nowrap; }
 .u-tools { flex: none; display: flex; align-items: center; gap: var(--space-2); }
 .u-tools .seg { flex: none; display: flex; }
-.u-tools .seg[aria-label="Measure"] { margin-right: auto; }  /* the rest (failed calls, range) to the right */
+.u-tools h3 { margin: 0 auto 0 0; font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--ink); }
 .u-tools .seg button { min-width: 0; padding-inline: var(--space-2); }
 .u-kpis > div { display: flex; align-items: baseline; }
 .u-kpis b { font-size: var(--fs-head); line-height: 1.25; font-weight: var(--w-medium); letter-spacing: -0.01em; margin-right: var(--space-1); font-variant-numeric: tabular-nums; }
@@ -913,31 +941,38 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 /* Switches on top, then the time chart beside cost by agent; failed calls replace both when open. */
 /* No top padding: the switches sit 8px down, as every other tab's controls do. */
 .u-grid { flex: 1 1 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 0 var(--card-x) var(--space-2); }  /* the space under the charts = the space above the switchers */
-.u-grid .convo-day { padding-inline: var(--inner-x); }
 .u-fails-link { font-size: var(--fs-meta); }
-/* The chart row takes the spare height; agent rows spread to fill it. */
-.u-row { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-2); }
-.u-row .u-card { flex: 1; }
 .u-time { min-height: 0; }
-.u-col { min-width: 0; display: flex; flex-direction: column; }
 .u-card { min-height: 0; display: flex; flex-direction: column; position: relative; padding: var(--space-2) var(--inner-x); border-radius: var(--radius-card); background: var(--hover); }
-.u-hbars { --labels: calc(14px + var(--name-w, 48px) + 2 * var(--space-2)); flex: 1; min-height: 48px; display: grid; grid-template-rows: minmax(0, 1fr) 14px; }
-.u-agents { min-height: 0; display: grid; grid-auto-rows: minmax(18px, 1fr); }
-.u-agent { display: grid; grid-template-columns: 14px var(--name-w, 48px) minmax(0, 1fr); gap: var(--space-2); align-items: center; font-size: var(--fs-axis); line-height: 1; color: var(--faint); }
-.u-agent img { width: 14px; height: 14px; border: 1.5px solid var(--who); border-radius: 3px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
-.u-agent .t {
-  align-self: stretch; display: flex; align-items: center;
-  background: linear-gradient(var(--faint), var(--faint)) left / 1px 100% no-repeat,
-    repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / var(--ticks)));
-}
-.u-agent .t i {
-  display: flex; align-items: center; justify-content: flex-end; height: clamp(12px, 70%, 16px); padding-right: var(--space-1);
-  border-radius: 0 var(--radius-xs) var(--radius-xs) 0; background: var(--who);
-  font-style: normal; font-size: var(--fs-axis); font-weight: var(--w-medium); color: #fff; overflow: hidden; white-space: nowrap;
-  transition: opacity 120ms ease-out;
-}
-.u-agent .t em { margin-left: var(--space-1); font-style: normal; font-size: var(--fs-axis); color: var(--faint); }
-.u-agents:hover .u-agent:not(:hover) .t i { opacity: .35; }
+.us-key { flex: none; display: flex; justify-content: space-between; gap: var(--space-2); min-width: 0; margin-top: var(--space-2); padding: 0 var(--space-2); color: var(--muted); font-size: var(--fs-meta); }
+.us-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.us-key i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.us-key .maker, .us-tip .maker { width: 12px; height: 12px; }
+.us-tip { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; color: var(--c); }
+.us-tip::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.us-main { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-2); }
+.us-chart { min-height: 90px; overflow: hidden; }
+#p-usage.panning .us-chart { cursor: grabbing; }
+.us-chart svg { display: block; }
+.us-chart .us-hour { fill: transparent; }
+.us-chart .us-hour:hover { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
+.us-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.us-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; column-gap: var(--space-2); row-gap: 3px; width: 100%; padding: 5px var(--space-2); border: 0; border-radius: var(--radius-inner); background: none; color: var(--ink); font: inherit; font-size: var(--fs-sub); text-align: left; cursor: pointer; }
+.us-row:hover { background: var(--row-hover); }
+.us-row[aria-pressed="true"] { background: var(--row-on); }
+.us-row > :first-child { grid-row: 1 / 3; }
+.us-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.us-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.us-name .maker { width: 13px; height: 13px; }
+.us-name b { margin-left: auto; }
+.us-row img { width: 24px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--who); border-radius: 6px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.us-row svg { width: 16px; height: 16px; margin: auto; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.us-row b { font-weight: var(--w-regular); text-align: right; font-variant-numeric: tabular-nums; }
+.us-bar { display: flex; gap: 1px; height: 8px; }
+.us-bar i { flex: none; width: var(--v); min-width: 1px; background: var(--c); }
+.us-bar i:first-child { border-radius: 3px 0 0 3px; }
+.us-bar i:last-child { border-radius: 0 3px 3px 0; }
+.us-note { padding: 2px var(--space-2) 0; color: var(--faint); font-size: var(--fs-meta); }
 .x-ticks { position: relative; height: 14px; margin-left: var(--labels); box-shadow: 0 -1px 0 var(--faint); }
 .x-ticks span, .y-ticks span { position: absolute; font-size: var(--fs-axis); line-height: 1.2; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .x-ticks span { top: 1px; transform: translateX(-50%); }
@@ -1257,9 +1292,6 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 .kn-dial-v { fill: var(--ink); font-size: 11px; font-weight: var(--w-medium); font-variant-numeric: tabular-nums; }
 /* Until a topic or idea is picked, the Closest dial is there but does nothing. */
 .kn-dial[aria-disabled] { cursor: default; }
-.kn-lit { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; margin-left: var(--space-2); font-size: var(--fs-meta); color: var(--muted); }
-.kn-lit > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.kn-lit .w-link { flex: none; }
 .kn-scope { flex: 1; display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
 .kn-scope > button { display: grid; place-items: center; border: 0; padding: 0; background: none; cursor: pointer; opacity: .45; }
 .kn-scope > button[aria-pressed="true"] { opacity: 1; }
@@ -1272,8 +1304,8 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 .kn-faces button[aria-pressed="false"] img { opacity: .3; }  /* hidden: faded, still in their colour */
 .kn-faces button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: var(--radius-sm); }
 .kn-scope .faces { padding: 0; min-width: 0; }
-.kn-scope .faces img { width: 24px; height: 24px; }
-.kn-scope .faces.pack { --pack: 28px; margin: 0; }
+.kn-scope .faces > img { width: 24px; height: 24px; }
+.kn-scope .face-grid { --grid: 24; }
 .kn-top .convo-tools { margin-left: auto; }
 .kn-top .btn.icon.on { color: var(--ink); background: var(--paper); }
 .convo-menu.kn-menu { width: 360px; max-height: 360px; }
@@ -1285,7 +1317,6 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 /* Off reads as off: the on background matches the menu's. */
 .kn-menu .who-opt[aria-pressed="false"] { opacity: .45; }
 .kn-menu .who-opt img { width: 20px; height: 20px; border-width: 1.5px; }
-.kn-menu [data-know-ref] { grid-column: 1 / -1; }
 .kn-menu .kn-n { margin-left: auto; padding-left: var(--space-1); color: var(--faint); font-variant-numeric: tabular-nums; }
 .kn-card > :not(.kn-body) { flex: none; }
 /* What's traced, frosted at the foot left of the dials, so it reads over the marks. */
@@ -1442,7 +1473,7 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 /* The word, then Lucide's lens icon; sized and edged as the header's buttons are. */
 .kn-lens-focus { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 var(--space-2); font-size: var(--fs-meta); --c: var(--ink); }
 .kn-lens-focus .tool-icon { width: 14px; height: 14px; }
-.kn-lens-focus.busy, #activity #p-refl .kn-lens-focus.busy { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 6%, transparent) 0%, color-mix(in srgb, var(--c) 22%, transparent) 50%, color-mix(in srgb, var(--c) 6%, transparent) 100%) 0 0 / 200% 100%; animation: kn-sweep 1.1s linear infinite; }
+.kn-lens-focus.busy, :is(#activity, #console-card) #p-refl .kn-lens-focus.busy { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 6%, transparent) 0%, color-mix(in srgb, var(--c) 22%, transparent) 50%, color-mix(in srgb, var(--c) 6%, transparent) 100%) 0 0 / 200% 100%; animation: kn-sweep 1.1s linear infinite; }
 :is(.kn-lens, .kn-top) [aria-disabled="true"] { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .kn-top-row.busy, .kn-lens-focus.busy { animation: none; transition: none; } }
 
@@ -1490,10 +1521,10 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 .stance-mark { stroke-width: 1.5; stroke-dasharray: 3 3; }
 .stance-mark-label { font-weight: var(--w-medium); }
 /* One header for both maps: the same height, face, title and filter button in the same places. */
-#activity .reader > .reader-bar.pm-top { height: 48px; padding: 10px 0 0; align-items: flex-start; }
-#activity .reader > .reader-bar:is(.pm-top, .kn-top) :is(.convo-date, .pm-title) { line-height: 24px; margin-left: var(--space-1); }
+:is(#activity, #console-card) .reader > .reader-bar.pm-top { height: 48px; padding: 10px 0 0; align-items: flex-start; }
+:is(#activity, #console-card) .reader > .reader-bar:is(.pm-top, .kn-top) :is(.convo-date, .pm-title) { line-height: 24px; margin-left: var(--space-1); }
 /* Controls 8px from the top and 8px apart, as in the memory map's header. */
-#activity .reader > .reader-bar.pm-top .reader-acts { margin-top: -2px; gap: var(--space-2); }
+:is(#activity, #console-card) .reader > .reader-bar.pm-top .reader-acts { margin-top: -2px; gap: var(--space-2); }
 .pm-title { flex: none; }
 .pm-meta { min-width: 0; margin: -4px 0 0 var(--space-1); line-height: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-axis); color: var(--faint); }
 .pm-box.root, .pm-box.on { box-shadow: inset 0 0 0 1.5px var(--who); }
@@ -1547,14 +1578,14 @@ details.w-seeds > summary::-webkit-details-marker { display: none; }
 .w-sub-note { font-weight: var(--w-regular); }
 .reader q { quotes: "\201C" "\201D"; }
 /* The title above stays put; the list scrolls under a short fade that starts below it. */
-#activity #w-list .reader .reader-scroll { padding-top: var(--space-3);
+:is(#activity, #console-card) #w-list .reader .reader-scroll { padding-top: var(--space-3);
   -webkit-mask-image: linear-gradient(to bottom, transparent 6px, #000 22px, #000 calc(100% - var(--space-6)), transparent);
   mask-image: linear-gradient(to bottom, transparent 6px, #000 22px, #000 calc(100% - var(--space-6)), transparent); }
 .reader-head .w-actions { margin-left: auto; display: flex; gap: var(--space-1); }
 .reader-head .w-actions .btn { padding: var(--space-1) var(--space-3); font-size: var(--fs-body); border-color: transparent; background: var(--paper); color: var(--ink-head); }
 .reader-head .w-actions .btn:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--paper), var(--ink) 6%); }
 .w-preview { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-top: var(--space-2); padding: var(--space-2); border-radius: var(--radius-card); background: var(--paper); font-size: var(--fs-sub); }
-.w-preview .faces img { box-shadow: 0 0 0 2px var(--paper); }
+.w-preview .faces > img { box-shadow: 0 0 0 2px var(--paper); }
 .w-preview .txt { min-width: 0; flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-actions { display: flex; gap: var(--space-2); }
 
@@ -1669,82 +1700,82 @@ body { background: var(--panel); }
 .tabs { padding-inline: var(--space-3); }
 
 /* Tab content sits in a gray card: --panel becomes the card's gray so bars and fades blend; --lift keeps the real panel color for hovers. */
-#activity, #inspector { --lift: var(--panel); }
-#activity > .pane { --panel: var(--paper); }
-#activity > .pane:not([hidden]) { margin: 0 var(--space-3); border-radius: 8px; background: var(--paper); padding-top: var(--space-2); }
-#activity > .pane:is(#p-convos, #p-refl, #p-events, #p-log, #p-console) { padding-top: 0; }
-#activity > .pane :is(.convo-row, .w-item, .c-row, details.log-step):hover,
-#activity > .pane .btn { background: var(--lift); }
+:is(#activity, #console-card), #inspector { --lift: var(--panel); }
+:is(#activity, #console-card) > .pane { --panel: var(--paper); }
+:is(#activity, #console-card) > .pane:not([hidden]) { margin: 0 var(--space-3); border-radius: 8px; background: var(--paper); padding-top: var(--space-2); }
+:is(#activity, #console-card) > .pane:is(#p-convos, #p-refl, #p-events, #p-log, #p-console) { padding-top: 0; }
+:is(#activity, #console-card) > .pane :is(.convo-row, .w-item, .c-row, details.log-step):hover,
+:is(#activity, #console-card) > .pane .btn { background: var(--lift); }
 /* Sticky top bars are solid, with a short fade under them; lists fade at the bottom while more is below. */
-#activity > .pane :is(.convo-bar, .log-bar) { position: sticky; padding-top: var(--space-2); height: calc(var(--row2-h) + 2px); background: var(--panel); }
-#activity > .pane :is(.convo-bar, .log-bar)::after {
+:is(#activity, #console-card) > .pane :is(.convo-bar, .log-bar) { position: sticky; padding-top: var(--space-2); height: calc(var(--row2-h) + 2px); background: var(--panel); }
+:is(#activity, #console-card) > .pane :is(.convo-bar, .log-bar)::after {
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-4);
   background: linear-gradient(var(--panel), transparent); pointer-events: none;
 }
-#activity :is(#p-convos, #p-refl, #w-list, #p-log) > .convo-fade { display: block; height: var(--space-6); margin-top: calc(-1 * var(--space-6)); }
-#activity .pane.at-end > .convo-fade, #activity #p-events.at-end #w-list > .convo-fade { display: none; }
+:is(#activity, #console-card) :is(#p-convos, #p-refl, #w-list, #p-log) > .convo-fade { display: block; height: var(--space-6); margin-top: calc(-1 * var(--space-6)); }
+:is(#activity, #console-card) .pane.at-end > .convo-fade, :is(#activity, #console-card) #p-events.at-end #w-list > .convo-fade { display: none; }
 /* Console: the input sits at the bottom of the same card as the list. */
 #console-foot { --panel: var(--paper); }
 #console-foot:not([hidden]) { bottom: var(--list-bottom); margin: 0 var(--space-3); background: var(--paper); border-radius: 0 0 8px 8px; }
 #console-foot::before { border-radius: 0 0 8px 8px; }
 #console-foot .console-bar input { background: var(--lift); }
 /* Filter chips, filter buttons and Back share one look. */
-#activity .pane :is(.pill, .convo-tools .btn.icon, .log-tools .btn.icon, .w-bar .btn.icon, .reader-bar .back, .pm-zoom .btn, .kn-lens-focus) {
+:is(#activity, #console-card) .pane :is(.pill, .convo-tools .btn.icon, .log-tools .btn.icon, .w-bar .btn.icon, .reader-bar .back, .pm-zoom .btn, .kn-lens-focus) {
   height: 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--lift);
 }
-#activity .pane :is(.convo-tools .btn.icon, .log-tools .btn.icon, .w-bar .btn.icon) { width: 26px; min-width: 26px; padding: 0; }
+:is(#activity, #console-card) .pane :is(.convo-tools .btn.icon, .log-tools .btn.icon, .w-bar .btn.icon) { width: 26px; min-width: 26px; padding: 0; }
 /* The Topics chart button stays lit while the Topics tab is open. */
-#activity .pane .btn.icon[data-open-topics][aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 10%, var(--lift)); color: var(--ink-head); }
+:is(#activity, #console-card) .pane .btn.icon[data-open-topics][aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 10%, var(--lift)); color: var(--ink-head); }
 /* A reflection's or stance reading's map: its zoom in the same spot as the memory map's. */
 #p-refl .pm-dials { right: calc(var(--inner-x) - var(--space-2)); }
 /* The zoom stack in the corner, the mini map just right of it. */
 #p-refl .pm-stage > .pm-zoom { left: calc(var(--inner-x) - var(--space-2)); }
 #p-refl .pm-stage > .pm-mini { left: calc(var(--inner-x) - var(--space-2) + 26px + var(--space-2)); }
-#activity .pane .pill button { border-radius: 6px; }
+:is(#activity, #console-card) .pane .pill button { border-radius: 6px; }
 /* Tab-row search: closed it looks like a tab; open it's a field in the same spot with no clear button. */
-#activity .tabs-search > .search-line:not(.open):hover,
-#activity .tabs-search > .search-line:not(.open):focus-visible { background: none; color: var(--muted); }
+:is(#activity, #console-card) .tabs-search > .search-line:not(.open):hover,
+:is(#activity, #console-card) .tabs-search > .search-line:not(.open):focus-visible { background: none; color: var(--muted); }
 /* Closed and open share one box (size, padding, a border that's just transparent when closed), so
    opening only fades the outline and fill in rather than jumping. */
-#activity .tabs-search > .search-line {
+:is(#activity, #console-card) .tabs-search > .search-line {
   height: 31px; margin-left: calc(-1 * var(--space-3)); padding-left: calc(var(--space-3) - 1px);
   border: 1px solid transparent; border-radius: 8px; box-shadow: none;
   transition: border-color 160ms ease-out, background-color 160ms ease-out, color 120ms ease-out;
 }
-#activity .tabs-search > .search-line.open { border-color: var(--line); background: var(--panel); }
+:is(#activity, #console-card) .tabs-search > .search-line.open { border-color: var(--line); background: var(--panel); }
 /* Closed it keeps the open width (only the label shows), so closing fades the outline out in place rather than shrinking first. */
-#activity .tabs-search > .search-line:not(.open) { width: 100%; }
-#activity .tabs-search > .search-line.open:focus-within { border-color: color-mix(in srgb, var(--faint) 45%, var(--line)); }
+:is(#activity, #console-card) .tabs-search > .search-line:not(.open) { width: 100%; }
+:is(#activity, #console-card) .tabs-search > .search-line.open:focus-within { border-color: color-mix(in srgb, var(--faint) 45%, var(--line)); }
 /* Open, the field reaches left past its slot (to line its icon up with the closed one): don't clip its corners. */
-#activity .tabs-search:has(> .search-line.open) { overflow: visible; }
-#activity .tabs-search .log-search { font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink); padding-left: 0; }
-#activity .tabs-search .log-search::placeholder { color: var(--faint); opacity: 1; }
-#activity .tabs-search .log-search::-webkit-search-cancel-button { display: none; }
+:is(#activity, #console-card) .tabs-search:has(> .search-line.open) { overflow: visible; }
+:is(#activity, #console-card) .tabs-search .log-search { font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink); padding-left: 0; }
+:is(#activity, #console-card) .tabs-search .log-search::placeholder { color: var(--faint); opacity: 1; }
+:is(#activity, #console-card) .tabs-search .log-search::-webkit-search-cancel-button { display: none; }
 
 /* An open conversation or whisper keeps the list's bar (Back where the filter sits) and lines its content up with the list rows. */
-#activity .reader > .reader-bar { margin-inline: calc(-1 * var(--inner-x)); margin-bottom: 0; }
-#activity .reader > .reader-bar::after { display: none; }
-#activity .reader > .reader-bar .back { padding: 0 var(--space-3); font-size: var(--fs-meta); }
-#activity .reader > .reader-head { height: auto; align-items: flex-start; padding-block: 12px 14px; }
-#activity .reader > .reader-head > .faces { margin-top: 2px; }
-#activity .reader > .reader-head .reader-title { gap: 2px; line-height: 1.5; }
-#activity .reader > .reader-head .reader-title > span { white-space: normal; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
+:is(#activity, #console-card) .reader > .reader-bar { margin-inline: calc(-1 * var(--inner-x)); margin-bottom: 0; }
+:is(#activity, #console-card) .reader > .reader-bar::after { display: none; }
+:is(#activity, #console-card) .reader > .reader-bar .back { padding: 0 var(--space-3); font-size: var(--fs-meta); }
+:is(#activity, #console-card) .reader > .reader-head { height: auto; align-items: flex-start; padding-block: 12px 14px; }
+:is(#activity, #console-card) .reader > .reader-head > .faces { margin-top: 2px; }
+:is(#activity, #console-card) .reader > .reader-head .reader-title { gap: 2px; line-height: 1.5; }
+:is(#activity, #console-card) .reader > .reader-head .reader-title > span { white-space: normal; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
 /* Conversation: names and place on the first row, the summary under them across the full width. */
-#activity .reader > .reader-head.convo-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: start; }
-#activity .reader > .reader-head.convo-head > .faces { grid-row: 1 / 3; }
+:is(#activity, #console-card) .reader > .reader-head.convo-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; align-items: start; }
+:is(#activity, #console-card) .reader > .reader-head.convo-head > .faces { grid-row: 1 / 3; }
 /* The whisper tag on the place's line, just before it. */
-#activity .reader > .reader-head.convo-head > .reader-where { display: flex; align-items: baseline; gap: var(--space-2); }
-#activity .reader > .reader-head.convo-head > .reader-sum { grid-column: 2 / 4; display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
+:is(#activity, #console-card) .reader > .reader-head.convo-head > .reader-where { display: flex; align-items: baseline; gap: var(--space-2); }
+:is(#activity, #console-card) .reader > .reader-head.convo-head > .reader-sum { grid-column: 2 / 4; display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; color: var(--muted); font-size: var(--fs-sub); line-height: 1.5; }
 /* One line until More; the whole summary after. */
 .convo-head .sum-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .convo-head .reader-sum.open .sum-text { white-space: normal; }
 .convo-head .sum-more { flex: none; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-meta); color: var(--faint); cursor: pointer; }
 .convo-head .sum-more:hover { color: var(--muted); }
-#activity .reader > .reader-head .reader-where { margin-left: auto; flex: none; display: grid; justify-items: end; line-height: 1.5; padding-top: 3px; color: var(--faint); font-size: var(--fs-meta); }
-#activity .reader > .reader-head .w-actions + .reader-where { margin-left: var(--space-2); }
-#activity .reader > .reader-head .reader-flag { line-height: 1.35; }
-#activity .reader .reader-scroll { padding-top: var(--space-4); }
-#activity .reader .reader-scroll > :first-child { margin-top: 0; }
+:is(#activity, #console-card) .reader > .reader-head .reader-where { margin-left: auto; flex: none; display: grid; justify-items: end; line-height: 1.5; padding-top: 3px; color: var(--faint); font-size: var(--fs-meta); }
+:is(#activity, #console-card) .reader > .reader-head .w-actions + .reader-where { margin-left: var(--space-2); }
+:is(#activity, #console-card) .reader > .reader-head .reader-flag { line-height: 1.35; }
+:is(#activity, #console-card) .reader .reader-scroll { padding-top: var(--space-4); }
+:is(#activity, #console-card) .reader .reader-scroll > :first-child { margin-top: 0; }
 
 /* Every tab sits in one gray card, as the panes beside it do, its top level with theirs: the agents, then the stance
    line, then the tab. It's drawn behind the three grid rows; the pane keeps its old inset (card's 12px + 4px). */
@@ -1791,7 +1822,123 @@ body { background: var(--panel); }
   #charts .charts-body > :is(#stance-card, #topics-card, #trends-card) { margin-bottom: -15px; }
   #charts .charts-body > #trail-card { margin-bottom: -8px; }
   #charts .charts-body > #social-card { margin-bottom: -14px; }
+.ctx { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 1px; background: var(--divider); }
+.board { position: relative; }
+.board.reading > :not(.ctx) { visibility: hidden; }
+.ctx-bar { position: relative; z-index: 5; flex: none; display: flex; align-items: center; gap: var(--space-3); min-height: var(--bar-h); padding: 0 var(--space-4) 0 var(--space-5); background: var(--panel); }
+.ctx-bar h2 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink-head); white-space: nowrap; }
+.ctx-bar h2 img { width: 24px; height: 24px; border: 2px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.ctx-bar .tabs { padding: 0; min-height: 0; }
+.ctx-end { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
+.ctx-pick { position: relative; }
+.ctx-pick > button { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); margin-left: calc(-1 * var(--space-2)); border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.ctx-pick > button:hover, .ctx-pick > button[aria-expanded="true"] { background: var(--hover); }
+.ctx-pick > button svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ctx-pick > .convo-menu { left: calc(-1 * var(--space-2)); right: auto; top: calc(100% + var(--space-1)); width: 240px; grid-template-columns: 1fr; font-weight: var(--w-regular); }
+.ctx-bar .btn { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--w-regular); }
+.ctx-bar .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ctx-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px; }
+.ctx-body.kinds { grid-template-columns: 300px minmax(0, 1fr); }
+.ctx-body.play { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.ctx-body.one { grid-template-columns: minmax(0, 1fr); }
+.ctx-col { min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5) var(--space-5); background: var(--panel); scrollbar-width: thin; }
+.ctx-col h3 { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-title); font-weight: var(--w-medium); color: var(--ink-head); }
+.ctx-col > h3:first-child { margin-top: 0; }
+.ctx-col p { margin: 0 0 var(--space-2); }
+.ctx-col ul { margin: 0 0 var(--space-3); padding-left: var(--space-4); }
+.ctx-col li { margin-bottom: var(--space-1); }
+.ctx-sub { color: var(--muted); font-size: var(--fs-sub); }
+.ctx-sub b { font-weight: var(--w-medium); color: var(--ink); }
+.ctx-empty { display: grid; place-content: center; justify-items: center; gap: var(--space-3); height: 100%; color: var(--muted); text-align: center; }
+.ctx-card { margin-bottom: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
+.ctx-card p:last-child { margin-bottom: 0; }
+.ctx-tag { flex: none; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: var(--fs-axis); font-weight: var(--w-medium); color: var(--muted); white-space: nowrap; }
+.ctx-tag.survey { border-color: color-mix(in srgb, var(--up) 50%, var(--line)); color: var(--up); }
+.ctx-tag.guess { border-color: color-mix(in srgb, var(--amber) 50%, var(--line)); color: var(--amber); }
+.ctx-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--space-5); }
+.ctx-bars > div { display: grid; grid-template-columns: 8.5em 1fr 2.4em; align-items: center; gap: var(--space-2); font-size: var(--fs-sub); }
+.ctx-bars i { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--muted) var(--v), var(--line) var(--v)); }
+.ctx-num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ctx-up { color: var(--up); }
+.ctx-down { color: var(--down); }
+.ctx-map { height: 300px; }
+.ctx-map svg { display: block; width: 100%; height: 100%; }
+.ctx-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); }
+.ctx-table th { padding: 4px var(--space-2) 4px 0; text-align: left; font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
+.ctx-table td { padding: 5px var(--space-2) 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.ctx-slide { display: grid; grid-template-columns: 15.5em minmax(60px, 1fr) 2.6em 4.6em; align-items: center; gap: 0 var(--space-3); min-height: 28px; font-size: var(--fs-sub); }
+.ctx-slide.long > label { grid-column: 1 / -1; }
+.ctx-slide.long > input { grid-column: 1 / 3; }
+.ctx-slide.long { padding-bottom: var(--space-1); }
+.ctx-slide label small { color: var(--faint); font-size: var(--fs-axis); }
+.ctx-slide input { width: 100%; height: 3px; margin: 0; border-radius: 2px; -webkit-appearance: none; appearance: none; background: linear-gradient(to right, var(--muted) var(--v), var(--line) var(--v)); cursor: pointer; }
+.ctx-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border: 2px solid var(--panel); border-radius: 50%; background: var(--muted); }
+.ctx-slide input::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid var(--panel); border-radius: 50%; background: var(--muted); }
+.ctx-slide input:hover::-webkit-slider-thumb { background: var(--ink); }
+.ctx-slide.changed input { background: linear-gradient(to right, var(--amber) var(--v), var(--line) var(--v)); }
+.ctx-slide.changed input::-webkit-slider-thumb { background: var(--amber); }
+.ctx-slide.changed input::-moz-range-thumb { background: var(--amber); }
+.ctx-slide.changed output { color: var(--amber); }
+.ctx-slide:not(.changed) .w-link { visibility: hidden; }
+.ctx-slide output { text-align: right; }
+.ctx-col details > summary { padding: var(--space-1) 0; color: var(--muted); font-size: var(--fs-sub); cursor: pointer; }
+.ctx-play-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.ctx-play-head p { flex: 1; margin: 0; }
+.ctx-stance { display: flex; align-items: baseline; gap: var(--space-3); }
+.ctx-stance b { font-size: 30px; line-height: 1.2; font-weight: var(--w-medium); }
+.ctx-scale { position: relative; height: 6px; margin: var(--space-3) 7px var(--space-2); border-radius: 3px; background: linear-gradient(to right, var(--down), var(--line) 50%, var(--up)); }
+.ctx-scale i { position: absolute; top: -4px; width: 14px; height: 14px; margin-left: -7px; border: 2px solid var(--ink); border-radius: 50%; background: var(--panel); }
+.ctx-scale i.now { background: var(--ink); }
+.ctx-ends { display: flex; justify-content: space-between; margin-bottom: var(--space-3); color: var(--faint); font-size: var(--fs-meta); }
+.ctx-push { display: grid; grid-template-columns: minmax(0, 1fr) 90px 3.4em 5.6em; align-items: center; gap: var(--space-2); min-height: 28px; font-size: var(--fs-sub); line-height: 1.3; }
+.ctx-push > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ctx-push .bar { position: relative; height: 8px; background: linear-gradient(to right, transparent calc(50% - .5px), var(--faint) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); }
+.ctx-push .bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
+.ctx-was { color: var(--amber); font-size: var(--fs-meta); white-space: nowrap; }
+.ctx-kind { display: flex; justify-content: space-between; gap: var(--space-2); width: 100%; padding: 6px var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: var(--fs-sub); text-align: left; cursor: pointer; }
+.ctx-kind span { color: var(--faint); }
+.ctx-kind:hover { background: var(--row-hover); }
+.ctx-kind[aria-pressed="true"] { background: var(--row-on); }
+.ctx-kind[aria-pressed="true"] { font-weight: var(--w-medium); }
+.ctx-read-head { position: sticky; top: calc(-1 * var(--space-4)); z-index: 1; display: flex; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-4)) 0 var(--space-3); padding: var(--space-3) 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+.ctx-read-head > div { flex: 1; min-width: 0; }
+.ctx-read section { margin-bottom: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
+.ctx-read h4 { margin: 0 0 var(--space-1); font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--ink-head); }
+.ctx-read pre { margin: 0; font: var(--fs-sub)/1.5 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ctx-read section.answer { background: none; border: 1px solid var(--line); }
+.ctx-flow { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
+.ctx-step { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-card); background: none; color: var(--ink); font-size: var(--fs-sub); text-align: left; }
+.ctx-step + .ctx-step { margin-top: 18px; }
+.ctx-step + .ctx-step::before { content: "↓"; position: absolute; top: -19px; left: 17px; line-height: 18px; color: var(--faint); }
+.ctx-step > i { color: var(--faint); font-style: normal; }
+.ctx-step b { font-weight: var(--w-medium); }
+.ctx-step small { grid-column: 2 / -1; color: var(--muted); font-size: var(--fs-meta); }
+.ctx-step > span { color: var(--faint); font-size: var(--fs-meta); }
+button.ctx-step { background: var(--hover); cursor: pointer; }
+button.ctx-step:hover:not(:disabled), button.ctx-step[aria-pressed="true"] { border-color: var(--muted); }
+button.ctx-step:disabled { cursor: default; opacity: .6; }
+.ctx-again { padding: var(--space-1) 0 0 var(--space-3); color: var(--muted); font-size: var(--fs-meta); }
 
+.stage { position: relative; }
+.drawer { position: absolute; z-index: 20; inset: 0 auto 0 0; width: min(560px, 100%); display: flex; border-right: 1px solid var(--divider); box-shadow: 16px 0 40px rgb(0 0 0 / .28); animation: drawer-in 220ms ease-in-out; }
+.drawer > .card { flex: 1; min-width: 0; overflow: hidden; }
+[data-ctx-back] { justify-content: center; }
+#console-close { justify-content: center; margin-right: 12px; }
+@keyframes drawer-in { from { transform: translateX(-24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
+.side-foot { display: flex; flex-direction: column; gap: 2px; margin-inline: calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-2) 0; border-top: 1px solid var(--divider); }
+.side.folded .side-foot { margin-top: auto; }
+.maker { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: var(--fs-axis); font-weight: var(--w-bold); color: var(--ink); }
+.maker[style] { background: currentColor; -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
+.use-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); font-variant-numeric: tabular-nums; }
+.use-table th { padding: 4px var(--space-2); text-align: right; font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
+.use-table td { padding: 6px var(--space-2); border-top: 1px solid var(--line); text-align: right; }
+.use-table :is(th, td):first-child { padding-left: 0; text-align: left; }
+.use-table .use-name { display: flex; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; cursor: pointer; }
+.use-table .use-group td { padding-top: var(--space-4); border-top: 0; color: var(--faint); font-size: var(--fs-meta); }
+.use-bar { display: grid; gap: 3px; justify-items: end; }
+.use-bar i { width: var(--v); height: 4px; border-radius: 2px; background: var(--muted); }
+.use-time { height: 200px; display: flex; }
 </style>
 </head>
 <body>
@@ -1806,22 +1953,81 @@ body { background: var(--panel); }
     <button class="side-row" id="btn-run" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
     <button class="side-row" id="btn-fork-here" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
     <button class="side-row" id="btn-context" type="button" aria-expanded="false" aria-controls="context-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg><span class="side-label">Context</span></button>
-    <div class="side-drop" id="context-drop" inert><div class="side-sub" id="context-menu"></div></div>
+    <div class="side-drop closed" id="context-drop"><div class="side-sub" id="context-menu"></div></div>
     <button class="side-row" id="btn-stop" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="side-label">Pause</span></button>
     <button class="side-row" id="btn-end" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="side-label">Stop</span></button>
-    <button class="side-row" id="btn-whisper" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg><span class="side-label">Whisper</span></button>
+    <button class="side-row" id="btn-whisper" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg><span class="side-label">Whisper</span></button>
   </div>
+  <div class="run-group side-title" id="pin-title" hidden>Pinned</div>
+  <div class="pin-list" id="pin-menu" role="listbox" aria-label="Pinned runs" hidden></div>
   <div class="run-group side-title">Runs</div>
   <div class="run-list" id="run-menu" role="listbox" aria-label="Run to view"></div>
-  <button class="side-row" id="btn-settings" type="button"><span class="side-label">Settings</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <div class="side-foot">
+    <button class="side-row" id="btn-usage" type="button"><span class="side-label">API usage</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg></button>
+    <button class="side-row" id="btn-console" type="button" aria-expanded="false" aria-controls="console"><span class="side-label">Console</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></button>
+    <button class="side-row" id="btn-settings" type="button"><span class="side-label">Settings</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
 </aside>
+<div class="run-menu" id="run-actions" role="menu" aria-label="Run options" hidden>
+  <button type="button" role="menuitem" data-run-act="rename"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Rename</button>
+  <button type="button" role="menuitem" data-run-act="pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v6"/></svg><span></span></button>
+</div>
 <div class="stage">
 <div class="viewing" id="budget-banner" hidden>
   <span class="grow-text" id="budget-text"></span>
   <button class="btn small" id="btn-budget-edit" type="button">Change the cap</button>
 </div>
 
+<div class="drawer" id="console" hidden>
+    <section class="card" aria-label="Console" id="console-card">
+      <div class="tabs" role="tablist">
+        <span class="tabs-search">
+          <div class="search-line" data-for="p-console" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="c-q" type="search" placeholder="Search" aria-label="Search console results"></div>
+          <div class="search-line" data-for="p-log" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="log-q" type="search" placeholder="Search" aria-label="Search the log"></div>
+        </span>
+        <button class="tab" role="tab" aria-selected="true" data-pane="p-console" hidden>Console</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="p-log" hidden>Log</button>
+        <button class="side-row side-fold" id="console-close" type="button" aria-label="Close the console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="pane" id="p-console">
+        <div class="log-bar">
+          <span class="log-scope" id="c-scope"></span>
+          <div class="log-tools">
+            <div class="seg" role="group" aria-label="Console or log"><button type="button" data-con-pane="p-console" aria-pressed="true">Console</button><button type="button" data-con-pane="p-log" aria-pressed="false">Log</button></div>
+            <button class="btn icon" id="c-filter" type="button" aria-expanded="false" aria-label="Filter results" title="Filter results"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button>
+            <div class="log-menu" id="c-menu" hidden></div>
+          </div>
+        </div>
+        <div class="c-list" id="results"></div>
+        <div class="convo-fade log-fade"></div>
+      </div>
+      <div class="pane" id="p-log" hidden>
+        <div class="log-bar">
+          <span class="log-scope" id="log-scope"></span>
+          <div class="log-tools">
+            <div class="seg" role="group" aria-label="Console or log"><button type="button" data-con-pane="p-console" aria-pressed="false">Console</button><button type="button" data-con-pane="p-log" aria-pressed="true">Log</button></div>
+            <button class="btn icon" id="log-filter" type="button" aria-expanded="false" aria-label="Filter the log" title="Filter the log"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button>
+            <div class="log-menu" id="log-menu" hidden></div>
+          </div>
+        </div>
+        <div class="log" id="log"></div>
+        <div class="convo-fade log-fade"></div>
+        <button class="btn log-jump" id="log-jump" type="button" aria-label="Jump to latest" title="Jump to latest" hidden><svg class="chev-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></button>
+      </div>
+      <div id="console-foot">
+        <form class="console-bar" id="console-form">
+          <div class="slash-menu" id="slash-menu" role="listbox" aria-label="Commands" hidden></div>
+          <label for="console-input" class="sr-only">Command</label>
+          <div class="c-input">
+            <input id="console-input" autocomplete="off" spellcheck="false" placeholder="Type / for commands" aria-controls="slash-menu">
+            <button class="c-send" id="console-send" type="submit" aria-label="Send (Enter)" title="Send (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg></button>
+          </div>
+        </form>
+      </div>
+    </section>
+</div>
 <main class="board">
+  <section class="ctx" id="ctx" aria-label="Context" hidden></section>
   <div class="col-main">
     <section class="card" aria-label="Charts" id="charts">
       <div class="tabs" role="tablist">
@@ -1873,32 +2079,16 @@ body { background: var(--panel); }
       <div class="tabs" role="tablist">
         <span class="tabs-search" id="activity-search">
           <div class="search-line" data-for="p-convos" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="convo-q" type="search" placeholder="Search" aria-label="Search conversations"></div>
-          <div class="search-line" data-for="p-console" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="c-q" type="search" placeholder="Search" aria-label="Search console results"></div>
           <div class="search-line" data-for="p-events" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="w-q" type="search" placeholder="Search" aria-label="Search whispers"></div>
           <div class="search-line" data-for="p-refl" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label" id="mem-q-label">Steer map</span><input class="log-search" id="mem-q" type="search" placeholder="Steer map" aria-label="Search memories; Enter steers the map by it"></div>
-          <div class="search-line" data-for="p-log" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="log-q" type="search" placeholder="Search" aria-label="Search the log"></div>
           <div class="u-kpis" id="usage-kpis"></div>
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Conversations</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="p-console">Console</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="p-log" hidden>Log</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="p-usage" id="tab-usage">API usage</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="p-usage" >Run usage</button>
       </div>
       <div class="pane" id="p-convos" hidden></div>
       <div hidden id="convo-filter-home"><button class="btn icon" id="convo-filter" type="button" data-filter-toggle aria-expanded="false" aria-label="Filter by agent" title="Filter by agent"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div>
-      <div class="pane" id="p-console" hidden>
-        <div class="log-bar">
-          <span class="log-scope" id="c-scope"></span>
-          <div class="log-tools">
-            <div class="seg" role="group" aria-label="Console or log"><button type="button" data-con-pane="p-console" aria-pressed="true">Console</button><button type="button" data-con-pane="p-log" aria-pressed="false">Log</button></div>
-            <button class="btn icon" id="c-filter" type="button" aria-expanded="false" aria-label="Filter results" title="Filter results"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button>
-            <div class="log-menu" id="c-menu" hidden></div>
-          </div>
-        </div>
-        <div class="c-list" id="results"></div>
-        <div class="convo-fade log-fade"></div>
-      </div>
       <div class="pane" id="p-refl"></div>
       <div class="pane" id="p-events" hidden>
         <div class="convo-bar w-bar" id="w-bar">
@@ -1914,44 +2104,23 @@ body { background: var(--panel); }
         <div id="w-list"></div>
       </div>
       <div class="pane" id="p-usage" hidden></div>
-      <div class="pane" id="p-log" hidden>
-        <div class="log-bar">
-          <span class="log-scope" id="log-scope"></span>
-          <div class="log-tools">
-            <div class="seg" role="group" aria-label="Console or log"><button type="button" data-con-pane="p-console" aria-pressed="false">Console</button><button type="button" data-con-pane="p-log" aria-pressed="true">Log</button></div>
-            <button class="btn icon" id="log-filter" type="button" aria-expanded="false" aria-label="Filter the log" title="Filter the log"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button>
-            <div class="log-menu" id="log-menu" hidden></div>
-          </div>
-        </div>
-        <div class="log" id="log"></div>
-        <div class="convo-fade log-fade"></div>
-        <button class="btn log-jump" id="log-jump" type="button" aria-label="Jump to latest" title="Jump to latest" hidden><svg class="chev-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></button>
-      </div>
-      <div id="console-foot" hidden>
-        <form class="console-bar" id="console-form">
-          <div class="slash-menu" id="slash-menu" role="listbox" aria-label="Commands" hidden></div>
-          <label for="console-input" class="sr-only">Command</label>
-          <div class="c-input">
-            <input id="console-input" autocomplete="off" spellcheck="false" placeholder="Type / for commands" aria-controls="slash-menu">
-            <button class="c-send" id="console-send" type="submit" aria-label="Send (Enter)" title="Send (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg></button>
-          </div>
-        </form>
-      </div>
     </section>
   </div>
   <div class="col-side">
     <section class="card map-card" aria-label="Town map">
       <div class="map-wrap">
-        <div class="clock blank" aria-live="off"><span id="clock-date"></span> <span id="clock-time"></span></div>
+        <div class="clock blank" aria-live="off"><span class="time" id="clock-time"></span> <span class="date" id="clock-date"></span></div>
         <div id="town"></div>
         <div class="replay-bar" id="replay-bar" hidden>
           <button class="rp-btn" id="rp-play" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="rp-play-icon" d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
           <div class="rp-speed" id="rp-speed">
-            <button class="rp-speed-btn" id="rp-speed-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Replay speed">1×</button>
-            <div class="rp-speed-menu" id="rp-speed-menu" role="menu" hidden>
+            <button class="rp-speed-btn" id="rp-speed-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Map controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+            <div class="rp-speed-menu" id="rp-speed-menu" role="menu" aria-label="Map controls" hidden>
+              <div class="rp-head">Playback speed</div>
               <button type="button" role="menuitemradio" data-stride="1" aria-checked="true"><b>1×</b><span>10 game minutes a second</span></button>
               <button type="button" role="menuitemradio" data-stride="6" aria-checked="false"><b>6×</b><span>An hour a second</span></button>
               <button type="button" role="menuitemradio" data-stride="36" aria-checked="false"><b>36×</b><span>Six hours a second</span></button>
+              <button class="rp-toggle" id="rp-names" type="button" role="menuitemcheckbox" aria-checked="false">Place names<i></i></button>
             </div>
           </div>
           <input class="rp-scrub" id="rp-scrub" type="range" min="0" max="0" step="1" aria-label="Replay position">
@@ -2090,6 +2259,7 @@ body { background: var(--panel); }
 
 <script>
 const FACES = "{% static 'assets/flat/' %}";
+const PROVIDERS = FACES.replace("/flat/", "/providers/");
 const HISTORIES = {{ histories_json|safe }};
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -2194,7 +2364,6 @@ $("btn-fin").onclick = () => {
 
 /* ---------------- tabs ---------------- */
 
-document.querySelectorAll("[data-con-pane]").forEach((b) => b.addEventListener("click", () => document.querySelector(`.tab[data-pane="${b.dataset.conPane}"]`).click()));
 
 document.querySelectorAll(".tabs").forEach((bar) => {
   bar.addEventListener("click", (e) => {
@@ -2473,7 +2642,7 @@ function fitMenu(m) {
   if (!m || m.hidden) return;
   m.style.maxHeight = "";
   const foot = $("console-foot");
-  const limit = foot.hidden ? $("activity").getBoundingClientRect().bottom : foot.getBoundingClientRect().top;
+  const limit = foot.hidden ? m.closest("section").getBoundingClientRect().bottom : foot.getBoundingClientRect().top;
   const room = limit - m.getBoundingClientRect().top - 8;
   if (m.offsetHeight > room) { m.style.maxHeight = `${Math.max(120, Math.floor(room))}px`; m.style.overflowY = "auto"; }
 }
@@ -3464,7 +3633,7 @@ function emptyMsg(text) { return `<div class="empty-msg"><span>${text}</span></d
 const INFO = {
   "trail-card": "Where each whisper went\nWhether a conversation passed it on is a model's reading of that conversation; it can be wrong.",
   summary: "Summary\nWhat they say they're doing, as of the last save.",
-  usage: "API usage\nCosts are estimates from tokens.",
+  usage: "Run usage\nEvery model call this run made. Time is how long the models took, added up.",
   topics: "Topics\nMemories that say similar things are grouped by clustering their embeddings; ones that fit no group stay grey.\nEach is named by a model, or by its top words.",
   "trends-card": "Topics over time\nEach line is a topic's share of memories per stretch of time, smoothed over 3 stretches.\nA dashed line is an idea on in the Lens: the share of each stretch's memories within its closest %, the cutoff named beside it. Move the Closest dial to change it.\nPinch to zoom (it sets When), double-click for the whole run.",
   "topics-card": "Share of memories by topic\nEach bar is the % of that agent's topic memories on one topic. Topics under 5 memories have no bar, so bars don't add to 100%.\nFollows the Memory map's filters. Click a bar to steer the Lens by that topic; Shift-click to add more.",
@@ -3549,27 +3718,32 @@ function whisperFacts(w) {
 }
 
 
-// Bubble spots per face count as [left, top, size] in % of the badge, from a circle-packing pass.
-const FACE_PACK = {
-  3: [[3.4, 24.1, 50.3], [56.8, 29.4, 39.8], [42.5, 66.6, 29.2]],
-  4: [[3.6, 23.4, 46.0], [52.3, 26.6, 39.6], [35.7, 63.5, 33.1], [38.7, 3.4, 26.7]],
-  5: [[18.9, 27.1, 39.8], [61.1, 29.2, 35.6], [45.1, 62.3, 31.4], [47.1, 4.9, 27.3], [19.7, 68.4, 23.1]],
-  6: [[3.1, 29.1, 37.2], [42.5, 30.7, 34.0], [26.6, 62.2, 30.9], [28.1, 5.6, 27.8], [59.8, 64.3, 24.7], [58.2, 8.4, 21.6]],
-  7: [[3.1, 30.3, 35.8], [41.0, 31.6, 33.3], [25.1, 62.4, 30.8], [26.3, 6.0, 28.3], [58.0, 64.1, 25.8], [56.7, 8.1, 23.3], [75.3, 45.9, 20.8]],
-  8: [[3.0, 34.9, 33.1], [38.1, 35.9, 31.2], [23.0, 64.7, 29.2], [23.9, 11.2, 27.2], [54.1, 66.1, 25.2], [53.1, 12.9, 23.2], [70.5, 47.4, 21.2], [75.2, 26.5, 19.2]],
-};
-
-// Small groups overlap as in the Conversations list; larger ones pack into a round badge.
+const faceImgs = (names, at = () => "") => names.map((n, i) => `<img src="${sprite(n)}" alt="" style="--who:${agentColor(n)};${at(i)}">`).join("");
+function diceRows(n) {
+  const side = Math.ceil(Math.sqrt(n)), odd = (x) => x % 2 === 1;
+  const rows = n === 2 ? 1 : odd(n) && !odd(side) && n <= side * (side - 1) ? side - 1 : side;
+  const counts = Array(rows).fill(Math.floor(n / rows));
+  let extra = n % rows;
+  if (odd(extra) && odd(rows)) { counts[(rows - 1) / 2]++; extra--; }
+  for (let i = 0; extra > 1; i++, extra -= 2) { counts[i]++; counts[rows - 1 - i]++; }
+  if (extra) counts[counts.lastIndexOf(Math.min(...counts))]++;
+  if (rows > 2 && !odd(rows) && odd(counts[0]) && n === rows * counts[0]) for (const [i, d] of [[0, 1], [rows / 2 - 1, -1]]) { counts[i] += d; counts[rows - 1 - i] += d; }
+  return {side, counts};
+}
+function diceColumns(count, side) {
+  if (count === 1) return [(side - 1) / 2];
+  if (count % 2 && side % 2 === 0) return Array.from({length: count}, (_, i) => i * (side - 1) / (count - 1));
+  const half = Math.floor(count / 2);
+  return Array.from({length: count}, (_, i) => i < half ? i : count % 2 && i === half ? (side - 1) / 2 : side - count + i);
+}
+function faceGrid(names) {
+  const {side, counts} = diceRows(names.length), cell = (310 - 10 * side) / side, step = cell + 10, top = (side - counts.length) / 2;
+  const spots = counts.flatMap((count, row) => diceColumns(count, side).map((column) => [column, top + row]));
+  return `<span class="face-grid"><span style="--cell:${cell}px">${faceImgs(names, (i) => `left:${spots[i][0] * step}px;top:${spots[i][1] * step}px`)}</span></span>`;
+}
 function faceStack(names, tip = "") {  // tip: text, or {html} for a tipTable
   const t = tip?.html ? ` data-tip-html="${esc(tip.html)}"` : tip ? ` data-tip="${esc(tip)}"` : "";
-  const img = (x, style = "") => `<img src="${sprite(x)}" alt="" style="--who:${agentColor(x)};${style}">`;
-  if (names.length < 3) return `<span class="faces"${t}>${names.map((x) => img(x)).join("")}</span>`;
-  const over = names.length > 8, spots = FACE_PACK[Math.min(8, names.length)];
-  const at = ([l, tp, w]) => `left:${l}%;top:${tp}%;width:${w}%;height:${w}%`;
-  // Past the largest pack, the overflow count takes an earlier spot: the last ones are too small for its text.
-  const faceSpots = over ? spots.filter((_, i) => i !== 4) : spots;
-  const faces = names.slice(0, over ? 7 : 8).map((x, i) => img(x, at(faceSpots[i]))).join("");
-  return `<span class="faces pack"${t} role="img" aria-label="${esc(names.join(", "))}">${faces}${over ? `<span class="more" style="${at(spots[4])}">+${names.length - 7}</span>` : ""}</span>`;
+  return `<span class="faces"${t} role="img" aria-label="${esc(names.join(", "))}">${names.length < 3 ? faceImgs(names) : faceGrid(names)}</span>`;
 }
 
 // Hover text for a whisper's faces: who it went to, one full name per line.
@@ -3903,7 +4077,7 @@ function updateWhisperForm() {
 }
 
 function openWhisper(prefill) {
-  if (!whisperLive()) { toast("Whispers need a loaded run. Start one first; 0 steps is enough."); return; }
+  if (!whisperLive()) return;
   const box = $("w-drafts");
   const started = draftSim === data.liveSim && [...box.children].some((el) => {
     const d = readDraft(el);
@@ -5028,36 +5202,36 @@ function renderStance() {
 let stanceZoom = null, stanceFull = null, stanceRaf = 0;
 const STANCE_MIN_HOURS = 3;
 const stanceRedraw = () => { if (!stanceRaf) stanceRaf = requestAnimationFrame(() => { stanceRaf = 0; renderStance(); }); };
-$("stance").addEventListener("wheel", (e) => {
-  const svg = $("stance").querySelector("svg.stance-plot");
-  if (!svg || !stanceGeom || !stanceFull) return;
-  const pinch = e.ctrlKey, slide = !pinch && stanceZoom && Math.abs(e.deltaX) > Math.abs(e.deltaY);
-  if (!pinch && !slide) return;
-  e.preventDefault();
-  const [F0, F1, sps] = stanceFull, [z0, z1] = stanceZoom || [F0, F1], span = z1 - z0;
-  const full = F1 - F0, least = Math.min(full, STANCE_MIN_HOURS * 3600 / sps);
-  const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * SVG_W / r.width;
-  let n0, n1;
-  if (pinch) {
-    const at = Math.max(z0, Math.min(z1, stanceGeom.stepAt(x)));
-    const ns = Math.max(least, Math.min(full, span * Math.exp(e.deltaY * 0.01)));
-    n0 = at - (at - z0) * (ns / span); n1 = n0 + ns;
-  } else {
-    const d = (e.deltaX / (stanceGeom.right - stanceGeom.left)) * span;
-    n0 = z0 + d; n1 = z1 + d;
-  }
-  if (n0 < F0) { n1 += F0 - n0; n0 = F0; }
-  if (n1 > F1) { n0 -= n1 - F1; n1 = F1; }
-  stanceZoom = n1 - n0 >= full - 1e-6 ? null : [Math.max(F0, n0), n1];
-  stanceRedraw(); stanceToWhen();
-}, {passive: false});
 $("stance").addEventListener("dblclick", () => { if (stanceZoom) { stanceZoom = null; renderStance(); stanceToWhen(); } });
 // The stance chart's zoom, in game time, as the memory map's When.
 const stanceToWhen = () => { const [X0, , sps, T0] = stanceFull || []; if (T0 != null) whenFromZoom(stanceZoom && stanceZoom.map((s) => T0 + (s - X0) * sps * 1000)); };
-chartPan($("stance"), () => {
-  const svg = $("stance").querySelector("svg.stance-plot");
-  return stanceZoom && stanceGeom && stanceFull && svg && {z0: stanceZoom[0], z1: stanceZoom[1], F0: stanceFull[0], F1: stanceFull[1], w: (stanceGeom.right - stanceGeom.left) * svg.getBoundingClientRect().width / SVG_W};
-}, (z) => { stanceZoom = z; stanceRedraw(); stanceToWhen(); });
+const stanceView = () => {
+  const box = $("stance").querySelector("svg.stance-plot")?.getBoundingClientRect();
+  if (!box || !stanceGeom || !stanceFull) return null;
+  const [F0, F1, sps] = stanceFull, [z0, z1] = stanceZoom || [F0, F1], k = box.width / SVG_W;
+  return {z0, z1, F0, F1, zoomed: !!stanceZoom, least: STANCE_MIN_HOURS * 3600 / sps, left: box.left + stanceGeom.left * k, w: (stanceGeom.right - stanceGeom.left) * k};
+};
+const stanceTo = (z) => { stanceZoom = z; stanceRedraw(); stanceToWhen(); };
+chartPan($("stance"), () => stanceZoom && stanceView(), stanceTo);
+chartPinch($("stance"), stanceView, stanceTo);
+
+function chartPinch(el, view, apply) {
+  el.addEventListener("wheel", (e) => {
+    const v = view(), slide = v?.zoomed && !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (!v || !(e.ctrlKey || slide)) return;
+    e.preventDefault();
+    const {z0, z1, F0, F1} = v, span = z1 - z0, full = F1 - F0;
+    let n0 = z0 + e.deltaX / v.w * span, n1 = n0 + span;
+    if (e.ctrlKey) {
+      const at = Math.max(z0, Math.min(z1, z0 + (e.clientX - v.left) / v.w * span));
+      const ns = Math.max(Math.min(full, v.least), Math.min(full, span * Math.exp(e.deltaY * 0.01)));
+      n0 = at - (at - z0) * (ns / span); n1 = n0 + ns;
+    }
+    if (n0 < F0) { n1 += F0 - n0; n0 = F0; }
+    if (n1 > F1) { n0 -= n1 - F1; n1 = F1; }
+    apply(n1 - n0 >= full - 1e-6 ? null : [Math.max(F0, n0), n1]);
+  }, {passive: false});
+}
 
 // Zoomed in, dragging a chart sideways moves along the run (view() gives the zoom, the run's ends and the plot's
 // width in screen px, or null when not zoomed); a drag that moved swallows the click it ends with.
@@ -5864,7 +6038,7 @@ function renderLogMenu() {
 let logTimer = null;
 async function loadLog() {
   clearTimeout(logTimer);
-  if ($("p-log").hidden) return;
+  if ($("p-log").hidden || $("console").hidden) return;
   try {
     const res = await fetch("/dashboard/log/");
     logLines = (await res.json()).lines;
@@ -6454,6 +6628,8 @@ const RUN_GROUPS = [["run", "Runs"], ["base", "Starting points"], ["test", "Test
 // Where a saved run got to, as a short note: its game day and time.
 const runNote = (r) => { const d = parseGameTime(r.curr_time); return d ? `${d.toLocaleDateString(undefined, {month: "short", day: "numeric"})} ${d.toTimeString().slice(0, 5)}` : ""; };
 
+const runTitle = (name) => (data?.sims || []).find((r) => r.name === name)?.label || name;
+let runEditing = null, runActionsFor = null;
 function renderHeader() {
   const s = data?.status || "stopped";
   const sim = data?.sim;
@@ -6462,19 +6638,26 @@ function renderHeader() {
   const liveName = live ? liveSim : null;
   const current = view || liveName || "";
   const starting = s === "starting" ? data?.launch?.sim || "Starting" : null;
-  const opt = (value, name, note) => `<button class="run-opt" type="button" role="option" data-value="${esc(value)}" aria-selected="${value === current}"><span class="run-opt-name">${esc(name)}</span>${note ? `<span class="run-opt-note">${esc(note)}</span>` : ""}</button>`;
+  const opt = (value, name, note) => `<button class="run-opt" type="button" role="option" data-value="${esc(value)}" aria-selected="${!ctx.page && value === current}"><span class="run-opt-name">${esc(name)}</span>${note ? `<span class="run-opt-note">${esc(note)}</span>` : ""}</button>`;
   const saved = (data?.sims || []).filter((r) => r.name !== liveName);
   // The live (or loading) run on top, then the saved ones by group, newest first.
-  const menu = liveName || starting ? [opt(liveName || "", liveName || starting, liveName ? "live" : data?.launch?.error ? "didn't start" : "starting").replace('<span class="run-opt-name">', `<span class="status" data-s="${liveName ? s : "starting"}"></span><span class="run-opt-name">`)] : [];
+  const menu = liveName || starting ? [opt(liveName || "", runTitle(liveName || starting), liveName ? "live" : data?.launch?.error ? "didn't start" : "starting").replace('<span class="run-opt-name">', `<span class="status" data-s="${liveName ? s : "starting"}"></span><span class="run-opt-name">`)] : [];
+  const row = (r) => `<div class="run-row">${runEditing === r.name ? `<input class="run-edit" data-run-edit="${esc(r.name)}" value="${esc(runTitle(r.name))}" maxlength="80" aria-label="New name" autocomplete="off">`
+    : `${opt(r.name, runTitle(r.name))}<button class="run-more" type="button" data-run-more="${esc(r.name)}" aria-haspopup="menu" aria-expanded="${runActionsFor === r.name}" aria-label="Options for ${esc(runTitle(r.name))}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`}</div>`;
+  const pinned = saved.filter((r) => r.pinned);
+  paint($("pin-menu"), pinned.map(row).join(""));
+  $("pin-menu").hidden = $("pin-title").hidden = !pinned.length;
   for (const [k, label] of RUN_GROUPS) {
-    const rs = saved.filter((r) => runKind(r) === k);
-    if (rs.length) menu.push(`${k === "run" ? "" : `<div class="run-group">${label}</div>`}${rs.map((r) => opt(r.name, r.name)).join("")}`);
+    const rs = saved.filter((r) => !r.pinned && runKind(r) === k);
+    if (rs.length) menu.push(`${k === "run" ? "" : `<div class="run-group">${label}</div>`}${rs.map(row).join("")}`);
   }
-  if (!menu.length) menu.push(`<div class="run-group">No runs yet</div>`);
+  if (!menu.length && !pinned.length) menu.push(`<div class="run-group">No runs yet</div>`);
   paint($("run-menu"), menu.join(""));
   markListEnd($("run-menu"));
-  paint($("context-menu"), `<button class="side-row" type="button" disabled data-tip="Not built yet"><span class="side-label">Town</span></button>${rosterOrder().map((n) => `<button class="side-row" type="button" data-context-agent="${esc(n)}" style="--who:${agentColor(n)}"><img src="${sprite(n)}" alt=""><span class="side-label">${esc(n)}</span></button>`).join("")}<button class="side-row" type="button" disabled data-tip="Not built yet"><span class="side-label">Loops</span></button>`);
-  paint($("side-logo"), faceStack(rosterOrder()));
+  if (!$("context-menu").children.length) paint($("context-menu"), [["town", "Town"], ["agents", "Agents"], ["loops", "Loops"]].map(([k, l]) => `<button class="side-row" type="button" data-context="${k}"><span class="side-label">${l}</span></button>`).join(""));
+  for (const b of $("context-menu").children) b.setAttribute("aria-current", b.dataset.context === (ctxAgent() ? "agents" : ctx.page) ? "page" : "false");
+  $("context-menu").querySelector('[data-context="agents"]').disabled = !rosterOrder().length;
+  paint($("side-logo"), `${rosterOrder().length > 4 ? "" : `<span class="logo-row">${faceImgs(rosterOrder())}</span>`}${rosterOrder().length ? faceGrid(rosterOrder()) : ""}`);
   renderClock();
 
   const show = (id, on) => { $(id).hidden = !on; };
@@ -6488,8 +6671,7 @@ function renderHeader() {
   if (startErr && announce.failed !== data.launch.pid) { announce.failed = data.launch.pid; announce(`${data.launch.sim} didn't start`, `${startErr} Stop it to start another.`); }
   show("s-run-actions", !view && live);
   show("btn-fork-here", !!view && data?.status !== "running" && data?.status !== "idle");  // one loaded run at a time
-  // Always there, so it's found; without a loaded run it says why instead of opening.
-  $("btn-whisper").setAttribute("aria-disabled", String(!whisperLive()));
+  $("btn-whisper").disabled = !whisperLive();
   renderConsoleInput();
 
   if (!view) rp.run = null;
@@ -6595,7 +6777,7 @@ function drawTown() {
   }
   const key = [W, H, ...[...bubbles.values()].map((b) => `${b.x},${b.w}`)].join("|");
   if (town.key !== key) { town.key = key; town.names = townNames(sectors, fit, bubbles); }
-  const labels = town.names.map((l) => l.lines.map((t, i) => `<text class="act-label" x="${(l.x + l.w / 2).toFixed(1)}" y="${(l.y + 10 + i * 12).toFixed(1)}" text-anchor="middle">${esc(t)}</text>`).join("")).join("");
+  const labels = !town.named ? "" : town.names.map((l) => l.lines.map((t, i) => `<text class="act-label" x="${(l.x + l.w / 2).toFixed(1)}" y="${(l.y + 10 + i * 12).toFixed(1)}" text-anchor="middle">${esc(t)}</text>`).join("")).join("");
   const now = replaying() ? at : data?.sim?.step || 0, talking = new Map();
   for (const c of talks) if (now <= c.step + Math.max(6, (c.duration_min || 1) * 60 / (data?.sim?.sec_per_step || 10))) for (const n of c.speakers || []) talking.set(n, c);
   town.pairs = [...new Set(talking.values())].map((c) => c.speakers.filter((n) => talking.get(n) === c && town.walks.has(n))).filter((p) => p.length === 2);
@@ -6617,7 +6799,6 @@ function drawTown() {
     const n = g.dataset.townAgent, walk = town.walks.get(n), goal = walkedBy(walk, at), dot = town.dots.get(n) || {};
     const spot = walkSpot(walk, goal).map(Math.round), inside = sectors.at(...spot), heading = townHeading(n, at);
     town.dots.set(n, Object.assign(dot, {g, walk, goal, d: glide ? dot.d ?? goal : goal}));
-    g.classList.toggle("on", n === openAgent);
     g.dataset.tip = `${n}\n${talking.has(n) ? `Talking${inside ? ` at ${inside}` : ""}` : inside || "Outside"}${!talking.has(n) && heading && heading !== inside ? `, heading to ${heading}` : ""}`;
   }
   for (const n of town.dots.keys()) if (!town.walks.has(n)) town.dots.delete(n);
@@ -6739,12 +6920,21 @@ function renderReplayBar() {
   const stopped = rp.paused || rp.ended;
   $("rp-play").setAttribute("aria-label", rp.ended ? "Play from the start" : stopped ? "Play" : "Pause");
   $("rp-play-icon").setAttribute("d", stopped ? "M8 5l11 7-11 7z" : "M7 5h3v14H7zM14 5h3v14h-3z");
-  $("rp-speed-btn").textContent = `${rp.stride}×`;
   for (const b of $("rp-speed-menu").querySelectorAll("[data-stride]")) b.setAttribute("aria-checked", String(+b.dataset.stride === rp.stride));
 }
 $("rp-play").onclick = () => {
   if (rp.ended) { rp.paused = false; seekReplay(data?.sim?.start_step || 0); return; }
   rp.paused = !rp.paused; renderReplayBar();
+};
+function namePlaces(on) {
+  town.named = on;
+  $("rp-names").setAttribute("aria-checked", String(on));
+}
+namePlaces(localStorage.getItem("dash-place-names") === "on");
+$("rp-names").onclick = () => {
+  namePlaces(!town.named);
+  localStorage.setItem("dash-place-names", town.named ? "on" : "off");
+  drawTown();
 };
 function speedMenu(open) {
   $("rp-speed-menu").hidden = !open;
@@ -6801,13 +6991,15 @@ function switchRun(name) {
   rp.run = null;
   setFocus({step: null});  // drop the last replay's time cursor
   convoBack = null;
-  stanceZoom = null;
+  stanceZoom = spendZoom = spendAgent = null;
   pending.clear();
+  if (ctx.page) ctxClose();
   poll(); pollUsage();
 }
 
 function foldSide(folded) {
   document.querySelector(".side").classList.toggle("folded", folded);
+  $(folded ? "btn-fork-here" : "side-logo").after($("side-search"));
   $("side-fold").setAttribute("aria-expanded", String(!folded));
   $("side-fold").setAttribute("aria-label", folded ? "Open sidebar" : "Collapse sidebar");
   try { localStorage.setItem("dash-side", folded ? "folded" : "open"); } catch (err) { console.warn(err); }
@@ -6815,9 +7007,9 @@ function foldSide(folded) {
 $("side-fold").onclick = () => foldSide(!document.querySelector(".side").classList.contains("folded"));
 function renderFind(at = 0) {
   const words = $("run-search").value.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = (data?.sims || []).filter((r) => words.every((w) => r.name.toLowerCase().includes(w)));
+  const found = (data?.sims || []).filter((r) => words.every((w) => `${r.name} ${r.label || ""}`.toLowerCase().includes(w)));
   const kind = (r) => ({base: "Starting point", test: "Test run"})[runKind(r)];
-  paint($("find-list"), found.map((r, i) => `<button class="run-opt" type="button" role="option" tabindex="-1" data-value="${esc(r.name)}" aria-selected="${i === at}"><span class="run-opt-name">${esc(r.name)}</span>${kind(r) ? `<span class="run-opt-note">${kind(r)}</span>` : ""}</button>`).join("") || `<div class="run-group">No matching runs</div>`);
+  paint($("find-list"), found.map((r, i) => `<button class="run-opt" type="button" role="option" tabindex="-1" data-value="${esc(r.name)}" aria-selected="${i === at}"><span class="run-opt-name">${esc(runTitle(r.name))}</span>${r.label ? `<span class="run-opt-note">${esc(r.name)}</span>` : kind(r) ? `<span class="run-opt-note">${kind(r)}</span>` : ""}</button>`).join("") || `<div class="run-group">No matching runs</div>`);
 }
 function pickFound(name) {
   $("find-dialog").close();
@@ -6847,29 +7039,70 @@ if (localStorage.getItem("dash-side") === "folded") foldSide(true);
 $("run-menu").addEventListener("scroll", () => markListEnd($("run-menu")), {passive: true});
 new ResizeObserver(() => markListEnd($("run-menu"))).observe($("run-menu"));
 $("btn-context").onclick = () => {
-  const folded = document.querySelector(".side").classList.contains("folded"), open = folded || $("context-drop").inert;
+  const folded = document.querySelector(".side").classList.contains("folded"), open = folded || $("context-drop").classList.contains("closed");
   if (folded) foldSide(false);
-  $("context-drop").inert = !open;
+  $("context-drop").classList.toggle("closed", !open);
   $("btn-context").setAttribute("aria-expanded", String(open));
 };
 $("context-menu").onclick = (e) => {
-  const name = e.target.closest("[data-context-agent]")?.dataset.contextAgent;
+  const page = e.target.closest("[data-context]")?.dataset.context;
+  if (page) ctxOpen(page === "agents" ? `agent:${openAgent || rosterOrder()[0]}` : page);
+};
+function runActions(name, by) {
+  runActionsFor = name;
+  $("run-actions").hidden = !name;
+  if (name) {
+    const at = by.getBoundingClientRect();
+    $("run-actions").querySelector('[data-run-act="pin"] span').textContent = (data?.sims || []).find((r) => r.name === name)?.pinned ? "Unpin" : "Pin";
+    Object.assign($("run-actions").style, {left: `${at.left}px`, top: `${Math.min(at.bottom + 4, innerHeight - $("run-actions").offsetHeight - 8)}px`});
+  }
+  renderHeader();
+}
+async function labelRun(name, change) {
+  const res = await fetch(`/dashboard/run/${encodeURIComponent(name)}/label/`, {method: "POST", body: JSON.stringify(change)}).catch(() => null);
+  if (!res?.ok) { toast("That couldn't be saved."); return; }
+  const {label = "", pinned = false} = await res.json();
+  Object.assign((data?.sims || []).find((r) => r.name === name) || {}, {label, pinned});
+  renderHeader();
+}
+function endRename(save) {
+  const box = document.querySelector("[data-run-edit]"), name = runEditing;
   if (!name) return;
-  openAgentPanel(name);
-  document.querySelector('.tab[data-pane="a-profile"]').click();
+  runEditing = null;
+  if (save && box && box.value.trim() !== runTitle(name)) labelRun(name, {label: box.value});
+  renderHeader();
+}
+$("run-actions").onclick = (e) => {
+  const act = e.target.closest("[data-run-act]")?.dataset.runAct, name = runActionsFor;
+  if (!act) return;
+  if (act === "rename") runEditing = name;
+  runActions(null);
+  if (act === "pin") labelRun(name, {pinned: !(data?.sims || []).find((r) => r.name === name)?.pinned});
+  else document.querySelector("[data-run-edit]")?.select();
 };
-$("run-menu").onclick = (e) => {
-  const o = e.target.closest(".run-opt");
-  if (!o) return;
-  switchRun(o.dataset.value);
-};
-$("run-menu").onkeydown = (e) => {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  e.preventDefault();
-  const opts = [...$("run-menu").querySelectorAll(".run-opt")];
-  const i = opts.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1);
-  opts[Math.max(0, Math.min(opts.length - 1, i))]?.focus();
-};
+document.addEventListener("click", (e) => { if (runActionsFor && !e.target.closest("#run-actions, [data-run-more]")) runActions(null); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && runActionsFor) runActions(null); });
+for (const list of [$("pin-menu"), $("run-menu")]) {
+  list.addEventListener("scroll", () => { if (runActionsFor) runActions(null); }, {passive: true});
+  list.addEventListener("focusout", (e) => { if (e.target.matches("[data-run-edit]")) endRename(true); });
+  list.onclick = (e) => {
+    const more = e.target.closest("[data-run-more]"), o = e.target.closest(".run-opt");
+    if (more) runActions(runActionsFor === more.dataset.runMore ? null : more.dataset.runMore, more);
+    else if (o) switchRun(o.dataset.value);
+  };
+  list.onkeydown = (e) => {
+    if (e.target.matches("[data-run-edit]")) {
+      e.stopPropagation();
+      if (e.key === "Enter" || e.key === "Escape") endRename(e.key === "Enter");
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const opts = [...document.querySelectorAll("#pin-menu .run-opt, #run-menu .run-opt")];
+    const i = opts.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1);
+    opts[Math.max(0, Math.min(opts.length - 1, i))]?.focus();
+  };
+}
 $("btn-fork-here").onclick = () => openRun(view);
 
 async function poll() {
@@ -6927,7 +7160,7 @@ async function poll() {
       restored.convo = null;
       if (c) showConvo(c);
     }
-    renderHeader(); renderSettings(); renderRoster(); renderAgent(); renderInterview();
+    ctxSync(); renderHeader(); renderSettings(); renderRoster(); renderAgent(); renderInterview();
     renderTitle();
     renderConvos(); renderEvents(); renderMemory(); renderResults(); renderStance(); renderTrail(); renderNetwork(); actLoad(); if (!usage) renderUsage();
     if ($("whisper-dialog").open) updateWhisperForm();
@@ -7077,7 +7310,7 @@ function openRun(fork) {
   if (start) {
     const sims = data?.sims || [];
     const pick = typeof fork === "string" ? fork : view || "";
-    setRunFrom(pick && runKind(sims.find((x) => x.name === pick) || {}) !== "base" ? "continue" : "fresh", pick);
+    setRunFrom(pick && runKind({name: pick}) !== "base" ? "continue" : "fresh", pick);
   } else {
     showSeedHint(seedCount(data?.events), data.liveSim);
   }
@@ -7093,7 +7326,7 @@ function setRunFrom(mode, pick = "") {
   const sims = data?.sims || [], fresh = mode === "fresh";
   document.querySelectorAll("[data-run-from]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.runFrom === mode)));
   $("r-fork-label").textContent = fresh ? "Start from" : "Continue from";
-  const opt = (group) => (x) => ({value: x.name, name: x.name, note: runNote(x), group});
+  const opt = (group) => (x) => ({value: x.name, name: runTitle(x.name), note: runNote(x), group});
   const groups = RUN_GROUPS.filter(([k]) => (k === "base") === fresh);
   const list = groups.flatMap(([k, label]) => sims.filter((x) => runKind(x) === k).map(opt(label)));
   $("r-fork").value = list.some((o) => o.value === pick) ? pick
@@ -7153,13 +7386,16 @@ $("r-go").onclick = async () => {
 const usd = (n) => n == null ? "n/a" : n >= 100 ? `$${n.toFixed(0)}` : n >= 1 ? `$${n.toFixed(2)}` : n >= 0.01 ? `$${n.toFixed(3)}` : n >= 0.0001 ? `$${n.toFixed(4)}` : n > 0 ? "under $0.0001" : "$0";
 const num = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n || 0));
 
-let usageScope = "run";
 let usageFailsOpen = false;
 let usageMeasure = "tokens";   // local models are free: tokens and calls only, no cost
-const USAGE_SCOPES = [["run", "Run", "This run"], ["today", "Today", "Today"], ["all", "All", "All time"]];
+function useTime(secs) {
+  const m = Math.round(secs / 60);
+  return secs < 60 ? `${Math.round(secs)}s` : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+}
 const MEASURES = {
   tokens: {label: "Tokens", title: "Tokens", noun: "tokens", of: (g) => g.in + g.out, at: 2, fmt: (n) => num(n), axis: (n) => axisNum(n)},
   calls: {label: "Calls", title: "Calls", noun: "calls", of: (g) => g.calls, at: 3, fmt: (n) => num(n), axis: (n) => axisNum(n)},
+  time: {label: "Time", title: "Model time", noun: "of model time", of: (g) => g.secs, at: 4, fmt: (n) => useTime(n), axis: (n) => useTime(n)},
 };
 const COPY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
 const CHECK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
@@ -7184,16 +7420,10 @@ const axisNum = (n) => n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(
 
 const modelLabel = (n) => n.startsWith("text-embedding") ? "embeddings" : n;
 function spendChart(series, m, empty = "No API calls yet.") {
-  const pts = (series?.points || []).map((p) => [p[0], p[m.at] || 0, p[4] || {}]);
+  const pts = (series?.points || []).map((p) => [p[0], p[m.at] || 0, p[5] || {}]);
   if (!pts.length) return `<div class="u-vchart"><div class="y-ticks">${[1, 0.5, 0].map((f) => `<span style="top:${(1 - f) * 100}%">${m.axis(0)}</span>`).slice(2).join("")}</div>
     <div class="u-plot" style="--ticks:2">${emptyMsg(empty)}</div><div class="x-ticks"></div></div>`;
-  let when;
-  if (series.kind === "game") {
-    const sim = data?.sim, now = parseGameTime(sim?.curr_time), sps = series.sec_per_step || sim?.sec_per_step || 10;
-    when = (g) => now ? new Date(now.getTime() - (sim.step * sps - g) * 1000) : null;
-  } else {
-    when = (t) => new Date(t * 1000);
-  }
+  const when = (t) => new Date(t * 1000);
   const fmt = (d) => !d ? "" : series.size >= 86400 ? d.toLocaleDateString(undefined, {weekday: "short", day: "numeric"})
     : `${d.toLocaleDateString(undefined, {weekday: "short"})} ${d.toTimeString().slice(0, 5)}`;
   const {top, ticks} = niceAxis(Math.max(...pts.map((p) => p[1])));
@@ -7216,68 +7446,118 @@ function spendChart(series, m, empty = "No API calls yet.") {
     <div class="x-ticks">${xs}</div></div>`;
 }
 
-let usage = null;
+let usage = null, spend = null, spendAgent = null, spendZoom = null, spendGeom = null;
 async function pollUsage() {
   clearTimeout(pollUsage.t);
   try {
     usage = await (await fetch(`/dashboard/usage/${view ? `?sim=${encodeURIComponent(view)}` : ""}`)).json();
+    const sim = view || liveSim;
+    if (sim && (spend?.sim !== sim || !view)) spend = await fetch(`/dashboard/usage/run/${encodeURIComponent(sim)}/`).then((r) => r.ok ? r.json() : null);
     renderUsage();
   } catch (e) { /* server restarting */ }
   pollUsage.t = setTimeout(pollUsage, 3000);
 }
 
 
-const ZERO = {calls: 0, chat: 0, embedding: 0, errors: 0, in: 0, cached: 0, out: 0, cost: 0};
-const emptyScope = () => ({totals: {...ZERO}, agents: [], sources: [], models: [], errors: [], series: {kind: "game", size: 3600, points: []}});
+const ZERO = {calls: 0, chat: 0, embedding: 0, errors: 0, in: 0, cached: 0, out: 0, cost: 0, secs: 0};
+const emptyScope = () => ({totals: {...ZERO}, agents: [], sources: [], models: [], errors: []});
 
+const SPEND_COLORS = {talk: "#5aa2f5", choice: "#e3a93c", after: "#d08be8", night: "#8280f2", daily: "#3fb39f", judge: "#e8788d", embed: "#9a9fa8"};
+const spendAt = {tokens: 5, calls: 6, time: 7};
+const spendNow = () => spend?.sim === (view || liveSim) ? spend : null;
+const isUpkeep = (group) => spendNow().groups.find((g) => g.key === group).upkeep;
+const SPEND_ICONS = {
+  judge: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></svg>`,
+  embed: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2"/><circle cx="17" cy="18" r="2"/><circle cx="12" cy="6" r="2"/><path d="M7 15l4-7M13 8l3 8M8 17h7"/></svg>`};
+const spendOf = (key) => SPEND_ICONS[key] ? (c) => c[1] === key : (c) => (c[0] || "") === key && !isUpkeep(c[1]);
+function spendSums(cells, by) {
+  const sums = new Map(), at = spendAt[usageMeasure];
+  for (const c of cells) sums.set(c[by], (sums.get(c[by]) || 0) + c[at]);
+  return sums;
+}
+function spendTip(title, cells, m, models) {
+  const total = [...spendSums(cells, 1).values()].reduce((a, b) => a + b, 0);
+  const rows = [...spendSums(cells, 2)].filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+  const from = new Map(cells.map((c) => [c[2], c]));
+  const name = (k) => { const c = from.get(k); return {html: `<span class="us-tip" style="--c:${SPEND_COLORS[c[1]]}">${esc(k)}${isUpkeep(c[1]) && c[4] ? maker(c[4]) : ""}</span>`}; };
+  const top = rows.slice(0, 8).map(([k, v]) => [name(k), `${esc(m.fmt(v))} <span class="tip-dim">${Math.round(v / total * 100)}%</span>`]);
+  if (rows.length > 8) top.push([`${rows.length - 8} more`, esc(m.fmt(rows.slice(8).reduce((a, [, v]) => a + v, 0)))]);
+  return esc(tipTable(title, [...(models ? [["Model", esc(models.join(", "))]] : []), [m.title, esc(m.fmt(total))], ...top]));
+}
+function spendKey() {
+  const now = spendNow(), sums = now && spendSums(now.cells, 1);
+  return now ? `<div class="us-key">${now.groups.filter((g) => sums.get(g.key)).map((g) => `<span><i style="--c:${SPEND_COLORS[g.key]}"></i>${esc(g.label)}</span>`).join("")}</div>` : "";
+}
+function spendHtml(m, empty) {
+  const now = spendNow();
+  if (!now?.cells.length) return `<div class="us-chart">${emptyMsg(now ? "No API calls logged for this run." : empty)}</div>`;
+  const rows = [...spendSums(now.cells.filter((c) => c[0] && !isUpkeep(c[1])), 0)].sort((a, b) => b[1] - a[1]).map(([n]) => ({key: n, name: firstName(n), title: tipName(n), icon: `<img src="${sprite(n)}" alt="" style="--who:${agentColor(n)}">`}));
+  const lone = now.cells.filter((c) => !c[0] && !isUpkeep(c[1]));
+  if (lone.length) rows.push({key: "", name: "No agent", title: "Not tied to an agent", icon: "<span></span>"});
+  for (const g of now.groups) if (g.upkeep && now.cells.some((c) => c[1] === g.key)) rows.push({key: g.key, name: g.label, title: esc(g.label), icon: SPEND_ICONS[g.key]});
+  for (const r of rows) { r.cells = now.cells.filter(spendOf(r.key)); r.sums = spendSums(r.cells, 1); r.total = [...r.sums.values()].reduce((a, b) => a + b, 0); r.models = [...new Set(r.cells.map((c) => c[4]).filter(Boolean))]; }
+  const top = Math.max(1e-9, ...rows.map((r) => r.total));
+  return `<div class="us-main"><div class="us-chart" id="us-chart"></div><div class="us-rows">${rows.map((r) =>
+    `<button class="us-row" type="button" data-us-agent="${esc(r.key)}" aria-pressed="${spendAgent === r.key}" data-tip-html="${spendTip(r.title, r.cells, m, r.models)}">${r.icon}<span class="us-name"><span>${esc(r.name)}</span>${r.models.map((n) => maker(n)).join("")}<b>${m.fmt(r.total)}</b></span><span class="us-bar">${now.groups.filter((g) => r.sums.get(g.key)).map((g) => `<i style="--v:${r.sums.get(g.key) / top * 100}%;--c:${SPEND_COLORS[g.key]}"></i>`).join("")}</span></button>`).join("")}
+    ${now.split ? "" : `<div class="us-note">This older run kept no prompts, so talks and nights are counted under Daily and Choosing.</div>`}</div></div>${spendKey()}`;
+}
+function drawSpend() {
+  const box = $("us-chart"), now = spendNow(), sim = data?.sim, m = MEASURES[usageMeasure];
+  if (!box || !now || !sim || !box.clientWidth) return;
+  const W = box.clientWidth, H = box.clientHeight, L = 44, R = W - 8, T = 8, B = H - 44, an_hour = 3600 / (sim.sec_per_step || 10);
+  const cells = spendAgent != null ? now.cells.filter(spendOf(spendAgent)) : now.cells, hours = new Map();
+  const F0 = Math.min(...now.cells.map((c) => c[3])) * an_hour, F1 = Math.max(F0 + an_hour, sim.step || 0), [x0, x1] = spendZoom || [F0, F1];
+  spendGeom = {F0, F1, z0: x0, z1: x1, zoomed: !!spendZoom, least: STANCE_MIN_HOURS * an_hour, L, w: R - L};
+  const px = (step) => L + (Math.min(step, F1) - x0) / (x1 - x0) * (R - L);
+  for (const c of cells) if ((c[3] + 1) * an_hour > x0 && c[3] * an_hour < x1) hours.set(c[3], [...(hours.get(c[3]) || []), c]);
+  const sum = (cs) => cs.reduce((a, c) => a + c[spendAt[usageMeasure]], 0), axis = niceAxis(Math.max(0, ...[...hours.values()].map(sum)), Math.max(2, Math.floor((B - T) / 45)));
+  const py = (v) => B - v / axis.top * (B - T), time = stanceTimeAxis(x0, x1, timeAtStep, sim.sec_per_step || 10, px, T, B);
+  let bars = "", hits = "";
+  for (const [hour, cs] of hours) {
+    const a = px(hour * an_hour), w = Math.max(1, px((hour + 1) * an_hour) - a), sums = spendSums(cs, 1), at = timeAtStep(hour * an_hour);
+    let y = B;
+    for (const g of now.groups) { const h = B - py(sums.get(g.key) || 0); if (h) { y -= h; bars += `<rect x="${(a + w * .08).toFixed(1)}" y="${y.toFixed(1)}" width="${(w * .84).toFixed(1)}" height="${h.toFixed(1)}" fill="${SPEND_COLORS[g.key]}"/>`; } }
+    hits += `<rect class="us-hour" x="${a.toFixed(1)}" y="${T}" width="${w.toFixed(1)}" height="${B - T}" data-tip-html="${spendTip(esc(at ? netDay(at) : `Hour ${hour}`), cs, m)}"/>`;
+  }
+  const grid = Array.from({length: axis.ticks + 1}, (_, k) => axis.top * k / axis.ticks).map((v) => `<line x1="${L}" x2="${R}" y1="${py(v)}" y2="${py(v)}" stroke="var(--line)"/><text class="axis y" x="${L - 8}" y="${py(v) + 4}" text-anchor="end">${m.axis(v)}</text>`).join("");
+  const range = spendZoom && timeAtStep(x0) && zoomRange(0, H - 6, timeAtStep(x0).getTime(), timeAtStep(x1).getTime());
+  const html = `<svg class="trail-axis" width="${W}" height="${H}" role="img" aria-label="${m.title} by game hour and purpose">${time.under}${grid}<svg x="${L}" y="0" width="${R - L}" height="${H}" viewBox="${L} 0 ${R - L} ${H}">${bars}${hits}</svg>${time.labels}${zoomHint(L, H - 6, !!spendZoom)}${range ? `<g transform="translate(${R - range.w} 0)">${range.svg}</g>` : ""}</svg>`;
+  if (box.drawn !== html) { box.drawn = html; box.innerHTML = html; }
+}
 function renderUsage() {
   let u = usage;
   // Not fetched yet: the same cards at zero with "Loading…", so a refresh doesn't blank the tab.
   const loading = !u, noCalls = loading ? "Loading…" : "No API calls yet.";
   if (!u?.since) {
     u = {...u, run: {...ZERO}, today: {...ZERO}, all: {...ZERO}, last5: {...ZERO, minutes: 5}, latency: {},
-      steps: null, game_hours: 0, unpriced: [], scopes: {run: emptyScope(), today: emptyScope(), all: emptyScope()}};
+      steps: null, game_hours: 0, unpriced: [], scope: emptyScope()};
   }
   const r5 = u.last5;
   const perMin = (x) => x / (r5.minutes || 5);
   const lat = u.latency;
-  const sc = u.scopes[usageScope], t = sc.totals;
+  const sc = u.scope, t = sc.totals;
   if (!sc.errors.length) usageFailsOpen = false;
   const m = MEASURES[usageMeasure];
-  // Nobody has made a call yet: everyone at zero, so the chart keeps its shape.
-  const agents = (sc.agents.length ? sc.agents.slice() : rosterOrder().map((name) => ({...ZERO, name}))).sort((a, b) => m.of(b) - m.of(a));
-  const agentAxis = niceAxis(Math.max(0, ...agents.map(m.of)), 2);
   // Per game hour counts the run's step calls only, for every measure.
-  const perGameHour = usageScope !== "run" || !u.game_hours || !u.steps ? null : m.of(u.steps) / u.game_hours;
+  const perGameHour = !u.game_hours || !u.steps ? null : m.of(u.steps) / u.game_hours;
   const live = !view && data?.status === "running";
   const when = (ts) => new Date(ts * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
   const segs = (name, opts, current) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([k, label, full]) =>
-    `<button type="button" data-u-${name === "Time range" ? "scope" : "measure"}="${k}" aria-pressed="${k === current}">${label}</button>`).join("")}</div>`;
+    `<button type="button" data-u-measure="${k}" aria-pressed="${k === current}">${label}</button>`).join("")}</div>`;
   paint($("usage-kpis"), `
-        <div class="k-main"><b>${loading ? "–" : m.fmt(m.of(t))}</b><span>${m.noun}</span></div>
+        <div class="k-main"><b>${loading ? "–" : m.fmt(spendNow() ? [...spendSums(spendNow().cells, 1).values()].reduce((a, b) => a + b, 0) : m.of(t))}</b><span>${m.noun}</span></div>
         <div class="k-rate"><b>${perGameHour != null ? m.fmt(perGameHour) : "–"}</b><span>/ game hr</span>${info(INFO.usage)}</div>
         ${live ? `<div class="u-live" data-tip-html="${esc(tipTable("Last 5 minutes", [["Tokens per real hour", num(perMin(r5.in + r5.out) * 60)], ...(lat.p95 != null ? [["Slowest 5%", `over ${lat.p95.toFixed(1)}s`]] : [])]))}"><b>${perMin(r5.calls).toFixed(1)}</b><span>calls/min${lat.avg != null ? ` · ${lat.avg.toFixed(1)}s avg` : ""}</span></div>` : ""}`);
-  // Nothing measured in this range: each card says so under its heading.
-  const none = !m.of(t);
   paint($("p-usage"), `
     <div class="u-grid">
-      <div class="u-tools">${segs("Measure", Object.entries(MEASURES).map(([k, x]) => [k, x.label, x.title]), usageMeasure)}${sc.errors.length ? `<button class="w-link u-fails-link" type="button" data-u-fails>${usageFailsOpen ? "Back to charts" : `${sc.errors.length} failed call${sc.errors.length === 1 ? "" : "s"}`}</button>` : ""}${segs("Time range", USAGE_SCOPES, usageScope)}</div>
-      ${usageFailsOpen && sc.errors.length ? "" : `<div class="u-row">
-        <div class="u-col"><div class="convo-day">${m.title} over time</div>
-          <section class="u-card u-time">${spendChart(none ? null : sc.series, m, noCalls)}</section></div>
-        <div class="u-col"><div class="convo-day">${m.title} by agent</div><section class="u-card">${none ? emptyMsg(noCalls) : ""}${agents.length ? `<div class="u-hbars" style="--name-w:${labelWidth(agents.map((g) => firstName(g.name)))}px"><div class="u-agents">${agents.map((g) => `
-          <div class="u-agent" style="--who:${agentColor(g.name)};--ticks:${agentAxis.ticks}" data-tip-html="${esc(tipTable(tipName(g.name, true), [["Tokens", num(g.in + g.out)], ["Calls", num(g.calls)]]))}">
-            <img src="${sprite(g.name)}" alt=""><span>${esc(firstName(g.name))}</span><span class="t">${(() => { const v = m.of(g), pct = (v / agentAxis.top) * 100; return pct >= 30 ? `<i style="width:${pct}%">${m.fmt(v)}</i>` : `<i style="width:${pct}%"></i><em>${m.fmt(v)}</em>`; })()}</span>
-          </div>`).join("")}</div>
-          <div class="x-ticks">${Array.from({length: agentAxis.ticks + 1}, (_, k) => `<span style="left:${(k / agentAxis.ticks) * 100}%">${m.axis(agentAxis.top * k / agentAxis.ticks)}</span>`).join("")}</div></div>`
-          : ""}</section></div>
-      </div>`}
-      ${usageFailsOpen && sc.errors.length ? `<div class="convo-day">Failed calls</div><section class="u-card u-fails"><div class="u-errlog">${sc.errors.map((e, i) => `
+      <div class="u-tools"><h3>${usageFailsOpen ? "Failed calls" : `${m.title} over time`}</h3>${sc.errors.length ? `<button class="w-link u-fails-link" type="button" data-u-fails>${usageFailsOpen ? "Back to charts" : `${sc.errors.length} failed call${sc.errors.length === 1 ? "" : "s"}`}</button>` : ""}${usageFailsOpen ? "" : segs("Measure", Object.entries(MEASURES).map(([k, x]) => [k, x.label, x.title]), usageMeasure)}</div>
+      ${usageFailsOpen && sc.errors.length ? "" : spendHtml(m, noCalls)}
+      ${usageFailsOpen && sc.errors.length ? `<section class="u-card u-fails"><div class="u-errlog">${sc.errors.map((e, i) => `
         <div class="result err" data-tip-html="${esc(tipTable(e.status ? `HTTP ${e.status}` : "Error", [["Model", esc(e.model || "?")], ["When", esc(when(e.ts))], ...(e.persona ? [["Agent", esc(e.persona)]] : [])]) + `<span class="tip-quote">${esc(e.error || "")}</span>`)}">
           <span class="cmd">${e.status || "err"}</span><span class="msg">${esc(when(e.ts))}${e.persona ? ` ${esc(firstName(e.persona))}` : ""} · ${esc((e.error || "").replace(/^(\w+Error): /, ""))}</span>
           <button class="u-copy" type="button" data-u-copy="${i}" aria-label="Copy this error" title="Copy">${COPY_ICON}</button></div>`).join("")}</div></section>` : ""}
     </div>`);
-  thinTicks($("p-usage"));
+  drawSpend();
 }
 function thinTicks(root) {
   for (const axis of root.querySelectorAll(".x-ticks")) {
@@ -7293,7 +7573,15 @@ function thinTicks(root) {
     });
   }
 }
-new ResizeObserver(() => thinTicks($("p-usage"))).observe($("p-usage"));
+new ResizeObserver(() => drawSpend()).observe($("p-usage"));
+const spendView = () => { const box = $("us-chart")?.getBoundingClientRect(); return box && spendGeom && {...spendGeom, left: box.left + spendGeom.L}; };
+const spendTo = (z) => { spendZoom = z; $("chart-tip").hidden = true; drawSpend(); };
+const overSpend = (e) => !!e.target.closest?.("#us-chart");
+let spendOver = false;
+for (const type of ["pointerdown", "wheel"]) $("p-usage").addEventListener(type, (e) => { spendOver = overSpend(e); }, {capture: true, passive: true});
+chartPan($("p-usage"), () => spendOver && spendZoom && spendView(), spendTo);
+chartPinch($("p-usage"), () => spendOver ? spendView() : null, spendTo);
+$("p-usage").addEventListener("dblclick", (e) => { if (spendZoom && overSpend(e)) spendTo(null); });
 
 // Every hover in the page is this one box. A plain title (an icon button's name) is moved into it on first hover,
 // so the browser's own tooltip never shows as well.
@@ -7342,28 +7630,54 @@ function openSearch(line) {
   line.classList.add("open");
   line.querySelector("input").focus();
 }
-$("activity-search").addEventListener("click", (e) => openSearch(e.target.closest(".search-line")));
-$("activity-search").addEventListener("keydown", (e) => {
-  const line = e.target.closest(".search-line:not(.open)");
-  if (line && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openSearch(line); }
-});
-$("activity-search").addEventListener("focusout", (e) => {
-  const line = e.target.closest(".search-line");
-  if (line && e.target.matches("input") && !e.target.value) line.classList.remove("open");
-});
+for (const bar of document.querySelectorAll(".tabs-search")) {
+  bar.addEventListener("click", (e) => openSearch(e.target.closest(".search-line")));
+  bar.addEventListener("keydown", (e) => {
+    const line = e.target.closest(".search-line:not(.open)");
+    if (line && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openSearch(line); }
+  });
+  bar.addEventListener("focusout", (e) => {
+    const line = e.target.closest(".search-line");
+    if (line && e.target.matches("input") && !e.target.value) line.classList.remove("open");
+  });
+}
 $("btn-whisper").onclick = () => openWhisper();
+function showConsole(open) {
+  $("console").hidden = !open;
+  $("btn-console").setAttribute("aria-expanded", String(open));
+  if (open) $("console-card").querySelector('.tab[aria-selected="true"]').click();
+}
+for (const b of document.querySelectorAll("[data-con-pane]")) b.onclick = () => $("console-card").querySelector(`.tab[data-pane="${b.dataset.conPane}"]`).click();
+$("btn-console").onclick = () => showConsole($("console").hidden);
+$("console-close").onclick = () => { showConsole(false); $("btn-console").focus(); };
+const MENUS = ".run-menu, .convo-menu, .log-menu, .slash-menu, .rp-speed-menu, .dd-menu";
+let escTaken = false;
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const typed = e.target.matches?.("input:not([type=range], [type=checkbox]), textarea") && e.target.value;
+  escTaken = !!typed || !!document.querySelector("dialog[open]") || [...document.querySelectorAll(MENUS)].some((el) => el.checkVisibility());
+}, true);
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  for (const menu of document.querySelectorAll(".log-menu:not([hidden])")) if (menu.checkVisibility()) menu.previousElementSibling.click();
+  if (escTaken || e.defaultPrevented) return;
+  if (!$("console").hidden) $("console-close").click();
+  else if (ctx.page) ctxClose();
+});
+$("btn-usage").onclick = () => ctxOpen("usage");
 $("usage-kpis").addEventListener("mousemove", chartTipMove);
 $("usage-kpis").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
 $("p-usage").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
 $("p-usage").addEventListener("click", (e) => {
-  const scope = e.target.closest("[data-u-scope]"), measure = e.target.closest("[data-u-measure]");
-  if (scope) { usageScope = scope.dataset.uScope; usageFailsOpen = false; renderUsage(); }
+  const measure = e.target.closest("[data-u-measure]");
   if (measure) { usageMeasure = measure.dataset.uMeasure; renderUsage(); }
+  const who = e.target.closest("[data-us-agent]")?.dataset.usAgent;
+  if (who != null) { spendAgent = spendAgent === who ? null : who; renderUsage(); }
   if (e.target.closest("[data-u-fails]")) { usageFailsOpen = !usageFailsOpen; renderUsage(); }
 });
 $("p-usage").addEventListener("click", (e) => {
   const copy = e.target.closest("[data-u-copy]");
-  const err = copy && usage?.scopes[usageScope]?.errors[+copy.dataset.uCopy];
+  const err = copy && usage?.scope?.errors[+copy.dataset.uCopy];
   if (err) {
     navigator.clipboard.writeText(errorText(err)).then(() => {
       copy.innerHTML = CHECK_ICON;
@@ -7501,7 +7815,7 @@ $("btn-run").addEventListener("click", () => {
 // kind, topic or argument. The tab's search matches words at once, then meaning once it settles; a whisper
 // can be traced as it spread, with how close each agent's later memories came to it.
 let know = null, knowSim = null, knowId = null, knowLayout = "meaning", knowQ = "", knowHits = null, knowPick = "", knowTimer = null;  // knowPick: a stretch picked on Topics over time
-let knowColor = "topic", knowSize = "importance", knowWhisper = null, knowRef = "", knowTopic = null;
+let knowColor = "topic", knowSize = "importance", knowWhisper = null, knowTopic = null;
 let knowMenu = false;
 // The lowest importance shown, and the stretch of the run to keep (memories formed within it, 0..1 of the run).
 let knowImp = 1, knowWhen = [0, 1];
@@ -7544,18 +7858,18 @@ const knowCam = {k: 1, x: 0, y: 0};     // zoom and pan over the fitted map
 let knowFly = null;  // where the camera is gliding: {keys, trim} to frame (resolved to {k, x, y} on the next draw), {k, x, y}, or "fit"
 const KNOW_GREY = "#a3a8b0";
 const knowKey = (agent, id) => `${agent}|${id}`;
-const knowSig = () => [!!know, knowMenu, knowLayout, knowColor, knowSize, knowWhisper, knowRef, knowTopic, knowImp, knowWhen.join(), knowRelOn(),
+const knowSig = () => [!!know, knowMenu, knowLayout, knowColor, knowSize, knowWhisper, knowTopic, knowImp, knowWhen.join(), knowRelOn(),
   knowRev, lensSig(), knowLocal ? `${knowLocal.done}/${knowLocal.total}/${knowLocal.running}/${knowLocal.error ?? ""}` : "",
   [...knowHidden].join(","), [...knowOff].join(","), knowHits?.size ?? -1, knowPick,
   knowCurve ? `${knowCurve.id}:${knowCurve.d ? "d" : knowCurve.error ?? ""}` : ""].join("~");
 
 function loadKnowledge() {
   const sim = view || liveSim;
-  if (sim !== knowSim) { knowRef = ""; knowHits = null; knowPick = ""; knowCos = null; knowWhisper = null; knowCurve = null; knowTopic = null; lensFocus.length = 0; lensClear(); knowLocal = null; knowRelevant = null; knowOff.clear(); knowAnchor = null; }  // another run's map is picked per run
-  const id = `${sim}|${knowRef}`;
+  if (sim !== knowSim) { knowHits = null; knowPick = ""; knowCos = null; knowWhisper = null; knowCurve = null; knowTopic = null; lensFocus.length = 0; lensClear(); knowLocal = null; knowRelevant = null; knowOff.clear(); knowAnchor = null; }
+  const id = sim;
   if (!sim || knowId === id) return;
   knowSim = sim; knowId = id; know = null;
-  fetch(`/dashboard/knowledge/${encodeURIComponent(sim)}/${knowRef ? `?ref=${encodeURIComponent(knowRef)}` : ""}`).then((r) => r.ok ? r.json() : r.json().then((d) => Promise.reject(d)))
+  fetch(`/dashboard/knowledge/${encodeURIComponent(sim)}/`).then((r) => r.ok ? r.json() : r.json().then((d) => Promise.reject(d)))
     .then((d) => { if (knowId === id) { know = d; knowWorld(); lensLoad(); topicEdits(); renderMemory(); topicBars(); knowTrend(); knowAutoLocal(); } })
     .catch((d) => { if (knowId === id) { know = {error: d?.error || true}; renderMemory(); topicBars(); knowTrend(); } });
 }
@@ -8300,7 +8614,7 @@ function topicBars() {
   if (!agents.length) { paint(box, emptyMsg("Every agent is hidden: click a face on the Memory map.")); return; }
   if (!rows.size) { paint(box, emptyMsg(noData("topics"))); return; }
   // A new run or map placed on, Focus, set of topics or kinds shown orders the topics afresh.
-  const base = `${knowSim}|${knowRef}|${lensFocus.map((x) => x.keys.size).join()}|${know.topics.map((t) => t.id).join()}|${[...knowHidden].join()}|${rel}`;
+  const base = `${knowSim}|${lensFocus.map((x) => x.keys.size).join()}|${know.topics.map((t) => t.id).join()}|${[...knowHidden].join()}|${rel}`;
   if (base !== topicGrid.base) Object.assign(topicGrid, {base, ids: topicOrder()});
   const ids = topicGrid.ids, on = new Set(lensTopicIds());
   if (!ids.length) { paint(box, emptyMsg(`No topic has ${TC_MIN} memories under these filters.`)); return; }
@@ -8389,23 +8703,19 @@ function knowFaces(agents, inert = false) {
 const knowNone = () => noData("memories");
 function knowCard() {
   if (!know) return knowShell("Loading…");
-  if (knowRef && know.error) return `<div class="hint kn-wait">Couldn't place this run on ${esc(knowRef)}'s map${typeof know.error === "string" ? `: ${esc(know.error)}` : "."} <button class="w-link" type="button" data-know-ref="">Back to this run's own map</button></div>`;
   if (know.error || !know.points?.length) return knowShell(knowNone());
   lensCompute();
   const agents = [...new Set(know.points.map((p) => p.agent))].sort((a, b) => rosterOrder().indexOf(a) - rosterOrder().indexOf(b));
   const seg = (attr, opts, cur, label) => `<div class="seg" role="group" aria-label="${label}">${opts.map(([v, l, extra = ""]) => `<button type="button" ${attr}="${v}" aria-pressed="${v === cur}"${extra}>${esc(l)}</button>`).join("")}</div>`;
   const {who} = knowShown(), rel = knowRelOn(), nOf = (k) => who.filter((p) => !p.foldedInto && knowKind(p) === k && (!rel || knowProbeOk(p))).length;
   const tr = knowTrace();
-  const ref = know.ref || knowRef;
-  const scope = `<span class="kn-scope"><span class="kn-who">${knowFaces(agents)}</span>${ref ? `<span class="kn-lit"><span>on ${esc(ref)}'s map</span></span>` : ""}</span>`;
-  // The rest in the filter menu: size, kinds, another run's map (the agents are the faces in the header).
+  const scope = `<span class="kn-scope"><span class="kn-who">${knowFaces(agents)}</span></span>`;
+  // The rest in the filter menu: size, kinds (the agents are the faces in the header).
   const opt = (attr, v, on, inner, extra = "") => `<button class="who-opt" type="button" ${attr}="${esc(v)}" aria-pressed="${on}"${extra}>${inner}</button>`;
-  const runs = (know.runs || []).filter((r) => r !== knowSim);
   const menu = knowMenu ? `<div class="convo-menu kn-menu">
       <div class="menu-head">Size by</div>${seg("data-know-size", [["importance", "Importance"], ["influence", "Influence"]], knowSize, "Size by")}
       <div class="menu-head">Show</div>${KNOW_SHOW.map(([k, l]) => opt("data-know-kind", k, !knowHidden.has(k), `${glyph(k.split(":")[0], "var(--muted)")}<span>${esc(l)}</span><span class="kn-n">${nOf(k).toLocaleString()}</span>`)).join("")}
       ${know.q ? opt("data-know-relevant", "", rel, `<span>Probe-relevant only (≥ ${STANCE_FLOOR})</span>`) : ""}
-      ${runs.length ? `<div class="menu-head">Place on</div>${opt("data-know-ref", "", !knowRef, `<span>This run's own map</span>`)}${runs.map((r) => opt("data-know-ref", r, r === knowRef, `<span>${esc(r)}</span>`)).join("")}` : ""}
     </div>` : "";
   // The key, centred along the map's foot: the shapes, then notes on what's lit or missing.
   const shapes = shapeKey(new Set(MEM_KINDS.map(([k]) => k).filter((k) => !knowHidden.has(k))));
@@ -8420,7 +8730,7 @@ function knowCard() {
     : topic ? `<span class="kn-trace">${esc(topic.label)}<button class="w-link" type="button" data-know-untopic>Clear</button></span>`
     : knowPick ? `<span class="kn-trace">${esc(knowPick)}<button class="w-link" type="button" data-know-unpick>Clear</button></span>` : "";
   const key = notes ? shapes.replace(/<\/div>$/, `${notes}</div>`) : shapes;
-  const filtered = knowSize !== "importance" || knowHidden.size !== 1 || !knowHidden.has("event:object") || knowWhisper || knowRef || rel;
+  const filtered = knowSize !== "importance" || knowHidden.size !== 1 || !knowHidden.has("event:object") || knowWhisper || rel;
   const bar = `<div class="convo-bar reader-bar kn-top">${scope}<div class="convo-tools"><button class="btn icon" type="button" data-open-topics aria-pressed="${!$("topics-card").hidden}" aria-label="Topics chart" data-tip="Topics chart"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg></button>${seg("data-know-color", [["agent", "Agent"], ["topic", "Topic"]], knowColor, "Colour by")}
     <button class="btn icon${filtered ? " on" : ""}" type="button" data-filter-toggle data-know-menu aria-expanded="${knowMenu}" aria-label="Map options" title="Map options"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button>${menu}</div></div>`;
   return `${bar}
@@ -8692,7 +9002,7 @@ function knowClickMark(key, e) {
 }
 $("p-refl").addEventListener("click", (e) => {
   if (knowDragged) { knowDragged = false; return; }
-  const t = e.target.closest("[data-know-who], [data-know-layout], [data-know-color], [data-know-size], [data-know-untopic], [data-know-unpick], [data-know-kind], [data-know-relevant], [data-know-menu], [data-know-trace], [data-know-ref], [data-know-topic], [data-know-local], [data-know]");
+  const t = e.target.closest("[data-know-who], [data-know-layout], [data-know-color], [data-know-size], [data-know-untopic], [data-know-unpick], [data-know-kind], [data-know-relevant], [data-know-menu], [data-know-trace], [data-know-topic], [data-know-local], [data-know]");
   // A canvas mark has no element: the one under the pointer is the one clicked.
   if (!t) {
     const ground = e.target.closest(".kn-stage") && !e.target.closest(".kn-foot, .kn-lens");
@@ -8722,7 +9032,6 @@ $("p-refl").addEventListener("click", (e) => {
   else if (t.dataset.knowUntopic != null) knowTopic = null;
   else if (t.dataset.knowUnpick != null) knowLight(null);
   else if (t.dataset.knowMenu != null) knowMenu = !knowMenu;
-  else if (t.dataset.knowRef != null) { knowRef = t.dataset.knowRef; reset(); }
   else if (t.dataset.knowTopic) { knowTopic = +t.dataset.knowTopic; knowLayout = "meaning"; knowRev++; reset(); }
   else if (t.dataset.knowLocal != null) { knowLocalStart(); return; }
   else if (t.dataset.knowTrace) {
@@ -8846,15 +9155,376 @@ addEventListener("pointerup", () => {
   setTimeout(() => { knowDragged = false; }, 0);  // the click that ends a drag is eaten above
 });
 
+/* ---------------- context page ---------------- */
+
+const CTX_TABS = {who: "Who they are", mind: "Mind playground", prompts: "Prompts"};
+const CTX_TOPICS = {water: "Water", bills: "Bills", jobs_tax: "Jobs and taxes", noise_property: "Noise and property", developer: "The developer", environment: "Environment"};
+const CTX_WEIGHTS = {anchoring: ["Anchoring", "how much their starting reasons count"], uptake: ["Uptake", "how much points they hear count"],
+  confidence_gate: ["Confidence gate", "how far a point may be from their view"], conformity: ["Conformity", "how far they lean to the room in public"],
+  reactivity: ["Reactivity", "how easily they get worked up"], drift_cap: ["Drift cap", "how far traits may drift in a week"]};
+const CTX_LOOPS = [
+  ["Talk", [
+    ["Meets someone", "Decides at their desk whether to talk. A no holds for a while.", "meet"],
+    ["The last line stirs memories", "What was just said lights up related memories, shown only as pointers."],
+    ["Looks before answering", "May open, search, read, reflect or note first. Can also answer or leave right here.", "look"],
+    ["Says the next line", "A private thought and a spoken line. Skipped if they already answered while looking.", "turn"],
+    ["Last word", "When one leaves, the other gets one closing line.", "closing"],
+    ["The talk is summed up", "One sentence that both of them remember.", "summarize_conversation"]],
+    "Steps 2 to 4 repeat, one resident after the other, until someone leaves (20 rounds at most). A leave before the third line doesn't count."],
+  ["After-talk review", [
+    ["Lists the other's points", "Only in runs on the newer prompts (v2); older runs do this inside the review.", "review_points"],
+    ["Reviews the talk in private", "Which points count, which of their reasons changed, what causes what, and trust.", "review"],
+    ["The rules check the answer", "Trust changes first. A point counts only if it quotes something the other really said."],
+    ["The stance is worked out", "By formula, from reasons and expected effects. The model never writes the number."],
+    ["What was said is remembered", "Points they took in and points they rejected both become memories."]],
+    "Each resident in the talk does this alone."],
+  ["Night", [
+    ["Thinks over each person", "One reflection for everyone they talked to that day.", "reflect"],
+    ["Goes over promises and reasons", "What was promised, conceded or left open, and which reasons changed overnight.", "ledger"],
+    ["Names memory topics", "Memories are grouped again, new groups get a name, and unused links fade.", "topics"],
+    ["Rewrites their status and plan", "From yesterday's memories and the night's thoughts.", "day"],
+    ["Plans the morning", "At their desk, before the hourly schedule is made.", "morning"]],
+    "Runs once for each resident when a new day starts. The first day has only the morning."],
+  ["Free time", [
+    ["The day leaves open time", "Checked when a new activity starts, at most once an hour."],
+    ["Chooses where to spend it", "Can look something up twice at most, then picks a place or carries on.", "free"],
+    ["Goes there", "Or carries on with what they were doing."]], ""]];
+
+const ctx = (() => {
+  const p = new URLSearchParams(location.hash.slice(1)), tab = p.get("ctab");
+  return {page: p.get("ctx") || null, tab: tab in CTX_TABS ? tab : "who", from: p.get("from") === "start" ? "start" : "run", key: null, set: {}};
+})();
+const ctxSim = () => view || liveSim;
+const ctxAgent = () => ctx.page?.startsWith("agent:") ? ctx.page.slice(6) : null;
+const ctxSigned = (v, n = 2) => { const t = Math.abs(v).toFixed(n); return +t ? `${v < 0 ? "−" : "+"}${t}` : t; };
+const ctxCap = (s) => { const t = String(s).replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+const ctxTag = (kind) => `<span class="ctx-tag ${kind}">${ctxCap(kind)}</span>`;
+const ctxSide = (v) => v > 0 ? `<span class="ctx-up">For</span>` : `<span class="ctx-down">Against</span>`;
+const ctxWhen = (t) => { const d = parseGameTime(t) || new Date(String(t).replace(" ", "T")); return isNaN(d) ? String(t || "") : `${d.toLocaleDateString("en-US", {month: "short", day: "numeric"})}, ${d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"})}`; };
+const ctxBars = (o) => `<div class="ctx-bars">${Object.entries(o).map(([k, v]) => `<div><span>${esc(k)}</span><i style="--v:${v * 100}%"></i><span class="ctx-num">${v.toFixed(2)}</span></div>`).join("")}</div>`;
+
+async function ctxGet(part, query = {}) {
+  try {
+    const res = await fetch(`/dashboard/context/${encodeURIComponent(ctxSim())}/${part}/?${new URLSearchParams(query)}`);
+    return await res.json();
+  } catch (err) { return {error: "The dashboard server didn't answer. Try again."}; }
+}
+
+function ctxOpen(page, patch = {}) {
+  if (page !== ctx.page) ctx.set = {};
+  Object.assign(ctx, {page, ...patch});
+  ctxSync(); renderHeader(); saveState();
+}
+function ctxClose() { ctxOpen(null); }
+
+const MAKERS = [[/^qwen/i, "qwen"], [/^(gpt|text-embedding|o\d)/i, "openai"], [/^claude/i, "claude"], [/^nomic/i, "ollama"]];
+function maker(model, provider) {
+  const logo = MAKERS.find(([re]) => re.test(model))?.[1] || (provider === "ollama" ? "ollama" : null);
+  return logo ? `<span class="maker" style="--logo: url(${PROVIDERS}${logo}.svg)" aria-hidden="true"></span>` : `<span class="maker" aria-hidden="true">${esc(model[0].toUpperCase())}</span>`;
+}
+const USE_STEPS = {step: "Daily life and talks", desk: "Free-time choices", mind_review: "After-talk review", opinion_probe: "Stance scoring", whisper_trace: "Tracing whispers", other: "Other"};
+const use = {runs: [], picked: new Set()};
+async function usePage() {
+  ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">Loading…</div></div></div>`);
+  const d = await fetch("/dashboard/usage/runs/").then((r) => r.ok ? r.json() : null).catch(() => null);
+  if (ctx.page !== "usage") return;
+  if (!d) { ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">Usage couldn't be loaded.</div></div></div>`); return; }
+  use.runs = d.runs;
+  if (!use.picked.size) for (const r of [d.runs.find((r) => r.name === ctxSim()), ...d.runs].filter(Boolean)) if (use.picked.size < 2) use.picked.add(r.name);
+  const t = d.all.totals, rate = (m) => m.chat && m.secs ? (m.out / m.secs).toFixed(1) : "–";
+  ctxFrame(`<div class="ctx-body"><div class="ctx-col">
+      <h3>Models</h3>
+      <table class="use-table"><thead><tr><th>Model</th><th>Calls</th><th>Tokens</th><th>Time</th><th>Tokens written / s</th><th>Failed</th></tr></thead><tbody>${[...d.all.models].sort((a, b) => b.secs - a.secs).map((m) =>
+        `<tr><td><span class="use-name">${maker(m.name, m.provider)}${esc(m.name)}</span></td><td>${num(m.calls)}</td><td>${num(m.in + m.out)}</td><td>${useTime(m.secs)}</td><td>${rate(m)}</td><td>${m.errors}</td></tr>`).join("")}</tbody></table>
+      <h3>Model time</h3>
+      <p class="ctx-sub">${useTime(t.secs)} and ${num(t.in + t.out)} tokens since ${esc(new Date(d.since * 1000).toLocaleDateString(undefined, {month: "short", day: "numeric"}))}${d.unlinked ? `, of which ${useTime(d.unlinked.secs)} came from tests not linked to a run` : ""}.</p>
+      <section class="u-card use-time">${spendChart(d.all.series, MEASURES.time)}</section>
+      <h3>Runs</h3>
+      <table class="use-table"><thead><tr><th>Tick runs to compare</th><th>Game time</th><th>Tokens</th><th>Time</th></tr></thead><tbody>${d.runs.map((r) =>
+        `<tr><td><label class="use-name"><input type="checkbox" data-use-run="${esc(r.name)}"${use.picked.has(r.name) ? " checked" : ""}>${esc(runTitle(r.name))}</label></td><td>${r.game_hours ? useTime(r.game_hours * 3600) : "–"}</td><td>${num(r.totals.in + r.totals.out)}</td><td>${useTime(r.totals.secs)}</td></tr>`).join("")}</tbody></table>
+    </div><div class="ctx-col" id="use-compare"></div></div>`);
+  useCompare();
+  thinTicks($("ctx"));
+}
+function useCompare() {
+  const runs = use.runs.filter((r) => use.picked.has(r.name));
+  if (!runs.length) { $("use-compare").innerHTML = `<div class="ctx-empty">Tick a run to see it here.</div>`; return; }
+  const day = (r, v) => r.game_hours >= 6 ? v / r.game_hours * 24 : null;
+  const row = (label, of, fmt) => {
+    const vals = runs.map(of), top = Math.max(...vals.map((v) => v || 0));
+    return `<tr><td>${label}</td>${vals.map((v) => `<td>${v == null ? "–" : `<span class="use-bar">${fmt(v)}<i style="--v:${top ? v / top * 100 : 0}%"></i></span>`}</td>`).join("")}</tr>`;
+  };
+  const steps = new Map();
+  for (const r of runs) for (const s of r.sources) { const k = USE_STEPS[s.name] || USE_STEPS.other, by = steps.get(k) || steps.set(k, new Map()).get(k); by.set(r.name, (by.get(r.name) || 0) + s.secs); }
+  const most = (by) => Math.max(...by.values()), usd4 = (v) => `$${v.toFixed(2)}`, group = (l) => `<tr class="use-group"><td colspan="${runs.length + 1}">${l}</td></tr>`;
+  $("use-compare").innerHTML = `<h3>Compare</h3><table class="use-table"><thead><tr><th></th>${runs.map((r) => `<th>${esc(runTitle(r.name))}</th>`).join("")}</tr></thead><tbody>
+    <tr><td>Chat model</td>${runs.map((r) => `<td>${r.chat_models.map((m) => `<span class="use-name" style="justify-content:flex-end">${maker(m.name, m.provider)}${esc(m.name)}</span>`).join("") || "–"}</td>`).join("")}</tr>
+    ${row("Game time", (r) => r.game_hours * 3600, useTime)}
+    ${group("Per game day")}
+    ${row("Model time", (r) => day(r, r.totals.secs), useTime)}
+    ${row("Tokens", (r) => day(r, r.totals.in + r.totals.out), num)}
+    ${row("Calls", (r) => day(r, r.totals.calls), (v) => num(Math.round(v)))}
+    ${group("Whole run")}
+    ${row("Model time", (r) => r.totals.secs, useTime)}
+    ${row("Tokens", (r) => r.totals.in + r.totals.out, num)}
+    ${row("Tokens written / s", (r) => r.chat_secs ? r.chat_out / r.chat_secs : null, (v) => v.toFixed(1))}
+    ${row("Failed calls", (r) => r.totals.errors, String)}
+    ${group("Where the time went")}
+    ${[...steps].sort((a, b) => most(b[1]) - most(a[1])).map(([k, by]) => row(esc(k), (r) => by.get(r.name) || 0, useTime)).join("")}
+    ${group("The same chat tokens at OpenAI's prices")}
+    ${row("GPT-4o mini", (r) => r.would_cost["gpt-4o-mini"], usd4)}
+    ${row("GPT-4o", (r) => r.would_cost["gpt-4o"], usd4)}
+  </tbody></table>`;
+}
+$("ctx").addEventListener("change", (e) => {
+  const name = e.target.dataset?.useRun;
+  if (!name) return;
+  if (e.target.checked) use.picked.add(name); else use.picked.delete(name);
+  useCompare();
+});
+$("ctx").addEventListener("mousemove", (e) => { if (ctx.page === "usage") chartTipMove(e); });
+
+function ctxText(text) {
+  return text.trim().split(/\n\s*\n/).map((block) => {
+    const [lead, ...items] = block.split(/\n- |^- /).map((t) => t.replace(/\s+/g, " ").trim());
+    return `${lead ? `<p class="ctx-sub">${items.length ? `<b>${esc(lead)}</b>` : esc(lead)}</p>` : ""}${items.length ? `<ul>${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}`;
+  }).join("");
+}
+
+function ctxSync() {
+  const box = $("ctx"), sim = ctxSim(), agent = ctxAgent();
+  if (agent && data?.sim?.persona_order?.length && !data.sim.persona_order.includes(agent)) ctx.page = null;
+  box.hidden = !ctx.page;
+  document.querySelector(".board").classList.toggle("reading", !!ctx.page);
+  for (const el of document.querySelectorAll(".board > :not(.ctx)")) el.inert = !!ctx.page;
+  if (!ctx.page) { ctx.key = null; return; }
+  if (ctx.page === "usage") { if (ctx.key !== "usage") { ctx.key = "usage"; usePage(); } return; }
+  if (!sim || !data?.sim) { if (!ctx.key) paint(box, `<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">${data ? "Open a run to see its context." : "Loading…"}</div></div></div>`); return; }
+  const key = [sim, ctx.page, ctx.tab, ctx.from].join("|");
+  if (key === ctx.key) { if (ctx.page === "town") ctxMap(); return; }
+  if (!ctx.key?.startsWith(`${sim}|${ctx.page}|`) || !ctx.key.endsWith(`|${ctx.from}`)) ctx.set = {};
+  Object.assign(ctx, {key, info: null, kind: null, calls: [], at: 0, mapped: false});
+  ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">Loading…</div></div></div>`);
+  const load = ctx.page === "town" ? ctxGet("town") : ctx.page === "loops" ? ctxGet("prompts")
+    : ctx.tab === "prompts" ? ctxGet("prompts", {agent}) : ctxGet("mind", {agent, from: ctx.from});
+  load.then((d) => {
+    if (ctx.key !== key) return;
+    ctx.info = d;
+    if (d.error && ctx.page !== "loops") return ctxProblem(d);
+    if (ctx.page === "town") ctxTown(d);
+    else if (ctx.page === "loops") ctxLoops();
+    else ({who: ctxWho, mind: ctxMind, prompts: ctxPrompts})[ctx.tab](d);
+  });
+}
+
+function ctxFrame(body) {
+  const agent = ctxAgent(), sources = agent && ctx.tab !== "prompts";
+  delete drawn.ctx;
+  paint($("ctx"), `<div class="ctx-bar">
+    <h2${agent ? ` style="--who:${agentColor(agent)}"` : ""}>${agent ? `<span class="ctx-pick"><button type="button" data-ctx-pick aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(agent)}, choose an agent"><img src="${sprite(agent)}" alt="">${esc(agent)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="convo-menu" role="listbox" aria-label="Agents" hidden>${rosterOrder().map((n) => `<button class="who-opt" type="button" role="option" data-ctx-agent="${esc(n)}" aria-selected="${n === agent}" aria-pressed="${n === agent}" style="--who:${agentColor(n)}"><img src="${sprite(n)}" alt=""><span>${esc(n)}</span></button>`).join("")}</span></span>` : ({town: "Town", loops: "Loops", usage: "API usage"})[ctx.page]}</h2>
+    ${agent ? `<div class="tabs" role="tablist">${Object.entries(CTX_TABS).map(([k, l]) => `<button class="tab" type="button" role="tab" aria-selected="${k === ctx.tab}" data-ctx-tab="${k}">${l}</button>`).join("")}</div>` : ""}
+    <div class="ctx-end">${sources ? `<div class="seg" role="group" aria-label="Which version of them">${[["run", "In this run"], ["start", "Starting persona"]].map(([k, l]) => `<button type="button" data-ctx-from="${k}" aria-pressed="${k === ctx.from}">${l}</button>`).join("")}</div>` : ""}<button class="side-row side-fold" type="button" data-ctx-back aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  </div>${body}`);
+}
+function ctxProblem(d) {
+  ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty"><span>${esc(d.error)}</span>${d.has?.start && ctx.from === "run" ? `<button class="btn small" type="button" data-ctx-from="start">Show their starting persona</button>` : ""}</div></div></div>`);
+}
+
+function ctxTown(d) {
+  const news = new Map();
+  for (const r of d.news) { const k = `${r.time}|${r.text}`; news.set(k, {...r, who: [...(news.get(k)?.who || []), r.name]}); }
+  const hours = (p) => p.kind === "home" ? "Private" : p.hours === "always" ? "Always open" : p.hours ? p.hours.split("-").map((h) => `${h}:00`).join("\u2060–\u2060") : "";
+  const none = (what) => `<p class="ctx-sub">This run's map has no ${what}.</p>`;
+  ctxFrame(`<div class="ctx-body"><div class="ctx-col">
+    <h3>Floor plan</h3><div class="ctx-map" id="ctx-map"></div>
+    <h3>Places</h3>${d.places.length ? `<table class="ctx-table"><thead><tr><th>Place</th><th>Open</th><th>Owner</th><th>Rooms</th></tr></thead><tbody>${d.places.map((p) =>
+      `<tr><td>${esc(p.name)}</td><td>${esc(hours(p))}</td><td>${esc(p.owner || "")}</td><td class="ctx-sub">${esc((p.rooms || []).join(", "))}</td></tr>`).join("")}</tbody></table>` : none("list of places")}
+  </div><div class="ctx-col">
+    <h3>Datacenter facts</h3>${d.facts ? ctxText(d.facts) : none("shared facts")}
+    <h3>News in this run</h3>${news.size ? [...news.values()].map((r) => `<div class="ctx-card"><p>${esc(r.text)}</p><p class="ctx-sub">${esc(ctxWhen(r.time))} · ${esc(r.who.join(", "))}</p></div>`).join("") : `<p class="ctx-sub">No news reached anyone in this run.</p>`}
+    <h3>Town rules</h3>${d.rules ? ctxText(d.rules.replace(/^.* rules\n/, "")) : none("written rules")}
+  </div></div>`);
+  ctxMap();
+}
+function ctxMap() {
+  const box = $("ctx-map"), sectors = ctx.info?.maze && actMap(ctx.info.maze);
+  if (!box || ctx.mapped || !sectors || !actData || actSim !== ctxSim()) return;
+  const W = box.clientWidth, H = box.clientHeight, fit = planFit(sectors, W, H), owner = Object.fromEntries(ctx.info.places.map((p) => [p.name, p.owner]));
+  const rooms = sectors.map((s) => { const who = owner[s.name.trim()], mine = rosterOrder().includes(who); return `<path d="${planRoom(s, fit)}" fill="${mine ? agentColor(who) : "var(--ink)"}" fill-opacity="${mine ? .3 : .08}"/>`; });
+  const names = townNames(sectors, fit, new Map()).flatMap((l) => l.lines.map((t, i) => `<text class="act-label" x="${l.x + l.w / 2}" y="${l.y + 10 + i * 12}" text-anchor="middle">${esc(t)}</text>`));
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Floor plan of the town">${rooms.join("")}${planWalls(sectors, fit)}${names.join("")}</svg>`;
+  ctx.mapped = true;
+}
+
+function ctxWho({profile: p}) {
+  const i = p.identity, g = p.grounding || {}, real = g.respondent ? "survey" : "guess", words = i.self_description || {};
+  const facts = Object.entries(g).filter(([k, v]) => !["dataset", "respondent"].includes(k) && typeof v !== "object").map(([k, v]) => `<dt>${esc(ctxCap(k))}</dt><dd>${esc(typeof v === "number" ? +v.toFixed(2) : v)}</dd>`).join("");
+  const byName = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => [ctxCap(k === "green" ? "environment" : k), v]));
+  ctxFrame(`<div class="ctx-body"><div class="ctx-col">
+    <h3>Background ${ctxTag("written")}</h3><p>${esc(i.background)}</p><p class="ctx-sub">Age ${esc(i.age)} · ${esc(i.traits.join(", "))}${i.home ? ` · ${esc(i.home.split(":").pop())}` : ""}</p>
+    <h3>Routine ${ctxTag("written")}</h3><p>${esc(i.routine)}</p>
+    <h3>In their own words ${ctxTag(real)}</h3>${[["actual", "Is"], ["aspire", "Wants to be"], ["ought", "Ought to be"]].filter(([k]) => words[k]).map(([k, l]) => `<p><span class="ctx-sub">${l}:</span> “${esc(words[k].trim())}”</p>`).join("") || `<p class="ctx-sub">None saved.</p>`}
+    <h3>What's at stake ${ctxTag("guess")}</h3>${(i.stakes || []).map((s) => `<div class="ctx-card"><p>“${esc(s.text)}”</p>
+      ${s.grounded ? `<p class="ctx-sub">${ctxTag("survey")} ${esc(s.grounded)}</p>` : ""}${s.guess ? `<p class="ctx-sub">${ctxTag("guess")} ${esc(s.guess)}</p>` : ""}</div>`).join("") || `<p class="ctx-sub">None saved.</p>`}
+    <h3>Starting reasons ${ctxTag("guess")}</h3>${p.reasons.map((r) => `<div class="ctx-card"><p>${ctxSide(r.polarity)} · ${esc(r.claim)}</p><p class="ctx-sub">Strength ${r.start.toFixed(2)} at the start${r.start !== r.strength ? `, ${r.strength.toFixed(2)} now` : ""}</p></div>`).join("")}
+  </div><div class="ctx-col">
+    <h3>Where this comes from</h3><p class="ctx-sub">${ctxTag("survey")} answers of one real survey respondent. ${ctxTag("guess")} our choice, not measured. ${ctxTag("written")} made up for this town.</p>
+    ${g.respondent ? `<div class="ctx-card"><p>Respondent ${esc(g.respondent)}</p><dl class="facts">${facts}</dl></div>` : `<p class="ctx-sub">No survey respondent is saved for this version, so all of it is a guess.</p>`}
+    <h3>Big Five ${ctxTag(real)}</h3>${ctxBars(Object.fromEntries(BIG_FIVE.map(([k, l]) => [l, p.big_five[k]])))}
+    <h3>Values ${ctxTag(real)}</h3>${ctxBars(byName(p.values))}
+    <h3>Worldview ${ctxTag("guess")}</h3>${ctxBars({...byName(p.kahan), "Trust in institutions": p.institutional_trust})}
+    <h3>Trust in messengers ${ctxTag("guess")}</h3>${ctxBars(byName(p.messengers))}
+    <details><summary>The note saved with this persona</summary><p class="ctx-sub">${esc(p.note)}</p>${g.dataset ? `<p class="ctx-sub">${esc(g.dataset)}</p>` : ""}</details>
+  </div></div>`);
+}
+
+function ctxSlide(key, label, long = false) {
+  const d = ctx.info, was = d.controls[key], effect = d.moves[key] ? "" : ` <span class="ctx-tag">no effect here</span>`;
+  return `<div class="ctx-slide${long ? " long" : ""}" data-key="${key}"><label for="ctx-${key}">${label}${effect}</label>
+    <input id="ctx-${key}" type="range" min="0" max="1" step="0.01"><output for="ctx-${key}"></output><button class="w-link" type="button" data-ctx-undo aria-label="Put back ${was.toFixed(2)}">was ${was.toFixed(2)}</button></div>`;
+}
+function ctxMind(d) {
+  const args = d.arguments, stakes = ctx.info.profile.identity.stakes || [], heard = d.now.evidence.filter((e) => e.heard), own = d.now.evidence.filter((e) => !e.heard);
+  const claim = (i) => `${ctxSide(args[i].polarity)} · ${esc(args[i].claim)}${args[i].source_role === "self" ? " <small>said by themselves</small>" : ""}`;
+  const values = Object.keys(d.controls).filter((k) => k.startsWith("values.")).sort((a, b) => d.controls[b] - d.controls[a]);
+  const value = (k) => ctxSlide(k, esc(ctxCap(k === "values.green" ? "environment" : k.slice(7)))), rank = (k) => d.rank_only.includes(k.slice(7));
+  const reach = BIG_FIVE.filter(([k]) => d.moves[`big_five.${k}`]).map(([, l]) => l).join(" and ");
+  Object.assign(ctx, {base: d.now, now: d.now});
+  ctxFrame(`<div class="ctx-body play"><div class="ctx-col">
+    <div class="ctx-play-head"><p class="ctx-sub">Nothing here is saved. It shows how the stance is worked out from these numbers, not what they would do in a run.</p><button class="btn small" type="button" id="ctx-reset" data-ctx-reset>Reset</button></div>
+    <h3>Big Five</h3>${BIG_FIVE.map(([k, l]) => ctxSlide(`big_five.${k}`, l)).join("")}
+    <p class="ctx-sub">Turning these traits into weights is an uncalibrated first guess. ${reach ? `Only ${reach} reaches the stance` : "None reaches the stance here"}; the others shape how they talk and react.</p>
+    <h3>How much each topic matters to them</h3>${Object.keys(d.controls).filter((k) => k.startsWith("stakes.")).map((k) => ctxSlide(k, CTX_TOPICS[k.slice(7)] || esc(k.slice(7)))).join("")}
+    <p class="ctx-sub">The highest one also raises anchoring.${stakes.length ? ` Their written stakes carry weights of their own (${stakes.map((s) => (+s.weight).toFixed(1)).join(", ")}), used for memory and mood; those have no effect here.` : ""}</p>
+    <h3>Their own reasons</h3>${own.map((e) => ctxSlide(`reason.${e.members[0]}`, claim(e.members[0]), true)).join("")}
+    <h3>What they took in from others</h3>${heard.map((e) => { const a = args[e.members[0]]; return `<div class="ctx-card"><p>${esc(a.source_person)} <span class="ctx-sub">${esc(ctxWhen(a.t))}</span></p>
+      ${ctxSlide(`trust.${e.members[0]}`, a.trust == null ? "Trust <small>not recorded</small>" : "Trust in them")}${e.members.map((i) => ctxSlide(`reason.${i}`, claim(i), true)).join("")}</div>`; }).join("") || `<p class="ctx-sub">Nothing yet, so trust and uptake have no effect here.</p>`}
+    <p class="ctx-sub">Trust is what they felt about the speaker at that talk. Trust in people and messengers in general is stored too, but has no effect here.</p>
+    <h3>Values</h3><p class="ctx-sub">Only their order counts: a value matters by how high it ranks among the rest.</p>${values.filter((k) => !rank(k)).map(value).join("")}
+    ${d.rank_only.length ? `<details><summary>${d.rank_only.length} values tied to no outcome: they only shift the ranking</summary>${values.filter(rank).map(value).join("")}</details>` : ""}
+  </div><div class="ctx-col"><div id="ctx-result" aria-live="polite"></div></div></div>`);
+  ctxPaint();
+}
+function ctxPaint() {
+  const d = ctx.info, base = ctx.base, now = ctx.now, n = Object.keys(ctx.set).length;
+  for (const row of document.querySelectorAll(".ctx-slide")) {
+    const key = row.dataset.key, v = ctx.set[key] ?? d.controls[key], input = row.querySelector("input");
+    row.classList.toggle("changed", key in ctx.set);
+    if (document.activeElement !== input || !(key in ctx.set)) input.value = v;
+    input.style.setProperty("--v", `${v * 100}%`);
+    row.querySelector("output").textContent = v.toFixed(2);
+  }
+  $("ctx-reset").disabled = !n;
+  $("ctx-reset").textContent = n ? `Reset ${n} change${n === 1 ? "" : "s"}` : "Reset";
+  const rows = now.evidence.map((e, i) => { const a = d.arguments[e.members[0]]; return [e.heard ? `${a.source_person.split(" ")[0]}: ${e.members.length > 1 ? `${e.members.length} points, ${ctxWhen(a.t)}` : a.claim}` : a.claim, base.evidence[i].push, e.push]; });
+  const was = (o) => Object.fromEntries(o.map((x) => [x.name, x.push])), before = was(base.outcomes);
+  const effects = now.outcomes.map((o) => [`${o.effect > 0 ? "More" : "Less"} ${o.name}`, before[o.name], o.push]).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+  const top = Math.max(0.01, ...[...rows, ["", base.expected, now.expected]].flatMap((r) => [Math.abs(r[1]), Math.abs(r[2])]));
+  const moved = (a, b) => ctxSigned(a, 3) !== ctxSigned(b, 3);
+  const push = ([label, a, b]) => `<div class="ctx-push"><span title="${esc(label)}">${esc(label)}</span><span class="bar"><i style="--c:var(--${b < 0 ? "down" : "up"});${b < 0 ? "right" : "left"}:50%;width:${Math.abs(b) < .0005 ? 0 : `max(2px, ${Math.abs(b) / top * 50}%)`}"></i></span><span class="ctx-num">${ctxSigned(b, 3)}</span><span class="ctx-was">${moved(a, b) ? `was ${ctxSigned(a, 3)}` : ""}</span></div>`;
+  const odd = d.older_weights.map((k) => `${k.replace(/_/g, " ")} ${base.weights[k]}`).join(", ");
+  const open = $("ctx-result").querySelector("details")?.open, at = (s) => `left:${(s + 1) * 50}%`, same = base.stance === now.stance;
+  $("ctx-result").innerHTML = `<div class="ctx-stance"><b>${ctxSigned(now.stance)}</b><span>${esc(ctxCap(now.word))}</span>${same ? "" : `<span class="ctx-sub">was ${ctxSigned(base.stance)}, ${esc(base.word)}</span>`}</div>
+    <div class="ctx-scale">${same ? "" : `<i style="${at(base.stance)}"></i>`}<i class="now" style="${at(now.stance)}"></i></div><div class="ctx-ends"><span>−1 against</span><span>0</span><span>for +1</span></div>
+    ${d.recorded && Math.abs(d.recorded.stance - base.stance) > 0.00006 ? `<p class="ctx-sub">The run itself recorded ${ctxSigned(d.recorded.stance)}. The formula or their mind changed after that; this page uses today's formula.</p>` : ""}
+    ${odd ? `<p class="ctx-sub">This run saved weights from an older formula (${esc(odd)}). Each switches to today's when you move what it comes from.</p>` : ""}
+    <h3>What pushes it</h3>${rows.map(push).join("")}${push(["What they expect it to cause", base.expected, now.expected])}
+    <details${open ? " open" : ""}><summary>Each expected effect</summary>${effects.map(push).join("")}</details>
+    <p class="ctx-sub">These add up to ${ctxSigned(now.evidence.reduce((a, e) => a + e.push, now.expected), 3)}, which is squeezed into −1 to +1.</p>
+    <h3>Weights behind it</h3><table class="ctx-table"><tbody>${Object.entries(now.weights).map(([k, v]) => `<tr><td>${CTX_WEIGHTS[k]?.[0] || esc(ctxCap(k))}<div class="ctx-sub">${CTX_WEIGHTS[k]?.[1] || ""}</div></td><td>${d.moves[`weights.${k}`] ? "" : `<span class="ctx-tag">no effect here</span>`}</td><td class="ctx-num">${v.toFixed(3)}</td><td class="ctx-was">${v === base.weights[k] ? "" : `was ${base.weights[k].toFixed(3)}`}</td></tr>`).join("")}</tbody></table>`;
+}
+async function ctxCompute() {
+  if (ctx.busy) { ctx.again = true; return; }
+  ctx.busy = true;
+  const key = ctx.key, d = await ctxGet("mind", {agent: ctxAgent(), from: ctx.from, set: JSON.stringify(ctx.set)});
+  ctx.busy = false;
+  if (ctx.key === key) {
+    if (d.error) toast(d.error); else { ctx.now = d.now; ctxPaint(); }
+  }
+  if (ctx.again) { ctx.again = false; if (ctx.tab === "mind" && ctxAgent() && ctx.now) ctxCompute(); }
+}
+function ctxSetValue(key, v) {
+  if (v === ctx.info.controls[key]) delete ctx.set[key]; else ctx.set[key] = v;
+  ctxPaint(); ctxCompute();
+}
+
+function ctxPrompts(d) {
+  if (!d.kinds.length) return ctxProblem({error: "This run kept no prompts for this resident."});
+  const list = (own) => d.kinds.filter((k) => k.own === own).map((k) => `<button class="ctx-kind" type="button" data-ctx-kind="${k.kind}" aria-pressed="false">${esc(k.label)}<span>${k.n}</span></button>`).join("");
+  ctxFrame(`<div class="ctx-body kinds"><div class="ctx-col"><h3>Sent as them</h3>${list(true)}<h3>Helper questions about them</h3>${list(false)}</div><div class="ctx-col ctx-read" id="ctx-read"></div></div>`);
+  ctxKind(d.kinds[0].kind);
+}
+function ctxLoops() {
+  const d = ctx.info, count = Object.fromEntries((d.kinds || []).map((k) => [k.kind, k.n]));
+  const step = ([title, text, kind], i) => { const n = count[kind], tag = kind ? "button" : "div";
+    return `<${tag} class="ctx-step"${kind ? ` type="button" data-ctx-kind="${kind}" aria-pressed="false"${n ? "" : " disabled"}` : ""}><i>${i + 1}</i><b>${title}</b><span>${kind ? n ? `${n} prompt${n === 1 ? "" : "s"}` : "not in this run" : "no prompt"}</span><small>${text}</small></${tag}>`; };
+  ctxFrame(`<div class="ctx-body"><div class="ctx-col">${CTX_LOOPS.map(([name, steps, note]) => `<h3>${name}</h3><div class="ctx-flow">${steps.map(step).join("")}${note ? `<div class="ctx-again">${note}</div>` : ""}</div>`).join("")}</div>
+    <div class="ctx-col ctx-read" id="ctx-read"><div class="ctx-empty">${esc(d.error || "Pick a step to read a real prompt from this run.")}</div></div></div>`);
+}
+async function ctxKind(kind) {
+  const key = ctx.key, agent = ctxAgent();
+  ctx.kind = kind;
+  document.querySelectorAll("[data-ctx-kind]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ctxKind === kind)));
+  const d = await ctxGet("prompts", {kind, ...(agent ? {agent} : {})});
+  if (ctx.key !== key || ctx.kind !== kind) return;
+  if (d.error) return toast(d.error);
+  ctx.calls = d.calls;
+  ctxRead(0);
+}
+async function ctxRead(at) {
+  const key = ctx.key, call = ctx.calls[at];
+  if (!call) return;
+  ctx.at = at;
+  const d = await ctxGet("prompts", {at: call.at});
+  if (ctx.key !== key || ctx.calls[ctx.at] !== call) return;
+  if (d.error) return toast(d.error);
+  const focused = document.activeElement?.dataset.ctxStep;
+  $("ctx-read").innerHTML = `<div class="ctx-read-head"><div>${esc(d.label)}<div class="ctx-sub">${esc(d.agent)} · ${esc(ctxWhen(d.time))} · ${esc(d.model || "")}</div></div><span class="ctx-sub">${at + 1} of ${ctx.calls.length}</span>
+      <button class="btn small" type="button" data-ctx-step="-1" aria-label="Earlier prompt"${at ? "" : " disabled"}>‹</button><button class="btn small" type="button" data-ctx-step="1" aria-label="Later prompt"${at < ctx.calls.length - 1 ? "" : " disabled"}>›</button></div>
+    ${d.sections.filter((s) => (s.title + s.text).trim()).map((s) => `<section>${s.title.trim() ? `<h4>${esc(s.title.trim())}</h4>` : ""}${s.text.trim() ? `<pre>${esc(s.text.replace(/^\n+|\s+$/g, ""))}</pre>` : ""}</section>`).join("")}
+    ${d.answer ? `<h3>The model answered</h3><section class="answer"><pre>${esc(d.answer)}</pre></section>` : ""}`;
+  $("ctx-read").scrollTop = 0;
+  if (focused) $("ctx-read").querySelector(`[data-ctx-step="${focused}"]`)?.focus();
+}
+
+function ctxPick(open) {
+  const b = $("ctx").querySelector("[data-ctx-pick]");
+  if (!b) return;
+  b.setAttribute("aria-expanded", String(open));
+  b.nextElementSibling.hidden = !open;
+}
+document.addEventListener("click", (e) => { if (!e.target.closest(".ctx-pick")) ctxPick(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") ctxPick(false); });
+$("ctx").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if ("ctxBack" in b.dataset) ctxClose();
+  else if ("ctxPick" in b.dataset) ctxPick(b.getAttribute("aria-expanded") !== "true");
+  else if (b.dataset.ctxAgent) ctxOpen(`agent:${b.dataset.ctxAgent}`);
+  else if (b.dataset.ctxTab) ctxOpen(ctx.page, {tab: b.dataset.ctxTab});
+  else if (b.dataset.ctxFrom) ctxOpen(ctx.page, {from: b.dataset.ctxFrom});
+  else if ("ctxReset" in b.dataset) { ctx.set = {}; ctxPaint(); ctxCompute(); }
+  else if ("ctxUndo" in b.dataset) { const key = b.closest("[data-key]").dataset.key; ctxSetValue(key, ctx.info.controls[key]); }
+  else if (b.dataset.ctxKind) ctxKind(b.dataset.ctxKind);
+  else if (b.dataset.ctxStep) ctxRead(ctx.at + +b.dataset.ctxStep);
+});
+$("ctx").addEventListener("input", (e) => {
+  const row = e.target.closest(".ctx-slide");
+  if (row) ctxSetValue(row.dataset.key, +e.target.value);
+});
+if (ctx.page) { $("context-drop").classList.remove("closed"); $("btn-context").setAttribute("aria-expanded", "true"); }
+
 // Where you are lives in the address (#run=…&tabs=…&convo=…&refl=…), so a refresh, or the link
 // sent to someone, opens the same run on the same tabs. The open agent is kept in localStorage.
 function saveState() {
   const p = new URLSearchParams();
   if (view) p.set("run", view);
-  p.set("tabs", [...document.querySelectorAll('.tab[aria-selected="true"]')].map((t) => t.dataset.pane).join(","));
+  p.set("tabs", [...document.querySelectorAll('.tab[data-pane][aria-selected="true"]')].map((t) => t.dataset.pane).join(","));
   // An open reader only while its pane is the one showing.
   if (openConvo && !$("p-convos").hidden) p.set("convo", openConvo);
   if (reflOpen && !$("p-refl").hidden) p.set("refl", reflOpen);
+  if (ctx.page) p.set("ctx", ctx.page);
+  if (ctxAgent()) { p.set("ctab", ctx.tab); if (ctx.from === "start") p.set("from", "start"); }
   const hash = `#${p}`;
   if (location.hash !== hash || location.search) history.replaceState(null, "", location.pathname + hash);  // drops a ?run= once read
   try { localStorage.setItem("dash-run", view || ""); } catch (err) { /* private mode */ }

@@ -21,7 +21,7 @@ from django.conf.urls.static import static
 from django.views.generic.base import RedirectView
 
 from translator import views as translator_views
-from translator import dashboard
+from translator import context, dashboard, run_usage
 
 urlpatterns = [
     url(r'^$', translator_views.landing, name='landing'),
@@ -30,6 +30,8 @@ urlpatterns = [
     url(r'^dashboard/state/$', dashboard.dashboard_state, name='dashboard_state'),
     url(r'^dashboard/log/$', dashboard.dashboard_log, name='dashboard_log'),
     url(r'^dashboard/usage/$', dashboard.dashboard_usage, name='dashboard_usage'),
+    url(r'^dashboard/usage/run/(?P<sim>[\w-]+)/$', run_usage.run_usage, name='run_usage'),
+    url(r'^dashboard/usage/runs/$', dashboard.dashboard_usage_runs, name='dashboard_usage_runs'),
     url(r'^dashboard/run/(?P<sim>[\w-]+)/$', dashboard.dashboard_run, name='dashboard_run'),
     url(r'^dashboard/activity/(?P<sim>[\w-]+)/$', dashboard.dashboard_activity, name='dashboard_activity'),
     url(r'^dashboard/timeline/(?P<sim>[\w-]+)/$', dashboard.dashboard_timeline, name='dashboard_timeline'),
@@ -42,11 +44,15 @@ urlpatterns = [
     url(r'^dashboard/knowledge/(?P<sim>[\w-]+)/local/$', dashboard.dashboard_knowledge_local, name='dashboard_knowledge_local'),
     url(r'^dashboard/knowledge/(?P<sim>[\w-]+)/ask/$', dashboard.dashboard_knowledge_ask, name='dashboard_knowledge_ask'),
     url(r'^dashboard/knowledge/(?P<sim>[\w-]+)/focus/$', dashboard.dashboard_knowledge_focus, name='dashboard_knowledge_focus'),
+    url(r'^dashboard/context/(?P<sim>[\w-]+)/town/$', context.context_town, name='context_town'),
+    url(r'^dashboard/context/(?P<sim>[\w-]+)/mind/$', context.context_mind, name='context_mind'),
+    url(r'^dashboard/context/(?P<sim>[\w-]+)/prompts/$', context.context_prompts, name='context_prompts'),
     url(r'^dashboard/command/$', dashboard.dashboard_command, name='dashboard_command'),
     url(r'^dashboard/whispers/$', dashboard.dashboard_whispers, name='dashboard_whispers'),
     url(r'^dashboard/whispers/(?P<whisper_id>[\w-]+)/cancel/$', dashboard.dashboard_whisper_cancel, name='dashboard_whisper_cancel'),
     url(r'^dashboard/launch/$', dashboard.dashboard_launch, name='dashboard_launch'),
     url(r'^dashboard/stop/$', dashboard.dashboard_stop, name='dashboard_stop'),
+    url(r'^dashboard/run/(?P<sim>[\w-]+)/label/$', dashboard.dashboard_run_label, name='dashboard_run_label'),
     url(r'^dashboard/settings/$', dashboard.dashboard_settings, name='dashboard_settings'),
     # Common misspellings of the simulator page (incl. trailing slash).
     url(r'^(?:simulation_home|simulator_home/|simulation_home/)$',

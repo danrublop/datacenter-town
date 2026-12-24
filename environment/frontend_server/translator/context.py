@@ -1,0 +1,314 @@
+"""The dashboard's Context page: the town, one resident's mind with a stance playground, and the prompts a run sent. Reads only."""
+import collections
+import copy
+import importlib
+import importlib.util
+import json
+import os
+import re
+import sys
+import threading
+from pathlib import Path
+
+from django.http import JsonResponse
+
+from translator.dashboard import BACKEND_DIR, SIM_NAME, _read_json, _read_jsonl
+
+MIND_DIR = Path(BACKEND_DIR, "mind").resolve()
+CALLS_KEPT = 4
+
+
+class Unavailable(Exception):
+  pass
+
+
+def _mind(part):
+  if "mind" not in sys.modules:
+    spec = importlib.util.spec_from_file_location("mind", MIND_DIR / "__init__.py", submodule_search_locations=[str(MIND_DIR)])
+    if not (MIND_DIR / "engine.py").exists():
+      raise Unavailable("The simulation's mind code isn't in this copy, so nothing can be computed.")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["mind"] = module
+    spec.loader.exec_module(module)
+  return importlib.import_module(f"mind.{part}")
+
+
+def _meta(sim):
+  return _read_json(f"storage/{sim}/reverie/meta.json") if SIM_NAME.match(sim) else None
+
+
+def _error(text, status=404, **more):
+  return JsonResponse({"error": text, **more}, status=status)
+
+
+def _text(path):
+  try:
+    return Path(path).read_text(encoding="utf-8")
+  except OSError:
+    return ""
+
+
+def context_town(request, sim):
+  meta = _meta(sim)
+  if not meta:
+    return _error(f"No saved run named {sim}.")
+  maze = str(meta.get("maze_name") or "")
+  assets = f"static_dirs/assets/{maze}" if SIM_NAME.match(maze) else ""
+  return JsonResponse({
+    "maze": maze, "facts": _text(f"{assets}/facts.txt"), "rules": _text(f"{assets}/rules.txt"),
+    "places": [{"name": name, **place} for name, place in (_read_json(f"{assets}/places.json") or {}).items()],
+    "news": _read_jsonl(f"storage/{sim}/minds/news.jsonl")})
+
+
+def _evidence_groups(args):
+  other = _mind("layers").OTHER
+  groups = {}
+  for i, a in enumerate(args):
+    heard = a.source_role == other and a.source_person
+    groups.setdefault((a.source_person, tuple(a.memory_ids), a.polarity) if heard else i, []).append(i)
+  return [{"heard": isinstance(key, tuple), "members": members} for key, members in groups.items()]
+
+
+def _controls(p):
+  heard = [g for g in _evidence_groups(p.arguments) if g["heard"]]
+  trust = {f"trust.{g['members'][0]}": p.arguments[g["members"][0]].trust for g in heard}
+  return {**{f"big_five.{k}": v for k, v in p.disposition.big_five.items()},
+          **{f"stakes.{k}": v for k, v in p.weights.stakes_weight.items()},
+          **{f"reason.{i}": a.strength for i, a in enumerate(p.arguments)},
+          **{k: 1.0 if v is None else v for k, v in trust.items()},
+          **{f"values.{k}": v for k, v in p.disposition.values.items()}}
+
+
+def parse_changes(raw, controls):
+  try:
+    changes = json.loads(raw or "{}")
+  except ValueError:
+    raise ValueError("The changes aren't readable.") from None
+  if not isinstance(changes, dict):
+    raise ValueError("The changes must be a list of names and numbers.")
+  out = {}
+  for key, value in changes.items():
+    if key not in controls:
+      raise ValueError(f"There is nothing called {str(key)[:60]} to change here.")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not -1e9 < value < 1e9:
+      raise ValueError(f"{key} needs a number from 0 to 1.")
+    out[key] = max(0.0, min(1.0, float(value)))
+  return out
+
+
+def changed_persona(p, changes):
+  p = copy.deepcopy(p)
+  if not changes:
+    return p
+  derive = _mind("engine").starting_weights
+  weights = lambda: vars(derive(p.disposition.big_five, p.weights.stakes_weight, p.weights.messenger_trust, p.weights.drift_cap))
+  before = weights()
+  members = {g["members"][0]: g["members"] for g in _evidence_groups(p.arguments)}
+  for key, value in changes.items():
+    kind, _, name = key.partition(".")
+    if kind == "reason":
+      p.arguments[int(name)].strength = value
+    elif kind == "trust":
+      for i in members[int(name)]:
+        p.arguments[i].trust = value
+    else:
+      {"big_five": p.disposition.big_five, "values": p.disposition.values, "stakes": p.weights.stakes_weight}[kind][name] = value
+  for name, value in weights().items():
+    if value != before[name] and name != "stakes_weight":
+      setattr(p.weights, name, value)
+  return p
+
+
+def _numbers(weights):
+  return {k: v for k, v in vars(weights).items() if isinstance(v, (int, float))}
+
+
+def stance_parts(p):
+  causal, engine, governor = _mind("causal"), _mind("engine"), _mind("governor")
+  w, values = p.weights, p.disposition.values
+  care = causal.topic_care(w.stakes_weight, values)
+  evidence = [{**g, "push": sum(engine.evidence([p.arguments[i] for i in g["members"]], w, care))}
+              for g in _evidence_groups(p.arguments)]
+  expected = causal.causal_log_odds(p.causal, w.stakes_weight, values)
+  stance = governor.Governor(p).stance()
+  return {"stance": stance, "word": governor.stance_word(stance), "evidence": evidence, "expected": expected,
+          "outcomes": [{"name": name, "effect": effect, "care": cares, "push": push}
+                       for name, (effect, cares, push) in causal.expected_impact(p.causal, w.stakes_weight, values).items() if effect],
+          "care": care, "weights": _numbers(w)}
+
+
+def moves_stance(p):
+  stance = lambda q: _mind("governor").Governor(q).stance()
+  base = stance(p)
+  out = {key: any(stance(changed_persona(p, {key: end})) != base for end in (0.0, 1.0)) for key in _controls(p)}
+  for name, value in _numbers(p.weights).items():
+    q = copy.deepcopy(p)
+    setattr(q.weights, name, value + 0.5)
+    out[f"weights.{name}"] = stance(q) != base
+  return out
+
+
+def _first_strengths(folder):
+  first = {}
+  for row in _read_jsonl(f"{folder}/mind_log.jsonl"):
+    if row.get("action") == "reweigh" and row.get("ok") and row.get("old") is not None:
+      first.setdefault(row.get("target"), row["old"])
+  return first
+
+
+def _profile(p, folder):
+  d, layers, first = p.disposition, _mind("layers"), _first_strengths(folder)
+  return {"identity": vars(p.identity), "big_five": d.big_five, "values": d.values, "kahan": d.kahan,
+          "institutional_trust": d.institutional_trust, "messengers": p.relations.messengers, "grounding": d.grounding, "note": p.note,
+          "reasons": [{"claim": a.claim, "polarity": a.polarity, "topic": a.topic, "strength": a.strength,
+                       "start": first.get(a.claim[:80], a.strength)} for a in p.arguments if a.source_role == layers.SEED]}
+
+
+def context_mind(request, sim):
+  meta, name = _meta(sim), request.GET.get("agent", "")
+  if not meta or name not in meta.get("persona_names", []):
+    return _error("That resident isn't in this run.")
+  start = request.GET.get("from") == "start"
+  saved, first = Path(f"storage/{sim}/minds/{name}"), MIND_DIR / "personas" / name
+  has = {"run": (saved / "identity.json").exists(), "start": (first / "identity.json").exists()}
+  if not has["start" if start else "run"]:
+    return _error("There is no starting persona for this resident." if start else "This run saved no minds, so there is nothing of theirs to show.", has=has)
+  folder = first if start else saved
+  try:
+    p = _mind("layers").Persona.load(str(folder))
+    controls = _controls(p)
+    changes = parse_changes(request.GET.get("set"), controls)
+  except Unavailable as e:
+    return _error(str(e), 503, has=has)
+  except ValueError as e:
+    return _error(str(e), 400, has=has)
+  recorded = [] if start else [(r["stance"][name], r.get("time")) for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl")
+                               if name in (r.get("stance") or {})]
+  reply = {"has": has, "controls": controls, "changes": changes, "now": stance_parts(changed_persona(p, changes))}
+  if "set" not in request.GET:
+    derived = _numbers(_mind("engine").starting_weights(p.disposition.big_five, p.weights.stakes_weight, {}, p.weights.drift_cap))
+    mapped = {v for o in _mind("causal").OUTCOMES.values() for v in o.values}
+    reply.update(moves=moves_stance(p), profile=_profile(p, folder), rank_only=sorted(set(p.disposition.values) - mapped),
+                 older_weights=[k for k, v in _numbers(p.weights).items() if v != derived[k]],
+                 recorded={"stance": recorded[-1][0], "time": recorded[-1][1]} if recorded else None,
+                 arguments=[{k: getattr(a, k) for k in ("claim", "topic", "polarity", "source_role", "source_person", "t", "trust")}
+                            for a in p.arguments])
+  return JsonResponse(reply)
+
+
+KINDS = {
+  "meet": "Meeting someone: talk or not", "look": "Looking in memory before answering", "turn": "Saying the next line",
+  "closing": "Last line as the other leaves", "review_points": "After a talk: listing their points",
+  "review": "After a talk: private review", "reflect": "Night: thinking someone over", "ledger": "Night: promises and reasons",
+  "topics": "Night: naming memory topics", "day": "Night: new status and plan", "morning": "Morning: planning the day",
+  "free": "Free time: where to go", "summarize_conversation": "Summing up the talk",
+  "planning_thought_on_convo": "What to plan after a talk", "memo_on_convo": "What stood out in a talk",
+  "event_poignancy": "Scoring how much an event matters", "chat_poignancy": "Scoring how much a talk matters",
+  "event_triple": "Turning an event into a memory entry", "decide_to_react": "Wait or carry on near someone",
+  "action_sector": "Picking a building", "action_arena": "Picking a room", "action_game_object": "Picking an object",
+  "pronunciatio": "Picking an emoji", "act_obj_desc": "Describing an object in use",
+  "act_obj_event_triple": "Turning an object into a memory entry", "task_decomp": "Splitting a task into steps",
+  "datacenter_stance": "Stance check by a judge"}
+OWN = list(KINDS)[:12]
+OPERATION = re.compile(r"^run_gpt_(?:prompt_|generate_)?")
+EVENT = re.compile(r"^You see: .*\n(.*)", re.M)
+NIGHT = (("ledger", "onight you thought this over about "), ("topics", "These memories of yours seem to go together:"),
+         ("reflect", " is over. Today you talked with "), ("reflect", " that you didn't expect?"))
+
+
+def prompt_kind(source, operation, text):
+  name = OPERATION.sub("", operation or "")
+  if name == "iterative_chat_utt":
+    return "look" if source == "desk" else "closing" if " is leaving now: this is " in text else "turn"
+  if name == "mind_review":
+    return "review_points" if "## Your task\nGo through what " in text else "review"
+  if name == "desk":
+    if "Choose what to do next." in text:
+      event = (EVENT.search(text) or ["", ""])[1]
+      return "morning" if event.startswith("A new day is starting") else "free" if event.startswith("You have some free time") else "meet"
+    return next((kind for kind, words in NIGHT if words in text), "desk")
+  return "day" if name == "step" else name
+
+
+def speaker(names, agent, kind, text):
+  if kind not in ("look", "turn", "closing") or not names:
+    return agent
+  found = re.search(rf"(?:brief description of|^You are) ({'|'.join(map(re.escape, names))})\.", text, re.M)
+  return found[1] if found else agent
+
+
+def _prompt_text(row):
+  request = row.get("request") or {}
+  return "\n\n".join(m["content"] for m in request.get("messages") or [] if isinstance(m.get("content"), str))
+
+
+_calls = collections.OrderedDict()
+_calls_lock = threading.Lock()
+
+
+def calls_index(path, names):
+  with _calls_lock:
+    size = os.path.getsize(path)
+    hit = _calls.get(path)
+    if not hit or hit["end"] > size:
+      hit = _calls[path] = {"end": 0, "rows": []}
+    with open(path, "rb") as f:
+      f.seek(hit["end"])
+      for line in f:
+        if not line.endswith(b"\n"):
+          break
+        at, hit["end"] = hit["end"], hit["end"] + len(line)
+        if b'"kind": "chat"' not in line[:600]:
+          continue
+        try:
+          row = json.loads(line)
+        except ValueError:
+          continue
+        text = _prompt_text(row)
+        if text:
+          kind = prompt_kind(row.get("source"), row.get("operation"), text)
+          hit["rows"].append({"at": at, "agent": speaker(names, row.get("agent"), kind, text), "kind": kind,
+                              "time": row.get("simulation_time")})
+    _calls.move_to_end(path)
+    while len(_calls) > CALLS_KEPT:
+      _calls.popitem(last=False)
+    return list(hit["rows"])
+
+
+HEADING = re.compile(r"^(?:## .+|PART \d+\.\s*|\[[A-Z][\w ]+\]\s*|[A-Z][^.?!\"“”\n]{2,150}:\s*|(?:Task|Output format)\b.*|<<<end of system>>>)$")
+
+
+def sections(text):
+  out = [{"title": "", "text": ""}]
+  for line in text.splitlines(keepends=True):
+    if HEADING.match(line.rstrip("\n")):
+      out.append({"title": line, "text": ""})
+    else:
+      out[-1]["text"] += line
+  return [s for s in out if s["title"] or s["text"]]
+
+
+def context_prompts(request, sim):
+  meta = _meta(sim)
+  if not meta:
+    return _error(f"No saved run named {sim}.")
+  path = f"storage/{sim}/experiment/llm_calls.jsonl"
+  if not os.path.exists(path):
+    return _error("This run kept no prompts.")
+  rows, at = calls_index(path, meta.get("persona_names", [])), request.GET.get("at")
+  if at is not None:
+    row = next((r for r in rows if str(r["at"]) == at), None)
+    if not row:
+      return _error("That prompt isn't in this run.")
+    with open(path, "rb") as f:
+      f.seek(row["at"])
+      call = json.loads(f.readline())
+    return JsonResponse({**row, "label": KINDS.get(row["kind"], row["kind"]), "model": call.get("model"),
+                         "sections": sections(_prompt_text(call)), "answer": (call.get("result") or {}).get("response")})
+  agent, kind = request.GET.get("agent"), request.GET.get("kind")
+  rows = [r for r in rows if (r["agent"] == agent if agent else r["agent"])]
+  if kind:
+    return JsonResponse({"calls": [r for r in rows if r["kind"] == kind]})
+  counts = collections.Counter(r["kind"] for r in rows)
+  return JsonResponse({"kinds": [{"kind": k, "label": KINDS.get(k, k.replace("_", " ").capitalize()), "own": k in OWN, "n": counts[k]}
+                                 for k in [*KINDS, *sorted(set(counts) - set(KINDS))] if counts[k]]})

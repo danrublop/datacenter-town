@@ -47,11 +47,17 @@ def test_time_filter_and_row_shape():
   open(f"{sim}/experiment/agent_snapshots.jsonl", "w").close()
   import persona.persona as pp
   pp.Persona = lambda name, folder: persona()
-  off.claude_request = lambda model: None
+  real_request, off.claude_request = off.claude_request, lambda model: None
   off.main([sim])
   row = json.loads(open(f"{sim}/experiment/opinions_offline.jsonl").readline())
   insim = {"step", "time", "name", "scale", "model", "run_env"} | set(reading)
   assert set(row) == insim | {"scorer"}, set(row) ^ (insim | {"scorer"})
+  off.CALLS.clear()
+  off.JOB.row = {"name": "Tom", "step": 360}
+  off.subprocess.run = lambda *a, **k: NS(stdout=json.dumps({"result": "{}", "modelUsage": {"haiku-x": {}}, "usage": {
+    "input_tokens": 2, "cache_creation_input_tokens": 3, "cache_read_input_tokens": 4, "output_tokens": 5}}))
+  real_request("haiku")("prompt")
+  assert {k: off.CALLS[0][k] for k in ("name", "step", "model", "in", "out")} == {"name": "Tom", "step": 360, "model": "haiku-x", "in": 9, "out": 5}
   assert row["step"] == 360 and row["time"] == "February 14, 2023, 12:00:00"
 
 if __name__ == "__main__":

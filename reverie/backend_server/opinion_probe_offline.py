@@ -24,6 +24,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -42,6 +43,7 @@ POOL = 6
 _CLEAN_DIR = tempfile.mkdtemp(prefix="probe-")
 _MODEL_SEEN = {}
 CALLS = []
+JOB = threading.local()
 
 def _rubric(category, score):
   return {"type": "object", "required": ["category", "score", "rationale", "conditions"],
@@ -55,9 +57,13 @@ RUBRIC_SCHEMA = {
     for name, low, high in STANCE_BANDS] + [_rubric({"type": "null"}, {"type": "null"})]}}}
 
 
+def log_call(model, tokens_in, tokens_out, began):
+  CALLS.append({**getattr(JOB, "row", {}), "model": model, "in": tokens_in, "out": tokens_out, "secs": round(time.time() - began, 2)})
+
+
 def claude_request(model):
   def request(prompt, temperature=None, think=False):
-    CALLS.append(1)
+    began = time.time()
     cmd = [CLAUDE, "-p", "--model", model, "--output-format", "json", "--tools", "",
            "--system-prompt", "You rate stance evidence. Answer with the JSON object only.",
            "--safe-mode", "--setting-sources", "", "--strict-mcp-config",
@@ -69,6 +75,10 @@ def claude_request(model):
     except (subprocess.SubprocessError, ValueError) as e:
       print(f"claude call failed: {e}", file=sys.stderr)
       return ""
+    used = reply.get("usage") or {}
+    log_call(next(iter(reply.get("modelUsage") or {}), model),
+             sum(used.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
+             used.get("output_tokens") or 0, began)
     if reply.get("is_error"):
       print(f"claude error: {reply.get('result')}", file=sys.stderr)
       return ""
@@ -81,14 +91,16 @@ def mistral_request(model):
   base = (getattr(gpt_structure, "ollama_base_url", None) or "http://localhost:11434").rstrip("/")
 
   def request(prompt, temperature=None, think=False):
-    CALLS.append(1)
+    began = time.time()
     body = {"model": model, "stream": False, "format": RUBRIC_SCHEMA, "keep_alive": "30m",
             "messages": [{"role": "user", "content": prompt}],
             "options": {"temperature": 0, "num_ctx": 8192}}
     req = urllib.request.Request(base + "/api/chat", json.dumps(body).encode(),
                                  {"Content-Type": "application/json"})
     try:
-      return json.load(urllib.request.urlopen(req, timeout=600))["message"]["content"]
+      reply = json.load(urllib.request.urlopen(req, timeout=600))
+      log_call(model, reply.get("prompt_eval_count") or 0, reply.get("eval_count") or 0, began)
+      return reply["message"]["content"]
     except Exception as e:
       print(f"ollama call failed: {e}", file=sys.stderr)
       return ""
@@ -153,8 +165,11 @@ def main(argv=None):
   personas = {n: Persona(n, f"{sim}/personas/{n}") for n in meta["persona_names"]}
   jobs = [(name, t) for t in times for name in personas]
 
+  step_at = lambda t: start_step + int((t - start).total_seconds() // sec_per_step)
+
   def run(job):
     name, t = job
+    JOB.row = {"name": name, "step": step_at(t)}
     hour = [a for at, a in acts.get(name, []) if t <= at < t + timedelta(hours=1)]
     return opinion_probe.probe(as_of(personas[name], t, asleep_in_hour(hour)),
                                with_metadata=True)
@@ -169,13 +184,14 @@ def main(argv=None):
   rows = []
   writer = NS(_append_jsonl=lambda _name, row: rows.append(row))
   for (name, t), reading in zip(jobs, readings):
-    step = start_step + int((t - start).total_seconds() // sec_per_step)
-    ExperimentLogger.log_opinions(writer, step, t, [
+    ExperimentLogger.log_opinions(writer, step_at(t), t, [
       {"name": name, "scale": STANCE_SCALE, **reading, "model": model_id,
        "run_env": manifest.get("run_env"), "scorer": args.scorer}])
   out = f"{sim}/experiment/opinions_offline.jsonl"
   with open(out, "w", encoding="utf-8") as f:
     f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+  with open(f"{sim}/experiment/judge_calls.jsonl", "w", encoding="utf-8") as f:
+    f.writelines(json.dumps(c) + "\n" for c in CALLS)
   print(f"{len(rows)} readings, {scored} sent to {args.scorer}:{model_id} in "
         f"{len(CALLS)} calls, {elapsed:.0f}s -> {out}")
   for r in rows:

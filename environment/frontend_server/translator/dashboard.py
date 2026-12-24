@@ -7,6 +7,7 @@ environment/frontend_server, like the rest of translator/views.py.
 """
 import bisect
 import collections
+import copy
 import datetime
 import functools
 import glob
@@ -55,6 +56,7 @@ BACKEND_LOG = f"{BACKEND_DIR}/logs/datacenter-town.log"
 USAGE_FILE = f"{BACKEND_DIR}/logs/api_usage.jsonl"
 
 SETTINGS_FILE = f"{DASH_DIR}/settings.json"
+RUN_LABELS_FILE = f"{DASH_DIR}/run_labels.json"
 
 # Prices and the cost formula live in the backend's llm/usage.py, shared with
 # the simulation's spending cap. That file imports nothing from the backend,
@@ -108,7 +110,7 @@ def _tail_jsonl(path, n, max_bytes=256 * 1024):
 
 
 def _sims():
-  sims = []
+  sims, labels = [], _read_json(RUN_LABELS_FILE, {}) or {}
   for meta_path in glob.glob("storage/*/reverie/meta.json"):
     meta = _read_json(meta_path, {})
     name = meta_path.split("/")[1]
@@ -117,8 +119,31 @@ def _sims():
                  "fork": meta.get("fork_sim_code"),
                  "maze": meta.get("maze_name"),
                  "agents": meta.get("persona_names", []),
-                 "mtime": os.path.getmtime(meta_path)})
+                 "mtime": os.path.getmtime(meta_path), **labels.get(name, {})})
   return sorted(sims, key=lambda s: -s["mtime"])
+
+
+_labels_lock = threading.Lock()
+
+
+@dashboard_post
+def dashboard_run_label(request, sim):
+  """Gives a run a display name or pins it; the run's own name and files stay as they are."""
+  if not os.path.exists(f"storage/{sim}/reverie/meta.json"):
+    return JsonResponse({"error": f"No run named {sim}."}, status=404)
+  body = json.loads(request.body or "{}")
+  with _labels_lock:
+    labels = _read_json(RUN_LABELS_FILE, {}) or {}
+    row = labels.get(sim, {})
+    if "label" in body:
+      row["label"] = " ".join(str(body["label"] or "").split())[:80]
+      if row["label"] == sim:
+        row["label"] = ""
+    if "pinned" in body:
+      row["pinned"] = body["pinned"] is True
+    labels[sim] = {k: v for k, v in row.items() if v}
+    _write_json(RUN_LABELS_FILE, {k: v for k, v in labels.items() if v})
+  return JsonResponse({"name": sim, **labels[sim]})
 
 
 def _run_start(sim):
@@ -555,7 +580,7 @@ KNOWLEDGE_PCA = 50  # dimensions kept before UMAP: much quicker, and the shape i
 KNOWLEDGE_ABSORB = 10  # a memory left out of every topic joins the nearest one if as close as this percentile of its members
 KNOWLEDGE_MIN = 30  # memories needed to draw a map
 KNOWLEDGE_TEXT = 400  # characters of each memory sent to the page
-KNOWLEDGE_KEPT = 3  # runs held in memory: the open one, a reference run, one more
+KNOWLEDGE_RUNS_KEPT = 3
 # Words nearly every memory in this study shares, so they'd name every topic; plus filler.
 RUN_WIDE = {"datacenter", "data", "center", "community", "proposal", "proposed", "local", "town",
             "conversing", "idle", "used", "being", "surrounding", "remember", "focusing", "interesting", "getting"}
@@ -954,7 +979,7 @@ def _knowledge_entry(sim, names):
         os.replace(f"{KNOWLEDGE_DIR}/{sim}.umap.pkl.tmp", f"{KNOWLEDGE_DIR}/{sim}.umap.pkl")
         _write_json(f"{KNOWLEDGE_DIR}/{sim}.json", {**answer, "sig": sig})
       _knowledge[sim] = entry
-      while len(_knowledge) > KNOWLEDGE_KEPT:
+      while len(_knowledge) > KNOWLEDGE_RUNS_KEPT:
         _knowledge.pop(next(iter(_knowledge)))
     if _with_question(sim, entry):  # the key was added since the build, or the map predates the run's rebuilt question
       _write_json(f"{KNOWLEDGE_DIR}/{sim}.json", {**entry["answer"], "sig": sig})
@@ -969,43 +994,6 @@ def _run_agents(sim):
     return sorted(os.listdir(f"storage/{sim}/personas")) if SIM_NAME.match(sim or "") else []
   except OSError:
     return []
-
-
-def _knowledge_runs():
-  """Runs with saved embeddings, less those already built into an empty map (too few or unusable memories)."""
-  def mappable(sim):
-    path = f"{KNOWLEDGE_DIR}/{sim}.json"
-    if not os.path.exists(path):
-      return True  # ponytail: not built yet, so listed; picking it builds it, and an empty one drops off
-    return os.path.getsize(path) > 65536 or bool(_read_json(path, {}).get("points"))
-  sims = {p.split("/")[1] for p in glob.glob("storage/*/personas/*/bootstrap_memory/associative_memory/embeddings.json")}
-  return sorted(s for s in sims if mappable(s))
-
-
-_placed = {}  # (sim, its sig, ref, its sig) -> answer placed in the ref run's map
-
-
-def _in_ref(sim, entry, ref, ref_entry):
-  """This run's memories placed in another run's map, with that run's topics (the nearest one's
-  centre), so two runs can be compared in one space."""
-  import numpy as np
-  key = (sim, tuple(entry["sig"]), ref, tuple(ref_entry["sig"]))
-  with _knowledge_lock:
-    if key not in _placed:
-      xy = ref_entry["model"].transform(entry["x"])
-      topics = [dict(t, agents={}, size=0) for t in ref_entry["answer"]["topics"]]
-      centres = np.array([[t["x"], t["y"]] for t in topics]) if topics else np.zeros((0, 2))
-      points = []
-      for p, (a, b) in zip(entry["answer"]["points"], xy):
-        t = int(((centres - (a, b)) ** 2).sum(axis=1).argmin()) if topics else -1
-        if t >= 0:
-          topics[t]["size"] += 1
-          topics[t]["agents"][p["agent"]] = topics[t]["agents"].get(p["agent"], 0) + 1
-        points.append(dict(p, x=round(float(a), 3), y=round(float(b), 3), topic=topics[t]["id"] if t >= 0 else -1))
-      _placed.clear()  # ponytail: one placement kept; a dict per pair if people flip between several
-      _placed[key] = {**entry["answer"], "points": points, "topics": topics, "labels": ref_entry["answer"]["labels"],
-                      "ref": ref}
-    return _placed[key]
 
 
 def _whisper_uptake(sim, entry, whisper_id):
@@ -1426,9 +1414,7 @@ def dashboard_knowledge_focus(request, sim):
 
 
 def dashboard_knowledge(request, sim):
-  """All agents' memories as one map, with topics. ?score=<pole> instead returns how close each memory is to an idea
-  (the page's search and the Lens); ?whisper=<id> how close each agent's later memories came to a whisper; ?ref=<run> places this
-  run's memories in that run's map."""
+  """All agents' memories as one map with topics, or with ?score or ?whisper how close each memory is to that text."""
   # Scores and whisper uptake can call a paid embedding model, so another site's page can't trigger them.
   if request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
     return JsonResponse({"error": "Cross-site request refused."}, status=403)
@@ -1449,18 +1435,9 @@ def dashboard_knowledge(request, sim):
     return _score(sim, entry, request.GET["score"], request.GET.get("space") == "local")
   if request.GET.get("whisper"):
     return _whisper_uptake(sim, entry, request.GET["whisper"])
-  ref = request.GET.get("ref", "")
   answer = entry["answer"]
-  if ref and ref != sim:
-    ref_names = _run_agents(ref)
-    if not ref_names:
-      return JsonResponse({"error": "No such reference run."}, status=404)
-    ref_entry = _knowledge_entry(ref, ref_names)
-    if not ref_entry["model"] or not entry["answer"]["points"]:
-      return JsonResponse({"error": "One of these runs has too few memories to map."}, status=409)
-    answer = _in_ref(sim, entry, ref, ref_entry)
   _tidy_labels(answer["topics"])  # maps cached before the names were tidied
-  return JsonResponse({**answer, "runs": _knowledge_runs()})
+  return JsonResponse(answer)
 
 
 _argue = {}  # sim -> {done, total, running, error}
@@ -1743,7 +1720,7 @@ RECENT_SECS = 26 * 3600
 
 def _blank():
   return {"calls": 0, "chat": 0, "embedding": 0, "errors": 0,
-          "in": 0, "cached": 0, "out": 0, "cost": 0.0}
+          "in": 0, "cached": 0, "out": 0, "cost": 0.0, "secs": 0.0}
 
 
 def _add(t, r):
@@ -1753,16 +1730,18 @@ def _add(t, r):
   for k in ("in", "cached", "out"):
     t[k] += r.get(k, 0)
   t["cost"] += r["cost"] or 0
+  t["secs"] += r.get("secs") or 0
 
 
 def _bucket(sums, at, r):
-  """[cost, tokens, calls, {model: [cost, tokens, calls]}] for one bucket; the split is the time chart's hover."""
-  s = sums.setdefault(at, [0, 0, 0, {}])
-  m = s[3].setdefault(r.get("model") or "other", [0, 0, 0])
+  """[cost, tokens, calls, secs, {model: [cost, tokens, calls, secs]}] for one bucket; the split is the time chart's hover."""
+  s = sums.setdefault(at, [0, 0, 0, 0, {}])
+  m = s[4].setdefault(r.get("model") or "other", [0, 0, 0, 0])
   for t in (s, m):
     t[0] += r["cost"] or 0
     t[1] += r.get("in", 0) + r.get("out", 0)
     t[2] += 1
+    t[3] += r.get("secs") or 0
 
 
 class _UsageTotals:
@@ -1772,9 +1751,10 @@ class _UsageTotals:
     self.totals = _blank()
     self.groups = {"persona": {}, "source": {}, "model": {}}
     self.errors = collections.deque(maxlen=8)
-    self.hours, self.days, self.steps = {}, {}, {}
+    self.hours, self.days = {}, {}
     self.step_totals, self.step_span = _blank(), None
     self.first = self.last = None
+    self.providers = {}
 
   def add(self, r):
     _add(self.totals, r)
@@ -1785,23 +1765,22 @@ class _UsageTotals:
     if not r.get("ok", True):
       self.errors.append({"ts": r["ts"], "model": r.get("model"), "status": r.get("status"),
                           "error": r.get("error"), "persona": r.get("persona")})
+    self.providers[r.get("model") or "other"] = r.get("provider")
     hour = int(r["ts"] // 3600) * 3600
     _bucket(self.hours, hour, r)
     _bucket(self.days, _hour_day(hour), r)
-    if r.get("step") is not None:
-      _bucket(self.steps, r["step"], r)
     if r.get("source") == "step":
       _add(self.step_totals, r)
       if r.get("step") is not None:
         lo, hi = self.step_span or (r["step"], r["step"])
         self.step_span = (min(lo, r["step"]), max(hi, r["step"]))
-    self.first = r["ts"] if self.first is None else self.first
-    self.last = r["ts"]
+    self.first = min(r["ts"], self.first or r["ts"])
+    self.last = max(r["ts"], self.last or r["ts"])
 
   def scope(self, series):
     groups = lambda g: sorted(({"name": k, **v} for k, v in g.items()), key=lambda x: -x["cost"])
     return {"totals": dict(self.totals), "agents": groups(self.groups["persona"]),
-            "sources": groups(self.groups["source"]), "models": groups(self.groups["model"]),
+            "sources": groups(self.groups["source"]), "models": [{**g, "provider": self.providers.get(g["name"])} for g in groups(self.groups["model"])],
             "errors": list(self.errors)[::-1], "series": series}
 
   def wall_series(self):
@@ -1811,18 +1790,6 @@ class _UsageTotals:
     daily = self.last - self.first > 72 * 3600
     return {"kind": "wall", "size": 86400 if daily else 3600,
             "points": _fill(self.days if daily else self.hours, 86400 if daily else 3600, daily)}
-
-  def game_series(self, sec_per_step):
-    sums = {}
-    for step, (cost, tokens, calls, models) in self.steps.items():
-      s = sums.setdefault(int(step * sec_per_step // 3600) * 3600, [0, 0, 0, {}])
-      s[0] += cost; s[1] += tokens; s[2] += calls
-      for name, v in models.items():
-        m = s[3].setdefault(name, [0, 0, 0])
-        for i in range(3):
-          m[i] += v[i]
-    return {"kind": "game", "size": 3600, "sec_per_step": sec_per_step,
-            "points": _fill(sums, 3600, False)}
 
 
 def _usage_reset():
@@ -1882,13 +1849,6 @@ def _totals(rows):
   return t
 
 
-def _group(rows, key):
-  groups = {}
-  for r in rows:
-    _add(groups.setdefault(r.get(key) or "other", _blank()), r)
-  return sorted(({"name": k, **v} for k, v in groups.items()), key=lambda g: -g["cost"])
-
-
 def _local_day(ts):
   """Local midnight at or before <ts>."""
   return int(time.mktime(time.localtime(ts)[:3] + (0, 0, 0, 0, 0, -1)))
@@ -1900,41 +1860,15 @@ def _hour_day(hour):
 
 
 def _fill(sums, size, local_days=False):
-  """[[bucket start, cost, tokens, calls, {model: [cost, tokens, calls]}], ...] from {bucket start: sums},
-  zero-filled between the first and last bucket."""
+  """The buckets in time order as [start, *sums], with empty ones filled in as zero."""
   if not sums:
     return []
   out, b = [], min(sums)
   while b <= max(sums):
-    out.append([b, *sums.get(b, [0, 0, 0, {}])])
+    out.append([b, *sums.get(b, [0, 0, 0, 0, {}])])
     # Days can be 23 or 25 hours across a DST change.
     b = _local_day(b + 26 * 3600) if local_days else b + size
   return out
-
-
-def _scope(rows, series):
-  return {
-    "totals": _totals(rows),
-    "agents": _group([r for r in rows if r.get("persona")], "persona"),
-    "sources": _group(rows, "source"),
-    "models": _group(rows, "model"),
-    "errors": [{"ts": r["ts"], "model": r.get("model"),
-                "status": r.get("status"), "error": r.get("error"),
-                "persona": r.get("persona")}
-               for r in rows if not r.get("ok", True)][-8:][::-1],
-    "series": series,
-  }
-
-
-def _wall_series(rows):
-  """Hourly buckets, or daily once the span exceeds 72 hours."""
-  if not rows:
-    return {"kind": "wall", "size": 3600, "points": []}
-  size = 3600 if rows[-1]["ts"] - rows[0]["ts"] <= 72 * 3600 else 86400
-  sums = {}
-  for r in rows:
-    _bucket(sums, _local_day(r["ts"]) if size == 86400 else int(r["ts"] // size) * size, r)
-  return {"kind": "wall", "size": size, "points": _fill(sums, size, size == 86400)}
 
 
 # A saved run made on another machine has no rows in this one's usage log, but its own
@@ -2011,12 +1945,58 @@ def dashboard_usage(request):
         "avg": sum(ok_chat) / len(ok_chat) if ok_chat else None,
         "p95": ok_chat_sorted[int(len(ok_chat_sorted) * 0.95)] if ok_chat else None,
         "n": len(ok_chat)},
-      "scopes": {"run": run.scope(run.game_series(sec_per_step)),
-                 "today": _scope(today_rows, _wall_series(today_rows)),
-                 "all": every.scope(every.wall_series())},
+      "scope": run.scope(None),
       "unpriced": sorted(_usage["unpriced"], key=str),
       "prices": {k: list(v) for k, v in PRICES.items()},
     })
+
+
+def judge_rows(sim):
+  folder = f"storage/{sim}/experiment"
+  rows = _read_jsonl(f"{folder}/judge_calls.jsonl") or _read_jsonl(f"{DASH_DIR}/judge_calls/{sim}.jsonl")
+  scored = f"{folder}/opinions_offline.jsonl"
+  if not rows or not os.path.exists(scored):
+    return rows
+  ts = os.path.getmtime(scored)
+  return [{**r, "ts": ts, "kind": "chat", "source": "opinion_probe", "persona": r.get("name"), "cost": _cost(r)} for r in rows]
+
+
+COMPARE_MODELS = ("gpt-4o-mini", "gpt-4o")
+
+
+def _with(totals, rows):
+  if not rows:
+    return totals
+  totals = copy.deepcopy(totals)
+  for r in rows:
+    totals.add(r)
+  return totals
+
+
+def _run_summary(name, run, judged):
+  sec_per_step = (_read_json(f"storage/{name}/reverie/meta.json", {}) or {}).get("sec_per_step") or 10
+  chat = [m for m in run.groups["model"].values() if m["chat"]]
+  tokens = {k: sum(m[k] for m in chat) for k in ("in", "out")}
+  chat_models = [m for m in run.scope(None)["models"] if m["chat"]]
+  whole = _with(run, judged)
+  scope = whole.scope(None)
+  return {"name": name, "chat_models": chat_models, "totals": scope["totals"], "sources": scope["sources"], "models": scope["models"],
+          "game_hours": (run.step_span[1] - run.step_span[0] + 1) * sec_per_step / 3600 if run.step_span else 0,
+          "chat_out": tokens["out"], "chat_secs": sum(m["secs"] for m in chat), "last": run.last,
+          "would_cost": {m: _llm_usage.cost(m, tokens["in"], 0, tokens["out"]) for m in COMPARE_MODELS}}
+
+
+def dashboard_usage_runs(request):
+  """Every run's usage on this machine, newest first, and all of it together."""
+  with _usage_lock:
+    _usage_read()
+    named = {name: run for name, run in _usage["runs"].items() if name and SIM_NAME.match(name)}
+    judged = {name: [r for r in judge_rows(name) if "ts" in r] for name in named}
+    every = _with(_usage["all"], [r for rows in judged.values() for r in rows])
+    runs = [_run_summary(name, run, judged[name]) for name, run in named.items()]
+    loose = _usage["runs"].get(None)
+    return JsonResponse({"runs": sorted(runs, key=lambda r: -r["last"]), "all": every.scope(every.wall_series()),
+                         "since": _usage["since"], "unlinked": dict(loose.totals) if loose else None})
 
 
 def dashboard_log(request):
