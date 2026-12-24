@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -38,6 +39,19 @@ class RunUsageTests(SimpleTestCase):
     self.call("desk", "Choose what to do next.", run="stg-parent")
     self.assertEqual(self.cells(), {("Maya Okonkwo", "talk", 1): 10, ("Tom Whitaker", "choice", 0): 10,
                                     ("Tom Whitaker", "judge", 0): 10, (None, "embed", 0): 10})
+
+  def test_a_run_brings_its_own_people_and_clock(self):
+    self.call("run_gpt_prompt_event_poignancy", step=400)
+    reply = json.loads(usage.run_usage(None, "stg-a").content)
+    self.assertEqual((reply["people"], reply["clock"]["step"]), (["Tom Whitaker", "Maya Okonkwo"], 720))
+
+  def test_a_run_whose_folder_is_gone_is_read_from_the_log(self):
+    row = {"sim": "stg-gone", "persona": "Tom Whitaker", "model": "m", "step": 0, "in": 3, "out": 2, "secs": 1}
+    with mock.patch.object(usage, "_read_jsonl", return_value=[row]):
+      reply = json.loads(usage.run_usage(None, "stg-gone").content)
+    self.assertEqual((reply["people"], reply["split"], len(reply["cells"])), (["Tom Whitaker"], False, 1))
+    with mock.patch.object(usage, "_read_jsonl", return_value=[]):
+      self.assertEqual(usage.run_usage(None, "stg-gone").status_code, 404)
 
   def test_a_growing_log_is_added_once(self):
     self.call("run_gpt_prompt_event_poignancy")

@@ -21,7 +21,7 @@ from django.conf.urls.static import static
 from django.views.generic.base import RedirectView
 
 from translator import views as translator_views
-from translator import context, dashboard, run_usage
+from translator import chat_models, context, dashboard, run_usage
 
 urlpatterns = [
     url(r'^$', translator_views.landing, name='landing'),
@@ -29,6 +29,7 @@ urlpatterns = [
     url(r'^dashboard/?$', dashboard.dashboard, name='dashboard'),
     url(r'^dashboard/state/$', dashboard.dashboard_state, name='dashboard_state'),
     url(r'^dashboard/log/$', dashboard.dashboard_log, name='dashboard_log'),
+    url(r'^dashboard/models/$', chat_models.dashboard_models, name='dashboard_models'),
     url(r'^dashboard/usage/$', dashboard.dashboard_usage, name='dashboard_usage'),
     url(r'^dashboard/usage/run/(?P<sim>[\w-]+)/$', run_usage.run_usage, name='run_usage'),
     url(r'^dashboard/usage/runs/$', dashboard.dashboard_usage_runs, name='dashboard_usage_runs'),
@@ -46,6 +47,7 @@ urlpatterns = [
     url(r'^dashboard/knowledge/(?P<sim>[\w-]+)/focus/$', dashboard.dashboard_knowledge_focus, name='dashboard_knowledge_focus'),
     url(r'^dashboard/context/(?P<sim>[\w-]+)/town/$', context.context_town, name='context_town'),
     url(r'^dashboard/context/(?P<sim>[\w-]+)/mind/$', context.context_mind, name='context_mind'),
+    url(r'^dashboard/loops/$', context.context_loops, name='context_loops'),
     url(r'^dashboard/context/(?P<sim>[\w-]+)/prompts/$', context.context_prompts, name='context_prompts'),
     url(r'^dashboard/command/$', dashboard.dashboard_command, name='dashboard_command'),
     url(r'^dashboard/whispers/$', dashboard.dashboard_whispers, name='dashboard_whispers'),

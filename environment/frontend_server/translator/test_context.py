@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -70,6 +71,63 @@ class ContextTests(SimpleTestCase):
   def test_points_from_one_talk_count_once(self):
     self.assertEqual([e["members"] for e in self.mind()[1]["now"]["evidence"]], [[0], [1], [2], [3, 4]])
 
+  def test_files_from_data_follow_the_sliders(self):
+    folder = context._mind("folder")
+    p = self.layers.Persona.load(f"storage/run/minds/{TOM}")
+    _, d = self.mind()
+    self.assertEqual(d["written"], folder.render(self.governor.Governor(p)))
+    self.assertIn(folder.BIG_FIVE["E"][1], self.mind(changes={"big_five.E": 1})[1]["written"]["me.md"])
+    top = self.mind(changes={"values.power": 1, "values.honesty": 0})[1]["written"]["me.md"]
+    self.assertIn(f"most: {folder.VALUE_WORDS.get('power', 'power')}", top)
+    flipped = self.mind(changes={"reason.0": 0, "reason.1": 0, "reason.2": 1, **{k: 0 for k in d["controls"] if k.startswith("cause.")}})[1]
+    self.assertIn(f"I am {folder._lean(flipped['now']['stance'])}.", flipped["written"]["beliefs.md"])
+    self.assertNotIn(f"I am {folder._lean(d['now']['stance'])}.", flipped["written"]["beliefs.md"])
+    self.assertIn("(against, 0.00)", flipped["written"]["beliefs.md"])
+    self.assertEqual(self.mind(changes={})[1]["written"], {})
+
+  def test_certainty_of_a_cause_changes_the_stance_as_the_simulation_would(self):
+    p = self.layers.Persona.load(f"storage/run/minds/{TOM}")
+    _, d = self.mind()
+    self.assertEqual(sum(k.startswith("cause.") for k in d["controls"]), len(p.causal.links))
+    self.assertTrue(d["moves"]["cause.0"])
+    list(p.causal.links.values())[0].confidence = 1.0
+    changed = self.mind(changes={"cause.0": 1})[1]
+    self.assertEqual(changed["now"]["stance"], self.governor.Governor(p).stance())
+    self.assertNotEqual(changed["now"]["stance"], d["now"]["stance"])
+    self.assertIn("(sure 1.00)", changed["written"]["causes.md"])
+
+  def test_trust_today_is_not_the_trust_that_counted(self):
+    path = f"people/{MAYA}.md"
+    before, after = self.mind()[1], self.mind(changes={"trust.3": 1})[1]
+    self.assertIn("How much I trust them: 0.50", before["written"][path])
+    self.assertEqual(before["controls"]["trust.3"], .3)
+    self.assertNotIn(path, after["written"])
+    self.assertNotEqual(before["now"]["stance"], after["now"]["stance"])
+
+  def test_notes_are_read_only_from_their_own_folder(self):
+    notes = Path(f"storage/run/minds/{TOM}/notes")
+    (notes / "diary").mkdir(parents=True)
+    (notes / "diary/02-14.md").write_text("# 02-14\n- <b>hi</b>\n")
+    Path("secret.md").write_text("secret")
+    os.symlink(Path("secret.md").resolve(), notes / "link.md")
+    self.assertIn("diary/02-14.md", self.mind()[1]["files"])
+    self.assertEqual(self.mind(file="diary/02-14.md")[1], {"text": "# 02-14\n- <b>hi</b>\n"})
+    for bad in ("../identity.json", "../../../../../secret.md", str(Path("secret.md").resolve()), "link.md", "diary", "gone.md", "", "a\0b"):
+      status, d = self.mind(file=bad)
+      self.assertEqual((status, "text" in d), (404, False), bad)
+    start = {"from": "start"}
+    self.assertEqual(self.mind(**start)[1]["files"], [])
+    self.assertIn("beliefs.md", self.mind(**start)[1]["written"])
+    self.assertEqual(self.mind(file="diary/02-14.md", **start)[0], 404)
+
+  def test_linked_memory_is_read_without_unused_links(self):
+    rows = [{"node": "a", "kind": "memory", "text": "hi", "used": 3}, {"node": "b", "kind": "person", "text": "Maya"},
+            {"link": ["a", "b", "about"], "w": 1.0}, {"link": ["a", "b", "in"], "w": 0.0}]
+    Path(f"storage/run/minds/{TOM}/graph.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    self.assertEqual(self.mind(graph="1")[1], {"nodes": {"a": {"kind": "memory", "text": "hi"}, "b": {"kind": "person", "text": "Maya"}},
+                                               "links": [["a", "b", "about", 1.0]]})
+    self.assertEqual(self.mind(graph="1", **{"from": "start"})[1], {"nodes": {}, "links": []})
+
   def test_what_moves_the_stance_is_measured(self):
     moves = self.mind()[1]["moves"]
     self.assertEqual([k for k in moves if k.startswith("big_five") and moves[k]], ["big_five.O"])
@@ -113,6 +171,7 @@ class ContextTests(SimpleTestCase):
     with open(path, "a") as f:
       f.write('"}\n' + json.dumps(call(TOM, "a review", "mind_review", "mind_review")) + "\n")
     self.assertEqual(kinds(TOM), {"review": 1})
+    self.assertEqual(self.get(context.context_prompts, agent=TOM)[1]["agents"], {MAYA: 3, TOM: 1})
     at = self.get(context.context_prompts, agent=MAYA, kind="turn")[1]["calls"][0]["at"]
     d = self.get(context.context_prompts, at=at)[1]
     self.assertEqual("".join(s["title"] + s["text"] for s in d["sections"]), turn)
@@ -125,3 +184,19 @@ class ContextTests(SimpleTestCase):
                        (page.format("Maya is right here with you now."), "meet"), ("Tonight you thought this over about Maya:", "ledger"),
                        ("Monday is over. Today you talked with Maya.", "reflect"), ("These memories of yours seem to go together:", "topics")):
       self.assertEqual(context.prompt_kind("desk", "desk", text), kind)
+
+  def test_every_prompt_is_read_from_the_code_and_needs_no_run(self):
+    prompts = {k: "".join(s["title"] + s["text"] for p in v for s in p["sections"])
+               for k, v in json.loads(context.context_loops(RequestFactory().get("/")).content).items() if v}
+    self.assertEqual(set(prompts), set(context.KINDS))
+    self.assertFalse([k for k, text in prompts.items() if re.search(r"!<INPUT|\{\w+\}|<types|<function|0000-00", text) and k not in ("action_sector", "action_arena")])
+    self.assertFalse([k for k, text in prompts.items() if "!<INPUT" in text or "⟦" not in text])
+    for kind in ("meet", "morning", "free", "reflect", "ledger", "topics", "closing", "turn"):
+      source, operation = ("step", "run_gpt_generate_iterative_chat_utt") if kind in ("turn", "closing") else ("desk", "desk")
+      self.assertEqual(context.prompt_kind(source, operation, prompts[kind]), kind)
+
+  def test_every_prompt_has_one_place_on_the_loops_page(self):
+    page = Path(context.__file__).parent.parent.joinpath("templates/dashboard/dashboard.html").read_text()
+    loops = re.search(r"^const CTX_LOOPS = .*?\]\]}};$", page, re.M | re.S)[0]
+    steps = re.findall(r'^    \["[^"]+", "[^"]+", "(\w+)"', loops, re.M)
+    self.assertEqual(sorted(steps), sorted(context.KINDS))

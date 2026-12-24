@@ -154,15 +154,19 @@ last_thinking = ""   # the latest Ollama call's reasoning, for callers that keep
 NUM_CTX = 8192   # Ollama's default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
 
 
+def ollama_options(temperature, max_tokens, think):
+  """Qwen3's model card: never decode greedily (it loops and repeats); these are its settings."""
+  return {"temperature": max(temperature or 0, 0.6 if think else 0.7), "top_p": 0.95 if think else 0.8,
+          "top_k": 20, "num_predict": max_tokens + (THINK_BUDGET if think else 0),
+          "num_ctx": NUM_CTX}
+
+
 def _ollama_chat(messages, model, temperature, max_tokens, stop, think, format=None):
   """Ollama's own chat API, which (unlike its OpenAI-style one) can turn a model's thinking
   on or off per call. The reasoning comes back separately and is dropped here."""
   import json as _json, urllib.request
   base = (globals().get("ollama_base_url") or "http://localhost:11434").rstrip("/")
-  # Qwen3's model card: never decode greedily (it loops and repeats); these are its settings.
-  options = {"temperature": max(temperature or 0, 0.6 if think else 0.7), "top_p": 0.95 if think else 0.8,
-             "top_k": 20, "num_predict": max_tokens + (THINK_BUDGET if think else 0),
-             "num_ctx": NUM_CTX}
+  options = ollama_options(temperature, max_tokens, think)
   if stop:
     options["stop"] = stop if isinstance(stop, list) else [stop]
   body = {"model": model, "messages": messages, "stream": False, "think": bool(think), "options": options,

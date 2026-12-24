@@ -78,17 +78,21 @@ def _from_log(sim, steps_an_hour):
 
 def run_usage(request, sim):
   meta = _read_json(f"storage/{sim}/reverie/meta.json") if SIM_NAME.match(sim) else None
-  if not meta:
-    return JsonResponse({"error": f"No saved run named {sim}."}, status=404)
-  folder, steps_an_hour = f"storage/{sim}/experiment", 3600 / (meta.get("sec_per_step") or 10)
+  known, meta = bool(meta), meta or {}
+  sec_per_step = meta.get("sec_per_step") or 10
+  folder, steps_an_hour = f"storage/{sim}/experiment", 3600 / sec_per_step
   calls = f"{folder}/llm_calls.jsonl"
   with _lock:
-    split = os.path.exists(calls)
+    split = known and os.path.exists(calls)
     cells = _from_calls(calls, sim, meta.get("persona_names", []), steps_an_hour) if split else _from_log(sim, steps_an_hour)
-  for row in judge_rows(sim):
+  if not known and not cells:
+    return JsonResponse({"error": f"No run named {sim}."}, status=404)
+  for row in judge_rows(sim) if known else ():
     label = f"Judge, after run{' (est.)' if row.get('estimated') else ''}: {(row.get('model') or '').removeprefix('claude-')}"
     _count(cells, row.get("name"), "judge", label, row.get("model"), row.get("step"), steps_an_hour,
            (row.get("in", 0) + row.get("out", 0), 1, row.get("secs", 0)))
+  people = meta.get("persona_names") or sorted({key[0] for key in cells if key[0]})
+  step = meta.get("step") or int((max((key[3] for key in cells), default=0) + 1) * steps_an_hour)
   return JsonResponse({
-    "sim": sim, "split": split, "groups": [{"key": k, "label": label, "upkeep": k in UPKEEP} for k, (label, _) in GROUPS.items()],
+    "sim": sim, "people": people, "clock": {"step": step, "curr_time": meta.get("curr_time"), "sec_per_step": sec_per_step}, "split": split, "groups": [{"key": k, "label": label, "upkeep": k in UPKEEP} for k, (label, _) in GROUPS.items()],
     "cells": [[*key, tokens, n, round(secs, 2)] for key, (tokens, n, secs) in cells.items()]})

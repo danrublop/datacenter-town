@@ -13,6 +13,7 @@ from pathlib import Path
 from django.http import JsonResponse
 
 from translator.dashboard import BACKEND_DIR, SIM_NAME, _read_json, _read_jsonl
+from translator.loop_prompts import loop_prompts
 
 MIND_DIR = Path(BACKEND_DIR, "mind").resolve()
 CALLS_KEPT = 4
@@ -76,7 +77,8 @@ def _controls(p):
           **{f"stakes.{k}": v for k, v in p.weights.stakes_weight.items()},
           **{f"reason.{i}": a.strength for i, a in enumerate(p.arguments)},
           **{k: 1.0 if v is None else v for k, v in trust.items()},
-          **{f"values.{k}": v for k, v in p.disposition.values.items()}}
+          **{f"values.{k}": v for k, v in p.disposition.values.items()},
+          **{f"cause.{i}": link.confidence for i, link in enumerate(p.causal.links.values())}}
 
 
 def parse_changes(raw, controls):
@@ -104,6 +106,7 @@ def changed_persona(p, changes):
   weights = lambda: vars(derive(p.disposition.big_five, p.weights.stakes_weight, p.weights.messenger_trust, p.weights.drift_cap))
   before = weights()
   members = {g["members"][0]: g["members"] for g in _evidence_groups(p.arguments)}
+  links = list(p.causal.links.values())
   for key, value in changes.items():
     kind, _, name = key.partition(".")
     if kind == "reason":
@@ -111,6 +114,8 @@ def changed_persona(p, changes):
     elif kind == "trust":
       for i in members[int(name)]:
         p.arguments[i].trust = value
+    elif kind == "cause":
+      links[int(name)].confidence = value
     else:
       {"big_five": p.disposition.big_five, "values": p.disposition.values, "stakes": p.weights.stakes_weight}[kind][name] = value
   for name, value in weights().items():
@@ -158,10 +163,22 @@ def _first_strengths(folder):
 
 def _profile(p, folder):
   d, layers, first = p.disposition, _mind("layers"), _first_strengths(folder)
-  return {"identity": vars(p.identity), "big_five": d.big_five, "values": d.values, "kahan": d.kahan,
-          "institutional_trust": d.institutional_trust, "messengers": p.relations.messengers, "grounding": d.grounding, "note": p.note,
+  return {"identity": vars(p.identity), "kahan": d.kahan,
+          "institutional_trust": d.institutional_trust, "messengers": p.relations.messengers, "people": p.relations.people,
+          "knowledge": [{"fact": k.fact, "source": k.source, "trust": k.trust} for k in p.knowledge], "grounding": d.grounding, "note": p.note,
           "reasons": [{"claim": a.claim, "polarity": a.polarity, "topic": a.topic, "strength": a.strength,
                        "start": first.get(a.claim[:80], a.strength)} for a in p.arguments if a.source_role == layers.SEED]}
+
+
+def _written(p, log_rows=()):
+  return _mind("folder").render(_mind("governor").Governor(p), log_rows)
+
+
+def _linked(folder):
+  rows = _read_jsonl(f"{folder}/graph.jsonl")
+  keep = ("kind", "text", "name", "created", "importance", "source", "side", "topic", "retired", "superseded", "cluster")
+  return {"nodes": {r["node"]: {k: r[k] for k in keep if r.get(k) is not None} for r in rows if "node" in r},
+          "links": [[*r["link"], r["w"]] for r in rows if "link" in r and r["w"] > 0]}
 
 
 def context_mind(request, sim):
@@ -174,7 +191,15 @@ def context_mind(request, sim):
   if not has["start" if start else "run"]:
     return _error("There is no starting persona for this resident." if start else "This run saved no minds, so there is nothing of theirs to show.", has=has)
   folder = first if start else saved
+  if "graph" in request.GET:
+    return JsonResponse(_linked(folder))
   try:
+    notes = _mind("folder").MindFolder(str(folder / "notes"), None)
+    if "file" in request.GET:
+      try:
+        return JsonResponse({"text": notes.read(request.GET["file"])})
+      except (ValueError, OSError):
+        return _error("That file isn't in their notes.")
     p = _mind("layers").Persona.load(str(folder))
     controls = _controls(p)
     changes = parse_changes(request.GET.get("set"), controls)
@@ -184,11 +209,16 @@ def context_mind(request, sim):
     return _error(str(e), 400, has=has)
   recorded = [] if start else [(r["stance"][name], r.get("time")) for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl")
                                if name in (r.get("stance") or {})]
-  reply = {"has": has, "controls": controls, "changes": changes, "now": stance_parts(changed_persona(p, changes))}
-  if "set" not in request.GET:
+  changed = changed_persona(p, changes)
+  reply = {"has": has, "controls": controls, "changes": changes, "now": stance_parts(changed)}
+  if "set" in request.GET:
+    before = _written(p)
+    reply["written"] = {path: text for path, text in _written(changed).items() if text != before[path]}
+  else:
     derived = _numbers(_mind("engine").starting_weights(p.disposition.big_five, p.weights.stakes_weight, {}, p.weights.drift_cap))
     mapped = {v for o in _mind("causal").OUTCOMES.values() for v in o.values}
-    reply.update(moves=moves_stance(p), profile=_profile(p, folder), rank_only=sorted(set(p.disposition.values) - mapped),
+    reply.update(files=notes.files(), written=_written(p, _read_jsonl(f"{folder}/mind_log.jsonl")),
+                 moves=moves_stance(p), profile=_profile(p, folder), rank_only=sorted(set(p.disposition.values) - mapped),
                  older_weights=[k for k, v in _numbers(p.weights).items() if v != derived[k]],
                  recorded={"stance": recorded[-1][0], "time": recorded[-1][1]} if recorded else None,
                  arguments=[{k: getattr(a, k) for k in ("claim", "topic", "polarity", "source_role", "source_person", "t", "trust")}
@@ -208,7 +238,8 @@ KINDS = {
   "action_sector": "Picking a building", "action_arena": "Picking a room", "action_game_object": "Picking an object",
   "pronunciatio": "Picking an emoji", "act_obj_desc": "Describing an object in use",
   "act_obj_event_triple": "Turning an object into a memory entry", "task_decomp": "Splitting a task into steps",
-  "datacenter_stance": "Stance check by a judge"}
+  "wake_up_hour": "Morning: picking a wake-up time", "daily_plan": "Morning: planning the first day",
+  "generate_hourly_schedule": "Morning: filling in the hours", "datacenter_stance": "Stance check by a judge"}
 OWN = list(KINDS)[:12]
 OPERATION = re.compile(r"^run_gpt_(?:prompt_|generate_)?")
 EVENT = re.compile(r"^You see: .*\n(.*)", re.M)
@@ -306,9 +337,15 @@ def context_prompts(request, sim):
     return JsonResponse({**row, "label": KINDS.get(row["kind"], row["kind"]), "model": call.get("model"),
                          "sections": sections(_prompt_text(call)), "answer": (call.get("result") or {}).get("response")})
   agent, kind = request.GET.get("agent"), request.GET.get("kind")
+  people = collections.Counter(r["agent"] for r in rows if r["agent"])
   rows = [r for r in rows if (r["agent"] == agent if agent else r["agent"])]
   if kind:
     return JsonResponse({"calls": [r for r in rows if r["kind"] == kind]})
   counts = collections.Counter(r["kind"] for r in rows)
-  return JsonResponse({"kinds": [{"kind": k, "label": KINDS.get(k, k.replace("_", " ").capitalize()), "own": k in OWN, "n": counts[k]}
+  return JsonResponse({"agents": people, "kinds": [{"kind": k, "label": KINDS.get(k, k.replace("_", " ").capitalize()), "own": k in OWN, "n": counts[k]}
                                  for k in [*KINDS, *sorted(set(counts) - set(KINDS))] if counts[k]]})
+
+
+def context_loops(request):
+  return JsonResponse({step: prompts and [{"title": title, "sections": sections(text)} for title, text in prompts.items()]
+                       for step, prompts in loop_prompts().items()})
