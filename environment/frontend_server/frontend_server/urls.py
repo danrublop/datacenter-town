@@ -42,7 +42,6 @@ urlpatterns = [
     url(r'^dashboard/knowledge/(?P<sim>[\w-]+)/local/$', dashboard.dashboard_knowledge_local, name='dashboard_knowledge_local'),
     url(r'^dashboard/knowledge/(?P<sim>[\w-]+)/ask/$', dashboard.dashboard_knowledge_ask, name='dashboard_knowledge_ask'),
     url(r'^dashboard/knowledge/(?P<sim>[\w-]+)/focus/$', dashboard.dashboard_knowledge_focus, name='dashboard_knowledge_focus'),
-    url(r'^dashboard/day/(?P<sim>[\w-]+)/$', dashboard.dashboard_day, name='dashboard_day'),
     url(r'^dashboard/command/$', dashboard.dashboard_command, name='dashboard_command'),
     url(r'^dashboard/whispers/$', dashboard.dashboard_whispers, name='dashboard_whispers'),
     url(r'^dashboard/whispers/(?P<whisper_id>[\w-]+)/cancel/$', dashboard.dashboard_whisper_cancel, name='dashboard_whisper_cancel'),

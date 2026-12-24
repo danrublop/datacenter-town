@@ -31,6 +31,20 @@ def _steps(folder):
   return sorted(int(n[:-5]) for n in names if n.endswith(".json") and n[:-5].isdigit())
 
 
+def _personas(folder, step):
+  try:
+    with open(f"{folder}/{step}.json") as f:
+      return json.load(f).get("persona", {})
+  except (OSError, ValueError):
+    return None
+
+
+def _move(path, step, persona):
+  tile = persona.get("movement")
+  if tile and path[-2:] != tile:
+    path += [step, *tile]
+
+
 def activity_timeline(sim, every=EVERY):
   """{"every", "last", "agents": {name: [[from_step, to_step, place, action], ...]}}.
   A stay runs from the first sampled step at a place to the last one, and keeps
@@ -48,14 +62,12 @@ def activity_timeline(sim, every=EVERY):
     # resumed run can rewind past steps that were never saved: start over.
     if (not c or c["every"] != every or c["folder"] != inode
         or (steps and steps[-1] < c["next"] - 1)):
-      c = _cache[sim] = {"every": every, "folder": inode, "next": 0, "agents": {}}
+      c = _cache[sim] = {"every": every, "folder": inode, "next": 0, "agents": {}, "paths": {}}
     for step in steps:
       if step < c["next"] or step % every:
         continue
-      try:
-        with open(f"{folder}/{step}.json") as f:
-          personas = json.load(f).get("persona", {})
-      except (OSError, ValueError):
+      personas = _personas(folder, step)
+      if personas is None:
         break  # being written right now; read it and the rest next time
       for name, p in personas.items():
         action, _, address = (p.get("description") or "").partition(" @ ")
@@ -65,10 +77,16 @@ def activity_timeline(sim, every=EVERY):
           stays[-1][1] = step
         else:
           stays.append([step, step, place, action])
+        _move(c["paths"].setdefault(name, []), step, p)
       c["next"] = step + 1
     last = steps[-1] if steps else 0
     agents = {name: [s[:] for s in stays] for name, stays in c["agents"].items()}
+    paths = {name: path[:] for name, path in c["paths"].items()}
+    caught_up = bool(steps) and c["next"] > last - last % every
   for stays in agents.values():
     if stays:
       stays[-1][1] = max(stays[-1][1], last)
-  return {"every": every, "last": last, "agents": agents}
+  if caught_up and last % every:
+    for name, p in (_personas(folder, last) or {}).items():
+      _move(paths.setdefault(name, []), last, p)
+  return {"every": every, "last": last, "agents": agents, "paths": paths}

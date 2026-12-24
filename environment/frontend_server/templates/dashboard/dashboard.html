@@ -106,18 +106,41 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- sidebar ---------- */
-.side {
-  flex: none; width: 232px; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3);
-  padding: var(--space-4) var(--space-3) var(--space-3); background: var(--panel); border-right: 1px solid var(--divider);
-}
+.side { flex: none; width: 240px; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-2); background: var(--panel); border-right: 1px solid var(--divider); }
+.side-top { display: flex; align-items: center; min-height: 32px; padding-left: var(--space-2); }
+.side-logo { flex: 1; min-width: 0; display: flex; }
+.side-actions { display: flex; flex-direction: column; gap: 2px; }
+.side-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: var(--fs-body); text-align: left; cursor: pointer; }
+.side-row:hover:not(:disabled), .side-row:focus-within { background: var(--hover); }
+.side-row:disabled { opacity: .45; cursor: default; }
+.side-row svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-fold { flex: none; width: 33px; }
+#find-dialog { width: min(520px, calc(100vw - 32px)); margin-top: 14vh; padding: var(--space-2); overflow: hidden; }
+#find-dialog input { min-height: 40px; border-color: transparent; background: none; outline: none; font-size: var(--fs-head); }
+.find-list { height: min(360px, 50vh); overflow-y: auto; padding-top: var(--space-2); border-top: 1px solid var(--line); scrollbar-width: thin; }
+.find-list .run-opt { align-items: center; min-height: 34px; padding-block: 0; }
+.find-list .run-opt-name { font-weight: var(--w-regular); }
+.find-list .run-opt[aria-selected="true"] { background: var(--hover); }
+.side.folded { width: 50px; }
+.side.folded :is(.side-label, .side-logo, .side-title, .side-drop, .run-list) { display: none; }
+.side.folded .side-top { flex-direction: column-reverse; padding: 0; }
+.side.folded #btn-settings { margin-top: auto; }
 .stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.run-list { flex: 1; min-height: 0; overflow-y: auto; margin-inline: calc(-1 * var(--space-1)); scrollbar-width: thin; }
-.run-list .run-opt { padding-block: var(--space-1); }
-.run-list .run-opt { flex-direction: column; gap: 0; }
-.run-list .run-opt-name { flex: none; max-width: 100%; mask-image: none; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-sub); line-height: 1.35; }
-.run-list .run-opt-note { line-height: 1.35; }
-.side-foot { display: flex; align-items: center; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--line); }
-.side-usage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.side-title { padding-block: 0; margin-bottom: calc(-1 * var(--space-2)); }
+.side-sub { min-height: 0; overflow: hidden; display: flex; flex-direction: column; margin-left: 16px; padding-left: var(--space-2); border-left: 1px solid var(--line); }
+.side-sub .side-row { min-height: 30px; gap: var(--space-2); }
+.side-sub img { width: 20px; height: 20px; border: 1.5px solid var(--who); border-radius: 5px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.side-drop { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms ease-in-out, opacity 220ms ease-in-out; }
+.side-drop:not([inert]) { grid-template-rows: 1fr; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .side-drop { transition: none; } }
+.run-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; --fade-t: 0px; --fade-b: var(--space-6);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent); }
+.run-list.at-end { --fade-b: 0px; }
+.run-list.scrolled { --fade-t: var(--space-5); }
+.run-list .run-opt { align-items: center; min-height: 30px; padding-block: 0; }
+.run-list .run-opt-name { font-size: var(--fs-body); font-weight: var(--w-regular); }
 .status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--w-medium); }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
 .status[data-s="running"] { color: var(--moss); }
@@ -127,18 +150,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .status[data-s="starting"]::before { background: var(--amber); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
 
-.clock { display: flex; flex-direction: column; gap: var(--space-1); padding-inline: var(--space-1); line-height: 1; white-space: nowrap; }
-.clock .time { font-family: var(--pixel); font-size: 28px; letter-spacing: 0.02em; }
-.clock .date { font-family: var(--pixel); font-size: 14px; letter-spacing: 0.02em; color: var(--muted); }
-/* "blank", not "empty": .empty is the empty-state class. */
-.clock.blank .time, .clock.blank .date { color: var(--faint); }
-
-.controls { display: flex; gap: var(--space-2); }
-.controls .btn { flex: 1; }
-.side .btn { padding: var(--space-1) var(--space-2); }
-#btn-settings, #btn-whisper, #w-new { border-color: transparent; background: none; color: var(--muted); }
-#btn-settings { padding-inline: 6px; }
-:is(#btn-settings, #btn-whisper, #w-new):hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--ink); }
+.clock { position: absolute; z-index: 5; top: var(--space-2); right: var(--space-3); color: var(--muted); font-size: var(--fs-meta); line-height: 28px; }
+.clock.blank { display: none; }
+#w-new { border-color: transparent; background: none; color: var(--muted); }
+#w-new:hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--ink); }
 .btn {
   border: 1px solid var(--line); background: var(--panel); border-radius: 6px;
   padding: var(--space-2) var(--space-3); cursor: pointer; font-weight: var(--w-medium); white-space: nowrap;
@@ -154,8 +169,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
   min-height: 0; display: flex; flex-direction: column;
 }
 .map-wrap { position: relative; overflow: hidden; aspect-ratio: 1500 / 800; background: var(--panel); }
-.map-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.map-wrap iframe.backdrop { filter: blur(5px) saturate(.85); transform: scale(1.05); pointer-events: none; }
+#town { position: absolute; inset: 36px var(--space-2) 44px; }
+#town svg { display: block; width: 100%; height: 100%; }
+#town svg { overflow: visible; }
+#town .act-label { stroke: color-mix(in srgb, var(--panel) 75%, transparent); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.tw-trip { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; opacity: .35; pointer-events: none; }
+.act-talks[data-town-talk] { cursor: pointer; }
+.tw-link { stroke: var(--ink); stroke-width: 2; }
+.tw-dot { cursor: pointer; }
+.tw-dot circle { fill: var(--paper); stroke: var(--who); stroke-width: 2; }
+.tw-dot .tw-edge { fill: var(--panel); stroke: none; }
+.tw-dot.on .tw-edge { fill: var(--ink); }
+.tw-dot image { image-rendering: pixelated; }
 .map-empty {
   position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
   color: #f1f6ee; padding: var(--space-5);
@@ -239,13 +264,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: flex; container-type: size;
   align-items: stretch; gap: var(--card-gap); padding: var(--card-gap); background: var(--paper);
 }
-.col-left, .col-right { display: flex; flex-direction: column; gap: 1px; min-height: 0; }
+.col-side, .col-main { display: flex; flex-direction: column; gap: 1px; min-height: 0; }
 .board .card { overflow: hidden; }
 /* Map and charts share one height, 40% of it, so both columns split on the same line and the bottom cards (agents, memory) get
    the larger share. The left column is 42% of the width; the town view fills its card in whatever shape that makes. */
-.col-left, #charts { --top: calc((100cqh - 3 * var(--card-gap)) * 0.4); }
-.col-left { flex: none; width: calc((100cqw - 3 * var(--card-gap)) * 0.42); }
-.col-right { flex: 1 1 0; min-width: 0; }
+.col-side, #charts { --top: calc((100cqh - 3 * var(--card-gap)) * 0.4); }
+.col-side { flex: none; width: calc((100cqw - 3 * var(--card-gap)) * 0.42); }
+.col-main { flex: 1 1 0; min-width: 0; }
 .map-card {
   flex: none; overflow: hidden; height: var(--top);
   container-type: size; background: var(--panel);
@@ -257,18 +282,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #activity, #charts { min-height: 0; contain: size; }
 .charts-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .charts-body > section:not([hidden]) { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 0; }
-#stance, #social-network, #trail-chart, #act-chart { position: relative; min-height: 0; }
+#stance, #social-network, #trail-chart { position: relative; min-height: 0; }
 .empty-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-4); pointer-events: none; }
 .empty-msg span { max-width: 46ch; text-align: center; color: var(--muted); font-size: var(--fs-sub); line-height: 1.45; background: var(--panel); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
-#stance svg, #social-network svg, #trail-chart svg, #act-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#act-chart { flex: 1; }
+#stance svg, #social-network svg, #trail-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .act-room:hover { filter: brightness(.85); }
 .act-talks path { fill: var(--paper); stroke: var(--muted); stroke-width: 1; }
 .act-talks text { fill: var(--ink); font-size: 9px; font-weight: var(--w-medium); }
 .act-walls { fill: none; stroke: var(--paper); stroke-width: 2; pointer-events: none; }
 .act-label { fill: var(--ink); font-size: var(--fs-axis); pointer-events: none; }
-.act-label.light { fill: var(--paper); }
-.act-hours { opacity: .7; }
 /* Agent panel: a chip per agent, one always open (and followed on the map); clicking it again re-centres the map on them. */
 #inspector { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr); }
 #inspector > .agent-strip { grid-column: 1 / -1; grid-row: 2; }
@@ -351,8 +373,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .stance-step:hover:not(:disabled) { background: var(--lift); color: var(--ink); }
 .stance-step:disabled { opacity: .35; cursor: default; }
 .stance-step .tool-icon { width: 14px; height: 14px; }
-.stepper > button.when { border: 0; padding: 0; background: none; font-family: inherit; cursor: pointer; }  /* Places: a day's date, back to the full run */
-.stepper > button.when:hover { color: var(--ink); }
 :is(#a-stance, #a-stance > .stance-rest) > .mind-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now-where { color: var(--muted); }
 #a-stance .mind-pos { color: var(--ink-head); font-size: var(--fs-sub); font-weight: var(--w-medium); }
@@ -393,13 +413,7 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 #a-mind .plan-card > .plan-head { top: 2px; }  /* its switcher and stepper level with the Stance tab's first row */
 #a-mind > * { flex: none; }
 #a-mind .plan-body { flex: 1; min-height: 0; display: flex; }
-/* Places: the floor plan under the switcher, in the plan's place. */
-.plan-card > #act-chart { flex: 1; margin: 28px 0 0; }
 .plan-head-r { display: inline-flex; align-items: center; gap: var(--space-2); }
-/* Places' foot: whose time in the card's bottom-right corner, the key level with it on the left, out to the header's edges. */
-.plan-card > .plan-foot { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-axis); color: var(--muted); pointer-events: none; }
-.plan-foot > * { pointer-events: auto; }
-.plan-foot > .places-who { flex: none; }  /* not stretched as the Memory map's scope is: it sits at the right */
 /* Schedule and Goals as lists below the switcher and stepper, scrolling in the card and fading at the edges they scroll
    past, as the other scrolling lists do: at the top once scrolled, at the bottom until the end. */
 .plan-list-box { flex: 1; min-height: 0; margin-top: 34px; overflow-y: auto; padding: 2px var(--space-2) var(--space-2); --fade-t: 0px; --fade-b: var(--space-6);
@@ -422,23 +436,16 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .plan-step.current { color: var(--ink); }
 .plan-goal { display: flex; gap: var(--space-3); align-items: baseline; }
 .plan-goal b { flex: none; min-width: 1.2em; font-weight: var(--w-regular); color: var(--faint); font-variant-numeric: tabular-nums; }
-.places-key { display: inline-flex; align-items: center; gap: var(--space-4); }
-.places-key > span { display: inline-flex; align-items: center; gap: 6px; }
-.places-key svg { display: block; }
-.places-key .ramp { display: inline-flex; gap: 2px; }
-.places-key .ramp i { width: 12px; height: 9px; border-radius: 2px; }
 .plan-card > .plan-note { padding: 44px var(--inner-x) 0; color: var(--muted); font-size: var(--fs-sub); }
 .plan-card { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--paper); border-radius: var(--radius-card); overflow: hidden; }
 /* The switcher and stepper sit 8px in from the card's edges, above the list: nothing scrolls under them. */
 .plan-card > .plan-head { position: absolute; inset: var(--space-2) var(--space-2) auto; z-index: 2; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
 .plan-head > * { pointer-events: auto; }
 .plan-card .plan-head .seg { margin-left: 0; }
-/* The switcher quiet and short: no frame, smaller type, the pick a soft tint. Over the floor plan, frosted so the map
-   blurs only right behind it. */
+/* The switcher quiet and short: no frame, smaller type, the pick a soft tint. */
 .plan-head .seg { padding: 0; border: 0; gap: 0; border-radius: var(--radius-inner); }
 .plan-head .seg button { padding: 1px 7px 0; font-size: var(--fs-axis); font-weight: var(--w-regular); color: var(--faint); }
 .plan-head .seg button[aria-pressed="true"] { color: var(--ink); }
-.plan-head .seg { background: color-mix(in srgb, var(--panel) 55%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .plan-card > .empty { padding: 44px var(--space-2) var(--space-4); }
 /* Tight, so the map gets the height: 12px from the stance line's text to the heading, and 12px between the two cards. */
 #a-mind > .mind-head:first-child { padding-top: var(--space-1); }
@@ -806,10 +813,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .log-err .u-copy { margin-left: var(--space-1); vertical-align: middle; }
 .log mark { background: var(--amber-soft); color: inherit; border-radius: 2px; }
 .log-jump { position: sticky; z-index: 5; bottom: calc(var(--space-6) + var(--space-1)); float: right; margin-top: calc(-1 * var(--space-6)); display: inline-flex; padding: var(--space-1); box-shadow: 0 4px 14px rgba(0, 0, 0, .15); }
-/* The run's spend, its own chip beside the run picker; opens API usage. */
-.run-cost { flex: none; border: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--paper); cursor: pointer;
-  font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--muted); font-variant-numeric: tabular-nums; transition: background-color 120ms ease-out, color 120ms ease-out; }
-.run-cost:hover { color: var(--ink); background: color-mix(in srgb, var(--paper), var(--ink) 6%); }
 .run-opt .status { flex: none; gap: 0; align-self: center; }
 .run-menu {
   position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 20;
@@ -840,67 +843,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
   padding: var(--space-3) var(--card-x); background: var(--amber-soft); font-size: var(--fs-body);
 }
 .viewing .grow-text { flex: 1; min-width: 240px; }
-/* Map controls float on the map, solid in the dashboard's own colours. */
-.map-switch { position: absolute; z-index: 5; left: var(--space-2); top: var(--space-2); display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-card); background: var(--panel); }
-.map-switch[hidden] { display: none; }
-.map-switch button { border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: var(--fs-meta); font-weight: var(--w-regular); padding: 2px 8px; cursor: pointer; }
-.map-switch button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 10%, var(--panel)); color: var(--ink); }
-/* Shown once the map is dragged away from who it was following; puts the camera back. */
-.map-follow { left: auto; right: var(--space-2); padding: 2px 10px; border: 0; color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: var(--w-medium); line-height: 22px; cursor: pointer; }
-.map-follow:hover { background: var(--panel); }
-/* The Day view's key, beside the switch. */
-.day-key { left: auto; right: var(--space-2); background: none; }  /* over the day view's paper, so no box of its own */
-.day-key span { padding: 3px 5px; font-size: var(--fs-meta); color: var(--faint); white-space: nowrap; }
-/* Day view: one agent's run as snapshots left to right in time, like the Generative Agents paper's day-in-the-life figure. */
-.day-view { --day-frame: #141517; position: absolute; inset: 0; z-index: 4; overflow: hidden;
-  background: var(--paper); }
-.day-view[hidden] { display: none; }
-/* The map under it would show at the rounded corners' antialiased edge. */
-.map-wrap:has(#day-view:not([hidden])) iframe { visibility: hidden; }
-/* The strip scrolls and fades out at whichever edge has more beyond it; the dates' row along the top doesn't fade,
-   so a date stuck at the left edge stays readable. */
-.day-scroll { height: 100%; overflow: auto hidden; overscroll-behavior: contain; --fl: 0px; --fr: 0px;
-  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
-  mask-image: linear-gradient(#000, #000), linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
-  -webkit-mask-size: 100% 68px, 100% 100%; mask-size: 100% 68px, 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.day-scroll.more-left { --fl: 48px; }
-.day-scroll.more-right { --fr: 48px; }
-/* Top padding clears the view switch and the key. */
-.day-strip { display: flex; align-items: flex-start; gap: var(--space-4); height: 100%; padding: 44px var(--space-3) var(--space-2); width: max-content; }
-.day-group { display: flex; flex-direction: column; gap: var(--space-1); zoom: var(--day-z, 1); }  /* --day-z fits the cards to the map's height; see daySize */
-/* Each date sticks at the strip's left edge while its cards scroll under it, until the next day's pushes it on. */
-.day-group h3 { position: sticky; left: var(--space-3); align-self: flex-start; margin: 0; font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--ink); white-space: nowrap; }
-.day-cards { display: flex; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-card); background: var(--panel); }
-.day-card { position: relative; width: 288px; display: flex; flex-direction: column; gap: 2px; }
-/* The frame is drawn over the picture, so no map pixel shows at its rounded corners. */
-.day-shot { position: relative; width: 288px; height: 192px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--day-frame); cursor: pointer; }
-.day-shot::after { content: ""; position: absolute; z-index: 5; inset: 0; border: 2px solid var(--day-frame); border-radius: inherit; pointer-events: none; }
-.day-shot:hover { outline: 2px solid var(--who); }  /* round with the frame; the black frame and its tabs stay */
-.day-shot canvas { display: block; image-rendering: pixelated; clip-path: inset(2px round 6px); }  /* inside the frame, so no map shows at its anti-aliased corners */
-/* pegs.png: 16 x 24 frames, 3 a row, rows = color * 4 + facing; drawn at 2x. */
-.day-peg { position: absolute; width: 32px; height: 48px; background: url("{% static 'assets/flat/pegs.png' %}") 0 0 / 96px 1536px no-repeat; image-rendering: pixelated; pointer-events: none; }
-.day-peg.me { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
-/* top is the bubble's bottom edge; the tail points from --tx down to the agent's head, like the map's bubbles. */
-.day-say { position: absolute; z-index: 2; padding: 0 3px; border: 1px solid #000; border-radius: 3px; background: #fff; color: #000; font: 600 10px/15px var(--mono); white-space: nowrap; transform: translateY(-100%); }
-.day-say::before, .day-say::after { content: ""; position: absolute; top: 100%; border-style: solid; border-color: transparent; }
-.day-say::before { left: calc(var(--tx) - 5px); border-width: 5px 5px 0; border-top-color: #000; }
-.day-say::after { left: calc(var(--tx) - 3.5px); margin-top: -1px; border-width: 4px 3.5px 0; border-top-color: #fff; }
-.day-lead { position: absolute; z-index: 1; width: 2px; background: #000; }
-/* What reached them: a tab in the frame's bottom-left corner, like the time and place (a sibling, since the snapshot is itself a button). */
-.day-card > .day-marks { position: absolute; z-index: 4; left: 0; top: 192px; transform: translateY(-100%); padding: 2px 4px 2px 2px; border-radius: 0 8px 0 8px; background: var(--day-frame); }
-/* Time, place and stance are tabs cut into the frame's corners, flush with its edges. */
-.day-tag { position: absolute; z-index: 4; top: 0; padding: 3px 7px; background: var(--day-frame); color: #fff;
-  font: var(--w-medium) 10px/16px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.day-time { left: 0; border-bottom-right-radius: 8px; }
-.day-place { right: 0; max-width: calc(100% - 64px); border-bottom-left-radius: 8px; }
-.day-stance { position: absolute; z-index: 4; right: 0; bottom: 0; width: 30px; height: 22px; display: grid; place-items: center; border-radius: 8px 0 0 0;
-  background: var(--day-frame); color: var(--band); font: 600 11px/1 var(--sans); font-variant-numeric: tabular-nums; pointer-events: none; }
-.day-cap { font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--ink); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.day-marks { display: inline-flex; gap: 0; }
-.day-marks button { border: 0; border-radius: 4px; background: none; padding: 1px 5px; font: var(--w-medium) 11px/16px var(--sans); color: #fff; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.day-marks button:hover { background: rgb(255 255 255 / .15); }
-.day-marks .w { color: #f2c46d; }
-.day-empty { height: 100%; display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sub); padding: var(--space-4); text-align: center; }
 /* Replay controls along the bottom of the map; the scrubber's track shades the nights. */
 .replay-bar { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-2) 2px 2px; border-radius: 8px; color: var(--muted); font-size: var(--fs-meta); background: var(--panel); }
 .replay-bar[hidden] { display: none; }
@@ -925,8 +867,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .rp-scrub::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--muted); }
 /* Fixed width, so a changing label can't resize the scrubber mid-drag. */
 .rp-time { flex: none; width: 76px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
-.map-tag { position: absolute; z-index: 2; left: 10px; bottom: 10px; background: rgb(31 35 40 / .75); color: #fff; font-size: var(--fs-meta); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
-.env-badge { background: var(--amber-soft); color: var(--amber); font-size: var(--fs-meta); font-weight: var(--w-medium); padding: 0 var(--space-1); border-radius: var(--radius-inner); }
 /* Zero-width text gives icon-only buttons the labelled buttons' height. */
 .icon-btn { display: inline-flex; align-items: center; padding-inline: var(--space-2); }
 .icon-btn::after { content: "\200b"; }
@@ -1857,25 +1797,23 @@ body { background: var(--panel); }
 <body>
 
 <aside class="side" aria-label="Runs and controls">
-  <div class="clock blank" aria-live="off">
-    <div class="time" id="clock-time">--:--</div>
-    <div class="date" id="clock-date">---, --- --</div>
+  <div class="side-top">
+    <div class="side-logo" id="side-logo" aria-hidden="true"></div>
+    <button class="side-row side-fold" id="side-search" type="button" aria-label="Search runs" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+    <button class="side-row side-fold" id="side-fold" type="button" aria-label="Collapse sidebar" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
   </div>
-  <div class="controls">
-    <button class="btn primary" id="btn-run" type="button">New run</button>
-    <button class="btn primary" id="btn-fork-here" type="button" hidden>New run</button>
-    <button class="btn" id="btn-stop" type="button" hidden>Pause</button>
-    <button class="btn" id="btn-end" type="button" hidden>Stop</button>
+  <div class="side-actions">
+    <button class="side-row" id="btn-run" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
+    <button class="side-row" id="btn-fork-here" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
+    <button class="side-row" id="btn-context" type="button" aria-expanded="false" aria-controls="context-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg><span class="side-label">Context</span></button>
+    <div class="side-drop" id="context-drop" inert><div class="side-sub" id="context-menu"></div></div>
+    <button class="side-row" id="btn-stop" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="side-label">Pause</span></button>
+    <button class="side-row" id="btn-end" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="side-label">Stop</span></button>
+    <button class="side-row" id="btn-whisper" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg><span class="side-label">Whisper</span></button>
   </div>
+  <div class="run-group side-title">Runs</div>
   <div class="run-list" id="run-menu" role="listbox" aria-label="Run to view"></div>
-  <div class="side-foot">
-    <div class="side-usage">
-      <button class="run-cost" id="run-cost" type="button" hidden aria-label="Open API usage"></button>
-      <span class="env-badge" id="env-badge" hidden>Staging</span>
-    </div>
-    <button class="btn" id="btn-whisper" type="button">Whisper</button>
-    <button class="btn icon-btn" id="btn-settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-  </div>
+  <button class="side-row" id="btn-settings" type="button"><span class="side-label">Settings</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </aside>
 <div class="stage">
 <div class="viewing" id="budget-banner" hidden>
@@ -1884,67 +1822,7 @@ body { background: var(--panel); }
 </div>
 
 <main class="board">
-  <div class="col-left">
-    <section class="card map-card" aria-label="Town map">
-      <div class="map-wrap">
-        <iframe id="map" title="Town map" hidden></iframe>
-        <span class="map-tag" id="map-tag" hidden></span>
-        <div class="map-switch" id="map-switch" role="group" aria-label="Map or day" hidden></div>
-        <div class="map-switch day-key" id="day-key" hidden><span>▲ Conversation</span><span class="w">◆ Whisper</span></div>
-        <div class="day-view" id="day-view" hidden></div>
-        <button class="map-switch map-follow" id="map-follow" type="button" hidden></button>
-        <div class="replay-bar" id="replay-bar" hidden>
-          <button class="rp-btn" id="rp-play" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="rp-play-icon" d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
-          <div class="rp-speed" id="rp-speed">
-            <button class="rp-speed-btn" id="rp-speed-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Replay speed">1×</button>
-            <div class="rp-speed-menu" id="rp-speed-menu" role="menu" hidden>
-              <button type="button" role="menuitemradio" data-stride="1" aria-checked="true"><b>1×</b><span>Every step</span></button>
-              <button type="button" role="menuitemradio" data-stride="6" aria-checked="false"><b>6×</b><span>A game minute a step</span></button>
-              <button type="button" role="menuitemradio" data-stride="36" aria-checked="false"><b>36×</b><span>Six game minutes a step</span></button>
-            </div>
-          </div>
-          <input class="rp-scrub" id="rp-scrub" type="range" min="0" max="0" step="1" aria-label="Replay position">
-          <span class="rp-time" id="rp-time"></span>
-        </div>
-        <div class="map-empty" id="map-empty">
-          <div>
-            <p id="map-empty-text">Loading…</p>
-            <button class="btn primary" id="btn-new-2" type="button" hidden>New run</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="card" aria-label="Agents" id="inspector">
-      <div class="agent-strip" id="agent-strip" role="toolbar" aria-label="Agents"></div>
-      <div class="mind-bar" id="stance-line"></div>
-      <h2 class="open-name" id="open-name"></h2>
-      <div class="tabs" role="tablist">
-        <button class="tab" role="tab" aria-selected="true" data-pane="a-stance">Stance</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="a-mind">Day</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="a-ask">Interview</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="a-profile">Profile</button>
-      </div>
-      <div class="pane" id="a-stance"></div>
-      <div class="pane" id="a-mind" hidden></div>
-      <div class="pane" id="a-ask" hidden>
-        <div class="convo-bar ask-top">
-          <div class="ask-stance" id="ask-stance"></div><span class="kn-info" role="note" data-tip="Interview&#10;Answers come from their memories. Nothing is saved." aria-label="Interview&#10;Answers come from their memories. Nothing is saved.">i</span>
-          <button class="w-link" type="button" id="ask-reset" hidden>Start over</button>
-        </div>
-        <div id="ask-log"></div>
-        <form class="console-bar ask-bar" id="ask-form">
-          <label for="ask-input" class="sr-only">Question</label>
-          <div class="c-input">
-            <input id="ask-input" autocomplete="off" placeholder="Ask a question">
-            <button class="c-send" type="submit" aria-label="Ask (Enter)" title="Ask (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg></button>
-          </div>
-        </form>
-      </div>
-      <div class="pane" id="a-profile" hidden></div>
-    </section>
-  </div>
-  <div class="col-right">
+  <div class="col-main">
     <section class="card" aria-label="Charts" id="charts">
       <div class="tabs" role="tablist">
         <span class="tabs-title" id="charts-title" aria-hidden="true">Datacenter stance</span>
@@ -2061,10 +1939,70 @@ body { background: var(--panel); }
       </div>
     </section>
   </div>
+  <div class="col-side">
+    <section class="card map-card" aria-label="Town map">
+      <div class="map-wrap">
+        <div class="clock blank" aria-live="off"><span id="clock-date"></span> <span id="clock-time"></span></div>
+        <div id="town"></div>
+        <div class="replay-bar" id="replay-bar" hidden>
+          <button class="rp-btn" id="rp-play" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="rp-play-icon" d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
+          <div class="rp-speed" id="rp-speed">
+            <button class="rp-speed-btn" id="rp-speed-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Replay speed">1×</button>
+            <div class="rp-speed-menu" id="rp-speed-menu" role="menu" hidden>
+              <button type="button" role="menuitemradio" data-stride="1" aria-checked="true"><b>1×</b><span>10 game minutes a second</span></button>
+              <button type="button" role="menuitemradio" data-stride="6" aria-checked="false"><b>6×</b><span>An hour a second</span></button>
+              <button type="button" role="menuitemradio" data-stride="36" aria-checked="false"><b>36×</b><span>Six hours a second</span></button>
+            </div>
+          </div>
+          <input class="rp-scrub" id="rp-scrub" type="range" min="0" max="0" step="1" aria-label="Replay position">
+          <span class="rp-time" id="rp-time"></span>
+        </div>
+        <div class="map-empty" id="map-empty">
+          <div>
+            <p id="map-empty-text">Loading…</p>
+            <button class="btn primary" id="btn-new-2" type="button" hidden>New run</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Agents" id="inspector">
+      <div class="agent-strip" id="agent-strip" role="toolbar" aria-label="Agents"></div>
+      <div class="mind-bar" id="stance-line"></div>
+      <h2 class="open-name" id="open-name"></h2>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" data-pane="a-stance">Stance</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="a-mind">Day</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="a-ask">Interview</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="a-profile">Profile</button>
+      </div>
+      <div class="pane" id="a-stance"></div>
+      <div class="pane" id="a-mind" hidden></div>
+      <div class="pane" id="a-ask" hidden>
+        <div class="convo-bar ask-top">
+          <div class="ask-stance" id="ask-stance"></div><span class="kn-info" role="note" data-tip="Interview&#10;Answers come from their memories. Nothing is saved." aria-label="Interview&#10;Answers come from their memories. Nothing is saved.">i</span>
+          <button class="w-link" type="button" id="ask-reset" hidden>Start over</button>
+        </div>
+        <div id="ask-log"></div>
+        <form class="console-bar ask-bar" id="ask-form">
+          <label for="ask-input" class="sr-only">Question</label>
+          <div class="c-input">
+            <input id="ask-input" autocomplete="off" placeholder="Ask a question">
+            <button class="c-send" type="submit" aria-label="Ask (Enter)" title="Ask (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg></button>
+          </div>
+        </form>
+      </div>
+      <div class="pane" id="a-profile" hidden></div>
+    </section>
+  </div>
 </main>
 </div>
 
 
+<dialog id="find-dialog" aria-label="Search runs">
+  <input id="run-search" type="search" placeholder="Search runs" aria-label="Search runs" autocomplete="off">
+  <div class="find-list" id="find-list" role="listbox" aria-label="Matching runs"></div>
+</dialog>
 <dialog id="run-dialog">
   <form method="dialog" id="run-form">
     <h2><span id="r-title">New run</span><span class="kn-info" id="r-info" role="note">i</span></h2>
@@ -2116,10 +2054,6 @@ body { background: var(--panel); }
 <dialog id="settings">
   <form method="dialog" id="settings-form">
     <h2>Settings</h2>
-    <section class="s-card">
-      <div class="card-head">Night on the map</div>
-      <div class="seg" id="s-night" role="group" aria-label="Night on the map"><button type="button" data-night="1">On</button><button type="button" data-night="0">Off</button></div>
-    </section>
     <section class="s-card" id="s-run-actions" hidden>
       <div class="card-head">This run</div>
       <div class="s-actions">
@@ -2164,7 +2098,6 @@ let data = null;
 let selected = null;          // highlighted on the charts: the open agent, or no one after a click on the stance graph's empty space
 let openAgent = null;         // shown in the agent panel; always someone once a run has agents
 const syncSelected = () => { selected = openAgent; };
-let mapKey = null, mapReady = false;  // ready: the map has drawn, so it can show instead of its "Loading…"
 let view = null;             // saved run being viewed; null means the live run
 let liveSim = null;
 const pending = new Map();   // command id -> command text, until its result lands
@@ -2277,7 +2210,7 @@ document.querySelectorAll(".tabs").forEach((bar) => {
     if (tab.dataset.pane === "p-console") { cFollow = true; cToBottom(); $("console-input").focus(); }
     $("console-foot").hidden = !document.querySelector('[data-pane="p-console"][aria-selected="true"]');
     if (tab.dataset.pane === "p-log") loadLog();
-    if (tab.dataset.pane === "a-mind") renderActivity();
+    if (tab.dataset.pane === "a-mind") actLoad();
     if (tab.dataset.pane === "topics-card") renderTopics();
     if (tab.dataset.pane === "trends-card") renderTrends();
     document.querySelector("[data-open-topics]")?.setAttribute("aria-pressed", !$("topics-card").hidden);
@@ -4646,8 +4579,7 @@ function stanceClick(ev) {
   // During a replay, a click on a line or reading moves the replay to that moment.
   if (replaying() && stanceGeom && (line || hit?.kind === "reading")) {
     const step = hit?.kind === "reading" ? hit.step : Math.round(stanceGeom.stepAt(loc.x));
-    rp.step = rp.seekTo = Math.max(0, Math.min(data?.sim?.step || 0, step || 0)); rp.ended = false;
-    tellMap("seek", rp.step); renderReplayBar();
+    seekReplay(step || 0);
   }
   // Another agent's line right under the pointer beats a nearby point of the highlighted one.
   if (line && line.name !== selected && (!hit || (hit.x - loc.x) ** 2 + (hit.y - loc.y) ** 2 > 100)) { selectAgent(line.name); return; }
@@ -5707,18 +5639,14 @@ $("mem-q").addEventListener("keydown", (e) => {
 
 // The town as a floor plan, each building shaded by how long the agents spent there.
 let actData = null, actSim = null, actFetched = 0, actBusy = false;
-function renderActivity() {
-  actLoad();
-  drawActivity();
-}
-// Where everyone was over the run, for Places and for a replay's Now; fetched again when stale.
+// Where everyone was over the run, for the town map and for a replay's Now; fetched again when stale.
 function actLoad() {
   const sim = view || liveSim;
   if (sim && (sim !== actSim || (!actBusy && Date.now() - actFetched > (view ? 60000 : 5000)))) {
     if (sim !== actSim) actData = null;
     actSim = sim; actFetched = Date.now(); actBusy = true;
     fetch(`/dashboard/timeline/${encodeURIComponent(sim)}/`).then((r) => r.json())
-      .then((d) => { if (actSim === sim) { actData = d; drawActivity(); if (cardStep() != null || view) renderAgent(); } }).catch(() => {})
+      .then((d) => { if (actSim === sim) { actData = d; drawTown(); if (cardStep() != null || view) renderAgent(); } }).catch(() => {})
       .finally(() => { actBusy = false; });
   }
 }
@@ -5750,104 +5678,37 @@ function actMap(maze) {
         if (x === 0 || at(y * w + x - 1) !== name) edges.push([x, y, 0]);
         if (x === w - 1 || at(y * w + x + 1) !== name) edges.push([x + 1, y, 0]);
       }
-      actMaps[maze] = Object.assign([...sectors.values()], {edges});
-      drawActivity();
+      actMaps[maze] = Object.assign([...sectors.values()], {edges, w, h, at: (x, y) => names.get(ids[y * w + x])?.trim()});
+      drawTown();
     }).catch(() => {});
   return null;
 }
 
-// Places, on the Day tab: where the open agent (or everyone) spent the tab's day, building by building, and where
-// they talked.
-function drawActivity() {
-  const box = $("act-chart");
-  if (!box) return;
-  const W = Math.max(280, Math.round(box.clientWidth || 600)), H = Math.max(120, Math.round(box.clientHeight || 260));
-  // The whole run, or the tab's day; while either follows the card, only up to the card's step.
-  const [d0, d1] = placesRun ? [-Infinity, Infinity] : dayView() || [-Infinity, Infinity], hi = placesRun || dayPick == null ? Math.min(d1, cardStep() ?? Infinity) : d1;
-  const names = placesWho === "all" ? rosterOrder().filter((n) => actData?.agents?.[n]?.length) : actData?.agents?.[openAgent]?.length ? [openAgent] : [];
-  // With nothing to show yet, the town is still drawn, unshaded, with the message over it.
-  const none = names.length ? "" : (view || liveSim) && !actData ? "Loading…" : noData("movement");
-  const sectors = actMap((data?.sims || []).find((r) => r.name === actSim)?.maze || "the_ville");
-  if (!sectors) { paint(box, emptyMsg("Loading…")); return; }
-  // Hours per building per agent; "home" is the agent's own home, and walking up to someone ("<persona> …") isn't a place.
-  const hrs = (data?.sim?.sec_per_step || 10) / 3600, every = actData?.every || 6, spent = new Map();
-  for (const n of names) for (const [from, to, place] of actData.agents[n]) {
-    const a = Math.max(from, d0), b = Math.min(to + every, hi);
-    if (place.startsWith("<persona>") || b <= a) continue;
-    const at = placeName(place, n).trim(), by = spent.get(at) || spent.set(at, {}).get(at);
-    by[n] = (by[n] || 0) + (b - a) * hrs;
-  }
-  // Everyone: each building in the colour of whoever spent the most time there; one agent: their hours, in their colour.
-  const one = placesWho === "agent" ? names[0] || null : null;
-  const total = (s) => { const by = spent.get(s.name.trim()) || {}; return one ? by[one] || 0 : Object.values(by).reduce((a, b) => a + b, 0); };
-  const colorOf = (by) => agentColor(one || Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] || "");
-  // Conversations per building, counted where they happened.
-  const talks = new Map();
-  for (const c of data?.conversations || []) {
-    if ((one && !(c.speakers || []).includes(one)) || !((c.step ?? -1) >= d0 && (c.step ?? -1) < hi)) continue;
-    const at = placeName(c.location).trim();
-    if (at) talks.set(at, (talks.get(at) || 0) + 1);
-  }
-  const most = Math.max(1e-9, ...sectors.map(total));
-  // Nothing yet in the range (a replay at its start): the town unshaded, saying so.
-  const idleDay = !placesRun && dayView() ? ` on ${dayView()[2].toLocaleDateString(undefined, {weekday: "long"})}` : "";
-  const idle = !none && !sectors.some(total) ? `No time recorded${one ? ` for ${firstName(one)}` : ""}${idleDay} yet.` : "";
-  // Fit the buildings' extent into the card, leaving the bottom row for the key.
-  const gx0 = Math.min(...sectors.map((s) => s.x0)), gx1 = Math.max(...sectors.map((s) => s.x1)) + 1;
-  const gy0 = Math.min(...sectors.map((s) => s.y0)), gy1 = Math.max(...sectors.map((s) => s.y1)) + 1;
-  // The key takes the bottom row; the scope switch sits in the town's empty top-left corner.
-  // The key is in the tab's title row; the view switch and whose time take the foot (FOOT_H).
-  const KEY_H = 4, FOOT_H = 40, k = Math.min((W - 16) / (gx1 - gx0), (H - KEY_H - FOOT_H) / (gy1 - gy0));
-  const ox = (W - (gx1 - gx0) * k) / 2 - gx0 * k, oy = KEY_H + (H - KEY_H - FOOT_H - (gy1 - gy0) * k) / 2 - gy0 * k;
-  let rooms = "", labels = "", bubbles = "";
-  const named = [];
-  for (const s of sectors) {
-    const t = total(s), by = spent.get(s.name.trim()) || {};
-    // Square root, so the homes, where everyone sleeps, don't wash every other place out.
-    const heat = t ? 0.12 + 0.78 * Math.sqrt(t / most) : 0.05;
-    // Each row a half pixel taller, so rows overlap (filled once in one path) instead of leaving hairline seams; the walls cover the extra.
-    const d = s.runs.map(([x, y, w]) => `M${(ox + x * k).toFixed(1)} ${(oy + y * k).toFixed(1)}h${(w * k).toFixed(1)}v${(k + 0.5).toFixed(1)}h${(-w * k).toFixed(1)}z`).join("");
-    const rows = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([n, h]) => [{html: tipName(n)}, `${h.toFixed(1)} h`]);
-    const n = talks.get(s.name.trim()) || 0;
-    const tipAll = tipTable(esc(s.name), [...(rows.length ? rows : [["Nobody", "never visited"]]), ...(n ? [["Conversations", String(n)]] : [])]);
-    rooms += `<path class="act-room" d="${d}" fill="${t ? colorOf(by) : "var(--ink)"}" fill-opacity="${heat.toFixed(3)}"${t ? ` data-act-agent="${esc(one || Object.entries(by).sort((a, b) => b[1] - a[1])[0][0])}"` : ""} data-tip-html="${esc(tipAll)}"/>`;
-    // A speech bubble with the count, on the building's top-right corner.
-    if (n) {
-      const label = String(n), bw = labelWidth([label]) + 10, bx = ox + (s.x1 + 1) * k - bw - 2, by0 = oy + s.y0 * k + 2;
-      named.push({t: Infinity, bubble: true, x: bx, y: by0, w: bw, h: 17});
-      bubbles += `<g class="act-talks" transform="translate(${bx.toFixed(1)} ${by0.toFixed(1)})"><path d="M3 0h${bw - 6}a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8l-3 3v-3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z"/><text x="${(bw / 2).toFixed(1)}" y="10.5" text-anchor="middle">${label}</text></g>`;
-    }
-    // A short name, wrapped to the building's width; light on the darker buildings.
-    // At the tiles' centre and as tall as the building's area allows, since some buildings wrap round a neighbour.
-    const cx = ox + (s.sx / s.n + 0.5) * k, cy = oy + (s.sy / s.n + 0.5) * k, room = (s.x1 - s.x0 + 1) * k + 4;
-    const short = s.name.replace(/^The /, "").replace(/ family's house$/, " house").replace(/^(\S+) \S+'s (apartment|house)$/, "$1's").replace(/^artist's /, "");
-    const lines = [];
-    for (const word of short.split(" ")) {
-      const last = lines.length && `${lines[lines.length - 1]} ${word}`;
-      if (last && labelWidth([last]) <= room) lines[lines.length - 1] = last; else lines.push(word);
-    }
-    // Name over hours; in a shallow building, both on one line, or the name alone.
-    const hours = `${t.toFixed(0)} h`, tall = s.n / (s.x1 - s.x0 + 1) * k - 2;
-    const fit = [[...lines, hours], [`${short} ${hours}`], [short]].find((ls) => ls.length * 12 <= tall && ls.every((l) => labelWidth([l]) <= room));
-    if (!t || !fit) continue;
-    const lw = Math.max(...fit.map((l) => labelWidth([l]))), lh = fit.length * 12;
-    named.push({t, lines: fit, hours: fit[fit.length - 1].endsWith(hours), light: heat > 0.5, x: cx - lw / 2, y: cy - lh / 2, w: lw, h: lh});
-  }
-  // Only visited buildings are named, the busiest first, and a name that would overlap one already placed is left to the tooltip.
-  const placed = [];
-  for (const b of named.sort((a, c) => c.t - a.t)) {
-    if (b.bubble) { placed.push(b); continue; }
-    const hits = () => placed.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h);
-    // Clear of a corner bubble by moving down under it; otherwise left to the tooltip.
-    if (hits()) { b.y += 10; if (hits()) { b.y += 8; if (hits()) continue; } }
-    placed.push(b);
-    b.lines.forEach((l, i) => { labels += `<text class="act-label${b.light ? " light" : ""}${b.hours && b.lines.length > 1 && i === b.lines.length - 1 ? " act-hours" : ""}" x="${(b.x + b.w / 2).toFixed(1)}" y="${(b.y + 10 + i * 12).toFixed(1)}" text-anchor="middle">${esc(l)}</text>`; });
-  }
-  const walls = sectors.edges.map(([x, y, hz]) => `M${(ox + x * k).toFixed(1)} ${(oy + y * k).toFixed(1)}${hz ? "h" : "v"}${k.toFixed(1)}`).join("");
-  paint(box, `<svg class="trail-axis" viewBox="0 0 ${W} ${H}" role="group" aria-label="Floor plan of the town, each building in the colour of whoever spent the most time there, shaded by hours, with conversation counts">${rooms}<path class="act-walls" d="${walls}"/>${labels}${bubbles}</svg>${none || idle ? emptyMsg(none || idle) : ""}`);
+const planFit = (sectors, W, H) => {
+  const x0 = Math.min(...sectors.map((s) => s.x0)), x1 = Math.max(...sectors.map((s) => s.x1)) + 1;
+  const y0 = Math.min(...sectors.map((s) => s.y0)), y1 = Math.max(...sectors.map((s) => s.y1)) + 1;
+  const k = Math.min((W - 16) / (x1 - x0), (H - 4) / (y1 - y0));
+  return {W, H, k, ox: (W - (x1 - x0) * k) / 2 - x0 * k, oy: (H - (y1 - y0) * k) / 2 - y0 * k};
+};
+// Square root, so the homes, where everyone sleeps, don't wash every other place out.
+const planHeat = (t, most) => t ? 0.12 + 0.78 * Math.sqrt(t / most) : 0.05;
+// Each row a half pixel taller, so rows overlap (filled once in one path) instead of leaving hairline seams; the walls cover the extra.
+const planRoom = (s, {k, ox, oy}) => s.runs.map(([x, y, w]) => `M${(ox + x * k).toFixed(1)} ${(oy + y * k).toFixed(1)}h${(w * k).toFixed(1)}v${(k + 0.5).toFixed(1)}h${(-w * k).toFixed(1)}z`).join("");
+const planWalls = (sectors, {k, ox, oy}) => `<path class="act-walls" d="${sectors.edges.map(([x, y, hz]) => `M${(ox + x * k).toFixed(1)} ${(oy + y * k).toFixed(1)}${hz ? "h" : "v"}${k.toFixed(1)}`).join("")}"/>`;
+// A speech bubble with the count, on the building's top-right corner.
+function planBubble(s, {k, ox, oy}, n, attrs = "") {
+  const label = String(n), w = labelWidth([label]) + 10, x = ox + (s.x1 + 1) * k - w - 2, y = oy + s.y0 * k + 2;
+  return {x, y, w, h: 17, svg: `<g class="act-talks"${attrs} transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M3 0h${w - 6}a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8l-3 3v-3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z"/><text x="${(w / 2).toFixed(1)}" y="10.5" text-anchor="middle">${label}</text></g>`};
 }
-
-new ResizeObserver(() => drawActivity()).observe($("a-mind"));
+function planName(name, room) {
+  const short = name.replace(/^The /, "").replace(/ family's house$/, " house").replace(/^(\S+) \S+'s (apartment|house)$/, "$1's").replace(/^artist's /, ""), lines = [];
+  for (const word of short.split(" ")) {
+    const last = lines.length && `${lines[lines.length - 1]} ${word}`;
+    if (last && labelWidth([last]) <= room) lines[lines.length - 1] = last; else lines.push(word);
+  }
+  return lines;
+}
+const planClash = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /* ---------------- log ---------------- */
 
@@ -6091,29 +5952,11 @@ function rosterFade() {
 $("agent-strip").addEventListener("scroll", rosterFade, {capture: true, passive: true});
 new ResizeObserver(() => fitRoster()).observe($("agent-strip"));
 
-// The map always follows the open agent (zoom out on the map to see the whole town).
-function aimMap() {
-  mapLoose = false; renderFollow();
-  $("map").contentWindow?.postMessage(openAgent ? {type: "focus", name: openAgent, color: agentColor(openAgent)} : {type: "overview"}, location.origin);
-}
-// The map's start, in its address, so it opens on the agent in the right light. What it was
-// told is kept, so anything changed while it loads is sent once it's up.
-let mapStarted = {};
-function mapStart(url) {
-  mapStarted = {focus: openAgent, step: rp.step, paused: rp.paused};
-  const p = new URLSearchParams();
-  if (openAgent) { p.set("focus", openAgent); p.set("color", agentColor(openAgent)); }
-  const d = replaying() ? timeAtStep(rp.step ?? 0) : parseGameTime(data?.sim?.curr_time);
-  if (d) p.set("hour", (d.getHours() + d.getMinutes() / 60).toFixed(3));
-  if (!nightOn) p.set("night", "0");
-  return `${url}${url.includes("?") ? "&" : "?"}${p}`;
-}
-
-// Chips: a click opens that agent; the open one again puts the map back on them.
+// Chips: a click opens that agent.
 $("agent-strip").addEventListener("click", (e) => {
   const b = e.target.closest("[data-chip]");
   if (!b) return;
-  if (b.dataset.chip === openAgent) { aimMap(); return; }
+  if (b.dataset.chip === openAgent) return;
   openAgentPanel(b.dataset.chip);
 });
 $("agent-strip").addEventListener("keydown", (e) => {
@@ -6127,7 +5970,7 @@ $("agent-strip").addEventListener("keydown", (e) => {
 });
 
 function refreshFocus() {
-  renderRoster(); renderStance(); renderNetwork(); renderTrail(); renderActivity(); renderTopics();
+  renderRoster(); renderStance(); renderNetwork(); renderTrail(); drawTown(); renderTopics();
 }
 
 // Open an agent in the panel. Highlighting stays as it was, and follows the open agent.
@@ -6138,7 +5981,6 @@ function openAgentPanel(name) {
     nowChatOpen = false;
   }
   syncSelected();
-  aimMap();
   refreshFocus();
   poll();
 }
@@ -6243,7 +6085,7 @@ function renderAgent() {
     // The tabs' own cards and fields, empty, so nothing jumps when the agent arrives.
     const msg = openAgent ? "Loading…" : noData("agents"), wait = `<p class="mind-why">${msg}</p>`;
     paint($("a-stance"), `<div class="convo-day mind-head"><span>Reasoning</span></div><div class="m-card">${wait}</div>`);
-    paint($("a-mind"), `<div class="plan-body"><div class="plan-card"><div class="plan-head" inert>${mindSeg("data-x", [["places", "Places"], ["schedule", "Schedule"], ["goals", "Goals"]], "places")}</div>${emptyMsg(msg)}</div></div>`);
+    paint($("a-mind"), `<div class="plan-body"><div class="plan-card"><div class="plan-head" inert>${mindSeg("data-x", [["schedule", "Schedule"], ["goals", "Goals"]], "schedule")}</div>${emptyMsg(msg)}</div></div>`);
     const head = (t) => `<div class="convo-day">${t}</div>`;
     paint($("a-profile"), `${head("Who they are")}<div class="prof-sec m-card"><dl class="facts"><dt>Age</dt><dd>–</dd><dt>Home</dt><dd>–</dd><dt>Traits</dt><dd>–</dd></dl></div>
       ${head("Background")}<div class="prof-sec m-card">${wait}</div>${head("Daily life")}<div class="prof-sec m-card">${wait}</div>`);
@@ -6266,26 +6108,19 @@ function renderAgent() {
     const els = [...$("a-stance").querySelectorAll(".mind-sum")]; const head = els[0]?.previousElementSibling;
     for (const el of [head, ...els].filter(Boolean)) el.animate([{transform: `translateY(${dy}px)`}, {transform: "none"}], {duration: 260, easing: "cubic-bezier(.2, .7, .3, 1)"});
   }
-  // Day, for the card's day: the schedule, the goals they woke up with, and where they were.
+  // Day, for the card's day: the schedule and the goals they woke up with.
   // The run keeps the planned schedule only for the day it was saved on; any other day's is rebuilt from where they were.
   const day = dayView(), saved = parseGameTime(data?.sim?.curr_time), savedDay = saved && new Date(saved).setHours(0, 0, 0, 0);
   const onSaved = !day || savedDay === day[2].getTime(), goals = dayGoals(a, day, onSaved), tab = planTab;
   if (tab === "goals" && !onSaved) loadMemory();  // a past day's goals are in their memory, open on the Memory tab or not
   const graph = tab === "goals" ? (goals.length ? planListHtml(a, goals, "goals") : emptyMsg(mem ? "No plan written for this day." : "Loading…"))
-    : tab === "schedule" ? (onSaved ? planListHtml(a, goals, "schedule") : planDidHtml(a, day)) : "";
-  const places = tab === "places";
-  const body = places ? `<div id="act-chart"></div>` : graph;
+    : onSaved ? planListHtml(a, goals, "schedule") : planDidHtml(a, day);
   const days = runDays(), arrow = (dir, on) => `<button class="stance-step" type="button" data-day-step="${dir}"${on ? "" : " disabled"} aria-label="${dir === "prev" ? "Day before" : "Day after"}"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${dir === "prev" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg></button>`;
-  // On Places, the full run is the stepper's first stop: "Full run" in the date's place, either arrow into the days;
-  // on a day, its date is a button back to the full run.
   const date = day && esc(day[2].toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}));
-  const stepper = !day || !days ? "" : places && placesRun ? `<span class="stepper">${arrow("prev", true)}<span class="when">Full run</span>${arrow("next", true)}</span>`
-    : `<span class="stepper">${arrow("prev", day[2].getTime() > days[0])}${places ? `<button class="when" type="button" data-places-run title="Back to the full run">${date}</button>` : `<span class="when">${date}</span>`}${arrow("next", day[2].getTime() < days[1])}</span>`;
-  // The switch top left, the day stepper top right; Places' key and whose time along the floor plan's foot.
-  const seg = `<div class="plan-head">${mindSeg("data-plan-tab", [["places", "Places"], ["schedule", "Schedule"], ["goals", "Goals"]], tab)}${stepper}</div>`;
-  const key = places ? `<div class="plan-foot">${placesKeyHtml()}${placesWhoHtml()}</div>` : "";
-  paint($("a-mind"), `<div class="plan-body"><div class="plan-card">${seg}${body}${key}</div></div>`);
-  if (tab === "places") renderActivity();
+  const stepper = !day || !days ? "" : `<span class="stepper">${arrow("prev", day[2].getTime() > days[0])}<span class="when">${date}</span>${arrow("next", day[2].getTime() < days[1])}</span>`;
+  // The switch top left, the day stepper top right.
+  const seg = `<div class="plan-head">${mindSeg("data-plan-tab", [["schedule", "Schedule"], ["goals", "Goals"]], tab)}${stepper}</div>`;
+  paint($("a-mind"), `<div class="plan-body"><div class="plan-card">${seg}${graph}</div></div>`);
   planFade();
   // Opening an agent brings the block under way into view; not on page load.
   if (planScrolled === null) planScrolled = a.name;
@@ -6389,7 +6224,7 @@ function namesHtml(text) {
 function dayTime(d) {
   return d ? `${d.toLocaleDateString(undefined, {weekday: "short"})} ${d.toTimeString().slice(0, 5)}` : "";
 }
-let planTab = "places";  // the Day tab's switcher; Places first
+let planTab = "schedule";  // the Day tab's switcher; Schedule first
 const mindSeg = (attr, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" ${attr}="${v}" aria-pressed="${v === cur}">${l}</button>`).join("")}</div>`;
 let planScrolled = null;  // the agent whose schedule was last brought to now
 // Schedule | Goals gets its fade only while pinned, so it never dims the row under it at rest.
@@ -6456,19 +6291,6 @@ function planDidHtml(a, day) {
     return `<li class="plan-row${cls}"><span class="convo-top"><span class="pair">${namesHtml(cap(r.what || "here"))}</span><span class="when">${clock(m0r)}–${clock(m1r)} · ${span(m1r - m0r)}</span></span><span class="plan-where">${esc(placeName(r.place, a.name))}</span></li>`;
   });
   return `<div class="plan-list-box"><ol class="plan-list" style="--who:${agentColor(a.name)}">${items.join("")}</ol></div>`;
-}
-// Places' key, in the floor plan's bottom-left corner: the bubble a building's conversations count is in, and its shading from less time
-// to more (in the open agent's colour when it's their time).
-function placesKeyHtml() {
-  const ink = placesWho === "agent" ? agentColor(openAgent) : "var(--ink)";
-  const ramp = [0.12, 0.34, 0.56, 0.78, 0.9].map((o) => `<i style="background:${ink};opacity:${o}"></i>`).join("");
-  return `<span class="places-key"><span><svg class="act-talks" viewBox="0 0 16 15" width="16" height="15" aria-hidden="true"><path d="M3 0h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H8l-3 3v-3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z"/></svg>Conversations</span><span>Less<span class="ramp">${ramp}</span>More</span></span>`;
-}
-// Places: whose time, the open agent's or everyone's: everyone's faces, a switch, in the floor plan's bottom-right corner.
-let placesWho = "agent";
-let placesRun = true;  // Places over the whole run (up to the card's step), or the Day tab's day
-function placesWhoHtml() {
-  return `<span class="kn-scope places-who"><button type="button" data-places-who aria-pressed="${placesWho === "all"}" title="${placesWho === "all" ? `Back to ${esc(firstName(openAgent || ""))}'s time` : "Everyone's time"}">${faceStack(rosterOrder())}</button></span>`;
 }
 // The Day tab's lists. Schedule: each block in order, its time and length, a task broken into steps with its steps
 // under it; the block under way lit, the ones before it faded. Goals: the wake-up goals, numbered, as written.
@@ -6571,27 +6393,17 @@ $("inspector").addEventListener("click", (e) => {
     const rows = agentReadings(openAgent), i = stanceAt == null ? rows.length - 1 : rows.findIndex((r) => r.step === stanceAt);
     // Past the newest so far: the replay moves on to the next reading, which becomes the newest.
     const next = ss.dataset.stanceStep === "next" && i >= rows.length - 1 && replaying() && laterReading(openAgent, rows[i]?.step ?? -1);
-    if (next) { stanceAt = null; rp.step = rp.seekTo = next.step; rp.ended = false; tellMap("seek", rp.step); renderReplayBar(); return; }
+    if (next) { stanceAt = null; seekReplay(next.step); return; }
     const j = Math.max(0, Math.min(rows.length - 1, i + (ss.dataset.stanceStep === "prev" ? -1 : 1)));
     stanceAt = j === rows.length - 1 ? null : rows[j].step;  // back at the newest: follow the replay's newest again
     renderAgent(); return;
   }
   const ds = e.target.closest("[data-day-step]");
-  if (ds && !ds.disabled && planTab === "places" && placesRun) {  // out of the full run: ‹ to the card's day, › to the run's first
-    const first = runDays()?.[0];
-    placesRun = false;
-    dayPick = ds.dataset.dayStep === "prev" || first == null || first === cardDay()?.[2].getTime() ? null : first;
-    renderAgent(); return;
-  }
   if (ds && !ds.disabled) {
     const d = new Date(dayView()[2]); d.setDate(d.getDate() + (ds.dataset.dayStep === "prev" ? -1 : 1));
     dayPick = d.getTime() === cardDay()?.[2].getTime() ? null : d.getTime();  // back on the card's day: follow it again
     renderAgent(); return;
   }
-  // Whose time: everyone's faces turn everyone on, or back to the open agent; a click off the buildings, everyone.
-  if (e.target.closest("[data-places-who]")) { placesWho = placesWho === "all" ? "agent" : "all"; renderAgent(); return; }
-  if (e.target.closest("#act-chart") && !e.target.closest(".act-room, .act-talks") && placesWho !== "all") { placesWho = "all"; renderAgent(); return; }
-  if (e.target.closest("[data-places-run]")) { placesRun = true; renderAgent(); return; }  // a day's date: back to the full run
 });
 
 /* ---------------- interview ---------------- */
@@ -6647,9 +6459,6 @@ function renderHeader() {
   const sim = data?.sim;
   const live = s === "idle" || s === "running";
 
-  const env = (live || view) ? (sim?.run_env || "production") : data?.run_env;
-  $("env-badge").hidden = env !== "staging";
-
   const liveName = live ? liveSim : null;
   const current = view || liveName || "";
   const starting = s === "starting" ? data?.launch?.sim || "Starting" : null;
@@ -6659,19 +6468,22 @@ function renderHeader() {
   const menu = liveName || starting ? [opt(liveName || "", liveName || starting, liveName ? "live" : data?.launch?.error ? "didn't start" : "starting").replace('<span class="run-opt-name">', `<span class="status" data-s="${liveName ? s : "starting"}"></span><span class="run-opt-name">`)] : [];
   for (const [k, label] of RUN_GROUPS) {
     const rs = saved.filter((r) => runKind(r) === k);
-    if (rs.length) menu.push(`<div class="run-group">${label}</div>${rs.map((r) => opt(r.name, r.name, runNote(r))).join("")}`);
+    if (rs.length) menu.push(`${k === "run" ? "" : `<div class="run-group">${label}</div>`}${rs.map((r) => opt(r.name, r.name)).join("")}`);
   }
   if (!menu.length) menu.push(`<div class="run-group">No runs yet</div>`);
   paint($("run-menu"), menu.join(""));
+  markListEnd($("run-menu"));
+  paint($("context-menu"), `<button class="side-row" type="button" disabled data-tip="Not built yet"><span class="side-label">Town</span></button>${rosterOrder().map((n) => `<button class="side-row" type="button" data-context-agent="${esc(n)}" style="--who:${agentColor(n)}"><img src="${sprite(n)}" alt=""><span class="side-label">${esc(n)}</span></button>`).join("")}<button class="side-row" type="button" disabled data-tip="Not built yet"><span class="side-label">Loops</span></button>`);
+  paint($("side-logo"), faceStack(rosterOrder()));
   renderClock();
 
   const show = (id, on) => { $(id).hidden = !on; };
   show("btn-run", !view && s !== "running");
-  $("btn-run").textContent = s === "starting" ? (data?.launch?.error ? "Didn't start" : "Starting…") : live ? "Run more steps" : "New run";
+  $("btn-run").querySelector(".side-label").textContent = s === "starting" ? (data?.launch?.error ? "Didn't start" : "Starting…") : live ? "Run more steps" : "New run";
   $("btn-run").disabled = s === "starting";
   show("btn-stop", !view && s === "running");
   show("btn-end", s === "starting" || (!view && live));  // a starting run is stopped from any view
-  $("btn-end").textContent = s === "starting" ? "Stop" : "Shut down";  // a loaded run is saved first
+  $("btn-end").querySelector(".side-label").textContent = s === "starting" ? "Stop" : "Shut down";  // a loaded run is saved first
   const startErr = s === "starting" && data?.launch?.error;
   if (startErr && announce.failed !== data.launch.pid) { announce.failed = data.launch.pid; announce(`${data.launch.sim} didn't start`, `${startErr} Stop it to start another.`); }
   show("s-run-actions", !view && live);
@@ -6680,79 +6492,206 @@ function renderHeader() {
   $("btn-whisper").setAttribute("aria-disabled", String(!whisperLive()));
   renderConsoleInput();
 
-  // A saved run shows its own replay even while another run is live: the run writes its own positions now
-  // (reverie.py), so the live map doesn't need to stay up to keep it going.
-  const liveKey = live ? `live:${data.liveSim}:${data.livePid}` : null;
-  // A saved run always has its replay loaded, paused at its end, so the page opens on how the run finished; Play
-  // starts it from the beginning. Only from the run being viewed: until its data arrives, data.sim can still be the
-  // live one.
-  if (view && sim?.sim_code === view && !replayKey?.startsWith(`replay:/replay/${encodeURIComponent(view)}/`)) {
-    const last = sim.step || sim.start_step || 0;
-    replayKey = `replay:/replay/${encodeURIComponent(view)}/${last}/?embed=1&paused=1`;
-    Object.assign(rp, {step: last, time: "", paused: true, stride: 1, ended: true, seekTo: null, dragging: false});
-  }
-  const key = !view ? liveKey : replayKey;
-  $("map-tag").hidden = !(view && key) || key === replayKey;  // the replay bar says it instead
-  $("map-tag").textContent = key === liveKey ? `Live map of ${data.liveSim}` : `Replaying ${view}`;
+  if (!view) rp.run = null;
+  else if (sim?.sim_code === view && rp.run !== view) Object.assign(rp, {run: view, step: sim.step || 0, paused: true, stride: 1, ended: true, dragging: false});
+  const none = !data || (!view && !live);
   $("btn-new-2").hidden = !!view || s === "starting" || !data;
-  const runs = data?.sims || [];
-  const still = view ? (sim ? {name: view, step: sim.step} : null)
-    : runs.find((r) => r.maze === "the_ville_datacenter") || runs[0];
-  const backdrop = !key && still ? `backdrop:/replay/${encodeURIComponent(still.name)}/${still.step ?? 0}/?embed=1&overview=1` : null;
-  const shown = key || backdrop;
-  if (shown !== mapKey) {
-    mapKey = shown; mapReady = false;
-    // If the map never says it's ready (an asset or script error), show it anyway once the frame has loaded.
-    $("map").onload = () => setTimeout(() => { if (mapKey === shown && !mapReady) { mapReady = true; renderHeader(); } }, 5000);
-    $("map").hidden = !shown;
-    $("map").classList.toggle("backdrop", !key);
-    $("map").src = !shown ? "about:blank" : shown.startsWith("backdrop:") ? shown.slice(9)
-      : mapStart(shown.startsWith("replay:") ? shown.slice(7) : "/simulator_home?embed=1");
-    // The agent, the light and night come in the address; marks and speed once Phaser is up,
-    // and whatever was picked while it loaded (another agent, a seek, play), which it missed.
-    $("map").onload = () => setTimeout(() => {
-      sendMarks(true);
-      if (openAgent !== mapStarted.focus) aimMap();
-      if (replaying()) {
-        if (rp.stride !== 1) tellMap("speed", rp.stride);
-        if (rp.step != null && rp.step !== mapStarted.step) tellMap("seek", rp.step);
-        if (!rp.paused && mapStarted.paused) tellMap("play");
-      }
-    }, 1500);
-  }
-  // The Day view sits over the map, so its prompt would show through.
-  $("map-empty").hidden = (!!key && mapReady) || dayOpen;
-  $("map").style.visibility = mapReady ? "" : "hidden";  // not its black frame while it loads
-  $("map-empty-text").textContent = key || view || s === "starting" ? "Loading…" : "Open or start a run.";
+  $("map-empty").hidden = !none;
+  $("map-empty-text").textContent = !data || s === "starting" ? "Loading…" : "Open or start a run.";
   renderReplayBar();
 }
 
-let replayKey = null;
+/* ---------------- town map ---------------- */
+
+const TOWN_DOT = 11, TOWN_REPLAY_MS = 120, TOWN_LIVE_MS = 700;
+const town = {sim: null, at: null, from: null, walks: new Map(), dots: new Map(), pairs: [], tau: TOWN_REPLAY_MS, frame: 0, time: 0};
+function townHeading(name, step) {
+  const place = (actData.agents[name] || []).findLast(([from]) => from <= step)?.[2] || "";
+  return place.startsWith("<persona>") ? place.slice(9).trim() : place.startsWith("<") ? "" : placeName(place, name).trim();
+}
+function townWalk(path, every) {
+  const walk = [];
+  for (let i = 0, d = 0; i < path.length; i += 3) {
+    const [step, x, y] = path.slice(i, i + 3), was = walk[walk.length - 1], far = was ? Math.hypot(x - was.x, y - was.y) : 0, jump = far > every * 1.5;
+    d += jump ? 0.001 : far;
+    walk.push({step, start: Math.floor((step - 1) / every) * every, x, y, d, jump});
+  }
+  return walk;
+}
+function walkIndex(walk, key, value) {
+  let lo = 0, hi = walk.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (walk[mid][key] <= value) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+function walkedBy(walk, step) {
+  const i = walkIndex(walk, "step", step), a = walk[i], b = walk[i + 1];
+  return b && !b.jump && step > b.start ? a.d + (b.d - a.d) * (step - b.start) / (b.step - b.start) : a.d;
+}
+function walkSpot(walk, d) {
+  const i = walkIndex(walk, "d", d), a = walk[i], b = walk[i + 1], f = b && !b.jump ? Math.max(0, d - a.d) / (b.d - a.d) : 0;
+  return f ? [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f] : [a.x, a.y];
+}
+function townNames(sectors, {W, H, k, ox, oy}, bubbles) {
+  const {w, h, at} = sectors, busy = new Float32Array(w * h), reach = Math.round(TOWN_DOT / k), placed = [...bubbles.values()], out = [];
+  for (const walk of town.walks.values()) walk.forEach((p, i) => {
+    const stay = walk[i + 1] ? walk[i + 1].step - p.step : Math.max(actData.last / 3, actData.last + 1 - p.step);
+    for (let y = Math.max(0, p.y - reach); y <= Math.min(h - 1, p.y + reach); y++) for (let x = Math.max(0, p.x - reach); x <= Math.min(w - 1, p.x + reach); x++) busy[y * w + x] += stay;
+  });
+  for (const s of [...sectors].sort((a, b) => b.n - a.n)) {
+    const name = s.name.trim();
+    let best = null;
+    for (const wide of [1, 1.6, 9]) {
+      const ls = planName(s.name, (s.x1 - s.x0 + 1) * k * wide), lw = labelWidth(ls), lh = ls.length * 12, tw = Math.ceil(lw / k), th = Math.ceil(lh / k), mx = s.sx / s.n + 0.5, my = s.sy / s.n + 0.5;
+      for (let y = Math.max(0, s.y0 - th); y <= Math.min(h - th, s.y1 + 1); y++) for (let x = Math.max(0, s.x0 - tw); x <= Math.min(w - tw, s.x1 + 1); x++) {
+        const midX = x + tw / 2, midY = y + th / 2;
+        if ((midX < s.x0 || midX > s.x1 + 1) && (midY < s.y0 || midY > s.y1 + 1)) continue;
+        const box = {x: ox + midX * k - lw / 2, y: oy + midY * k - lh / 2, w: lw, h: lh, lines: ls};
+        let cost = Math.hypot(midX - mx, midY - my);
+        if ((best && cost >= best.cost) || box.x < 0 || box.y < 0 || box.x + lw > W || box.y + lh > H || placed.some((o) => planClash(box, o))) continue;
+        for (let ty = y; ty < y + th && cost < 1000; ty++) for (let tx = x; tx < x + tw; tx++) {
+          const here = at(tx, ty);
+          cost += Math.min(3, busy[ty * w + tx] / (actData.last + 1) * 20) + (here === name ? 0 : here ? 12 : 2);
+        }
+        if (cost < 1000 && (!best || cost < best.cost)) best = {...box, cost};
+      }
+    }
+    if (best) { placed.push(best); out.push(best); }
+  }
+  return out;
+}
+function drawTown() {
+  const box = $("town"), sim = view || liveSim;
+  if (!sim) { paint(box, ""); return; }
+  const sectors = actMap((data?.sims || []).find((r) => r.name === sim)?.maze || data?.sim?.maze || "the_ville");
+  if (!sectors || actSim !== sim || !actData) { paint(box, emptyMsg("Loading…")); return; }
+  const W = Math.max(200, box.clientWidth), H = Math.max(120, box.clientHeight), fit = planFit(sectors, W, H);
+  const at = !replaying() ? Infinity : rp.dragging ? +$("rp-scrub").value : rp.step, names = rosterOrder().filter((n) => actData.paths[n]?.length);
+  if (town.from !== actData) {
+    town.from = actData; town.key = null;
+    town.walks = new Map(names.map((n) => [n, townWalk(actData.paths[n], actData.every)]));
+  }
+  const spots = new Map(sectors.map((s) => [s.name.trim(), {s, hours: new Map(), talks: []}])), hrs = (data?.sim?.sec_per_step || 10) / 3600;
+  const px = (x) => (fit.ox + (x + 0.5) * fit.k).toFixed(1), py = (y) => (fit.oy + (y + 0.5) * fit.k).toFixed(1);
+  let trips = "";
+  for (const n of names) {
+    const walk = town.walks.get(n);
+    let line = "";
+    for (let i = 0; i < walk.length && (i === 0 || walk[i].step <= at); i++) {
+      const {step, x, y, jump} = walk[i], hours = spots.get(sectors.at(x, y))?.hours, until = Math.min(walk[i + 1]?.step ?? actData.last + 1, at);
+      line += `${i && !jump ? "L" : "M"}${px(x)} ${py(y)}`;
+      if (hours && until > step) hours.set(n, (hours.get(n) || 0) + (until - step) * hrs);
+    }
+    trips += `<path class="tw-trip" d="${line}" stroke="${agentColor(n)}"/>`;
+  }
+  const talks = (data?.conversations || []).filter((c) => (c.step ?? 0) <= at), bubbles = new Map();
+  for (const c of talks) spots.get(placeName(c.location).trim())?.talks.push(c);
+  const total = (p) => [...p.hours.values()].reduce((a, b) => a + b, 0), most = Math.max(1e-9, ...[...spots.values()].map(total));
+  let rooms = "";
+  for (const p of spots.values()) {
+    const by = [...p.hours].sort((a, b) => b[1] - a[1]), rows = by.map(([n, h]) => [{html: tipName(n)}, `${h.toFixed(1)} h`]), n = p.talks.length;
+    if (n) rows.push(["Conversations", String(n)]);
+    rooms += `<path class="act-room" d="${planRoom(p.s, fit)}" fill="${by.length ? agentColor(by[0][0]) : "var(--ink)"}" fill-opacity="${planHeat(total(p), most).toFixed(3)}" data-tip-html="${esc(tipTable(esc(p.s.name), rows.length ? rows : [["Nobody", "not visited yet"]]))}"/>`;
+    if (n) bubbles.set(p.s, planBubble(p.s, fit, n, ` data-town-talk="${esc(convoKey(p.talks[n - 1]))}" data-tip="${esc(`${n} conversation${n === 1 ? "" : "s"} here\nClick to read the latest`)}"`));
+  }
+  const key = [W, H, ...[...bubbles.values()].map((b) => `${b.x},${b.w}`)].join("|");
+  if (town.key !== key) { town.key = key; town.names = townNames(sectors, fit, bubbles); }
+  const labels = town.names.map((l) => l.lines.map((t, i) => `<text class="act-label" x="${(l.x + l.w / 2).toFixed(1)}" y="${(l.y + 10 + i * 12).toFixed(1)}" text-anchor="middle">${esc(t)}</text>`).join("")).join("");
+  const now = replaying() ? at : data?.sim?.step || 0, talking = new Map();
+  for (const c of talks) if (now <= c.step + Math.max(6, (c.duration_min || 1) * 60 / (data?.sim?.sec_per_step || 10))) for (const n of c.speakers || []) talking.set(n, c);
+  town.pairs = [...new Set(talking.values())].map((c) => c.speakers.filter((n) => talking.get(n) === c && town.walks.has(n))).filter((p) => p.length === 2);
+  if (!box.querySelector(".tw-dots") || box.dataset.who !== names.join("|")) {
+    paint(box, "");
+    paint(box, `<svg role="group" aria-label="Floor plan of the town: buildings shaded by time spent, a dot where each resident is">${["rooms", "trips", "labels", "talks", "links"].map((l) => `<g data-layer="${l}"></g>`).join("")}<g class="tw-dots">${names.map((n) => `<g class="tw-dot" data-town-agent="${esc(n)}" style="--who:${agentColor(n)}"><circle class="tw-edge" r="${TOWN_DOT + 2}"/><circle r="${TOWN_DOT - 1}"/><image href="${sprite(n)}" x="-8" y="-8" width="16" height="16"/></g>`).join("")}</g></svg>`);
+    box.dataset.who = names.join("|");
+  }
+  box.querySelector("svg").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const layers = {rooms, trips, labels: planWalls(sectors, fit) + labels, talks: [...bubbles.values()].map((b) => b.svg).join(""), links: town.pairs.map(() => `<line class="tw-link"/>`).join("")};
+  for (const [layer, html] of Object.entries(layers)) {
+    const g = box.querySelector(`[data-layer="${layer}"]`);
+    if (g.drawn !== html) { g.drawn = html; g.innerHTML = html; }
+  }
+  const playing = replaying() && !rp.paused && !rp.dragging && at > town.at && at - town.at <= STEPS_PER_TICK * rp.stride;
+  const glide = town.sim === sim && (at === town.at || playing) && !lensReduce.matches;
+  Object.assign(town, {sim, at, fit, tau: replaying() ? TOWN_REPLAY_MS : TOWN_LIVE_MS});
+  for (const g of box.querySelectorAll(".tw-dot")) {
+    const n = g.dataset.townAgent, walk = town.walks.get(n), goal = walkedBy(walk, at), dot = town.dots.get(n) || {};
+    const spot = walkSpot(walk, goal).map(Math.round), inside = sectors.at(...spot), heading = townHeading(n, at);
+    town.dots.set(n, Object.assign(dot, {g, walk, goal, d: glide ? dot.d ?? goal : goal}));
+    g.classList.toggle("on", n === openAgent);
+    g.dataset.tip = `${n}\n${talking.has(n) ? `Talking${inside ? ` at ${inside}` : ""}` : inside || "Outside"}${!talking.has(n) && heading && heading !== inside ? `, heading to ${heading}` : ""}`;
+  }
+  for (const n of town.dots.keys()) if (!town.walks.has(n)) town.dots.delete(n);
+  cancelAnimationFrame(town.frame);
+  if (!town.frame) town.time = performance.now();
+  townMove(glide ? performance.now() : 0);
+}
+function townMove(now) {
+  const {k, ox, oy} = town.fit, dots = [...town.dots], ease = now ? 1 - Math.exp(-Math.max(0, now - (town.time || now)) / town.tau) : 1;
+  town.time = now;
+  const want = dots.map(([, m]) => {
+    m.d += (m.goal - m.d) * ease;
+    if (Math.abs(m.goal - m.d) < 0.02) m.d = m.goal;
+    const [x, y] = walkSpot(m.walk, m.d);
+    return [m.x = ox + (x + 0.5) * k, m.y = oy + (y + 0.5) * k];
+  });
+  const paired = (a, b) => town.pairs.some((p) => p.includes(a) && p.includes(b));
+  for (let round = 0; round < 8; round++) for (let j = 1; j < want.length; j++) for (let i = 0; i < j; i++) {
+    const a = want[i], b = want[j], gap = paired(dots[i][0], dots[j][0]) ? TOWN_DOT * 2 + 8 : TOWN_DOT * 2 - 2;
+    let dx = b[0] - a[0], dy = b[1] - a[1], far = Math.hypot(dx, dy);
+    if (far >= gap) continue;
+    if (far < 0.5) { dx = Math.cos((j - 1) * 2.4); dy = Math.sin((j - 1) * 2.4); far = 1; }
+    const push = (gap - Math.min(far, Math.hypot(b[0] - a[0], b[1] - a[1]))) / 2 / far;
+    a[0] -= dx * push; a[1] -= dy * push; b[0] += dx * push; b[1] += dy * push;
+  }
+  let moving = false;
+  dots.forEach(([, m], i) => {
+    for (const [side, off] of [["ax", want[i][0] - m.x], ["ay", want[i][1] - m.y]]) {
+      m[side] = (m[side] ?? off) + (off - (m[side] ?? off)) * ease;
+      if (Math.abs(off - m[side]) < 0.1) m[side] = off; else moving = true;
+    }
+    if (m.d !== m.goal) moving = true;
+    m.g.setAttribute("transform", `translate(${(m.x + m.ax).toFixed(2)} ${(m.y + m.ay).toFixed(2)})`);
+  });
+  document.querySelectorAll("#town .tw-link").forEach((l, i) => {
+    const [a, b] = town.pairs[i].map((n) => town.dots.get(n));
+    for (const [attr, v] of [["x1", a.x + a.ax], ["y1", a.y + a.ay], ["x2", b.x + b.ax], ["y2", b.y + b.ay]]) l.setAttribute(attr, v.toFixed(2));
+  });
+  town.frame = moving ? requestAnimationFrame(townMove) : 0;
+}
+$("town").addEventListener("click", (e) => {
+  const dot = e.target.closest("[data-town-agent]"), talk = e.target.closest("[data-town-talk]");
+  if (dot) openAgentPanel(dot.dataset.townAgent);
+  const c = talk && (data?.conversations || []).find((x) => convoKey(x) === talk.dataset.townTalk);
+  if (c) showConvo(c);
+});
+new ResizeObserver(() => drawTown()).observe($("town"));
 
 /* ---------------- replay controls ---------------- */
 
 // The header clock: the run's time, or the replay's while one plays (or the scrubber's while dragging).
 function renderClock() {
   const sim = data?.sim, live = data?.status === "idle" || data?.status === "running";
-  const replayAt = replaying() && rp.step != null ? (rp.dragging ? timeAtStep(+$("rp-scrub").value) : parseGameTime(rp.time) || timeAtStep(rp.step)) : null;
+  const replayAt = replaying() && rp.step != null ? (rp.dragging ? timeAtStep(+$("rp-scrub").value) : timeAtStep(rp.step)) : null;
   const d = replayAt || ((live || view) ? parseGameTime(sim?.curr_time) : null);
   $("clock-time").textContent = d ? d.toTimeString().slice(0, 5) : "--:--";
   $("clock-date").textContent = d ? d.toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "---, --- --";
   document.querySelector(".clock").classList.toggle("blank", !d);
 }
 
-// The map reports each step it plays; the bar drives it back with pause, speed and seek.
-const rp = {step: null, time: "", paused: false, stride: 1, dragging: false, ended: false, seekTo: null};
-function startReplay(step) {
-  const key = `replay:/replay/${encodeURIComponent(view)}/${step}/?embed=1`;
-  Object.assign(rp, {step, time: "", paused: false, stride: 1, ended: false, seekTo: null, dragging: false});
-  // Same replay already loaded: the map won't reload, so put it back to this step, playing, at normal speed.
-  if (key === replayKey && replaying()) { rp.seekTo = step; tellMap("seek", step); tellMap("play"); tellMap("speed", 1); renderReplayBar(); return; }
-  replayKey = key;
-  poll();
+const rp = {run: null, step: null, paused: true, stride: 1, dragging: false, ended: true};
+const replaying = () => !!view && rp.run === view;
+function seekReplay(step) {
+  Object.assign(rp, {step: Math.max(0, Math.min(data?.sim?.step || 0, step)), ended: false});
+  setFocus({step: rp.step});
+  renderReplayBar();
 }
-const replaying = () => !!(mapKey && mapKey.startsWith("replay:"));
-function tellMap(cmd, value) { $("map").contentWindow?.postMessage({type: "replay", cmd, value}, location.origin); }
+const TOWN_TICK_MS = 100, STEPS_PER_TICK = 6;
+setInterval(() => {
+  if (!replaying() || rp.paused || rp.ended || rp.dragging) return;
+  const last = data?.sim?.step || 0;
+  seekReplay(rp.step + STEPS_PER_TICK * rp.stride);
+  if (rp.step >= last) { rp.ended = true; renderReplayBar(); }
+}, TOWN_TICK_MS);
 // Step -> game time, from where the run ended; used to shade nights and label the scrubber.
 function timeAtStep(step) {
   const sim = data?.sim, end = parseGameTime(sim?.curr_time);
@@ -6778,7 +6717,8 @@ function cardSync() {
 }
 function renderReplayBar() {
   cardSync();
-  const bar = $("replay-bar"), on = replaying() && !dayOpen;
+  drawTown();
+  const bar = $("replay-bar"), on = replaying();
   bar.hidden = !on;
   if (!on) return;
   const last = data?.sim?.step || 0, scrub = $("rp-scrub");
@@ -6794,7 +6734,7 @@ function renderReplayBar() {
   }
   if (!rp.dragging && rp.step != null) scrub.value = rp.step;
   renderClock();
-  const d = parseGameTime(rp.time) || timeAtStep(+scrub.value);
+  const d = timeAtStep(+scrub.value);
   $("rp-time").textContent = rp.ended ? "End of run" : d ? netDay(d) : "";
   const stopped = rp.paused || rp.ended;
   $("rp-play").setAttribute("aria-label", rp.ended ? "Play from the start" : stopped ? "Play" : "Pause");
@@ -6802,48 +6742,9 @@ function renderReplayBar() {
   $("rp-speed-btn").textContent = `${rp.stride}×`;
   for (const b of $("rp-speed-menu").querySelectorAll("[data-stride]")) b.setAttribute("aria-checked", String(+b.dataset.stride === rp.stride));
 }
-// The run's reflections and whispers, for the map's 💭 and ◆ bubbles; sent when the map loads or they change.
-let marksSent = null;
-function sendMarks(force) {
-  const items = (data?.events || []).filter((e) => e.agent && (e.event_type === "reflection" || e.event_type === "midrun_whisper"))
-    .map((e) => ({step: e.step || 0, agent: e.agent, kind: e.event_type === "reflection" ? "reflection" : "whisper", text: e.text || ""}));
-  const key = `${mapKey}|${items.length}`;
-  if (!force && key === marksSent) return;
-  marksSent = key;
-  $("map").contentWindow?.postMessage({type: "marks", items}, location.origin);
-}
-
-// The map was dragged away from who it followed: offer to put the camera back.
-let mapLoose = false;
-function renderFollow() {
-  const b = $("map-follow");
-  b.hidden = !mapLoose || dayOpen || !mapKey || mapKey.startsWith("backdrop:");
-  b.textContent = selected ? `Follow ${firstName(selected)}` : "Whole town";
-}
-$("map-follow").onclick = () => { mapLoose = false; aimMap(); renderFollow(); };
-window.addEventListener("message", (e) => {
-  if (e.origin !== location.origin || e.source !== $("map").contentWindow) return;
-  if (e.data?.type === "ready") { mapReady = true; renderHeader(); return; }
-  if (e.data?.type === "camera") { mapLoose = !e.data.following; renderFollow(); return; }
-  if (e.data?.type === "space") { if (replaying()) $("rp-play").click(); return; }
-  if (e.data?.type === "pick") { mapLoose = false; if (e.data.name === selected) aimMap(); else selectAgent(e.data.name); renderFollow(); return; }
-  if (!replaying()) return;
-  if (e.data?.type === "replay-step") {
-    // The step the map was mid-way through when a seek was sent still reports once; skip it.
-    if (rp.seekTo != null) { if (e.data.step < rp.seekTo || e.data.step > rp.seekTo + 400) return; rp.seekTo = null; }
-    rp.step = e.data.step; rp.time = e.data.time; rp.ended = false;
-    setFocus({step: e.data.step});
-  } else if (e.data?.type === "replay-end") {
-    // A gap in the saved steps isn't the end: step over it. The end is the run's last step.
-    if (e.data.step < (data?.sim?.step || 0)) { rp.seekTo = e.data.step + 6; tellMap("seek", rp.seekTo); return; }
-    rp.ended = true;
-  }
-  else return;
-  renderReplayBar();
-});
 $("rp-play").onclick = () => {
-  if (rp.ended) { rp.ended = false; rp.paused = false; rp.step = rp.seekTo = data?.sim?.start_step || 0; tellMap("seek", rp.step); tellMap("play"); renderReplayBar(); return; }
-  rp.paused = !rp.paused; tellMap(rp.paused ? "pause" : "play"); renderReplayBar();
+  if (rp.ended) { rp.paused = false; seekReplay(data?.sim?.start_step || 0); return; }
+  rp.paused = !rp.paused; renderReplayBar();
 };
 function speedMenu(open) {
   $("rp-speed-menu").hidden = !open;
@@ -6853,7 +6754,7 @@ $("rp-speed").addEventListener("click", (e) => {
   if (e.target.closest("#rp-speed-btn")) { speedMenu($("rp-speed-menu").hidden); return; }
   const b = e.target.closest("[data-stride]");
   if (!b) return;
-  rp.stride = +b.dataset.stride; tellMap("speed", rp.stride); speedMenu(false); renderReplayBar();
+  rp.stride = +b.dataset.stride; speedMenu(false); renderReplayBar();
 });
 document.addEventListener("click", (e) => { if (!$("rp-speed-menu").hidden && !e.target.closest("#rp-speed")) speedMenu(false); });
 // Space pauses or resumes a replay, unless you're typing or on a button (where space presses it).
@@ -6863,233 +6764,13 @@ document.addEventListener("keydown", (e) => {
   $("rp-play").click();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rp-speed-menu").hidden) speedMenu(false); });
-$("rp-scrub").addEventListener("input", () => { rp.dragging = true; rp.time = ""; renderReplayBar(); });
+$("rp-scrub").addEventListener("input", () => { rp.dragging = true; renderReplayBar(); });
 $("rp-scrub").addEventListener("change", () => {
-  rp.dragging = false; rp.ended = false; rp.step = rp.seekTo = +$("rp-scrub").value;
-  tellMap("seek", rp.step); renderReplayBar();
+  rp.dragging = false;
+  seekReplay(+$("rp-scrub").value);
 });
 
-/* ---------------- day view ---------------- */
-
-let dayOpen = false, day = null, dayKey = null, dayFetched = 0;
-const DAY_W = 12, DAY_H = 8, TOWN_T = 16, DAY_PX = 24;  // snapshot size in tiles, display px per tile, and the town image's px per tile
-const PEG_W = 32, PEG_H = 48;  // a peg frame at 2x
-const TOWN_BASE = "{% static 'assets/the_ville/visuals/' %}";
-const TOWN_LAYERS = 10;  // the layers the map draws
-let townPromise = null, townIndoor = null, townCols = 140, townRows = 100;  // replaced by the map's size once loaded
-// Same night as the map: twins of main_script.html's NIGHT_* and darkness(). Dark NIGHT_FROM-NIGHT_TO, an hour's fade either side.
-const NIGHT_RGB = "11,18,54", NIGHT_WARM_RGB = "255,180,92", NIGHT_MAX = 0.68, NIGHT_INDOOR = 0.38, NIGHT_WARMTH = 0.22;
-function darkness(h) {
-  if (h >= NIGHT_FROM || h < NIGHT_TO) return 1;
-  if (h >= NIGHT_FROM - 1) return h - (NIGHT_FROM - 1);  // dusk: the hour before
-  if (h < NIGHT_TO + 1) return 1 - (h - NIGHT_TO);       // dawn: the hour after
-  return 0;
-}
-// The whole town drawn once from the map's own tileset and Tiled files, so snapshots match the map.
-function townCanvas() {
-  return townPromise ||= (async () => {
-    const map = await (await fetch(`${TOWN_BASE}the_ville_jan7.json`)).json();
-    const sets = (await Promise.all(map.tilesets.filter((t) => t.image).map((t) => new Promise((ok, bad) => {
-      const img = new Image();
-      img.onload = () => ok({...t, img});
-      img.onerror = bad;
-      img.src = TOWN_BASE + t.image;
-    })))).sort((a, b) => b.firstgid - a.firstgid);
-    // Indoor tiles, lit at night as on the map: floors, and the wall faces just above them.
-    townIndoor = new Uint8Array(map.width * map.height);
-    const floor = map.layers.find((l) => l.name === "Interior Ground")?.data || [], wall = map.layers.find((l) => l.name === "Wall")?.data || [];
-    floor.forEach((g, i) => { if (g) townIndoor[i] = 1; });
-    wall.forEach((g, i) => { if (g && [1, 2, 3].some((k) => floor[i + k * map.width])) townIndoor[i] = 1; });
-    townCols = map.width; townRows = map.height;
-    const T = TOWN_T, tw = map.tilewidth, c = document.createElement("canvas");
-    c.width = map.width * T; c.height = map.height * T;
-    const ctx = c.getContext("2d");
-    for (const layer of map.layers.slice(0, TOWN_LAYERS)) {
-      (layer.data || []).forEach((raw, i) => {
-        const gid = raw & 0x1fffffff, set = gid && sets.find((t) => gid >= t.firstgid);
-        if (!set) return;
-        const id = gid - set.firstgid, sx = (id % set.columns) * tw, sy = Math.floor(id / set.columns) * tw;
-        const dx = (i % map.width) * T, dy = Math.floor(i / map.width) * T, fh = raw & 0x80000000, fv = raw & 0x40000000;
-        if (!fh && !fv) { ctx.drawImage(set.img, sx, sy, tw, tw, dx, dy, T, T); return; }
-        ctx.save(); ctx.translate(dx + (fh ? T : 0), dy + (fv ? T : 0)); ctx.scale(fh ? -1 : 1, fv ? -1 : 1);
-        ctx.drawImage(set.img, sx, sy, tw, tw, 0, 0, T, T); ctx.restore();
-      });
-    }
-    return c;
-  })().catch(() => { townPromise = null; return null; });
-}
-
-function loadDay() {
-  const sim = view || liveSim, key = `${sim}|${openAgent}`;
-  if (!sim || !openAgent || (key === dayKey && (view || Date.now() - dayFetched < 15000))) return;
-  if (key !== dayKey) day = null;
-  dayKey = key; dayFetched = Date.now();
-  const agent = openAgent, failed = () => { if (dayKey === key) { day = {agent, stays: [], failed: true}; renderDay(); } };
-  fetch(`/dashboard/day/${encodeURIComponent(sim)}/?agent=${encodeURIComponent(agent)}`).then((r) => r.ok ? r.json() : null)
-    .then((d) => { if (dayKey !== key) return; if (!d) { failed(); return; } day = d; renderDay(); }).catch(failed);
-}
-
-function dayCard(st, name, next) {
-  const me = st.people[name] || [0, 0];
-  const left = Math.max(0, Math.min(townCols - DAY_W, me[0] - DAY_W / 2)), top = Math.max(0, Math.min(townRows - DAY_H, me[1] - DAY_H / 2 - 1));
-  const initials = (n) => String(n).split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const who = Object.entries(st.people).filter(([, [x, y]]) => x >= left && x < left + DAY_W && y >= top && y < top + DAY_H)
-    .sort(([a], [b]) => (b === name) - (a === name));  // the open agent's bubble keeps its spot; others make room
-  // Each bubble takes the free spot over its head covering the fewest other heads, else rises with a line down to it.
-  const placed = [], SAY_H = 17, TAIL = 5, W = DAY_W * DAY_PX;
-  // Two on one column within a tile of each other would hide one behind the other: spread them side by side.
-  const nudge = new Map();
-  for (const [n, [x, y]] of who) {
-    if (nudge.has(n)) continue;
-    const pile = who.filter(([m, [x2, y2]]) => !nudge.has(m) && x2 === x && Math.abs(y2 - y) <= 1);
-    pile.forEach(([m], i) => nudge.set(m, Math.round((i - (pile.length - 1) / 2) * 18)));
-  }
-  const heads = who.map(([n, [x]]) => ({n, x: (x - left) * DAY_PX + DAY_PX / 2 + nudge.get(n)}));
-  // Estimated text width from its emoji and mono characters.
-  const sayW = (t) => 10 + [...t].reduce((w, ch) => w + (ch.codePointAt(0) > 255 ? 13 : 6.2), 0);
-  const free = (x, y, w) => !placed.some((b) => x < b.x + b.w + 2 && b.x < x + w + 2 && y - SAY_H < b.y && b.y - SAY_H < y);
-  // Neighbours showing the same emoji (two in one conversation) share one bubble: "MO · DB: 💬".
-  const said = new Set(), pegs = [], says = [];
-  for (const [n, [x, y, emoji, face]] of who) {
-    // The map's own peg, feet on the bottom of its tile, facing the way it last moved; still, since a snapshot is one moment.
-    const px = (x - left) * DAY_PX + DAY_PX / 2 + nudge.get(n), feet = (y - top + 1) * DAY_PX;
-    const row = (Math.max(0, rosterOrder().indexOf(n)) % 8) * 4 + ({d: 0, l: 1, r: 2, u: 3}[face] || 0);
-    pegs.push([feet, `<span class="day-peg${n === name ? " me" : ""}" style="left:${px - PEG_W / 2}px;top:${feet - PEG_H}px;background-position:0 ${-row * PEG_H}px"></span>`]);
-    if (!emoji || said.has(n)) continue;
-    const with_ = who.filter(([m, [x2, y2, e2]]) => m !== n && !said.has(m) && e2 === emoji && Math.abs(x2 - x) <= 1 && Math.abs(y2 - y) <= 1).map(([m]) => m);
-    [n, ...with_].forEach((m) => said.add(m));
-    const text = `${[n, ...with_].map(initials).join(" · ")}: ${emoji}`, w = sayW(text), base = feet - PEG_H - TAIL;  // base: the bubble's bottom edge over the head
-    const xs = [px - 10, px - w + 10, px - w / 2].map((v) => Math.round(Math.max(0, Math.min(W - w, v))));
-    let spot = null;
-    for (let level = 0; !spot && level < 4; level += 1) {
-      const by = base - level * (SAY_H + TAIL);
-      if (by - SAY_H < 0 && level) break;
-      const covers = (v) => heads.filter((h) => h.n !== n && h.x > v - 4 && h.x < v + w + 4).length;
-      const bx = xs.filter((v) => free(v, by, w)).sort((a, b) => covers(a) - covers(b))[0];
-      if (bx != null) spot = {x: bx, y: by};
-    }
-    spot ||= {x: xs[0], y: base};
-    placed.push({...spot, w});
-    const tx = Math.max(6, Math.min(w - 6, px - spot.x));
-    const lead = base - spot.y;  // how far it rose above its own spot
-    says.push(`<span class="day-say" style="left:${spot.x}px;top:${spot.y}px;--tx:${tx}px">${esc(text)}</span>`
-      + (lead ? `<span class="day-lead" style="left:${px - 1}px;top:${spot.y + TAIL - 1}px;height:${lead}px"></span>` : ""));
-  }
-  // Nearer the bottom draws in front; bubbles over everyone.
-  const faces = pegs.sort((a, b) => a[0] - b[0]).map(([, h]) => h).join("") + says.join("");
-  // What reached them during this stay: one chip per kind with its count, opening the first, so a long stay can't overflow the card.
-  // A stay runs until the next one starts, so nothing falls in the gaps between them. (Reflections aren't marked: the sim writes them in batches of 15-20 at once.)
-  const until = next ? next.from : Infinity;
-  const during = (step) => step != null && step >= st.from && step < until;
-  const chip = (items, cls, attr, id, glyph, what, tip) => items.length ? `<button${cls ? ` class="${cls}"` : ""} type="button" ${attr}="${esc(id(items[0]))}" aria-label="${esc(items.length > 1 ? `${items.length} ${what}s, opens the first` : tip(items[0]))}">${glyph}${items.length > 1 ? ` ${items.length}` : ""}</button>` : "";
-  const marks = [
-    chip((data?.conversations || []).filter((c) => (c.speakers || []).includes(name) && during(c.step)), "", "data-day-convo", convoKey, "▲", "conversation",
-      (c) => `Talked with ${(c.speakers || []).filter((n) => n !== name).map(firstName).join(", ")}`),
-    chip((data?.whispers || []).filter((w) => during(w.received?.[name]?.step)), "w", "data-day-whisper", (w) => w.id, "◆", "whisper", (w) => `Whisper: ${w.text || ""}`),
-  ].join("");
-  const reading = (data?.opinions || []).filter((r) => r.name === name && r.score != null && (r.step || 0) < until).pop();
-  const d = parseGameTime(st.time), sc = reading && stanceScore100(reading);
-  const stance = reading ? `<span class="day-stance" style="--band:${stanceBand(sc).color}">${sc}</span>` : "";
-  const cap = st.action || st.place || "";  // the sim writes whole sentences; the card shows up to the first clause
-  return `<div class="day-card" style="--who:${agentColor(name)}">
-    <button class="day-shot" type="button" data-map-step="${st.from}" data-map-agent="${esc(name)}" aria-label="Show on map">
-      <canvas width="${DAY_W * DAY_PX}" height="${DAY_H * DAY_PX}" data-left="${left}" data-top="${top}" data-hour="${d ? d.getHours() + d.getMinutes() / 60 : 12}"></canvas>${faces}
-      ${d ? `<span class="day-tag day-time">${d.toTimeString().slice(0, 5)}</span>` : ""}${st.place ? `<span class="day-tag day-place">${esc(st.place.replace(/^<persona>\s*/, "With "))}</span>` : ""}${stance}</button>
-    <div class="day-cap">${esc(cap.split(/,|;| and | while /)[0])}</div>
-    ${marks ? `<span class="day-marks">${marks}</span>` : ""}
-  </div>`;
-}
-
-function renderDay() {
-  const name = openAgent, sim = view || liveSim, sw = $("map-switch");
-  sw.hidden = !(name && sim);
-  if (sw.hidden) dayOpen = false;
-  else paint(sw, `<button type="button" data-map-view="map" aria-pressed="${!dayOpen}">Map</button><button type="button" data-map-view="day" aria-pressed="${dayOpen}">${esc(firstName(name))}'s day</button>`);
-  $("day-view").hidden = !dayOpen;
-  $("day-key").hidden = !dayOpen;
-  renderFollow();
-  renderReplayBar();
-  if (!dayOpen) return;
-  loadDay();
-  if (!day || day.agent !== name) { paint($("day-view"), `<div class="day-empty">Loading ${esc(firstName(name))}'s day…</div>`); return; }
-  if (!day.stays.length) { paint($("day-view"), `<div class="day-empty">${day.failed ? `${esc(firstName(name))}'s day couldn't be loaded for this run.` : `Nothing recorded for ${esc(firstName(name))} yet.`}</div>`); return; }
-  // Grouped by day and part of day, like the paper's figure groups a morning routine.
-  const part = (h) => h >= NIGHT_FROM || h < NIGHT_TO ? "Night" : h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening";
-  const groups = [];
-  for (const st of day.stays) {
-    const d = parseGameTime(st.time), label = d ? `${d.toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"})} · ${part(d.getHours())}` : "";
-    if (groups[groups.length - 1]?.label !== label) groups.push({label, stays: []});
-    groups[groups.length - 1].stays.push(st);
-  }
-  paint($("day-view"), `<div class="day-scroll"><div class="day-strip">${groups.map((g) => `<section class="day-group"><h3>${esc(g.label)}</h3><div class="day-cards">${g.stays.map((st) => dayCard(st, name, day.stays[day.stays.indexOf(st) + 1])).join("")}</div></section>`).join("")}</div></div>`);
-  daySize();
-  dayEdges();
-  drawDayShots();
-}
-
-// Scale the groups so a whole card fits under the switch, whatever the map's height.
-function daySize() {
-  const strip = $("day-view").querySelector(".day-strip"), g = strip?.querySelector(".day-group");
-  if (!g) return;
-  strip.style.removeProperty("--day-z");
-  const cs = getComputedStyle(strip), room = strip.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  strip.style.setProperty("--day-z", Math.min(1.5, room / g.offsetHeight).toFixed(3));
-  dayEdges();
-}
-new ResizeObserver(() => { if (dayOpen) daySize(); }).observe($("day-view"));
-
-async function drawDayShots() {
-  const town = await townCanvas();
-  if (!town) return;
-  for (const c of $("day-view").querySelectorAll("canvas:not([data-drawn])")) {
-    const ctx = c.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(town, +c.dataset.left * TOWN_T, +c.dataset.top * TOWN_T, DAY_W * TOWN_T, DAY_H * TOWN_T, 0, 0, c.width, c.height);
-    // Night, as on the map: dark over the outdoors; indoors stay lighter, with a faint warm cast.
-    const d = nightOn ? darkness(+c.dataset.hour) * NIGHT_MAX : 0;
-    if (d > 0.003 && townIndoor) {
-      for (let ty = 0; ty < DAY_H; ty += 1) for (let tx = 0; tx < DAY_W; tx += 1) {
-        const indoor = townIndoor[(+c.dataset.top + ty) * townCols + (+c.dataset.left + tx)];
-        ctx.fillStyle = `rgba(${NIGHT_RGB},${indoor ? d * NIGHT_INDOOR : d})`;
-        ctx.fillRect(tx * DAY_PX, ty * DAY_PX, DAY_PX, DAY_PX);
-        if (indoor) { ctx.fillStyle = `rgba(${NIGHT_WARM_RGB},${d * NIGHT_WARMTH})`; ctx.fillRect(tx * DAY_PX, ty * DAY_PX, DAY_PX, DAY_PX); }
-      }
-    }
-    c.dataset.drawn = "1";
-  }
-}
-
-$("map-switch").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-map-view]");
-  if (!b) return;
-  dayOpen = b.dataset.mapView === "day";
-  // The day view hides the map, so stop the replay there.
-  if (dayOpen && replaying() && !rp.paused && !rp.ended) { rp.paused = true; tellMap("pause"); }
-  renderDay();
-});
-$("day-view").addEventListener("click", (e) => {
-  const t = e.target.closest("[data-day-convo], [data-day-whisper]");
-  if (!t) return;
-  if (t.dataset.dayWhisper) {
-    showWhisper(t.dataset.dayWhisper); return;
-  }
-  const c = (data?.conversations || []).find((x) => convoKey(x) === t.dataset.dayConvo);
-  if (c) showConvo(c);
-});
-// A vertical wheel scrolls the strip sideways.
-$("day-view").addEventListener("wheel", (e) => {
-  const sc = $("day-view").querySelector(".day-scroll");
-  if (!sc || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-  e.preventDefault();
-  sc.scrollLeft += e.deltaY;
-}, {passive: false});
-function dayEdges() {
-  const sc = $("day-view").querySelector(".day-scroll");
-  if (!sc) return;
-  sc.classList.toggle("more-left", sc.scrollLeft > 2);
-  sc.classList.toggle("more-right", sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
-}
-$("day-view").addEventListener("scroll", dayEdges, {passive: true, capture: true});
+/* ---------------- show on map ---------------- */
 
 // A "Show on map" link for a reader's bar; only where a saved run can be replayed.
 function mapLink(step, name) {
@@ -7103,11 +6784,9 @@ function showOnMap(step, name) {
   if (!view) { toast("Replay works on saved runs. Open one from the run menu."); return; }
   if (data?.status === "running") { toast("The map is showing the live run. Replay is available once it stops."); return; }
   if (step == null) return;
-  if (dayOpen) { dayOpen = false; renderDay(); }
   if (name && name !== selected) selectAgent(name);
   const at = Math.max(0, step - MAP_LEAD);
-  if (replaying()) { rp.step = rp.seekTo = at; rp.ended = false; tellMap("seek", at); if (rp.paused) { rp.paused = false; tellMap("play"); } aimMap(); renderReplayBar(); }
-  else startReplay(at);
+  if (replaying()) { rp.paused = false; seekReplay(at); }
   document.querySelector(".map-card")?.scrollIntoView({block: "nearest", behavior: "smooth"});
 }
 document.addEventListener("click", (e) => {
@@ -7119,7 +6798,7 @@ document.addEventListener("click", (e) => {
 
 function switchRun(name) {
   view = name && name !== (data?.status === "idle" || data?.status === "running" ? data.liveSim : null) ? name : null;
-  replayKey = null;
+  rp.run = null;
   setFocus({step: null});  // drop the last replay's time cursor
   convoBack = null;
   stanceZoom = null;
@@ -7127,24 +6806,58 @@ function switchRun(name) {
   poll(); pollUsage();
 }
 
-// Night on the map and in Day snapshots; a per-viewer choice, so it lives in localStorage.
-let nightOn = true;
-try { nightOn = localStorage.getItem("dash-night") !== "0"; } catch (err) { /* private mode */ }
-function showNight() {
-  for (const b of document.querySelectorAll("[data-night]")) b.setAttribute("aria-pressed", String((b.dataset.night === "1") === nightOn));
+function foldSide(folded) {
+  document.querySelector(".side").classList.toggle("folded", folded);
+  $("side-fold").setAttribute("aria-expanded", String(!folded));
+  $("side-fold").setAttribute("aria-label", folded ? "Open sidebar" : "Collapse sidebar");
+  try { localStorage.setItem("dash-side", folded ? "folded" : "open"); } catch (err) { console.warn(err); }
 }
-showNight();
-$("s-night").onclick = (e) => {
-  const b = e.target.closest("[data-night]");
-  if (!b) return;
-  nightOn = b.dataset.night === "1";
-  try { localStorage.setItem("dash-night", nightOn ? "1" : "0"); } catch (err) { /* private mode */ }
-  showNight();
-  $("map").contentWindow?.postMessage({type: "night", on: nightOn}, location.origin);
-  for (const c of $("day-view").querySelectorAll("canvas[data-drawn]")) delete c.dataset.drawn;
-  drawDayShots();
+$("side-fold").onclick = () => foldSide(!document.querySelector(".side").classList.contains("folded"));
+function renderFind(at = 0) {
+  const words = $("run-search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = (data?.sims || []).filter((r) => words.every((w) => r.name.toLowerCase().includes(w)));
+  const kind = (r) => ({base: "Starting point", test: "Test run"})[runKind(r)];
+  paint($("find-list"), found.map((r, i) => `<button class="run-opt" type="button" role="option" tabindex="-1" data-value="${esc(r.name)}" aria-selected="${i === at}"><span class="run-opt-name">${esc(r.name)}</span>${kind(r) ? `<span class="run-opt-note">${kind(r)}</span>` : ""}</button>`).join("") || `<div class="run-group">No matching runs</div>`);
+}
+function pickFound(name) {
+  $("find-dialog").close();
+  switchRun(name);
+}
+$("side-search").onclick = () => {
+  $("run-search").value = "";
+  renderFind();
+  $("find-dialog").showModal();
+  $("find-list").scrollTop = 0;
 };
-
+$("run-search").oninput = () => renderFind();
+$("run-search").onkeydown = (e) => {
+  const opts = [...$("find-list").querySelectorAll(".run-opt")], at = opts.findIndex((o) => o.ariaSelected === "true");
+  if (e.key === "Enter" && opts[at]) { e.preventDefault(); pickFound(opts[at].dataset.value); }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  renderFind(Math.max(0, Math.min(opts.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))));
+  $("find-list").querySelector('[aria-selected="true"]')?.scrollIntoView({block: "nearest"});
+};
+$("find-dialog").onclick = (e) => {
+  const o = e.target.closest(".run-opt");
+  if (o) pickFound(o.dataset.value);
+  else if (e.target === $("find-dialog")) $("find-dialog").close();
+};
+if (localStorage.getItem("dash-side") === "folded") foldSide(true);
+$("run-menu").addEventListener("scroll", () => markListEnd($("run-menu")), {passive: true});
+new ResizeObserver(() => markListEnd($("run-menu"))).observe($("run-menu"));
+$("btn-context").onclick = () => {
+  const folded = document.querySelector(".side").classList.contains("folded"), open = folded || $("context-drop").inert;
+  if (folded) foldSide(false);
+  $("context-drop").inert = !open;
+  $("btn-context").setAttribute("aria-expanded", String(open));
+};
+$("context-menu").onclick = (e) => {
+  const name = e.target.closest("[data-context-agent]")?.dataset.contextAgent;
+  if (!name) return;
+  openAgentPanel(name);
+  document.querySelector('.tab[data-pane="a-profile"]').click();
+};
 $("run-menu").onclick = (e) => {
   const o = e.target.closest(".run-opt");
   if (!o) return;
@@ -7203,7 +6916,7 @@ async function poll() {
       let last = null;
       try { last = localStorage.getItem("dash-open-agent"); } catch (err) { /* private mode */ }
       openAgent = names.includes(last) ? last : names[0];
-      syncSelected(); aimMap();
+      syncSelected();
       poll.again = true;  // fetch the newly opened agent's details right away
     }
     watchRuns();
@@ -7216,8 +6929,7 @@ async function poll() {
     }
     renderHeader(); renderSettings(); renderRoster(); renderAgent(); renderInterview();
     renderTitle();
-    renderDay(); sendMarks();
-    renderConvos(); renderEvents(); renderMemory(); renderResults(); renderStance(); renderTrail(); renderNetwork(); renderActivity(); if (!usage) renderUsage();
+    renderConvos(); renderEvents(); renderMemory(); renderResults(); renderStance(); renderTrail(); renderNetwork(); actLoad(); if (!usage) renderUsage();
     if ($("whisper-dialog").open) updateWhisperForm();
     saveState();
   } catch (e) { /* frontend server restarting */ }
@@ -7520,14 +7232,6 @@ const emptyScope = () => ({totals: {...ZERO}, agents: [], sources: [], models: [
 
 function renderUsage() {
   let u = usage;
-  const pill = $("run-cost");
-  const wasHidden = pill.hidden, wasText = pill.textContent;
-  pill.hidden = !u?.since || !(view || data?.status === "idle" || data?.status === "running");
-  if (u?.since) {
-    const untracked = !u.run.calls && view;
-    pill.textContent = untracked ? "– tokens" : `${num(u.run.in + u.run.out)} tokens`;
-  }
-  if (pill.hidden !== wasHidden || pill.textContent !== wasText) renderHeader();
   // Not fetched yet: the same cards at zero with "Loading…", so a refresh doesn't blank the tab.
   const loading = !u, noCalls = loading ? "Loading…" : "No API calls yet.";
   if (!u?.since) {
@@ -7647,7 +7351,6 @@ $("activity-search").addEventListener("focusout", (e) => {
   const line = e.target.closest(".search-line");
   if (line && e.target.matches("input") && !e.target.value) line.classList.remove("open");
 });
-$("run-cost").onclick = () => $("tab-usage").click();
 $("btn-whisper").onclick = () => openWhisper();
 $("usage-kpis").addEventListener("mousemove", chartTipMove);
 $("usage-kpis").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
@@ -7785,8 +7488,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   finishedUnseen = false;
   renderTitle();
-  // The map pauses while hidden but the run doesn't: reload at the current step rather than replay.
-  if (mapKey && mapKey.startsWith("live:")) { mapKey = null; poll(); }
 });
 
 // Ask once, from a click, so the browser allows it.
