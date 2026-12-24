@@ -631,7 +631,7 @@ class DeskHook:
     SHOWN = 3
     SAME_AT = 0.92
     MORNING_STEPS = 8
-    TURN_BUDGETS = {"begin": 200, "memories": 300, "already": 60, "conversation": 500}
+    TURN_BUDGETS = {"begin": 200, "memories": 300, "already": 90, "conversation": 500}
     TURN_MAX = 3000
     TURN_RULES = """## Your turn
 Say your next line to {other}, the way you would say it. One to three sentences.
@@ -781,8 +781,10 @@ If you leave, say how you take your leave, the way you really would."""
                         self.TURN_BUDGETS["memories"], "memories")
         a_mem = getattr(persona, "a_mem", None)
         last = next((c for c in a_mem.seq_chat if c.object == other), None) if a_mem else None
-        mine = [u for a, u in (last.filling if last else []) if a == name and isinstance(u, str)][-3:]
-        already = _fit("\n".join(f"- {u[:160]}" for u in mine), self.TURN_BUDGETS["already"], "already")
+        mine = [u for talk in (curr_chat or [], last.filling if last else [])
+                for a, u in reversed(talk) if a == name and isinstance(u, str)][:4]
+        gist = lambda u: " ".join(u.split()[:12]) + ("..." if len(u.split()) > 12 else "")
+        already = _fit("\n".join(f"- {gist(u)}" for u in mine), self.TURN_BUDGETS["already"], "already")
         convo = []
         for a, u in reversed((curr_chat or [])[-8:]):
             line = f"{'Me' if a == name else other}: {u}"

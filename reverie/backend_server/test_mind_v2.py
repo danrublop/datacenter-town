@@ -117,6 +117,7 @@ def test_turn_prompt_v2_shape():
                                    "## Your turn", "Output format:")]
   assert order == sorted(order)
   assert "Me: Not with trucks all night." in user and "Maya Okonkwo: The noise will be fine." in user
+  assert "- Not with trucks all night." in user.split("## Points you have already made")[1].split("## The conversation")[0]
   assert "Here is a brief description of" not in p and "is their own person" not in p
   assert "Output format:" in p.split("## Your turn")[1] and p.count("Output format:") == 1
   assert "Maya Okonkwo is leaving now: this is your last line" in hook.turn_prompt(tom, "Maya Okonkwo", chat, {}, leaving=True)
