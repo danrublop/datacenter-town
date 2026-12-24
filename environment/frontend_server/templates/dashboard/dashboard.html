@@ -97,8 +97,7 @@ body {
   min-height: 100vh;
 }
 /* One layout at every size: the page fits the window and each panel scrolls inside itself; below 1280×720 the page scrolls instead of rearranging. */
-body { min-width: 1280px; height: max(100vh, 720px); display: flex; flex-direction: column; overflow: hidden; }
-body > .top { flex: none; }
+body { min-width: 1280px; height: max(100vh, 720px); display: flex; overflow: hidden; }
 .board { flex: 1; min-height: 0; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -106,15 +105,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-/* ---------- header ---------- */
-.top {
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  height: var(--bar-h); gap: var(--space-4); padding: 0 var(--card-x);
-  background: var(--panel);
-  margin: 0; border-bottom: 1px solid var(--divider);
+/* ---------- sidebar ---------- */
+.side {
+  flex: none; width: 232px; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) var(--space-3); background: var(--panel); border-right: 1px solid var(--divider);
 }
-.sim h1 { margin: 0; font-size: var(--fs-head); font-weight: var(--w-medium); letter-spacing: -0.01em; }
-.sim { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.run-list { flex: 1; min-height: 0; overflow-y: auto; margin-inline: calc(-1 * var(--space-1)); scrollbar-width: thin; }
+.run-list .run-opt { padding-block: var(--space-1); }
+.run-list .run-opt { flex-direction: column; gap: 0; }
+.run-list .run-opt-name { flex: none; max-width: 100%; mask-image: none; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-sub); line-height: 1.35; }
+.run-list .run-opt-note { line-height: 1.35; }
+.side-foot { display: flex; align-items: center; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.side-usage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .status { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--w-medium); }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
 .status[data-s="running"] { color: var(--moss); }
@@ -124,15 +127,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .status[data-s="starting"]::before { background: var(--amber); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
 
-/* Fixed width split at the center, so neither the time nor the date shifts as its text changes width. */
-.clock { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; column-gap: var(--space-2); width: 420px; line-height: 1; white-space: nowrap; }
-.clock .time { font-family: var(--pixel); font-size: 24px; letter-spacing: 0.02em; text-align: right; font-variant-numeric: tabular-nums; }
-.clock .date { font-family: var(--pixel); font-size: 24px; letter-spacing: 0.02em; color: var(--muted); text-align: left; font-variant-numeric: tabular-nums; }
+.clock { display: flex; flex-direction: column; gap: var(--space-1); padding-inline: var(--space-1); line-height: 1; white-space: nowrap; }
+.clock .time { font-family: var(--pixel); font-size: 28px; letter-spacing: 0.02em; }
+.clock .date { font-family: var(--pixel); font-size: 14px; letter-spacing: 0.02em; color: var(--muted); }
 /* "blank", not "empty": .empty is the empty-state class. */
 .clock.blank .time, .clock.blank .date { color: var(--faint); }
 
-.controls { display: flex; gap: var(--space-2); justify-content: flex-end; align-items: center; flex-wrap: wrap; }
-.top .btn { padding: 2px var(--space-2); }
+.controls { display: flex; gap: var(--space-2); }
+.controls .btn { flex: 1; }
+.side .btn { padding: var(--space-1) var(--space-2); }
 #btn-settings, #btn-whisper, #w-new { border-color: transparent; background: none; color: var(--muted); }
 #btn-settings { padding-inline: 6px; }
 :is(#btn-settings, #btn-whisper, #w-new):hover:not(:disabled) { border-color: transparent; background: var(--hover); color: var(--ink); }
@@ -803,12 +806,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .log-err .u-copy { margin-left: var(--space-1); vertical-align: middle; }
 .log mark { background: var(--amber-soft); color: inherit; border-radius: 2px; }
 .log-jump { position: sticky; z-index: 5; bottom: calc(var(--space-6) + var(--space-1)); float: right; margin-top: calc(-1 * var(--space-6)); display: inline-flex; padding: var(--space-1); box-shadow: 0 4px 14px rgba(0, 0, 0, .15); }
-.run-pick { position: relative; }
-.run-trigger { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 300px; font-size: var(--fs-title); font-weight: var(--w-medium); padding-block: var(--space-1); }
-.run-name { min-width: 0; overflow: hidden; white-space: nowrap; }
-.run-name.fade { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-.run-trigger .chev-icon { flex: none; color: var(--muted); }
-.run-trigger .status { flex: none; gap: 0; }
 /* The run's spend, its own chip beside the run picker; opens API usage. */
 .run-cost { flex: none; border: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--paper); cursor: pointer;
   font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--muted); font-variant-numeric: tabular-nums; transition: background-color 120ms ease-out, color 120ms ease-out; }
@@ -829,9 +826,7 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .run-opt:focus-visible { background: var(--hover); outline: none; }
 .run-opt-name { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); font-size: var(--fs-title); font-weight: var(--w-medium); color: var(--ink); }
 .run-opt-note { flex: none; color: var(--faint); font-size: var(--fs-meta); }
-#run-menu { width: min(380px, calc(100vw - 2 * var(--space-4))); max-height: none; overflow: visible; }
 #btn-whisper[aria-disabled="true"] { opacity: .45; cursor: default; }
-#run-menu .run-opt-name { mask-image: none; white-space: normal; overflow-wrap: anywhere; }  /* full names: the menu has no tooltips */
 :is(.run-menu, .convo-menu, .log-menu, .slash-menu) {
   padding: var(--space-1); background: var(--panel); border: 1px solid var(--line);
   border-radius: var(--radius-card); box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
@@ -1280,6 +1275,11 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 /* The key, centred on the card along the map's foot (the Lens column takes the body's first 236px), its words on the dials' names' line. */
 .kn-legend { position: absolute; z-index: 2; left: calc(50% - 118px - var(--inner-x) / 2); bottom: var(--space-2); translate: -50% 0; line-height: 1.1; white-space: nowrap; }
 .kn-legend .kn-key { flex-wrap: nowrap; }
+.kn-stage { container-type: inline-size; }
+@container (max-width: 560px) {
+  .kn-legend { left: var(--space-2); translate: none; }
+  .kn-legend .kn-key { display: grid; grid-template-columns: auto auto; }
+}
 .kn-stage:has(.kn-legend) .kn-focus-note { bottom: calc(var(--space-2) + 22px); }  /* above the key */
 .kn-ctls { flex: none; margin-left: auto; display: flex; align-items: flex-end; gap: var(--space-3); }
 /* The arc is open at the bottom, so the name tucks up into it. */
@@ -1856,34 +1856,28 @@ body { background: var(--panel); }
 </head>
 <body>
 
-<header class="top">
-  <div class="sim">
-    <div class="run-pick" id="run-pick">
-      <button class="btn run-trigger" id="run-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Run to view">
-        <span class="status" id="status" data-s="stopped"></span>
-        <span class="run-name" id="run-name"></span>
-        <svg class="chev-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg>
-      </button>
-      <div class="run-menu" id="run-menu" role="listbox" aria-label="Runs" hidden></div>
-    </div>
-    <button class="run-cost" id="run-cost" type="button" hidden aria-label="Open API usage"></button>
-    <span class="env-badge" id="env-badge" hidden>Staging</span>
-  </div>
-
+<aside class="side" aria-label="Runs and controls">
   <div class="clock blank" aria-live="off">
     <div class="time" id="clock-time">--:--</div>
     <div class="date" id="clock-date">---, --- --</div>
   </div>
-
   <div class="controls">
     <button class="btn primary" id="btn-run" type="button">New run</button>
     <button class="btn primary" id="btn-fork-here" type="button" hidden>New run</button>
     <button class="btn" id="btn-stop" type="button" hidden>Pause</button>
     <button class="btn" id="btn-end" type="button" hidden>Stop</button>
+  </div>
+  <div class="run-list" id="run-menu" role="listbox" aria-label="Run to view"></div>
+  <div class="side-foot">
+    <div class="side-usage">
+      <button class="run-cost" id="run-cost" type="button" hidden aria-label="Open API usage"></button>
+      <span class="env-badge" id="env-badge" hidden>Staging</span>
+    </div>
     <button class="btn" id="btn-whisper" type="button">Whisper</button>
     <button class="btn icon-btn" id="btn-settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
-</header>
+</aside>
+<div class="stage">
 <div class="viewing" id="budget-banner" hidden>
   <span class="grow-text" id="budget-text"></span>
   <button class="btn small" id="btn-budget-edit" type="button">Change the cap</button>
@@ -2068,6 +2062,7 @@ body { background: var(--panel); }
     </section>
   </div>
 </main>
+</div>
 
 
 <dialog id="run-dialog">
@@ -6651,7 +6646,6 @@ function renderHeader() {
   const s = data?.status || "stopped";
   const sim = data?.sim;
   const live = s === "idle" || s === "running";
-  $("status").dataset.s = view ? "saved" : s;
 
   const env = (live || view) ? (sim?.run_env || "production") : data?.run_env;
   $("env-badge").hidden = env !== "staging";
@@ -6669,11 +6663,6 @@ function renderHeader() {
   }
   if (!menu.length) menu.push(`<div class="run-group">No runs yet</div>`);
   paint($("run-menu"), menu.join(""));
-  $("run-name").textContent = view || liveName || starting || (data ? "No runs" : "Loading…");
-  const nameBox = $("run-name");
-  nameBox.classList.toggle("fade", nameBox.scrollWidth > nameBox.clientWidth);
-
-
   renderClock();
 
   const show = (id, on) => { $(id).hidden = !on; };
@@ -7137,12 +7126,6 @@ function switchRun(name) {
   pending.clear();
   poll(); pollUsage();
 }
-function showRunMenu(open) {
-  $("run-menu").hidden = !open;
-  $("run-trigger").setAttribute("aria-expanded", String(open));
-  if (open) ($("run-menu").querySelector('[aria-selected="true"]') || $("run-menu").querySelector(".run-opt"))?.focus();
-}
-$("run-trigger").onclick = () => showRunMenu($("run-menu").hidden);
 
 // Night on the map and in Day snapshots; a per-viewer choice, so it lives in localStorage.
 let nightOn = true;
@@ -7165,7 +7148,6 @@ $("s-night").onclick = (e) => {
 $("run-menu").onclick = (e) => {
   const o = e.target.closest(".run-opt");
   if (!o) return;
-  showRunMenu(false);
   switchRun(o.dataset.value);
 };
 $("run-menu").onkeydown = (e) => {
@@ -7175,10 +7157,6 @@ $("run-menu").onkeydown = (e) => {
   const i = opts.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1);
   opts[Math.max(0, Math.min(opts.length - 1, i))]?.focus();
 };
-document.addEventListener("click", (e) => { if (!$("run-pick").contains(e.target)) showRunMenu(false); });
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("run-menu").hidden) { showRunMenu(false); $("run-trigger").focus(); }
-});
 $("btn-fork-here").onclick = () => openRun(view);
 
 async function poll() {
