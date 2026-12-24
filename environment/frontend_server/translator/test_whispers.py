@@ -59,6 +59,10 @@ class WhisperApiTests(SimpleTestCase):
     self.assertEqual(first["status"], "scheduled")
     self.assertEqual(first["left"], NAMES[:3])
 
+  def test_a_name_is_kept_and_optional(self):
+    self.post({"targets": NAMES[:1], "text": "Hello", "name": "  Vote   moved ", "at": None}, {"targets": NAMES[:1], "text": "Bye", "at": None})
+    self.assertEqual([w["name"] for w in self.state_whispers()], ["Vote moved", None])
+
   def test_now_has_no_time(self):
     self.post({"targets": NAMES[:1], "text": "Hello", "at": None})
     self.assertIsNone(self.state_whispers()[0]["at"])

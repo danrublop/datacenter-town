@@ -1124,15 +1124,12 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 /* A row's actions sit on its status line, at the right, so the words get the full width. */
 .trail-opt .w-actions { position: absolute; right: var(--space-2); bottom: 5px; display: flex; gap: var(--space-1); }
 .trail-opt .w-actions .btn { height: 20px; padding: 0 var(--space-2); font-size: var(--fs-meta); }
-.trail-up-opt { cursor: default; }
-.trail-up-opt:hover { background: none; }
+.trail-later { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+button.trail-later { cursor: pointer; }
+button.trail-later:hover { color: var(--ink); }
 .trail-text { margin: 0; flex: 1 1 auto; min-height: 0; overflow: auto; font-size: var(--fs-body); line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .trail-head .when { margin-left: auto; flex: none; font-size: var(--fs-meta); color: var(--faint); white-space: nowrap; }
 .tr-none { fill: var(--hover); }
-.trail-summary { flex: none; display: flex; flex-direction: column; gap: var(--space-1); }
-.trail-summary .ts { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
-.trail-summary .ts b { color: var(--ink); font-size: var(--fs-body); font-weight: var(--w-regular); font-variant-numeric: tabular-nums; }
-.trail-summary .ts.bad b { color: var(--brick); }
 #trail-chart > svg, .trail-none > svg { width: 100%; height: 100%; display: block; }
 .trail-none { display: contents; }
 .tr-you rect { fill: var(--ink); }
@@ -1252,8 +1249,12 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 .kn-legend .kn-key { flex-wrap: nowrap; }
 .kn-stage { container-type: inline-size; }
 @container (max-width: 560px) {
-  .kn-legend { left: var(--space-2); translate: none; }
-  .kn-legend .kn-key { display: grid; grid-template-columns: auto auto; }
+  .kn-legend { left: 0; translate: none; }
+  .kn-legend .kn-key { column-gap: 6px; }
+}
+@container (max-width: 400px) {
+  .kn-legend .kn-key { column-gap: var(--space-2); }
+  .kn-legend .kn-key span { font-size: 0; }
 }
 .kn-stage:has(.kn-legend) .kn-focus-note { bottom: calc(var(--space-2) + 22px); }  /* above the key */
 .kn-ctls { flex: none; margin-left: auto; display: flex; align-items: flex-end; gap: var(--space-3); }
@@ -1590,6 +1591,11 @@ details.w-seeds > summary::-webkit-details-marker { display: none; }
 .w-actions { display: flex; gap: var(--space-2); }
 
 /* The whisper form in the charts card, in place of the chart; it scrolls inside the card, its Send row pinned to the bottom. */
+#w-later:not(:empty) { margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.w-later-row { display: flex; align-items: center; gap: var(--space-3); min-height: 38px; font-size: var(--fs-body); }
+.w-later-row > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-later-row .when { color: var(--faint); font-size: var(--fs-meta); }
+.w-later-row .w-actions { display: flex; gap: var(--space-1); }
 #w-drafts { counter-reset: whisper; }
 .w-draft { counter-increment: whisper; padding-bottom: var(--space-4); margin-bottom: 18px; }
 .w-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-1); }
@@ -1668,7 +1674,6 @@ dialog .w-at input { font-size: var(--fs-meta); }  /* the same height as the Whe
   .trail-head { contain: none; grid-column: auto; }
   .trail-pick { flex: none; }
   .trail-side .trail-pick .dd-trigger .chev-icon { color: var(--faint); }
-  .trail-side .trail-pick .dd-trigger .dd-name { flex: none; overflow: visible; mask-image: none; }
   #stance-card:not([hidden]), #topics-card:not([hidden]), #trends-card:not([hidden]) { grid-template-rows: minmax(0, 1fr); }
 
 
@@ -1803,15 +1808,12 @@ body { background: var(--panel); }
 #trail-card .trail-head .when { display: none; }
 .trail-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-2); white-space: normal; }
 .trail-foot .trail-when { color: var(--faint); font-size: var(--fs-meta); white-space: nowrap; }
-/* At every width, so the stacked layout keeps the card and one row of counts. */
 .trail-side { display: flex; flex-direction: column; gap: var(--space-2); }
 /* Every chart tab's content between the same edges as the Memory card under it: 12px in from the column, as the
    activity panes sit; the whisper's picker and message card flush with them. */
 #charts .charts-body { padding-inline: var(--space-3); }
 #charts .charts-body > section:not([hidden]), #charts :is(.trail-side, .trail-panel, .social-panel) { padding-inline: 0; }
-#charts .trail-side .trail-text { flex: none; background: var(--paper); border-radius: var(--radius-inner); padding: var(--space-3); margin: 0 0 auto; min-height: 88px; }  /* two lines and the date: the same card with or without a whisper */
-#charts .trail-side .trail-summary { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); }
-#charts .trail-side .trail-summary .ts { justify-content: flex-start; }
+#charts .trail-side .trail-text { flex: 0 1 auto; background: var(--paper); border-radius: var(--radius-inner); padding: var(--space-3); margin: 0 0 auto; min-height: 88px; }  /* two lines and the date: the same card with or without a whisper */
   #charts .trail-side .trail-head { flex-wrap: wrap; height: auto; gap: var(--space-1) var(--space-2); }
   #charts .trail-side .trail-pick { flex: 1 1 100%; }
   #charts .trail-side .trail-pick .dd-trigger {
@@ -2063,7 +2065,6 @@ button.ctx-step:disabled { cursor: default; opacity: .6; }
             <div class="trail-pick" id="trail-select"></div>
           </div>
           <p class="trail-text" id="trail-text"></p>
-          <div class="trail-summary" id="trail-summary"></div>
         </div>
         <div class="trail-panel"><div id="trail-chart"></div></div>
       </section>
@@ -2071,7 +2072,7 @@ button.ctx-step:disabled { cursor: default; opacity: .6; }
         <div class="social-head">
           <h2 id="social-heading">Who talks with whom</h2>
         </div>
-        <div class="social-panel"><div class="social-body"><div id="social-network"></div></div><div class="social-foot"><div class="panel-hint" id="social-hint">Select two agents to read their conversations.</div><div class="social-legend" id="social-legend"></div></div></div>
+        <div class="social-panel"><div class="social-body"><div id="social-network"></div></div><div class="social-foot"><div class="panel-hint" id="social-hint">Select two agents to read their chats.</div><div class="social-legend" id="social-legend"></div></div></div>
       </section>
       </div>
     </section>
@@ -2079,14 +2080,14 @@ button.ctx-step:disabled { cursor: default; opacity: .6; }
     <section class="card" aria-label="Activity" id="activity">
       <div class="tabs" role="tablist">
         <span class="tabs-search" id="activity-search">
-          <div class="search-line" data-for="p-convos" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="convo-q" type="search" placeholder="Search" aria-label="Search conversations"></div>
+          <div class="search-line" data-for="p-convos" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="convo-q" type="search" placeholder="Search" aria-label="Search chats"></div>
           <div class="search-line" data-for="p-events" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="w-q" type="search" placeholder="Search" aria-label="Search whispers"></div>
           <div class="search-line" data-for="p-refl" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label" id="mem-q-label">Steer map</span><input class="log-search" id="mem-q" type="search" placeholder="Steer map" aria-label="Search memories; Enter steers the map by it"></div>
           <div class="u-kpis" id="usage-kpis"></div>
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Conversations</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="p-usage" >Run usage</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Chats</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="p-usage">Usage</button>
       </div>
       <div class="pane" id="p-convos" hidden></div>
       <div hidden id="convo-filter-home"><button class="btn icon" id="convo-filter" type="button" data-filter-toggle aria-expanded="false" aria-label="Filter by agent" title="Filter by agent"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div>
@@ -2210,6 +2211,7 @@ button.ctx-step:disabled { cursor: default; opacity: .6; }
 
 <dialog id="whisper-dialog" aria-labelledby="w-heading">
   <h2 id="w-heading">New whisper<span class="kn-info" role="note" data-tip="New whisper&#10;Becomes a memory for the people you pick, as if they'd heard it themselves." aria-label="Becomes a memory for the people you pick, as if they'd heard it themselves.">i</span></h2>
+  <div id="w-later"></div>
   <div id="w-drafts"></div>
   <button class="btn" id="w-add" type="button">Add another whisper</button>
   <div class="w-foot">
@@ -2407,7 +2409,7 @@ const COMMANDS = [
   ["Look", "print persona chatting with buffer {agent}", "Who an agent talked with recently"],
   ["Look", "print persona associative memory (event) {agent}", "An agent's memories of events"],
   ["Look", "print persona associative memory (thought) {agent}", "An agent's thoughts and reflections"],
-  ["Look", "print persona associative memory (chat) {agent}", "An agent's remembered conversations"],
+  ["Look", "print persona associative memory (chat) {agent}", "An agent's remembered chats"],
   ["Look", "print persona spatial memory {agent}", "The places an agent knows"],
   ["Look", "print tile event ", "What's happening on a map tile: x, y"],
   ["Look", "print tile details ", "Everything about a map tile: x, y"],
@@ -2745,9 +2747,9 @@ function renderConvos() {
     <span class="tool-count">${list.length || ""}</span>
     ${convoMenuOpen ? `<div class="convo-menu">${names.map((n) => `<button class="who-opt" type="button" data-filter-agent="${esc(n)}" aria-pressed="${convoFilter.includes(n)}" style="--who:${agentColor(n)}"><img src="${sprite(n)}" alt=""><span>${esc(n)}</span></button>`).join("")}${inheritedToggle(all, own)}</div>` : ""}
   </div></div>`;
-  const empty = q ? "No conversations match."
-    : convoFilter.length ? `No conversations with ${esc(convoFilter.map(firstName).join(" and "))}${showInherited ? "" : " in this run"}.`
-    : noData("conversations");
+  const empty = q ? "No chats match."
+    : convoFilter.length ? `No chats with ${esc(convoFilter.map(firstName).join(" and "))}${showInherited ? "" : " in this run"}.`
+    : noData("chats");
   const msg = `<div class="convo-empty">${empty}</div>`;
   paint($("p-convos"), rows ? tools + `<div class="convo-list">${rows}</div><div class="convo-fade"></div>`
     : tools + msg);
@@ -2783,7 +2785,7 @@ function convoReader(c) {
   // Runs log when a conversation starts; newer runs also log how long it took.
   const end = t && c.duration_min ? new Date(+t + c.duration_min * 60000) : null;
   const hhmm = (d) => d.toTimeString().slice(0, 5);
-  const endLine = end ? `Conversation ended · ${hhmm(end)}` : t ? `End of conversation · started ${hhmm(t)}` : "End of conversation";
+  const endLine = end ? `Chat ended · ${hhmm(end)}` : t ? `End of chat · started ${hhmm(t)}` : "End of chat";
   return `<div class="convo-bar reader-bar"><span class="convo-date">${esc(day)}</span><span class="reader-acts">${mapLink(c.step, speakers[0])}<button class="btn back" type="button" data-close-convo>Back</button></span></div>
     <div class="reader-scroll">
     <div class="reader-head convo-head">
@@ -3005,7 +3007,7 @@ function loadReflections() {
 // arrows. Time: a lane per kind, left to right by when each was made, so going back through the
 // sources goes back in time. Meaning: placed by what they say (see dashboard_meaning); near is
 // similar wording or topic, not cause. Arrows are only the recorded links, in either layout.
-const MAP_KIND = {reading: "Stance reading", reflection: "Reflection", thought: "Thought", chat: "Conversation", event: "Event"};
+const MAP_KIND = {reading: "Stance reading", reflection: "Reflection", thought: "Thought", chat: "Chat", event: "Event"};
 let mapDepth = 2, mapLayout = "time", mapNodes = "boxes", mapPick = null;
 let mapMaxDepth = 1;  // the open map's furthest link back: the Links back dial's top, which shows it all
 let mapSteps = false;  // whether the open map goes back more than one step; if not, the dial rests
@@ -3287,7 +3289,7 @@ function provMap(root, sources, cos = {}) {
   const x = nodes.get(mapPick), n = x.n;
   const convo = n.lines?.length && (data?.conversations || []).find((c) => JSON.stringify(c.utterances || []) === JSON.stringify(n.lines));
   const wh = (data?.whispers || []).find((w) => w.received?.[openAgent]?.node_id === n.id);
-  const links = [convo ? `<button class="w-link" type="button" data-refl-convo="${esc(convoKey(convo))}">Open conversation</button>` : "",
+  const links = [convo ? `<button class="w-link" type="button" data-refl-convo="${esc(convoKey(convo))}">Open chat</button>` : "",
     wh ? `<button class="w-link" type="button" data-refl-whisper="${esc(wh.id)}">Open whisper</button>` : "",
     x.level && n.filling?.length ? (n.kind === "reflection" ? `<button class="w-link" type="button" data-mem-refl="${esc(n.id)}">Map this reflection</button>`
       : `<button class="w-link" type="button" data-mem-node="${esc(n.id)}">Map this thought</button>`) : ""].join("");
@@ -3513,7 +3515,7 @@ function reflReader(r, o = {}) {
 // A stance reading as the root of a map: the memories it cited, and what each of those came from.
 // Twin of opinion_probe.py's RESERVED_N (10 spoken lines).
 const READING_NOTE = `Memories this stance reading cited
-Its memories closest to the datacenter question, from recent and older hours, and up to 10 things they said, shown as the conversations they're from, rated 0 to 100 by a model.`;
+Its memories closest to the datacenter question, from recent and older hours, and up to 10 things they said, shown as the chats they're from, rated 0 to 100 by a model.`;
 function readingReader(rd) {
   const byId = new Map(mem.nodes.map((n) => [n.id, n]));
   const kids = (rd.evidence || []).map((id) => byId.get(id)).filter(Boolean), cos = {...rd.cos};
@@ -3533,7 +3535,7 @@ function readingReader(rd) {
                 description: op?.rationale || "", children: kids};
   const meta = [rd.score != null ? `Stance ${rd.score}/${rd.scale || 100}` : "No score",
     (rd.evidence || []).length ? `cited ${rd.evidence.length} memor${rd.evidence.length === 1 ? "y" : "ies"}` : "cited no saved memories",
-    said.size ? `quoted ${(rd.quoted || []).length} line${rd.quoted.length === 1 ? "" : "s"} from ${said.size} conversation${said.size === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+    said.size ? `quoted ${(rd.quoted || []).length} line${rd.quoted.length === 1 ? "" : "s"} from ${said.size} chat${said.size === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
   return reflReader(root, {title: `${firstName(openAgent)}'s stance reading`, meta, note: READING_NOTE, step: rd.step, map: provMap(root, kids, cos)});
 }
 
@@ -3636,9 +3638,8 @@ $("p-refl").addEventListener("click", (e) => {
 function emptyMsg(text) { return `<div class="empty-msg"><span>${text}</span></div>`; }
 // Each card's ⓘ: how it was worked out and what to be careful about, in one place so the wording is easy to keep.
 const INFO = {
-  "trail-card": "Where each whisper went\nWhether a conversation passed it on is a model's reading of that conversation; it can be wrong.",
+  "trail-card": "Where each whisper went\nWhether a chat passed it on is a model's reading of that chat; it can be wrong.",
   summary: "Summary\nWhat they say they're doing, as of the last save.",
-  usage: "Run usage\nEvery model call this run made. Time is how long the models took, added up.",
   topics: "Topics\nMemories that say similar things are grouped by clustering their embeddings; ones that fit no group stay grey.\nEach is named by a model, or by its top words.",
   "trends-card": "Topics over time\nEach line is a topic's share of memories per stretch of time, smoothed over 3 stretches.\nA dashed line is an idea on in the Lens: the share of each stretch's memories within its closest %, the cutoff named beside it. Move the Closest dial to change it.\nPinch to zoom (it sets When), double-click for the whole run.",
   "topics-card": "Share of memories by topic\nEach bar is the % of that agent's topic memories on one topic. Topics under 5 memories have no bar, so bars don't add to 100%.\nFollows the Memory map's filters. Click a bar to steer the Lens by that topic; Shift-click to add more.",
@@ -3828,8 +3829,8 @@ function whisperReader(w) {
       <span class="reader-where"><span>${whisperStatus(f)} · ${esc(upcoming || !(f.time instanceof Date) ? f.when : f.time.toTimeString().slice(0, 5))}</span></span>
     </div>
     ${f.missed.length ? `<div class="w-error">Didn't reach ${esc(whisperAudience(f.missed))}: ${esc(w.failed[f.missed[0]])}</div>` : ""}
-    ${f.reached ? `<div class="w-sub">Came up in conversation <span class="w-sub-note">· detected</span>${info(W_DETECTED_TIP)}</div>` : ""}
-    <div class="reader-scroll">${mentions || `<div class="w-list-note">${f.reached ? "Not yet. It shows here once someone brings it up." : "Once it reaches someone, the conversations where it comes up are listed here."}</div>`}
+    ${f.reached ? `<div class="w-sub">Came up in chats <span class="w-sub-note">· detected</span>${info(W_DETECTED_TIP)}</div>` : ""}
+    <div class="reader-scroll">${mentions || `<div class="w-list-note">${f.reached ? "Not yet. It shows here once someone brings it up." : "Once it reaches someone, the chats where it comes up are listed here."}</div>`}
   </div>${f.reached && !String(w.id).startsWith("event-") ? `<div class="reader-foot"><button class="w-link" type="button" data-open-trail="${esc(w.id)}">Open in Whisper trail</button></div>` : ""}</div>`;
 }
 
@@ -3941,7 +3942,7 @@ $("p-events").addEventListener("click", async (e) => {
   if (convo) {
     const c = (data?.conversations || []).find((x) => convoKey(x) === convo.dataset.openConvoKey);
     if (c) showConvo(c, {whisper: whisperOpen, scroll: $("w-list").querySelector(".reader-scroll")?.scrollTop || 0});
-    else toast("That conversation isn't in this run's list.");
+    else toast("That chat isn't in this run's list.");
     return;
   }
   const trail = e.target.closest("[data-open-trail]");
@@ -3961,9 +3962,9 @@ async function whisperAction(e) {
   const action = b.dataset.wAction;
   if (action === "edit") {
     const at = parseGameTime(w.at);
-    openWhisper({names: w.targets, text: w.text, at: at ? toInputTime(at) : null, replaces: w.id});
+    openWhisper({names: w.targets, name: w.name, text: w.text, at: at ? toInputTime(at) : null, replaces: w.id});
   } else if (action === "retry") {
-    openWhisper({names: Object.keys(w.failed), text: w.text, replaces: w.id});
+    openWhisper({names: Object.keys(w.failed), name: w.name, text: w.text, replaces: w.id});
   } else {
     const res = await fetch(`/dashboard/whispers/${encodeURIComponent(w.id)}/cancel/`, {method: "POST"});
     const body = await res.json();
@@ -3988,7 +3989,7 @@ document.addEventListener("click", (e) => {
 let draftCount = 0;
 let draftSim = null;
 
-function draftHtml({names = [], text = "", at = null, replaces = null} = {}) {
+function draftHtml({names = [], name = "", text = "", at = null, replaces = null} = {}) {
   draftCount += 1;
   const people = (data?.sim?.persona_order || []).map((n) => `
     <label class="w-pick" style="--who:${agentColor(n)}"><input type="checkbox" value="${esc(n)}" ${names.includes(n) ? "checked" : ""}><img src="${sprite(n)}" alt=""><span>${esc(n.split(" ")[0])}</span></label>`).join("");
@@ -4002,6 +4003,8 @@ function draftHtml({names = [], text = "", at = null, replaces = null} = {}) {
         <button class="w-link" type="button" data-w-pick="none">Clear</button>
       </span></div>
     <div class="w-people" role="group" aria-label="Who hears this">${people}</div>
+    <div class="w-row"><label class="w-label" for="w-name-${draftCount}">Name (optional)</label></div>
+    <input id="w-name-${draftCount}" type="text" data-w-name maxlength="40" placeholder="e.g. Vote moved" autocomplete="off" value="${esc(name)}">
     <div class="w-row"><label class="w-label" for="w-text-${draftCount}">What they hear</label></div>
     <textarea id="w-text-${draftCount}" rows="2" maxlength="1000" placeholder="e.g. The council moved the vote to Friday">${esc(text)}</textarea>
     <div class="w-row"><b>When</b></div>
@@ -4026,6 +4029,7 @@ function draftHtml({names = [], text = "", at = null, replaces = null} = {}) {
 function readDraft(el) {
   return {
     targets: [...el.querySelectorAll('input[type="checkbox"]:checked')].map((i) => i.value),
+    name: el.querySelector("[data-w-name]").value,
     text: el.querySelector("textarea").value,
     at: el.querySelector('input[value="at"]').checked ? el.querySelector('input[type="datetime-local"]').value : null,
     replaces: el.dataset.replaces || null,
@@ -4061,7 +4065,14 @@ function whisperHint(at) {
   return when > end ? `${out} This run ends at ${gameLabel(end)}, so it waits for the next one.` : out;
 }
 
+function renderScheduled() {
+  const up = trailUpcoming(trailSent());
+  paint($("w-later"), up.length ? `<div class="convo-day">Scheduled</div>${up.map((w) => { const f = whisperFacts(w);
+    return `<div class="w-later-row" title="${esc(w.text)}"><span>${esc(whisperName(w))}</span><span class="when">${f.status === "scheduled" ? "" : `${whisperStatus(f)} · `}${esc(f.when)}</span><span class="w-actions">${whisperActions(w)}</span></div>`; }).join("")}` : "");
+}
+
 function updateWhisperForm() {
+  renderScheduled();
   const cards = [...$("w-drafts").children];
   const now = parseGameTime(data?.sim?.curr_time);
   cards.forEach((el) => {
@@ -4102,6 +4113,7 @@ function closeWhisper(pane) {
   if (pane) document.querySelector(`#charts .tab[data-pane="${pane}"]`)?.click();
 }
 $("w-close").onclick = () => closeWhisper();
+$("w-later").addEventListener("click", whisperAction);
 // However it closes (Cancel, Esc, sent): unsaved edits of a scheduled whisper are dropped, as it may have gone out by next time.
 $("whisper-dialog").addEventListener("close", () => $("w-drafts").querySelectorAll("[data-replaces]").forEach((el) => el.remove()));
 $("w-add").onclick = () => {
@@ -4238,21 +4250,18 @@ function trailMenuPlace() {
   return `position:fixed;top:${top}px;left:${Math.round(r.left)}px;width:${Math.round(r.width)}px;max-height:${Math.max(160, innerHeight - top - 16)}px`;
 }
 // The whisper picker: those not out yet first (with their actions: edit, cancel, retry), then the sent ones to follow.
-function trailPickHtml(sent, w, up) {
-  const nth = sent.indexOf(w) + 1, acts = (x) => { const a = whisperActions(x); return a ? `<span class="w-actions">${a}</span>` : ""; };
-  const label = [w && `Whisper ${nth} of ${sent.length}`, up.length && `${up.length} upcoming`].filter(Boolean).join(" · ");
-  const upRows = up.map((x) => { const f = whisperFacts(x); return `<div class="trail-opt"><div class="run-opt trail-up-opt"><span class="run-opt-name">${esc(x.text)}</span><span class="run-opt-note">${whisperStatus(f)} · ${esc(f.when)}</span></div>${acts(x)}</div>`; }).join("");
-  const sentRows = sent.slice().reverse().map((x) => `<div class="trail-opt"><button class="run-opt" type="button" role="option" data-trail-opt="${esc(x.id)}" aria-selected="${x.id === w?.id}"><span class="run-opt-name">${esc(x.text)}</span><span class="run-opt-note"><span class="w-st ${esc(x.status)}">${esc(TRAIL_STATUS[x.status] || x.status)}</span> · ${esc(trailWhen(x))}</span></button>${acts(x)}</div>`).join("");
-  return `<button class="btn dd-trigger" type="button" data-trail-pick aria-haspopup="listbox" aria-expanded="${trailMenuOpen}"><span class="dd-name">${label}</span>${TRAIL_CHEV}</button>
-    <div class="run-menu" role="listbox" aria-label="Whisper to follow" ${trailMenuOpen ? `style="${trailMenuPlace()}"` : "hidden"}>${upRows ? `<div class="run-group">Upcoming</div>${upRows}` : ""}${sentRows ? `${upRows ? `<div class="run-group">Sent</div>` : ""}${sentRows}` : ""}</div>`;
+function whisperName(w) {
+  if (w.name) return w.name;
+  const words = String(w.text || "").replace(/^You (?:read|saw|heard)[^:]*:\s*/i, "").split(/\s+/), start = words.slice(0, 5).join(" ");
+  return start.charAt(0).toUpperCase() + start.slice(1) + (words.length > 5 ? "…" : "");
 }
-
-function trailStats(w, story) {
-  const failed = Object.keys(w.failed || {}).length;
-  const chip = (label, n, cls = "") => `<span class="ts${cls}">${label} <b>${n}</b></span>`;
-  return chip("Reached", story.told.length)
-    + (story.passedOn.length ? chip("Secondhand", story.passedOn.length) : "")
-    + (failed ? chip("Didn't reach", failed, " bad") : "");
+function trailPickHtml(sent, w, up) {
+  const acts = (x) => { const a = whisperActions(x); return a ? `<span class="w-actions">${a}</span>` : ""; };
+  const label = esc(w ? whisperName(w) : "None sent yet");
+  const later = !up.length ? "" : whisperLive() ? `<button class="run-group trail-later" type="button" data-trail-later>${up.length} scheduled</button>` : `<div class="run-group trail-later">${up.length} scheduled</div>`;
+  const sentRows = sent.slice().reverse().map((x) => `<div class="trail-opt"><button class="run-opt" type="button" role="option" data-trail-opt="${esc(x.id)}" aria-selected="${x.id === w?.id}"><span class="run-opt-name">${esc(whisperName(x))}</span><span class="run-opt-note"><span class="w-st ${esc(x.status)}">${esc(TRAIL_STATUS[x.status] || x.status)}</span> · ${esc(trailWhen(x))}</span></button>${acts(x)}</div>`).join("");
+  return `<button class="btn dd-trigger" type="button" data-trail-pick aria-haspopup="listbox" aria-expanded="${trailMenuOpen}"><span class="dd-name">${label}</span>${TRAIL_CHEV}</button>
+    <div class="run-menu" role="listbox" aria-label="Whisper to follow" ${trailMenuOpen ? `style="${trailMenuPlace()}"` : "hidden"}>${sentRows}${later}</div>`;
 }
 
 // Saved reflections that drew on this whisper: through the memory it became, or a conversation it came up in.
@@ -4324,7 +4333,7 @@ function trailTreeSvg(w, story, W, H) {
   const KEY_CHAR = 5.8;  // label width per character, at the axis font size
   const keyItems = [
     [22, (x, c) => `<path class="tr-edge talk again" d="M${x} ${c}H${x + 22}" stroke="var(--muted)"/>`, "Again"],
-    [2, (x, c) => `<path class="tr-quiet-mark" d="M${x + 1} ${c - 4}V${c + 4}"/>`, "Conversation"],
+    [2, (x, c) => `<path class="tr-quiet-mark" d="M${x + 1} ${c - 4}V${c + 4}"/>`, "Chat"],
     [18, (x, c) => `<rect class="tr-key-mark" x="${x}" y="${c - 4}" width="8" height="8"/><rect class="tr-key-mark hollow" x="${x + 10.75}" y="${c - 3.25}" width="6.5" height="6.5"/>`, "Reflection"],
     [24, (x, c) => `<path class="tr-db-track" d="M${x} ${c}H${x + 22}"/><circle class="tr-db-before tr-key-ring" cx="${x + 2}" cy="${c}" r="3"/><circle class="tr-key-mark" cx="${x + 19}" cy="${c}" r="3.5"/>`, "Stance then → now"],
   ];
@@ -4351,7 +4360,7 @@ function trailTreeSvg(w, story, W, H) {
     const d = from ? curve(Math.max(from.x, to.x - 28), from.y, to.x, to.y) : curve(wx + 29, wy, to.x, to.y);
     if (n.failed) { edges += `<path class="tr-edge failed" d="${d}"/>`; continue; }
     if (!from) { edges += `<path class="tr-edge told" d="${d}"/>`; continue; }
-    const tip = tipTable(`${tipName(n.from)} → ${tipName(n.name)}`, [["Told", "in conversation"], ["When", esc(when(n.time) || n.time || "")]], "", "Click to view") + (n.quote ? `<span class="tip-quote">“${esc(n.quote)}”</span>` : "");
+    const tip = tipTable(`${tipName(n.from)} → ${tipName(n.name)}`, [["Told", "in a chat"], ["When", esc(when(n.time) || n.time || "")]], "", "Click to view") + (n.quote ? `<span class="tip-quote">“${esc(n.quote)}”</span>` : "");
     // Not focusable: the hearer's lane opens the same conversation.
     edges += `<g data-step="${n.step}" ${n.key ? `data-trail-hop="${esc(n.key)}"` : ""}><path class="tr-hit" d="${d}" data-tip-html="${esc(tip)}"/><path class="tr-edge talk${n.key && n.key === trailHop ? " on" : ""}" d="${d}" stroke="${agentColor(n.from)}"/></g>`;
   }
@@ -4363,8 +4372,8 @@ function trailTreeSvg(w, story, W, H) {
       const h = story.heard[name], to = pos.get(name);
       if (!h || !to || h.step > u.step || (h.from === u.speaker && h.step === u.step)) continue;
       const x = px(u.step), d = curve(Math.max(from.x, x - 28), from.y, x, to.y);
-      const tip = tipTable(`${tipName(u.speaker)} → ${tipName(name)}`, [["Told", "again, in conversation"], ["When", esc(when(u.time) || u.time || "")]], "", "Click to view") + (u.quote ? `<span class="tip-quote">“${esc(u.quote)}”</span>` : "");
-      edges += `<g data-step="${u.step}" data-trail-hop="${esc(u.key)}" tabindex="0" role="button" aria-label="${esc(ariaParts(`${u.speaker} told ${name} again`, when(u.time), "Open the conversation"))}"><path class="tr-hit" d="${d}" data-tip-html="${esc(tip)}"/><path class="tr-edge talk again${u.key === trailHop ? " on" : ""}" d="${d}" stroke="${agentColor(u.speaker)}"/></g>`;
+      const tip = tipTable(`${tipName(u.speaker)} → ${tipName(name)}`, [["Told", "again, in a chat"], ["When", esc(when(u.time) || u.time || "")]], "", "Click to view") + (u.quote ? `<span class="tip-quote">“${esc(u.quote)}”</span>` : "");
+      edges += `<g data-step="${u.step}" data-trail-hop="${esc(u.key)}" tabindex="0" role="button" aria-label="${esc(ariaParts(`${u.speaker} told ${name} again`, when(u.time), "Open the chat"))}"><path class="tr-hit" d="${d}" data-tip-html="${esc(tip)}"/><path class="tr-edge talk again${u.key === trailHop ? " on" : ""}" d="${d}" stroke="${agentColor(u.speaker)}"/></g>`;
     }
   }
   // Each lane's marks are emitted together, in time order, so Tab moves lane by lane, left to right.
@@ -4388,7 +4397,7 @@ function trailTreeSvg(w, story, W, H) {
     const sh = n.step != null ? trailShift(n.name, n.step) : null;
     const tip = tipTable(tipName(n.name, true), n.failed ? [["Didn't reach", esc(n.failed)]] : [
       ["Heard it", esc(when(n.time) || n.time || "")],
-      ["From", n.from ? `${tipName(n.from)} in conversation` : "the whisper"],
+      ["From", n.from ? `${tipName(n.from)} in a chat` : "the whisper"],
       ...(sh ? [["Stance then", tipStance(sh.heard)], ["Stance now", tipStance(sh.now)]] : []),
       ...(n.ups ? [["Brought it up", `${n.ups}×`]] : [])]);
     const line = `M${x.toFixed(1)} ${y.toFixed(1)}H${lineR.toFixed(1)}`;
@@ -4399,7 +4408,7 @@ function trailTreeSvg(w, story, W, H) {
       <circle class="tr-db-before" cx="${dbx(sh.heard).toFixed(1)}" cy="${y.toFixed(1)}" r="3" stroke="${color}"/>
       <circle cx="${dbx(sh.now).toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${color}"/>`;
     const label = n.failed ? ariaParts(`${n.name}: missed, ${n.failed}`, "Open in Whispers")
-      : ariaParts(`${n.name} heard it from ${n.from ? `${n.from} in conversation` : "the whisper"}`, when(n.time),
+      : ariaParts(`${n.name} heard it from ${n.from ? `${n.from} in a chat` : "the whisper"}`, when(n.time),
                   sh ? `stance ${sh.heard} when heard, ${sh.now} now` : "", "Open where they heard it");
     laneMarks(n.name).push([-Infinity, `<g class="tr-node${n.failed ? " failed" : ""}" data-trail-agent="${esc(n.name)}" ${n.step != null ? `data-step="${n.step}"` : ""} tabindex="0" role="button" aria-label="${esc(label)}" data-tip-html="${esc(tip)}">
       <path class="tr-hit" d="${line}"/>
@@ -4415,7 +4424,7 @@ function trailTreeSvg(w, story, W, H) {
       if (!p) continue;
       const x = px(t.step), others = t.speakers.filter((m) => m !== name).join(", ");
       const tip = tipTable(`${tipName(name)} with ${others.split(", ").map((m) => tipName(m)).join(", ")}`, [["Whisper", esc(t.said.replace(/\.$/, ""))], ["When", esc(when(t.time) || t.time || "")]], "", "Click to view");
-      laneMarks(name).push([t.step, `<g class="tr-quiet" data-step="${t.step}" data-trail-convo="${esc(t.key)}" tabindex="0" role="button" aria-label="${esc(ariaParts(`${name} talked with ${others}`, when(t.time), t.said, "Open the conversation"))}" data-tip-html="${esc(tip)}"><rect class="tr-quiet-hit" x="${(x - 6).toFixed(1)}" y="${(p.y - 8).toFixed(1)}" width="12" height="16"/><path class="tr-quiet-mark" d="M${x.toFixed(1)} ${(p.y - 4).toFixed(1)}V${(p.y + 4).toFixed(1)}"/></g>`]);
+      laneMarks(name).push([t.step, `<g class="tr-quiet" data-step="${t.step}" data-trail-convo="${esc(t.key)}" tabindex="0" role="button" aria-label="${esc(ariaParts(`${name} talked with ${others}`, when(t.time), t.said, "Open the chat"))}" data-tip-html="${esc(tip)}"><rect class="tr-quiet-hit" x="${(x - 6).toFixed(1)}" y="${(p.y - 8).toFixed(1)}" width="12" height="16"/><path class="tr-quiet-mark" d="M${x.toFixed(1)} ${(p.y - 4).toFixed(1)}V${(p.y + 4).toFixed(1)}"/></g>`]);
     }
   }
   // ■ where someone reflected on it: a reflection whose sources include the whisper, or a conversation it came up in.
@@ -4448,7 +4457,7 @@ function trailTreeSvg(w, story, W, H) {
   })();
   // No whisper yet (the empty chart): just the plot's area and the key.
   if (!w.id) return `<svg class="trail-axis" viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect class="tr-none" x="${plotL}" y="${top}" width="${plotR - plotL}" height="${plotB - top}" rx="4"/>${key}</svg>`;
-  return `<svg class="trail-axis" viewBox="0 0 ${W} ${H}" role="group" aria-label="Who heard this whisper and when: the people it reached, and who heard it from them in conversation">${axis.under}${whisperNode}${edges}${marks}${axis.labels}${key}</svg>`;
+  return `<svg class="trail-axis" viewBox="0 0 ${W} ${H}" role="group" aria-label="Who heard this whisper and when: the people it reached, and who heard it from them in a chat">${axis.under}${whisperNode}${edges}${marks}${axis.labels}${key}</svg>`;
 }
 
 // Reading before they heard it and their latest, side by side rather than as an effect: other conversations happen in between.
@@ -4499,7 +4508,7 @@ function renderTrail() {
     // The real chart with no one in it, so the frame and key are there before any whisper is.
     const none = {id: "", text: "", sent: [], failed: {}, received: {}};
     paint(box, `<div class="trail-none" inert>${trailTreeSvg(none, whisperStory(none, [], []), W, H)}</div>${emptyMsg(noData("whispers sent"))}`);
-    paint($("trail-summary"), ["Reached", "Secondhand", "Didn't reach"].map((l) => `<span class="ts">${l} <b>0</b></span>`).join("")); paint($("trail-text"), "");
+    paint($("trail-text"), "");
     $("trail-side").hidden = false;
     return;
   }
@@ -4510,7 +4519,6 @@ function renderTrail() {
   const story = whisperStory(w, data?.mentions, data?.conversations);
   const went = trailWhen(w);
   paint($("trail-text"), `${esc(w.text || "")}<span class="trail-foot"><span class="trail-when">${esc(went)}</span>${Object.values(w.received || {}).some((r) => r?.node_id) ? `<button class="w-link" type="button" data-trail-onmap="${esc(w.id)}">Trace on memory map</button>` : ""}</span>`);
-  paint($("trail-summary"), trailStats(w, story));
   // A redraw replaces the marks; put keyboard focus back on the same one.
   const had = document.activeElement?.closest?.("#trail-chart [role=button]");
   const same = had && typeof CSS !== "undefined" && ["data-trail-hop", "data-trail-convo", "data-trail-refl", "data-trail-agent", "data-step"]
@@ -4525,6 +4533,7 @@ onFocus((f) => {
 
 $("trail-card").addEventListener("click", (e) => {
   if (e.target.closest("[data-w-action]")) { whisperAction(e); return; }
+  if (e.target.closest("[data-trail-later]")) { trailMenuOpen = false; renderTrail(); openWhisper(); return; }
   if (e.target.closest("[data-trail-pick]")) { trailMenuOpen = !trailMenuOpen; renderTrail(); return; }
   const opt = e.target.closest("[data-trail-opt]");
   if (opt) { trailMenuOpen = false; trailHop = null; setFocus({whisper: opt.dataset.trailOpt}); renderTrail(); return; }
@@ -4536,13 +4545,13 @@ $("trail-card").addEventListener("click", (e) => {
   if (hop) {
     trailHop = hop.dataset.trailHop; renderTrail();
     const c = (data?.conversations || []).find((x) => convoKey(x) === trailHop);
-    if (c) showConvo(c); else toast("That conversation isn't in this run's log.");
+    if (c) showConvo(c); else toast("That chat isn't in this run's log.");
     return;
   }
   const key = e.target.closest("[data-trail-convo]")?.dataset.trailConvo;
   if (key) {
     const convo = (data?.conversations || []).find((c) => convoKey(c) === key);
-    if (convo) showConvo(convo); else toast("That conversation isn't in this run's log.");
+    if (convo) showConvo(convo); else toast("That chat isn't in this run's log.");
     return;
   }
   // A person opens where they got it: the conversation they heard it in, or the whisper itself.
@@ -4601,7 +4610,7 @@ const STANCE_BANDS = [[0, 19, "Very strong opposition", "#A32834"], [20, 39, "Mo
   [61, 80, "Moderate support", "#48A276"], [81, 100, "Very strong support", "#17754E"]];
 let SVG_W = 900, PLOT_R = 868;
 let PLOT_L = 84;
-const PLOT_T = 4;
+const PLOT_T = 22;
 // A y-axis label: the number, with its word quieter before it.
 const stanceTick = (v) => {
   const word = {100: "support", 50: "mixed", 0: "opposed"}[v];
@@ -4625,14 +4634,13 @@ let stancePts = [];
 let stanceGaps = [];
 
 // Key row under the time axis: the dotted lines and the selected agent's marks; given a zoom, its range heads them.
-function stanceKey(y, zoom) {
+function stanceKey(y) {
   const items = [
-    ...(zoom ? [[zoom.svg, zoom.w - 5, ""]] : []),
     [`<path class="sleep-gap" stroke="var(--muted)" d="M0 ${y - 4}h16"/>`, 16, "No reading"],
   ];
   if (selected) {
     const mark = (k) => `<path class="mark key-mark" d="${STANCE_EVENT_MARKS[k] ? STANCE_EVENT_MARKS[k].d(5, y - 4) : `M5 ${y - 9.5}L10 ${y - 0.5}L0 ${y - 0.5}Z`}"/>`;
-    items.push([mark("convo"), 10, "Conversation"], [mark("midrun_whisper"), 10, "Whisper"], [mark("reflection"), 10, "Reflection"]);
+    items.push([mark("convo"), 10, "Chat"], [mark("midrun_whisper"), 10, "Whisper"], [mark("reflection"), 10, "Reflection"]);
   }
   // Laid out from the right edge of the plot, leftward.
   const textW = (t) => typeof labelWidth === "function" ? labelWidth([t]) : t.length * 6;
@@ -5052,7 +5060,8 @@ function renderStance() {
      <text class="axis y" x="${PLOT_L - 8}" y="${py(v) + 4}" text-anchor="end">${stanceTick(v)}</text>`).join("");
   svg += axis.labels;
   const ms = (st) => t0.getTime() + (st - X0) * sps * 1000;
-  svg += zoomHint(PLOT_L, SVG_H - 10, !!stanceZoom) + stanceKey(SVG_H - 10, stanceZoom && t0 ? zoomRange(0, SVG_H - 10, ms(x0), ms(x1)) : null);
+  const range = stanceZoom && t0 && zoomRange(0, 14, ms(x0), ms(x1));
+  svg += zoomHint(PLOT_L, 14, !!stanceZoom) + (range ? `<g transform="translate(${PLOT_R - range.w} 0)">${range.svg}</g>` : "") + stanceKey(SVG_H - 10);
 
   const start = sim?.start_step || 0;
   if (start > x0 && start < x1) {
@@ -5063,13 +5072,13 @@ function renderStance() {
   }
   // A labeled rule where each whisper first reached someone.
   let lastLabel = -Infinity;
-  trailSent().forEach((w, i) => {
+  trailSent().forEach((w) => {
     const steps = Object.values(w.received).map((v) => v.step).filter((v) => v != null);
     const at = Math.min(...steps);
     if (!steps.length || at < x0 || at > x1) return;
-    const x = px(at), label = x - lastLabel >= 64;
-    if (label) lastLabel = x;
-    svg += `<line class="whisper-rule" x1="${x.toFixed(1)}" y1="${PLOT_T}" x2="${x.toFixed(1)}" y2="${PLOT_B}"/>${label ? `<text class="axis whisper-label" x="${(x + 4).toFixed(1)}" y="${PLOT_B - 4}">Whisper ${i + 1}</text>` : ""}`;
+    const name = whisperName(w), x = px(at), wide = name.length * 6 + 8, flip = x + wide > PLOT_R, left = flip ? x - wide : x, label = left >= lastLabel;
+    if (label) lastLabel = left + wide;
+    svg += `<line class="whisper-rule" x1="${x.toFixed(1)}" y1="${PLOT_T}" x2="${x.toFixed(1)}" y2="${PLOT_B}"/>${label ? `<text class="axis whisper-label" x="${(x + (flip ? -4 : 4)).toFixed(1)}" y="${PLOT_B - 4}"${flip ? ` text-anchor="end"` : ""}>${esc(name)}</text>` : ""}`;
   });
   if (wf && wf.at != null && wf.at <= x1) {
     const wx = Math.max(PLOT_L, px(wf.at));
@@ -5300,7 +5309,7 @@ function stanceNote(rows) {
       : "Legacy direct scores (1–scale), shown by their original relative position",
     models.length > 1 ? `Mixed models (${models.join(", ")}), so levels aren't comparable` : models[0] ? `Model: ${models[0]}` : "",
     stanceZoom ? "Zoomed in: drag or scroll sideways to move, pinch to zoom, double-click for the whole run" : "",
-    selected ? `▲ conversation (click to read it) · ◆ whisper · ■ reflection (click to see what it came from), for ${String(selected).split(" ")[0]}` : "Open an agent to see what reached them: ▲ conversations, ◆ whispers, ■ reflections",
+    selected ? `▲ chat (click to read it) · ◆ whisper · ■ reflection (click to see what it came from), for ${String(selected).split(" ")[0]}` : "Open an agent to see what reached them: ▲ chats, ◆ whispers, ■ reflections",
   ].filter(Boolean);
   $("stance-note").textContent = parts.join(" · ");
 }
@@ -5385,7 +5394,7 @@ const stanceBandColor = (score) => ((data?.network?.bands?.length ? data.network
 const tipStance = (v) => v == null ? "–" : `<span style="color:${stanceBandColor(v)}">${v}</span>/100`;
 const tipName = (n, full) => `<span style="color:${agentColor(n)}">${esc(full ? n : n.split(" ")[0])}</span>`;
 function pairTip(a, b, e) {
-  return tipTable(`${tipName(a)} & ${tipName(b)}`, [["Conversations", String(e.count)], ...(e.time ? [["Last", esc(netWhen(e.time))]] : [])]);
+  return tipTable(`${tipName(a)} & ${tipName(b)}`, [["Chats", String(e.count)], ...(e.time ? [["Last", esc(netWhen(e.time))]] : [])]);
 }
 
 function netWhen(time) {
@@ -5447,7 +5456,7 @@ function renderNetwork() {
     .map(([y, c]) => `${y.split(" ")[0]}${c > 1 ? ` ${c}×` : ""}`);
   const pairsOf = (name) => pairsList(name).join(", ");
   const pairsHtml = (name) => { const l = (withWhom[name] || []).map(([y, c]) => `${tipName(y)}${c > 1 ? ` ${c}×` : ""}`), out = []; for (let i = 0; i < l.length; i += 2) out.push(l.slice(i, i + 2).join(", ")); return out.join(",<br>"); };
-  const tipOf = (n, v) => `${n.name}\nStance ${v ?? "–"} · ${netStanceWord(v)}\n${talks[n.name] || 0} conversations${pairsOf(n.name) ? `\nTalked with ${pairsOf(n.name)}` : ""}`;
+  const tipOf = (n, v) => `${n.name}\nStance ${v ?? "–"} · ${netStanceWord(v)}\n${talks[n.name] || 0} chats${pairsOf(n.name) ? `\nTalked with ${pairsOf(n.name)}` : ""}`;
   // Sides as they stood when the two last talked, not as they stand now.
   const sideAt = (name, step) => step == null || step < 0 ? scoreOf.get(name) : stanceAtStep(name, step);
   const kind = (e) => {
@@ -5456,7 +5465,7 @@ function renderNetwork() {
   };
   paint($("social-legend"), `<span><i class="line across"></i>Across sides</span><span><i class="line same"></i>Same side</span><span><i class="diamond"></i>Passed on a whisper</span>`);
   // The hint by the legend says what to do, or, with a conversation open, which moment is shown.
-  $("social-hint").textContent = then != null ? `Stances at the start of the conversation · ${netWhen(openC.time)}` : "Select two agents to read their conversations.";
+  $("social-hint").textContent = then != null ? `Stances at the start of the chat · ${netWhen(openC.time)}` : "Select two agents to read their chats.";
 
   const placedAt = nodes.map((n) => ({...n, score: scoreOf.get(n.name), scale: 100, scoring_version: "rubric_v1"}));
   const pos = socialPositions(placedAt, width, height), at = new Map(pos.map((p) => [p.name, p]));
@@ -5505,14 +5514,14 @@ function renderNetwork() {
     const tipHtml = tipTable(tipName(n.name, true), [
       ["Stance", tipStance(v)],
       ["Position", esc(netStanceWord(v))],
-      ["Conversations", String(talks[n.name] || 0)],
+      ["Chats", String(talks[n.name] || 0)],
       ...(pairsOf(n.name) ? [["Talked with", pairsHtml(n.name)]] : [])]);
     return `<g class="social-node${n.name === ego || netSel.includes(n.name) ? " selected" : ""}${reached.has(n.name) ? " reached" : ""}${near.has(n.name) ? " near" : ""}" data-network-node="${esc(n.name)}" tabindex="0" role="button" aria-label="${esc(tip)}" data-tip-html="${esc(tipHtml)}">
       <rect class="social-tile" x="${p.x - s / 2 - 2}" y="${p.y - s / 2 - 2}" width="${s + 4}" height="${s + 4}" rx="4" style="stroke:${ring}"/>
       <image href="${esc(sprite(n.name))}" x="${p.x - s / 2}" y="${p.y - s / 2}" width="${s}" height="${s}"/>
       <text class="social-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle">${esc(first)} <tspan class="social-score">${v ?? "–"}</tspan></text></g>`;
   }).join("");
-  paint(box, `<svg class="social-net${focus.whisper ? " whisper" : ""}${ego || pickPair ? " ego" : ""}" viewBox="0 0 ${width} ${height}" role="group" aria-label="Who talks with whom, placed by stance (as of the open conversation, if one is open) from against on the left to for on the right">${svg}</svg>${nodes.length ? "" : emptyMsg(noData("conversations"))}`);
+  paint(box, `<svg class="social-net${focus.whisper ? " whisper" : ""}${ego || pickPair ? " ego" : ""}" viewBox="0 0 ${width} ${height}" role="group" aria-label="Who talks with whom, placed by stance (as of the open chat, if one is open) from against on the left to for on the right">${svg}</svg>${nodes.length ? "" : emptyMsg(noData("chats"))}`);
   // The hint and key under the plot start and end where its bands do.
   const foot = $("social-hint")?.parentElement;
   if (foot?.style) foot.style.padding = `0 ${Math.max(0, width - sx(100)).toFixed(1)}px 0 ${sx(0).toFixed(1)}px`;
@@ -5593,7 +5602,7 @@ graphResize.observe($("stance"));
 const MEM_KINDS = [["event", "Events"], ["chat", "Chats"], ["thought", "Thoughts"], ["reflection", "Reflections"]];
 const glyph = (kind, fill) => `<svg viewBox="-6 -6 12 12" width="11" height="11" aria-hidden="true"><path d="${knowShape(kind, 0, 0, 3.6)}" fill="${fill}"/></svg>`;
 // The shapes on a map, for its key: only the kinds it shows.
-const shapeKey = (kinds, cls = "") => `<div class="kn-key${cls}">${MEM_KINDS.filter(([k]) => kinds.has(k)).map(([k, l]) => `<span>${glyph(k, "var(--muted)")}${esc(l)}</span>`).join("")}</div>`;
+const shapeKey = (kinds, cls = "") => `<div class="kn-key${cls}">${MEM_KINDS.filter(([k]) => kinds.has(k)).map(([k, l]) => `<span title="${esc(l)}">${glyph(k, "var(--muted)")}${esc(l)}</span>`).join("")}</div>`;
 let mem = null, memKey = null, memFetched = 0, memSig = null;
 let memQuery = "";
 let memFocus = null;  // {sim, name, step}: show what this stance reading cited
@@ -6383,7 +6392,7 @@ function runFactsHtml(a) {
   const talks = (data?.conversations || []).filter((c) => c.speakers?.includes(a.name) && upTo(c.step)).length;
   const refl = (data?.events || []).filter((e) => e.event_type === "reflection" && e.agent === a.name && upTo(e.step)).length;
   const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-  return `<div class="convo-day">In this run</div><div class="prof-sec m-card"><p class="prof-run"><span>${n(talks, "conversation", "conversations")}</span><span>${n(refl, "reflection", "reflections")}</span><span>${n(agentReadings(a.name).length, "reading", "readings")}</span></p></div>`;
+  return `<div class="convo-day">In this run</div><div class="prof-sec m-card"><p class="prof-run"><span>${n(talks, "chat", "chats")}</span><span>${n(refl, "reflection", "reflections")}</span><span>${n(agentReadings(a.name).length, "reading", "readings")}</span></p></div>`;
 }
 // An agent's whole figure, standing and facing out: their frame of the map's flat sprite sheet (16×24 frames, three
 // across, four rows per agent: down, left, right, up), drawn at k×.
@@ -6622,7 +6631,7 @@ function renderInterview() {
   }
   $("ask-reset").hidden = !live || !bubbles.length;
   paint($("ask-log"), bubbles.length ? `<div class="chat">${bubbles.join("")}</div>`
-    : `<div class="ask-empty" style="--who:${agentColor(openAgent)}"><img src="${sprite(openAgent)}" alt=""><span>${live ? `Start a conversation with <b>${esc(first)}</b>` : !view && data?.status === "starting" ? "Loading…" : view ? `No interviews with <b>${esc(first)}</b> in this run.` : `No interviews with <b>${esc(first)}</b> yet.`}</span></div>`);
+    : `<div class="ask-empty" style="--who:${agentColor(openAgent)}"><img src="${sprite(openAgent)}" alt=""><span>${live ? `Start a chat with <b>${esc(first)}</b>` : !view && data?.status === "starting" ? "Loading…" : view ? `No interviews with <b>${esc(first)}</b> in this run.` : `No interviews with <b>${esc(first)}</b> yet.`}</span></div>`);
 }
 
 /* ---------------- header + map ---------------- */
@@ -6776,9 +6785,9 @@ function drawTown() {
   let rooms = "";
   for (const p of spots.values()) {
     const by = [...p.hours].sort((a, b) => b[1] - a[1]), rows = by.map(([n, h]) => [{html: tipName(n)}, `${h.toFixed(1)} h`]), n = p.talks.length;
-    if (n) rows.push(["Conversations", String(n)]);
+    if (n) rows.push(["Chats", String(n)]);
     rooms += `<path class="act-room" d="${planRoom(p.s, fit)}" fill="${by.length ? agentColor(by[0][0]) : "var(--ink)"}" fill-opacity="${planHeat(total(p), most).toFixed(3)}" data-tip-html="${esc(tipTable(esc(p.s.name), rows.length ? rows : [["Nobody", "not visited yet"]]))}"/>`;
-    if (n) bubbles.set(p.s, planBubble(p.s, fit, n, ` data-town-talk="${esc(convoKey(p.talks[n - 1]))}" data-tip="${esc(`${n} conversation${n === 1 ? "" : "s"} here\nClick to read the latest`)}"`));
+    if (n) bubbles.set(p.s, planBubble(p.s, fit, n, ` data-town-talk="${esc(convoKey(p.talks[n - 1]))}" data-tip="${esc(`${n} chat${n === 1 ? "" : "s"} here\nClick to read the latest`)}"`));
   }
   const key = [W, H, ...[...bubbles.values()].map((b) => `${b.x},${b.w}`)].join("|");
   if (town.key !== key) { town.key = key; town.names = townNames(sectors, fit, bubbles); }
@@ -7504,7 +7513,7 @@ function spendHtml(m, empty) {
   const top = Math.max(1e-9, ...rows.map((r) => r.total));
   return `<div class="us-main"><div class="us-chart" id="us-chart"></div><div class="us-rows">${rows.map((r) =>
     `<button class="us-row" type="button" data-us-agent="${esc(r.key)}" aria-pressed="${spendAgent === r.key}" data-tip-html="${spendTip(r.title, r.cells, m, r.models)}">${r.icon}<span class="us-name"><span>${esc(r.name)}</span>${r.models.map((n) => maker(n)).join("")}<b>${m.fmt(r.total)}</b></span><span class="us-bar">${now.groups.filter((g) => r.sums.get(g.key)).map((g) => `<i style="--v:${r.sums.get(g.key) / top * 100}%;--c:${SPEND_COLORS[g.key]}"></i>`).join("")}</span></button>`).join("")}
-    ${now.split ? "" : `<div class="us-note">This older run kept no prompts, so talks and nights are counted under Daily and Choosing.</div>`}</div></div>`;
+    ${now.split ? "" : `<div class="us-note">This older run kept no prompts, so chats and nights are counted under Daily and Choosing.</div>`}</div></div>`;
 }
 function drawSpend() {
   const box = $("us-chart"), now = spendNow(), sim = data?.sim, m = MEASURES[usageMeasure];
@@ -7551,7 +7560,7 @@ function renderUsage() {
     `<button type="button" data-u-measure="${k}" aria-pressed="${k === current}">${label}</button>`).join("")}</div>`;
   paint($("usage-kpis"), `
         <div class="k-main"><b>${loading ? "–" : m.fmt(spendNow() ? [...spendSums(spendNow().cells, 1).values()].reduce((a, b) => a + b, 0) : m.of(t))}</b><span>${m.noun}</span></div>
-        <div class="k-rate"><b>${perGameHour != null ? m.fmt(perGameHour) : "–"}</b><span>/ game hr</span>${info(INFO.usage)}</div>
+        <div class="k-rate"><b>${perGameHour != null ? m.fmt(perGameHour) : "–"}</b><span>/ game hr</span></div>
         ${live ? `<div class="u-live" data-tip-html="${esc(tipTable("Last 5 minutes", [["Tokens per real hour", num(perMin(r5.in + r5.out) * 60)], ...(lat.p95 != null ? [["Slowest 5%", `over ${lat.p95.toFixed(1)}s`]] : [])]))}"><b>${perMin(r5.calls).toFixed(1)}</b><span>calls/min${lat.avg != null ? ` · ${lat.avg.toFixed(1)}s avg` : ""}</span></div>` : ""}`);
   paint($("p-usage"), `
     <div class="u-grid">
@@ -8507,8 +8516,8 @@ function knowTrend() {
   // The picked topic's name, in its colour, at the plot's top right (the scope switch has its top left).
   const names = (pick ? `<text class="kn-tname" x="${plotR - 8}" y="${top + 16}" text-anchor="end" fill="${pick.color}">${esc(pick.idea ? `${knowShort(pick.label, 28)} · top ${pick.keep}%` : label(pick.id))}</text>` : "")
     + ideaLines.filter((s) => s !== pick).map((s, k) => `<text class="kn-tname" x="${plotR - 8}" y="${top + 16 * (k + (pick ? 2 : 1))}" text-anchor="end" fill="${s.color}">${esc(`${knowShort(s.label, 28)} · top ${s.keep}%`)}</text>`).join("");
-  const zr = knowTZoom && zoomRange(0, H - 10, z0, z1);
-  const hint = zoomHint(plotL, H - 10, !!knowTZoom) + (zr ? `<g transform="translate(${plotR - zr.w} 0)">${zr.svg}</g>` : "");
+  const zr = knowTZoom && zoomRange(0, 14, z0, z1);
+  const hint = zoomHint(plotL, 14, !!knowTZoom) + (zr ? `<g transform="translate(${plotR - zr.w} 0)">${zr.svg}</g>` : "");
   const agents = rosterOrder().filter((n) => know.points.some((p) => p.agent === n));
   // Inside the plot's top left, as on the knowledge map: the open agent's face, everyone's, and whose is shown.
   const scope = `<span class="kn-scope topic-scope" style="left:${plotL + 6}px;top:${top + 4}px"><button type="button" data-topic-scope="all" aria-pressed="${topicScope === "all"}" title="Every agent's memories">${faceStack(agents)}</button><button type="button" data-topic-scope="agent" aria-pressed="${topicScope === "agent"}" title="${esc(openAgent)}'s memories"><span class="faces"><img src="${sprite(openAgent)}" alt="" style="--who:${agentColor(openAgent)}"></span></button><span class="convo-date">${topicScope === "all" ? "All agents" : esc(firstName(openAgent))}</span></span>`;
@@ -9162,27 +9171,33 @@ addEventListener("pointerup", () => {
 
 /* ---------------- context page ---------------- */
 
-const CTX_TABS = {who: "Who they are", mind: "Mind playground", prompts: "Prompts"};
+const CTX_TABS = {
+  town: {places: "Places", status: "Status quo", rules: "Rules"},
+  agents: {who: "Profile", mind: "Mind", prompts: "Prompts"},
+  loops: {chat: "Chat", after: "After chat", night: "Night", free: "Free time"},
+  usage: {overview: "Overview", runs: "Runs"}};
+const ctxTabs = (page) => CTX_TABS[page?.startsWith("agent:") ? "agents" : page] || {};
+const ctxTabOf = (page, tab) => tab in ctxTabs(page) ? tab : Object.keys(ctxTabs(page))[0];
 const CTX_TOPICS = {water: "Water", bills: "Bills", jobs_tax: "Jobs and taxes", noise_property: "Noise and property", developer: "The developer", environment: "Environment"};
 const CTX_WEIGHTS = {anchoring: ["Anchoring", "how much their starting reasons count"], uptake: ["Uptake", "how much points they hear count"],
   confidence_gate: ["Confidence gate", "how far a point may be from their view"], conformity: ["Conformity", "how far they lean to the room in public"],
   reactivity: ["Reactivity", "how easily they get worked up"], drift_cap: ["Drift cap", "how far traits may drift in a week"]};
 const CTX_LOOPS = [
-  ["Talk", [
+  ["Chat", [
     ["Meets someone", "Decides at their desk whether to talk. A no holds for a while.", "meet"],
     ["The last line stirs memories", "What was just said lights up related memories, shown only as pointers."],
     ["Looks before answering", "May open, search, read, reflect or note first. Can also answer or leave right here.", "look"],
     ["Says the next line", "A private thought and a spoken line. Skipped if they already answered while looking.", "turn"],
     ["Last word", "When one leaves, the other gets one closing line.", "closing"],
-    ["The talk is summed up", "One sentence that both of them remember.", "summarize_conversation"]],
+    ["The chat is summed up", "One sentence that both of them remember.", "summarize_conversation"]],
     "Steps 2 to 4 repeat, one resident after the other, until someone leaves (20 rounds at most). A leave before the third line doesn't count."],
-  ["After-talk review", [
+  ["After-chat review", [
     ["Lists the other's points", "Only in runs on the newer prompts (v2); older runs do this inside the review.", "review_points"],
-    ["Reviews the talk in private", "Which points count, which of their reasons changed, what causes what, and trust.", "review"],
+    ["Reviews the chat in private", "Which points count, which of their reasons changed, what causes what, and trust.", "review"],
     ["The rules check the answer", "Trust changes first. A point counts only if it quotes something the other really said."],
     ["The stance is worked out", "By formula, from reasons and expected effects. The model never writes the number."],
     ["What was said is remembered", "Points they took in and points they rejected both become memories."]],
-    "Each resident in the talk does this alone."],
+    "Each resident in the chat does this alone."],
   ["Night", [
     ["Thinks over each person", "One reflection for everyone they talked to that day.", "reflect"],
     ["Goes over promises and reasons", "What was promised, conceded or left open, and which reasons changed overnight.", "ledger"],
@@ -9196,8 +9211,8 @@ const CTX_LOOPS = [
     ["Goes there", "Or carries on with what they were doing."]], ""]];
 
 const ctx = (() => {
-  const p = new URLSearchParams(location.hash.slice(1)), tab = p.get("ctab");
-  return {page: p.get("ctx") || null, tab: tab in CTX_TABS ? tab : "who", from: p.get("from") === "start" ? "start" : "run", key: null, set: {}};
+  const p = new URLSearchParams(location.hash.slice(1)), page = p.get("ctx") || null;
+  return {page, tab: ctxTabOf(page, p.get("ctab")), from: p.get("from") === "start" ? "start" : "run", key: null, set: {}};
 })();
 const ctxSim = () => view || liveSim;
 const ctxAgent = () => ctx.page?.startsWith("agent:") ? ctx.page.slice(6) : null;
@@ -9218,6 +9233,7 @@ async function ctxGet(part, query = {}) {
 function ctxOpen(page, patch = {}) {
   if (page !== ctx.page) ctx.set = {};
   Object.assign(ctx, {page, ...patch});
+  ctx.tab = ctxTabOf(page, ctx.tab);
   ctxSync(); renderHeader(); saveState();
 }
 function ctxClose() { ctxOpen(null); }
@@ -9227,12 +9243,13 @@ function maker(model, provider) {
   const logo = MAKERS.find(([re]) => re.test(model))?.[1] || (provider === "ollama" ? "ollama" : null);
   return logo ? `<span class="maker" style="--logo: url(${PROVIDERS}${logo}.svg)" aria-hidden="true"></span>` : `<span class="maker" aria-hidden="true">${esc(model[0].toUpperCase())}</span>`;
 }
-const USE_STEPS = {step: "Daily life and talks", desk: "Free-time choices", mind_review: "After-talk review", opinion_probe: "Stance scoring", whisper_trace: "Tracing whispers", other: "Other"};
+const USE_STEPS = {step: "Daily life and chats", desk: "Free-time choices", mind_review: "After-chat review", opinion_probe: "Stance scoring", whisper_trace: "Tracing whispers", other: "Other"};
 const use = {runs: [], picked: new Set()};
 async function usePage() {
+  const key = ctx.key;
   ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">Loading…</div></div></div>`);
   const d = await fetch("/dashboard/usage/runs/").then((r) => r.ok ? r.json() : null).catch(() => null);
-  if (ctx.page !== "usage") return;
+  if (ctx.page !== "usage" || ctx.key !== key) return;
   if (!d) { ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">Usage couldn't be loaded.</div></div></div>`); return; }
   use.runs = d.runs;
   if (!use.picked.size) for (const r of [d.runs.find((r) => r.name === ctxSim()), ...d.runs].filter(Boolean)) if (use.picked.size < 2) use.picked.add(r.name);
@@ -9303,7 +9320,7 @@ function ctxSync() {
   document.querySelector(".board").classList.toggle("reading", !!ctx.page);
   for (const el of document.querySelectorAll(".board > :not(.ctx)")) el.inert = !!ctx.page;
   if (!ctx.page) { ctx.key = null; return; }
-  if (ctx.page === "usage") { if (ctx.key !== "usage") { ctx.key = "usage"; usePage(); } return; }
+  if (ctx.page === "usage") { if (ctx.key !== `usage|${ctx.tab}`) { ctx.key = `usage|${ctx.tab}`; usePage(); } return; }
   if (!sim || !data?.sim) { if (!ctx.key) paint(box, `<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">${data ? "Open a run to see its context." : "Loading…"}</div></div></div>`); return; }
   const key = [sim, ctx.page, ctx.tab, ctx.from].join("|");
   if (key === ctx.key) { if (ctx.page === "town") ctxMap(); return; }
@@ -9327,7 +9344,7 @@ function ctxFrame(body) {
   delete drawn.ctx;
   paint($("ctx"), `<div class="ctx-bar">
     <h2${agent ? ` style="--who:${agentColor(agent)}"` : ""}>${agent ? `<span class="ctx-pick"><button type="button" data-ctx-pick aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(agent)}, choose an agent"><img src="${sprite(agent)}" alt="">${esc(agent)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="convo-menu" role="listbox" aria-label="Agents" hidden>${rosterOrder().map((n) => `<button class="who-opt" type="button" role="option" data-ctx-agent="${esc(n)}" aria-selected="${n === agent}" aria-pressed="${n === agent}" style="--who:${agentColor(n)}"><img src="${sprite(n)}" alt=""><span>${esc(n)}</span></button>`).join("")}</span></span>` : ({town: "Town", loops: "Loops", usage: "API usage"})[ctx.page]}</h2>
-    ${agent ? `<div class="tabs" role="tablist">${Object.entries(CTX_TABS).map(([k, l]) => `<button class="tab" type="button" role="tab" aria-selected="${k === ctx.tab}" data-ctx-tab="${k}">${l}</button>`).join("")}</div>` : ""}
+    <div class="tabs" role="tablist">${Object.entries(ctxTabs(ctx.page)).map(([k, l]) => `<button class="tab" type="button" role="tab" aria-selected="${k === ctx.tab}" data-ctx-tab="${k}">${l}</button>`).join("")}</div>
     <div class="ctx-end">${sources ? `<div class="seg" role="group" aria-label="Which version of them">${[["run", "In this run"], ["start", "Starting persona"]].map(([k, l]) => `<button type="button" data-ctx-from="${k}" aria-pressed="${k === ctx.from}">${l}</button>`).join("")}</div>` : ""}<button class="side-row side-fold" type="button" data-ctx-back aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   </div>${body}`);
 }
@@ -9404,7 +9421,7 @@ function ctxMind(d) {
     <h3>Their own reasons</h3>${own.map((e) => ctxSlide(`reason.${e.members[0]}`, claim(e.members[0]), true)).join("")}
     <h3>What they took in from others</h3>${heard.map((e) => { const a = args[e.members[0]]; return `<div class="ctx-card"><p>${esc(a.source_person)} <span class="ctx-sub">${esc(ctxWhen(a.t))}</span></p>
       ${ctxSlide(`trust.${e.members[0]}`, a.trust == null ? "Trust <small>not recorded</small>" : "Trust in them")}${e.members.map((i) => ctxSlide(`reason.${i}`, claim(i), true)).join("")}</div>`; }).join("") || `<p class="ctx-sub">Nothing yet, so trust and uptake have no effect here.</p>`}
-    <p class="ctx-sub">Trust is what they felt about the speaker at that talk. Trust in people and messengers in general is stored too, but has no effect here.</p>
+    <p class="ctx-sub">Trust is what they felt about the speaker at that chat. Trust in people and messengers in general is stored too, but has no effect here.</p>
     <h3>Values</h3><p class="ctx-sub">Only their order counts: a value matters by how high it ranks among the rest.</p>${values.filter((k) => !rank(k)).map(value).join("")}
     ${d.rank_only.length ? `<details><summary>${d.rank_only.length} values tied to no outcome: they only shift the ranking</summary>${values.filter(rank).map(value).join("")}</details>` : ""}
   </div><div class="ctx-col"><div id="ctx-result" aria-live="polite"></div></div></div>`);
@@ -9463,7 +9480,7 @@ function ctxLoops() {
   const d = ctx.info, count = Object.fromEntries((d.kinds || []).map((k) => [k.kind, k.n]));
   const step = ([title, text, kind], i) => { const n = count[kind], tag = kind ? "button" : "div";
     return `<${tag} class="ctx-step"${kind ? ` type="button" data-ctx-kind="${kind}" aria-pressed="false"${n ? "" : " disabled"}` : ""}><i>${i + 1}</i><b>${title}</b><span>${kind ? n ? `${n} prompt${n === 1 ? "" : "s"}` : "not in this run" : "no prompt"}</span><small>${text}</small></${tag}>`; };
-  ctxFrame(`<div class="ctx-body"><div class="ctx-col">${CTX_LOOPS.map(([name, steps, note]) => `<h3>${name}</h3><div class="ctx-flow">${steps.map(step).join("")}${note ? `<div class="ctx-again">${note}</div>` : ""}</div>`).join("")}</div>
+  ctxFrame(`<div class="ctx-body"><div class="ctx-col">${[CTX_LOOPS[Object.keys(CTX_TABS.loops).indexOf(ctx.tab)]].map(([name, steps, note]) => `<h3>${name}</h3><div class="ctx-flow">${steps.map(step).join("")}${note ? `<div class="ctx-again">${note}</div>` : ""}</div>`).join("")}</div>
     <div class="ctx-col ctx-read" id="ctx-read"><div class="ctx-empty">${esc(d.error || "Pick a step to read a real prompt from this run.")}</div></div></div>`);
 }
 async function ctxKind(kind) {
@@ -9529,7 +9546,8 @@ function saveState() {
   if (openConvo && !$("p-convos").hidden) p.set("convo", openConvo);
   if (reflOpen && !$("p-refl").hidden) p.set("refl", reflOpen);
   if (ctx.page) p.set("ctx", ctx.page);
-  if (ctxAgent()) { p.set("ctab", ctx.tab); if (ctx.from === "start") p.set("from", "start"); }
+  if (ctx.page) p.set("ctab", ctx.tab);
+  if (ctxAgent()) { if (ctx.from === "start") p.set("from", "start"); }
   const hash = `#${p}`;
   if (location.hash !== hash || location.search) history.replaceState(null, "", location.pathname + hash);  // drops a ?run= once read
   try { localStorage.setItem("dash-run", view || ""); } catch (err) { /* private mode */ }

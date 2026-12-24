@@ -237,15 +237,13 @@ assert.doesNotMatch(chart, /class="sub"/);
 // Hostile text stays text.
 assert.doesNotMatch(chart, /<b>boom|<i>vote/);
 assert.match(chart, /&amp;lt;i&amp;gt;vote/);
-// Stat chips.
-const stats = element("trail-summary").innerHTML;
-assert.match(stats, /Reached <b>2<\/b>/);
-assert.match(stats, /Secondhand <b>1<\/b>/);
-assert.match(stats, /Didn't reach <b>1<\/b>/);
 assert.match(element("trail-text").innerHTML, /&lt;b&gt;The vote moved/);
-// A whisper nobody has heard yet is listed under Upcoming with its actions, but can't be picked to follow.
 assert.doesNotMatch(element("trail-select").innerHTML, /data-trail-opt="scheduled-only"/);
-assert.match(element("trail-select").innerHTML, /Upcoming<\/div><div class="trail-opt"><div class="run-opt trail-up-opt"/);
+assert.match(element("trail-select").innerHTML, /data-trail-later>1 scheduled</);
+run("renderScheduled()");
+assert.match(element("w-later").innerHTML, /data-w-action="cancel" data-w-id="scheduled-only"/);
+assert.equal(run('whisperName({name: "Rates", text: "x"})'), "Rates");
+assert.equal(run('whisperName({text: "You read in the paper: the board will hold a public hearing"})'), "The board will hold a…");
 assert.match(element("trail-select").innerHTML, /&lt;b&gt;The vote moved/);
 assert.doesNotMatch(element("trail-select").innerHTML, /<b>The vote/);
 // A checked conversation that didn't bring it up: a tick on the lane of each person who knew it.
@@ -270,9 +268,9 @@ assert.doesNotMatch(quietChart, /Hollow: built from a conversation/);
 // The trail follows the shared whisper focus.
 context.data.whispers = [told(), told({id: "second", text: "A second one", received: {[cast[3]]: {step: 350, time: "February 13, 2023, 13:00:00"}}})];
 run("setFocus({whisper: 'w'}); renderTrail()");
-assert.match(element("trail-summary").innerHTML, /Reached <b>2<\/b>/);
+assert.equal((element("trail-chart").innerHTML.match(/class="tr-edge told"/g) || []).length, 2);
 run("setFocus({whisper: 'second'}); renderTrail()");
-assert.match(element("trail-summary").innerHTML, /Reached <b>1<\/b>/);
+assert.equal((element("trail-chart").innerHTML.match(/class="tr-edge told"/g) || []).length, 1);
 // No focus: the newest sent whisper.
 run("setFocus({whisper: null}); renderTrail()");
 assert.match(element("trail-text").innerHTML, /A second one/);
@@ -283,7 +281,6 @@ context.data.whispers = [];
 run("renderTrail()");
 assert.match(element("trail-chart").innerHTML, /No whispers sent yet\./);
 assert.match(element("trail-select").innerHTML, /disabled><span class="dd-name">No whispers</);  // the same dropdown, empty
-assert.match(element("trail-summary").innerHTML, /Didn't reach <b>0<\/b>/);
 context.data = {status: "stopped", sim: null};
 run("renderTrail()");
 assert.match(element("trail-chart").innerHTML, /Open or start a run\./);

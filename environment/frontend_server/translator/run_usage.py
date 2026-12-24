@@ -12,7 +12,7 @@ from translator.dashboard import SIM_NAME, USAGE_FILE, _read_json, _read_jsonl, 
 GROUPS = {
   "talk": ("Talking", ("look", "turn", "closing")),
   "choice": ("Choosing", ("meet", "free", "morning")),
-  "after": ("After talks", ("review_points", "review", "summarize_conversation", "planning_thought_on_convo", "memo_on_convo")),
+  "after": ("After chats", ("review_points", "review", "summarize_conversation", "planning_thought_on_convo", "memo_on_convo")),
   "night": ("Night", ("reflect", "ledger", "topics", "day")),
   "daily": ("Daily", ()),
   "judge": ("Judge", ("datacenter_stance", "whisper_mention", "whisper_mention_check")),
@@ -21,7 +21,7 @@ GROUPS = {
 UPKEEP = ("judge", "embed")
 LABELS = {**KINDS, "embedding": "Embeddings", "whisper_mention": "Whisper tracing", "whisper_mention_check": "Whisper tracing"}
 GROUP_OF = {kind: group for group, (_, kinds) in GROUPS.items() for kind in kinds}
-SOURCES = {"desk": ("choice", "Free-time, talk and night choices"), "mind_review": ("after", "After-talk review"),
+SOURCES = {"desk": ("choice", "Free-time, chat and night choices"), "mind_review": ("after", "After-chat review"),
            "opinion_probe": ("judge", "Stance check by a judge"), "whisper_trace": ("judge", "Whisper tracing")}
 JUDGED = (KINDS["datacenter_stance"], SOURCES["opinion_probe"][1])
 RUNS_KEPT = 4
@@ -70,7 +70,7 @@ def _from_log(sim, steps_an_hour):
   for row in _read_jsonl(USAGE_FILE):
     if row.get("sim") != sim:
       continue
-    group, label = ("embed", "Embeddings") if row.get("kind") == "embedding" else SOURCES.get(row.get("source"), ("daily", "Daily life, talks and nights"))
+    group, label = ("embed", "Embeddings") if row.get("kind") == "embedding" else SOURCES.get(row.get("source"), ("daily", "Daily life, chats and nights"))
     _count(cells, row.get("persona"), group, label, row.get("model"), row.get("step"), steps_an_hour,
            ((row.get("in") or 0) + (row.get("out") or 0), 1, row.get("secs") or 0))
   return cells

@@ -82,7 +82,8 @@ def summarize(rows):
         "id": row.get("id"), "text": row.get("text"),
         "targets": row.get("targets") or [], "at": row.get("at"),
         "sent": [], "received": {}, "failed": {}, "cancelled": False,
-        "started": False, "replaces": row.get("replaces")}
+        "started": False, "replaces": row.get("replaces"),
+        **({"name": row["name"]} if row.get("name") else {})}
     elif w and op == "cancel":
       w["cancelled"] = True
     elif w and op == "started":

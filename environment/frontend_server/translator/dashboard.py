@@ -57,6 +57,8 @@ USAGE_FILE = f"{BACKEND_DIR}/logs/api_usage.jsonl"
 
 SETTINGS_FILE = f"{DASH_DIR}/settings.json"
 RUN_LABELS_FILE = f"{DASH_DIR}/run_labels.json"
+WHISPER_NAMES_FILE = f"{DASH_DIR}/whisper_names.json"
+WHISPER_NAME_MAX = 40
 
 # Prices and the cost formula live in the backend's llm/usage.py, shared with
 # the simulation's spending cap. That file imports nothing from the backend,
@@ -248,7 +250,8 @@ def _stance_evidence(sim, name, rows):
 
 def _whispers(sim):
   path = whisper_plan.path_for(f"storage/{sim}")
-  return whisper_plan.summarize(whisper_plan.read(path))
+  names = _read_json(WHISPER_NAMES_FILE, {}) or {}
+  return [{**w, "name": w.get("name") or names.get(w["text"])} for w in whisper_plan.summarize(whisper_plan.read(path))]
 
 
 def _mentions(sim, start):
@@ -2057,6 +2060,7 @@ def _whisper_rows(item, state, known):
                        f"{now.strftime('%B %d, %H:%M')}.")
     at = due.strftime(whisper_plan.TIME_FORMAT)
 
+  name = " ".join(str(item.get("name") or "").split())[:WHISPER_NAME_MAX]
   rows = []
   replaces = item.get("replaces")
   if replaces:
@@ -2066,7 +2070,8 @@ def _whisper_rows(item, state, known):
     del known[str(replaces)]  # A second draft can't replace it again.
     rows.append({"op": "cancel", "id": str(replaces)})
   rows.append({"op": "add", "id": uuid.uuid4().hex[:10], "text": text,
-               "targets": targets, "at": at, "replaces": str(replaces) if replaces else None})
+               "targets": targets, "at": at, "replaces": str(replaces) if replaces else None,
+               **({"name": name} if name else {})})
   return rows
 
 

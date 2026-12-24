@@ -198,12 +198,12 @@ def context_mind(request, sim):
 
 KINDS = {
   "meet": "Meeting someone: talk or not", "look": "Looking in memory before answering", "turn": "Saying the next line",
-  "closing": "Last line as the other leaves", "review_points": "After a talk: listing their points",
-  "review": "After a talk: private review", "reflect": "Night: thinking someone over", "ledger": "Night: promises and reasons",
+  "closing": "Last line as the other leaves", "review_points": "After a chat: listing their points",
+  "review": "After a chat: private review", "reflect": "Night: thinking someone over", "ledger": "Night: promises and reasons",
   "topics": "Night: naming memory topics", "day": "Night: new status and plan", "morning": "Morning: planning the day",
-  "free": "Free time: where to go", "summarize_conversation": "Summing up the talk",
-  "planning_thought_on_convo": "What to plan after a talk", "memo_on_convo": "What stood out in a talk",
-  "event_poignancy": "Scoring how much an event matters", "chat_poignancy": "Scoring how much a talk matters",
+  "free": "Free time: where to go", "summarize_conversation": "Summing up the chat",
+  "planning_thought_on_convo": "What to plan after a chat", "memo_on_convo": "What stood out in a chat",
+  "event_poignancy": "Scoring how much an event matters", "chat_poignancy": "Scoring how much a chat matters",
   "event_triple": "Turning an event into a memory entry", "decide_to_react": "Wait or carry on near someone",
   "action_sector": "Picking a building", "action_arena": "Picking a room", "action_game_object": "Picking an object",
   "pronunciatio": "Picking an emoji", "act_obj_desc": "Describing an object in use",

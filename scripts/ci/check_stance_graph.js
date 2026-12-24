@@ -39,10 +39,10 @@ assert.match(element("stance").innerHTML, /No stance readings in this run\./);
 context.view = null;
 context.data = null;
 assert.equal(run('stanceY({score:0,scale:100,scoring_version:"rubric_v1"})'), 250);
-assert.equal(run('stanceY({score:100,scale:100,scoring_version:"rubric_v1"})'), 4);
-assert.equal(run('stanceY({score:50,scale:100,scoring_version:"rubric_v1"})'), 127);
+assert.equal(run('stanceY({score:100,scale:100,scoring_version:"rubric_v1"})'), run("PLOT_T"));
+assert.equal(run('stanceY({score:50,scale:100,scoring_version:"rubric_v1"})'), run("(PLOT_T + PLOT_B) / 2"));
 assert.equal(run('stanceY({score:1,scale:100})'), 250);
-assert.equal(run('stanceY({score:10,scale:10})'), 4);
+assert.equal(run('stanceY({score:10,scale:10})'), run("PLOT_T"));
 assert.equal(run('stanceY({score:null,scale:100})'), null);
 const nodes = ["Maya", "Rachel", "Elena"].map((name) => ({name, color: "#9299A4", score: null}));
 context.data = {sim: {persona_order: nodes.map((n) => n.name)}, network: {nodes, edges: []}};
@@ -56,7 +56,7 @@ run("renderNetwork()");
 assert.equal(run("JSON.stringify(socialPositions(data.network.nodes,800))"), originalPositions);
 // Both unrated, so the line is dashed "unknown" rather than across or same side.
 assert.equal((element("social-network").innerHTML.match(/class="social-edge unknown"/g) || []).length, 1);
-assert.match(element("social-network").innerHTML, /301 conversations/);
+assert.match(element("social-network").innerHTML, /301 chats/);
 assert(run("socialEdgeWidth(2) > socialEdgeWidth(1)"));
 assert(run("socialEdgeWidth(1000000) <= 8"));
 // Placed by stance, against on the left; a pair on opposite sides of the midpoint is "across", one side "same".
