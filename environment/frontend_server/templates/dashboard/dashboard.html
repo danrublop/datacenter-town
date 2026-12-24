@@ -941,7 +941,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 /* No top padding: the switches sit 8px down, as every other tab's controls do. */
 .u-grid { flex: 1 1 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 0 var(--card-x) var(--space-2); }  /* the space under the charts = the space above the switchers */
 .u-fails-link { font-size: var(--fs-meta); }
-.u-time { min-height: 0; }
 .u-card { min-height: 0; display: flex; flex-direction: column; position: relative; padding: var(--space-2) var(--inner-x); border-radius: var(--radius-card); background: var(--hover); }
 .us-key { margin-right: auto; display: flex; flex-wrap: wrap; gap: 2px var(--space-3); min-width: 0; color: var(--muted); font-size: var(--fs-meta); }
 .us-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
@@ -973,25 +972,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .us-bar i:first-child { border-radius: 3px 0 0 3px; }
 .us-bar i:last-child { border-radius: 0 3px 3px 0; }
 .us-note { padding: 2px var(--space-2) 0; color: var(--faint); font-size: var(--fs-meta); }
-.x-ticks { position: relative; height: 14px; margin-left: var(--labels); box-shadow: 0 -1px 0 var(--faint); }
-.x-ticks span, .y-ticks span { position: absolute; font-size: var(--fs-axis); line-height: 1.2; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.x-ticks span { top: 1px; transform: translateX(-50%); }
-.x-ticks span:first-child { transform: none; }
-.x-ticks span:last-child { transform: translateX(-100%); }
-.u-vchart { --labels: 38px; flex: 1; min-height: 48px; display: grid; grid-template-columns: var(--labels) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 14px; padding-right: var(--labels); }
-.y-ticks { position: relative; }
-.y-ticks span { right: var(--space-1); transform: translateY(-50%); }
-.y-ticks span:first-child { transform: translateY(-15%); }
-.y-ticks span:last-child { transform: translateY(-85%); }
-.u-plot {
-  position: relative; border-left: 1px solid var(--faint);
-  background: linear-gradient(var(--faint), var(--faint)) bottom / 100% 1px no-repeat,
-    repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px calc(100% / var(--ticks)));
-}
-.u-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.u-plot rect { fill: var(--moss); transition: opacity 120ms ease-out; }
-.u-plot svg:hover rect:not(:hover) { opacity: .35; }
-.u-vchart .x-ticks { grid-column: 2; margin-left: 0; box-shadow: none; }
 .chart-tip { position: fixed; z-index: 30; pointer-events: none; max-width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); padding: var(--space-2) var(--space-3); font-size: var(--fs-sub); line-height: 1.5; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); white-space: pre-line; }
 .chart-tip b { display: block; font-size: var(--fs-title); font-weight: var(--w-medium); }
 .chart-tip.wide { max-width: 340px; width: max-content; white-space: normal; }
@@ -1842,7 +1822,6 @@ body { background: var(--panel); }
 .ctx-bar .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ctx-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px; }
 .ctx-body.kinds { grid-template-columns: 300px minmax(0, 1fr); }
-.ctx-body.play { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .ctx-body.one { grid-template-columns: minmax(0, 1fr); }
 .ctx-col { min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5) var(--space-5); background: var(--panel); scrollbar-width: thin; }
 .ctx-col h3 { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-title); font-weight: var(--w-medium); color: var(--ink-head); }
@@ -1853,28 +1832,68 @@ body { background: var(--panel); }
 .ctx-sub { color: var(--muted); font-size: var(--fs-sub); }
 .ctx-sub b { font-weight: var(--w-medium); color: var(--ink); }
 .ctx-empty { display: grid; place-content: center; justify-items: center; gap: var(--space-3); height: 100%; color: var(--muted); text-align: center; }
-.ctx-card { margin-bottom: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
-.ctx-card p:last-child { margin-bottom: 0; }
-.ctx-tag { flex: none; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: var(--fs-axis); font-weight: var(--w-medium); color: var(--muted); white-space: nowrap; }
-.ctx-tag.survey { border-color: color-mix(in srgb, var(--up) 50%, var(--line)); color: var(--up); }
-.ctx-tag.guess { border-color: color-mix(in srgb, var(--amber) 50%, var(--line)); color: var(--amber); }
-.ctx-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--space-5); }
-.ctx-bars > div { display: grid; grid-template-columns: 8.5em 1fr 2.4em; align-items: center; gap: var(--space-2); font-size: var(--fs-sub); }
-.ctx-bars i { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--muted) var(--v), var(--line) var(--v)); }
 .ctx-num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ctx-up { color: var(--up); }
-.ctx-down { color: var(--down); }
-.ctx-map { height: 300px; }
-.ctx-map svg { display: block; width: 100%; height: 100%; }
-.ctx-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); }
-.ctx-table th { padding: 4px var(--space-2) 4px 0; text-align: left; font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
-.ctx-table td { padding: 5px var(--space-2) 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
-.ctx-slide { display: grid; grid-template-columns: 15.5em minmax(60px, 1fr) 2.6em 4.6em; align-items: center; gap: 0 var(--space-3); min-height: 28px; font-size: var(--fs-sub); }
-.ctx-slide.long > label { grid-column: 1 / -1; }
-.ctx-slide.long > input { grid-column: 1 / 3; }
-.ctx-slide.long { padding-bottom: var(--space-1); }
-.ctx-slide label small { color: var(--faint); font-size: var(--fs-axis); }
-.ctx-slide input { width: 100%; height: 3px; margin: 0; border-radius: 2px; -webkit-appearance: none; appearance: none; background: linear-gradient(to right, var(--muted) var(--v), var(--line) var(--v)); cursor: pointer; }
+.tn-places { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.tn-left { display: grid; grid-template-rows: minmax(0, 1fr) 176px; gap: 1px; min-height: 0; }
+.tn-map, .tn-col, .tn-detail { min-width: 0; min-height: 0; background: var(--panel); }
+.tn-map { overflow: hidden; }
+.tn-map svg { display: block; width: 100%; height: 100%; }
+.tn-scroll { overflow-y: auto; scrollbar-width: thin; }
+.tn-col { padding: 0 var(--space-4) var(--space-4); }
+.tn-detail { padding: var(--space-4) var(--space-5); overflow-y: auto; scrollbar-width: thin; }
+.tn-detail h2 { margin: 0 0 var(--space-1); font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink-head); }
+.tn-detail .facts { margin-top: var(--space-3); }
+.tn-detail .facts dd { color: var(--ink); }
+.tn-detail .tn-row { margin-inline: calc(-1 * var(--space-2)); width: calc(100% + 2 * var(--space-2)); }
+.tn-text { margin: var(--space-3) 0 0; max-width: 60ch; line-height: 1.5; }
+:is(.tn-col, .tn-detail) h3 { display: flex; justify-content: space-between; align-items: baseline; margin: var(--space-5) 0 var(--space-1); font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--muted); }
+.tn-col h3 { padding: 0 var(--space-2); }
+.tn-col > h3:first-child { margin-top: var(--space-4); }
+.tn-none { margin: 0; padding: var(--space-2); color: var(--muted); font-size: var(--fs-sub); }
+.tn-source { margin: var(--space-4) 0 0; color: var(--faint); font-size: var(--fs-meta); }
+.tn-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 36px; padding: var(--space-1) var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.tn-row:hover { background: var(--row-hover); }
+.tn-row.on { background: var(--row-on); }
+.tn-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-when { flex: none; color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-regular); font-variant-numeric: tabular-nums; }
+.tn-news { position: relative; min-height: 44px; }
+.tn-news > i { position: relative; z-index: 1; flex: none; width: 9px; height: 9px; border: 2px solid var(--amber); border-radius: 50%; background: var(--panel); }
+.tn-news.in > i { border-color: var(--ink); background: var(--ink); }
+.tn-news::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--space-2) + 4px); width: 1px; background: var(--line); }
+.tn-news:first-child::before { top: 50%; }
+.tn-news:last-child::before { bottom: 50%; }
+.tn-news:only-child::before { display: none; }
+.tn-news:not(.in) .tn-name { color: var(--muted); }
+.tn-news > .tn-when { min-width: 8.5em; text-align: right; }
+.tn-news .faces { padding: 0; }
+.tn-who { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 36px; }
+.tn-person { display: inline-flex; vertical-align: middle; align-items: center; gap: var(--space-2); }
+.tn-person img { width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.tn-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.tn-table th { position: sticky; top: 0; z-index: 1; padding: var(--space-3) var(--space-2) var(--space-2); background: var(--panel); border-bottom: 1px solid var(--line); text-align: left; font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
+.tn-table td { height: 36px; padding: 0 var(--space-2); white-space: nowrap; color: var(--muted); }
+.tn-table td:first-child { border-radius: 8px 0 0 8px; }
+.tn-table td:last-child { border-radius: 0 8px 8px 0; }
+.tn-table td button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.tn-table tbody tr { cursor: pointer; scroll-margin-top: 40px; }
+.tn-table tbody tr:hover td { background: var(--row-hover); }
+.tn-table tbody tr.on td { background: var(--row-on); }
+.tn-place { cursor: pointer; outline: none; }
+.tn-place > path:first-of-type { fill: var(--c); fill-opacity: .08; }
+.tn-place > path.mine:first-of-type { fill-opacity: .3; }
+.tn-place:hover > path:first-of-type { fill-opacity: .18; }
+.tn-place:hover > path.mine:first-of-type { fill-opacity: .42; }
+.tn-place.on > path:first-of-type { fill-opacity: .24; }
+.tn-place.on > path.mine:first-of-type { fill-opacity: .55; }
+.tn-place:focus-visible > .act-walls { stroke: var(--ink); }
+.tn-outline { fill: none; stroke: var(--ink); stroke-width: 2; pointer-events: none; }
+.tn-place:focus-visible > .act-label { text-decoration: underline; }
+.ctx-slide { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(60px, 1fr) 2.4em 18px; gap: 0 var(--space-3); min-height: 28px; padding: 4px var(--space-2); margin-inline: calc(-1 * var(--space-2)); border-radius: 8px; font-size: var(--fs-sub); line-height: 20px; }
+.ctx-slide:hover { background: var(--row-hover); }
+.ctx-slide:focus-within { background: var(--row-on); }
+.ctx-slide label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ctx-slide:focus-within label { white-space: normal; }
+.ctx-slide input { width: 100%; height: 3px; margin: 8px 0 0; border-radius: 2px; -webkit-appearance: none; appearance: none; background: linear-gradient(to right, var(--muted) var(--v), var(--line) var(--v)); cursor: pointer; }
 .ctx-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border: 2px solid var(--panel); border-radius: 50%; background: var(--muted); }
 .ctx-slide input::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid var(--panel); border-radius: 50%; background: var(--muted); }
 .ctx-slide input:hover::-webkit-slider-thumb { background: var(--ink); }
@@ -1883,20 +1902,25 @@ body { background: var(--panel); }
 .ctx-slide.changed input::-moz-range-thumb { background: var(--amber); }
 .ctx-slide.changed output { color: var(--amber); }
 .ctx-slide:not(.changed) .w-link { visibility: hidden; }
+.ctx-slide .w-link { color: var(--amber); font-size: var(--fs-sub); text-decoration: none; }
 .ctx-slide output { text-align: right; }
-.ctx-col details > summary { padding: var(--space-1) 0; color: var(--muted); font-size: var(--fs-sub); cursor: pointer; }
-.ctx-play-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
-.ctx-play-head p { flex: 1; margin: 0; }
 .ctx-stance { display: flex; align-items: baseline; gap: var(--space-3); }
 .ctx-stance b { font-size: 30px; line-height: 1.2; font-weight: var(--w-medium); }
 .ctx-scale { position: relative; height: 6px; margin: var(--space-3) 7px var(--space-2); border-radius: 3px; background: linear-gradient(to right, var(--down), var(--line) 50%, var(--up)); }
 .ctx-scale i { position: absolute; top: -4px; width: 14px; height: 14px; margin-left: -7px; border: 2px solid var(--ink); border-radius: 50%; background: var(--panel); }
 .ctx-scale i.now { background: var(--ink); }
 .ctx-ends { display: flex; justify-content: space-between; margin-bottom: var(--space-3); color: var(--faint); font-size: var(--fs-meta); }
-.ctx-push { display: grid; grid-template-columns: minmax(0, 1fr) 90px 3.4em 5.6em; align-items: center; gap: var(--space-2); min-height: 28px; font-size: var(--fs-sub); line-height: 1.3; }
-.ctx-push > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.ctx-push .bar { position: relative; height: 8px; background: linear-gradient(to right, transparent calc(50% - .5px), var(--faint) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); }
-.ctx-push .bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
+.pv-push { display: grid; grid-template-columns: minmax(0, 1fr) 90px 3.4em 5.6em; align-items: center; gap: var(--space-2); width: calc(100% + 2 * var(--space-2)); min-height: 28px; margin-inline: calc(-1 * var(--space-2)); padding: 4px var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font: var(--fs-sub)/20px var(--sans); text-align: left; }
+button.pv-push { cursor: pointer; }
+button.pv-push:hover { background: var(--row-hover); }
+.pv-push > span:first-child { display: flex; align-items: center; min-width: 0; }
+.pv-push > span:first-child > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-push[aria-expanded="true"] > span:first-child > span { white-space: normal; }
+.pv-push svg { flex: none; width: 12px; height: 12px; margin-left: 4px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 120ms; }
+.pv-push[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pv-push .bar { position: relative; height: 8px; background: linear-gradient(to right, transparent calc(50% - .5px), var(--faint) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); }
+.pv-push .bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
+.pv-sub { padding-left: var(--space-3); }
 .ctx-was { color: var(--amber); font-size: var(--fs-meta); white-space: nowrap; }
 .ctx-kind { display: flex; justify-content: space-between; gap: var(--space-2); width: 100%; padding: 6px var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: var(--fs-sub); text-align: left; cursor: pointer; }
 .ctx-kind span { color: var(--faint); }
@@ -1909,18 +1933,103 @@ body { background: var(--panel); }
 .ctx-read h4 { margin: 0 0 var(--space-1); font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--ink-head); }
 .ctx-read pre { margin: 0; font: var(--fs-sub)/1.5 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ctx-read section.answer { background: none; border: 1px solid var(--line); }
-.ctx-flow { display: flex; flex-direction: column; margin-bottom: var(--space-3); }
-.ctx-step { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-card); background: none; color: var(--ink); font-size: var(--fs-sub); text-align: left; }
-.ctx-step + .ctx-step { margin-top: 18px; }
-.ctx-step + .ctx-step::before { content: "↓"; position: absolute; top: -19px; left: 17px; line-height: 18px; color: var(--faint); }
-.ctx-step > i { color: var(--faint); font-style: normal; }
-.ctx-step b { font-weight: var(--w-medium); }
-.ctx-step small { grid-column: 2 / -1; color: var(--muted); font-size: var(--fs-meta); }
-.ctx-step > span { color: var(--faint); font-size: var(--fs-meta); }
-button.ctx-step { background: var(--hover); cursor: pointer; }
-button.ctx-step:hover:not(:disabled), button.ctx-step[aria-pressed="true"] { border-color: var(--muted); }
-button.ctx-step:disabled { cursor: default; opacity: .6; }
-.ctx-again { padding: var(--space-1) 0 0 var(--space-3); color: var(--muted); font-size: var(--fs-meta); }
+.ctx-tag { flex: none; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: var(--fs-axis); font-weight: var(--w-medium); color: var(--muted); white-space: nowrap; }
+.ctx-tag.guess { border-color: color-mix(in srgb, var(--amber) 50%, var(--line)); color: var(--amber); }
+.lp-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.lp-pane { container-type: size; min-height: 0; background: var(--panel); }
+.lp-map { position: relative; display: grid; grid-template-columns: 112px minmax(0, 320px) 112px; grid-template-rows: repeat(var(--n), 48px); align-content: center; justify-content: center; row-gap: clamp(16px, (100cqh - var(--n) * 48px) / (var(--n) + 1), 52px); height: 100%; }
+.lp-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--faint); stroke-width: 1.5; pointer-events: none; }
+.lp-map > svg .back { stroke: var(--amber); stroke-width: 2; }
+.lp-map > svg marker path { fill: var(--faint); stroke: none; }
+.lp-map > svg marker.back path { fill: var(--amber); }
+.lp-node { z-index: 1; grid-column: 2; display: grid; grid-template-columns: 18px minmax(0, 1fr); align-content: center; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-card); background: var(--row-on); color: var(--ink); font-size: var(--fs-sub); line-height: 1.35; text-align: left; cursor: pointer; }
+.lp-node > i { grid-row: span 2; color: var(--faint); font-style: normal; }
+.lp-node > b { overflow: hidden; font-weight: var(--w-medium); text-overflow: ellipsis; white-space: nowrap; }
+.lp-node > small { color: var(--muted); font-size: var(--fs-meta); }
+.lp-node.code { border: 1px dashed var(--faint); background: var(--panel); }
+.lp-node.none > :is(b, small) { color: var(--faint); }
+.lp-node:hover { background: var(--row-hover); }
+.lp-node[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 20%, var(--panel)); }
+.lp-end { z-index: 1; align-self: center; color: var(--muted); font-size: var(--fs-meta); line-height: 1.3; }
+.lp-end.left { grid-column: 1; margin: 0 36px 0 var(--space-2); text-align: right; }
+.lp-end.right { grid-column: 3; margin: 0 var(--space-2) 0 36px; }
+.lp-end.back { color: var(--amber); }
+.lp-end.mid { grid-column: 2; justify-self: center; }
+.lp-tag { position: absolute; z-index: 1; transform: translateY(-50%); padding-left: var(--space-2); color: var(--muted); font-size: var(--fs-axis); line-height: 1; }
+.lp-side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.lp-about { flex: none; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--line); }
+.lp-about h3 { margin: 0; font-size: var(--fs-title); font-weight: var(--w-medium); color: var(--ink-head); }
+.lp-about p { margin: 0; color: var(--muted); font-size: var(--fs-sub); }
+.lp-tree { flex: none; max-height: 45%; overflow-y: auto; margin: 0; padding: var(--space-2) var(--space-5) var(--space-3); border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 20px; list-style: none; scrollbar-width: thin; }
+.lp-tree ul { margin: 0; padding: 0; list-style: none; }
+.lp-tree > li > span { color: var(--faint); }
+.lp-tree ul > li { position: relative; display: grid; grid-template-columns: minmax(8.5em, auto) minmax(0, 1fr) auto; gap: var(--space-2); padding-left: 20px; }
+.lp-tree ul > li::before { content: ""; position: absolute; left: 5px; top: 0; width: 10px; height: 10px; border: solid var(--faint); border-width: 0 0 1px 1px; }
+.lp-tree ul > li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 10px; bottom: 0; border-left: 1px solid var(--faint); }
+.lp-tree small { overflow: hidden; color: var(--faint); font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.lp-tree .r { color: var(--muted); }
+.lp-tree .w { color: var(--amber); }
+.lp-tree em { font-style: normal; }
+.lp-tree em + em::before { content: " · "; color: var(--faint); }
+.lp-read { flex: 1; }
+.ctx-body.pv-page { grid-template-columns: minmax(0, 1fr) minmax(340px, 38%); }
+.ctx-body.pv-page.pv-mind { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.pv-main { min-width: 0; min-height: 0; overflow-y: auto; background: var(--panel); scrollbar-width: thin; }
+.pv-main section { padding: clamp(8px, 1.5vh, 16px) var(--space-4); border-top: 1px solid var(--line); }
+.pv-main > section:first-child { border-top: 0; }
+.pv-main h3 { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-1); padding-inline: var(--space-2); font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--muted); }
+.pv-main h3 .w-link { margin-left: auto; }
+.pv-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--space-5); }
+.pv-head { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: var(--space-3); }
+.pv-row { display: grid; align-items: center; gap: var(--space-2); width: 100%; min-height: clamp(26px, 3.7vh, 34px); padding: 2px var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font: var(--fs-sub)/20px var(--sans); text-align: left; cursor: pointer; }
+div.pv-row { cursor: default; }
+button.pv-row:hover { background: var(--row-hover); }
+.pv-row[aria-pressed="true"] { background: var(--row-on); }
+.pv-row > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-row.who { grid-template-columns: 52px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2); }
+.pv-row.who img { width: 52px; height: 52px; border: 2px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.pv-row.who span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.pv-row.who b { font-size: var(--fs-head); font-weight: var(--w-medium); }
+.pv-row.stance { align-content: center; gap: 0; padding: var(--space-2) var(--space-3); }
+.pv-row.stance b { margin-right: var(--space-2); font-size: 22px; line-height: 28px; font-weight: var(--w-medium); }
+.pv-row.stance .ctx-scale { overflow: visible; }
+.pv-row.bar { grid-template-columns: 8.5em minmax(0, 1fr) 2.4em; }
+.pv-row.bar i { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--who, var(--muted)) var(--v), var(--line) var(--v)); }
+.pv-row.line { grid-template-columns: 4.2em minmax(0, 1fr) auto; }
+.pv-row.more { grid-template-columns: max-content minmax(0, 1fr) auto; }
+.pv-row.more > :nth-child(2) { color: var(--muted); }
+.pv-for { color: var(--up); }
+.pv-against { color: var(--down); }
+.pv-mixed { color: var(--faint); }
+.pv-src { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-axis); font-weight: var(--w-regular); color: var(--faint); }
+.pv-src::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+.pv-src.survey::before { background: var(--up); }
+.pv-src.guess::before { background: var(--amber); }
+.pv-detail h4 { margin: var(--space-4) 0 var(--space-1); font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--muted); }
+.pv-detail > h3 { font-size: var(--fs-head); }
+.pv-detail .pv-row { margin-inline: calc(-1 * var(--space-2)); width: calc(100% + 2 * var(--space-2)); min-height: 26px; }
+.pv-detail .facts { margin-top: var(--space-2); font-size: var(--fs-sub); }
+.pv-big { font-size: 30px; line-height: 1.3; }
+.pv-detail p > .pv-src { margin-right: 4px; }
+.pv-foot { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); background: var(--panel); }
+.pv-foot .btn:last-child { margin-left: auto; }
+.pv-side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.pv-side > .pv-main { flex: 1; }
+.pv-main .ctx-slide { margin-inline: 0; }
+.pv-heard { display: flex; align-items: center; gap: var(--space-2); }
+.pv-heard img { width: 18px; height: 18px; border: 1px solid var(--who); border-radius: 5px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.pv-main .pv-heard-text { margin: 0; padding: 4px var(--space-2); font-size: var(--fs-sub); }
+.pv-main .ctx-slide.sub label { padding-left: 26px; }
+.pv-result { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.pv-result > :first-child { flex: none; padding: var(--space-4) var(--space-5) var(--space-1); border-bottom: 1px solid var(--line); }
+.pv-result > .ctx-col { flex: 1; }
+.pv-result .ctx-ends { margin-bottom: var(--space-2); }
+.pv-note { margin-bottom: var(--space-2); color: var(--muted); font-size: var(--fs-meta); }
+.pv-note summary { cursor: pointer; }
+.pv-kinds h3 { margin: var(--space-4) 0 var(--space-1); padding-inline: var(--space-2); font-size: var(--fs-meta); color: var(--faint); }
+.pv-kinds.ctx-col { padding-inline: var(--space-3); }
+.pv-prompt.ctx-read section, .pv-prompt.ctx-read section.answer { margin: 0; padding: var(--space-3) 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.pv-prompt.ctx-read .ctx-read-head + section { border-top: 0; padding-top: 0; }
 
 .stage { position: relative; }
 .drawer { position: absolute; z-index: 20; inset: 0 auto 0 0; width: min(560px, 100%); display: flex; border-right: 1px solid var(--divider); box-shadow: 16px 0 40px rgb(0 0 0 / .28); animation: drawer-in 220ms ease-in-out; }
@@ -1933,15 +2042,42 @@ button.ctx-step:disabled { cursor: default; opacity: .6; }
 .side.folded .side-foot { margin-top: auto; }
 .maker { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: var(--fs-axis); font-weight: var(--w-bold); color: var(--ink); }
 .maker[style] { background: currentColor; -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
-.use-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sub); font-variant-numeric: tabular-nums; }
-.use-table th { padding: 4px var(--space-2); text-align: right; font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
-.use-table td { padding: 6px var(--space-2); border-top: 1px solid var(--line); text-align: right; }
-.use-table :is(th, td):first-child { padding-left: 0; text-align: left; }
-.use-table .use-name { display: flex; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; cursor: pointer; }
-.use-table .use-group td { padding-top: var(--space-4); border-top: 0; color: var(--faint); font-size: var(--fs-meta); }
-.use-bar { display: grid; gap: 3px; justify-items: end; }
-.use-bar i { width: var(--v); height: 4px; border-radius: 2px; background: var(--muted); }
-.use-time { height: 200px; display: flex; }
+.uo-over { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); }
+.uo-runs { grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); }
+.uo-main { display: flex; flex-direction: column; overflow: hidden; }
+.uo-head { flex: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-5); min-height: 28px; color: var(--muted); font-size: var(--fs-sub); }
+.uo-head b { margin-right: 2px; font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink-head); }
+.uo-head .btn { margin-left: auto; align-self: center; font-size: var(--fs-sub); font-weight: var(--w-regular); }
+.uo-chart { flex: 1 1 0; min-height: 0; margin-top: var(--space-2); overflow: hidden; }
+.uo-chart svg { display: block; }
+.uo-day { fill: transparent; }
+.uo-day:hover { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
+.uo-key { flex: none; margin: var(--space-2) 0 0; }
+.uo-list { display: grid; gap: 2px; margin-inline: calc(-1 * var(--space-2)); }
+.uo-row { grid-template-columns: minmax(0, 1fr); padding-block: 4px; font-size: var(--fs-sub); }
+.uo-row > .us-name { grid-row: auto; }
+.uo-row small { width: 2.6em; color: var(--faint); font-size: var(--fs-meta); text-align: right; }
+div.uo-row { cursor: default; }
+div.uo-row:hover { background: none; }
+.uo-wrap { flex: 1 1 0; min-height: 0; overflow: auto; margin-inline: calc(-1 * var(--space-2)); scrollbar-width: thin; }
+.uo-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sub); font-variant-numeric: tabular-nums; }
+.uo-table th { position: sticky; top: 0; z-index: 1; width: 13%; padding: 0; background: var(--panel); border-bottom: 1px solid var(--line); text-align: right; }
+.uo-table th:first-child { width: auto; text-align: left; }
+.uo-table th:nth-child(2) { width: 9%; }
+.uo-table th:last-child { width: 10%; }
+.uo-table th button { padding: 6px var(--space-2); border: 0; border-radius: var(--radius-inner); background: none; color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-medium); white-space: nowrap; cursor: pointer; }
+.uo-table th button:hover, .uo-table th[aria-sort] button { color: var(--ink); }
+.uo-table td { padding: 6px var(--space-2); text-align: right; white-space: nowrap; }
+.uo-table td:first-child { border-radius: var(--radius-inner) 0 0 var(--radius-inner); text-align: left; }
+.uo-table td:last-child { border-radius: 0 var(--radius-inner) var(--radius-inner) 0; }
+.uo-table td button { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-overflow: ellipsis; cursor: pointer; }
+.uo-table tbody tr { cursor: pointer; }
+.uo-table tbody tr:hover { background: var(--row-hover); }
+.uo-table tbody tr[aria-selected="true"] { background: var(--row-on); }
+.uo-table .maker { vertical-align: middle; }
+.uo-bad { color: var(--brick); }
+.uo-none { color: var(--faint); }
+.ctx-col .uo-note { margin-top: var(--space-3); color: var(--faint); font-size: var(--fs-meta); }
 </style>
 </head>
 <body>
@@ -7150,6 +7286,7 @@ async function poll() {
     }
     if (view) {
       // A saved run doesn't change: fetch it again only for another run or agent, or now and then.
+      if (poll.runKey?.startsWith(`${view}|`)) Object.assign(data, poll.run);
       const key = `${view}|${openAgent}`;
       if (key !== poll.runKey || Date.now() - poll.runAt > 60000) {
         const runRes = await fetch(`/dashboard/run/${encodeURIComponent(view)}/${q}`);
@@ -7407,9 +7544,9 @@ function useTime(secs) {
   return secs < 60 ? `${Math.round(secs)}s` : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 }
 const MEASURES = {
-  tokens: {label: "Tokens", title: "Tokens", noun: "tokens", of: (g) => g.in + g.out, at: 2, fmt: (n) => num(n), axis: (n) => axisNum(n)},
-  calls: {label: "Calls", title: "Calls", noun: "calls", of: (g) => g.calls, at: 3, fmt: (n) => num(n), axis: (n) => axisNum(n)},
-  time: {label: "Time", title: "Model time", noun: "of model time", of: (g) => g.secs, at: 4, fmt: (n) => useTime(n), axis: (n) => useTime(n)},
+  tokens: {label: "Tokens", title: "Tokens", noun: "tokens", of: (g) => g.in + g.out, fmt: (n) => num(n), axis: (n) => axisNum(n)},
+  calls: {label: "Calls", title: "Calls", noun: "calls", of: (g) => g.calls, fmt: (n) => num(n), axis: (n) => axisNum(n)},
+  time: {label: "Time", title: "Model time", noun: "of model time", of: (g) => g.secs, fmt: (n) => useTime(n), axis: (n) => useTime(n)},
 };
 const COPY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
 const CHECK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
@@ -7429,36 +7566,7 @@ function niceAxis(max, want = 3) {
   const ticks = Math.max(1, Math.ceil(max / step - 1e-9));
   return {top: step * ticks, ticks};
 }
-const axisUsd = (n) => n === 0 ? "$0" : n >= 1 ? `$${+n.toFixed(2)}` : `$${+n.toPrecision(2)}`;
 const axisNum = (n) => n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k` : String(Math.round(n));
-
-const modelLabel = (n) => n.startsWith("text-embedding") ? "embeddings" : n;
-function spendChart(series, m, empty = "No API calls yet.") {
-  const pts = (series?.points || []).map((p) => [p[0], p[m.at] || 0, p[5] || {}]);
-  if (!pts.length) return `<div class="u-vchart"><div class="y-ticks">${[1, 0.5, 0].map((f) => `<span style="top:${(1 - f) * 100}%">${m.axis(0)}</span>`).slice(2).join("")}</div>
-    <div class="u-plot" style="--ticks:2">${emptyMsg(empty)}</div><div class="x-ticks"></div></div>`;
-  const when = (t) => new Date(t * 1000);
-  const fmt = (d) => !d ? "" : series.size >= 86400 ? d.toLocaleDateString(undefined, {weekday: "short", day: "numeric"})
-    : `${d.toLocaleDateString(undefined, {weekday: "short"})} ${d.toTimeString().slice(0, 5)}`;
-  const {top, ticks} = niceAxis(Math.max(...pts.map((p) => p[1])));
-  const bars = pts.map(([at, c, models], i) => {
-    const h = (c / top) * 100;
-    // The hour's split by model, biggest first, with each one's share.
-    const split = Object.entries(models).map(([name, v]) => [name, v[m.at - 1] || 0]).filter(([, v]) => v).sort((a, b) => b[1] - a[1])
-      .map(([name, v]) => [modelLabel(name), `${esc(m.fmt(v))} <span class="tip-dim">${v / c < 0.01 ? "&lt;1" : Math.round((v / c) * 100)}%</span>`]);
-    return `<rect x="${i + 0.08}" y="${100 - h}" width="0.84" height="${h}" data-tip-html="${esc(tipTable(esc(fmt(when(at))), [[m.title, esc(`${m.fmt(c)}${m.at === 1 ? "" : ` ${m.noun}`}`)], ...split]))}"></rect>`;
-  }).join("");
-  const at = [...new Set([0, Math.round((pts.length - 1) / 2), pts.length - 1])];
-  const first = when(pts[0][0]), last = when(pts[pts.length - 1][0]);
-  const oneDay = first && last && first.toDateString() === last.toDateString();
-  const short = (d) => !d ? "" : series.size >= 86400 ? fmt(d) : oneDay ? d.toTimeString().slice(0, 5)
-    : d.getHours() === 0 && d.getMinutes() === 0 ? d.toLocaleDateString(undefined, {weekday: "short"}) : fmt(d);
-  const xs = at.map((i) => `<span style="left:${((i + 0.5) / pts.length) * 100}%">${esc(short(when(pts[i][0])))}</span>`).join("");
-  const ys = Array.from({length: ticks + 1}, (_, k) => `<span style="top:${(k / ticks) * 100}%">${m.axis(top * (1 - k / ticks))}</span>`).join("");
-  return `<div class="u-vchart"><div class="y-ticks">${ys}</div>
-    <div class="u-plot" style="--ticks:${ticks}"><svg viewBox="0 0 ${pts.length} 100" preserveAspectRatio="none" role="img" aria-label="${m.title} over time">${bars}</svg></div>
-    <div class="x-ticks">${xs}</div></div>`;
-}
 
 let usage = null, spend = null, spendAgent = null, spendZoom = null, spendGeom = null;
 async function pollUsage() {
@@ -7572,20 +7680,6 @@ function renderUsage() {
           <button class="u-copy" type="button" data-u-copy="${i}" aria-label="Copy this error" title="Copy">${COPY_ICON}</button></div>`).join("")}</div></section>` : ""}
     </div>`);
   drawSpend();
-}
-function thinTicks(root) {
-  for (const axis of root.querySelectorAll(".x-ticks")) {
-    const spans = [...axis.children];
-    spans.forEach((s) => { s.style.visibility = ""; });
-    let prev = null;
-    spans.forEach((s, i) => {
-      const r = s.getBoundingClientRect();
-      if (prev && r.left < prev.right + 6) {
-        if (i === spans.length - 1) prev.el.style.visibility = "hidden"; else { s.style.visibility = "hidden"; return; }
-      }
-      prev = {el: s, right: r.right};
-    });
-  }
 }
 new ResizeObserver(() => drawSpend()).observe($("p-usage"));
 const spendView = () => { const box = $("us-chart")?.getBoundingClientRect(); return box && spendGeom && {...spendGeom, left: box.left + spendGeom.L}; };
@@ -9182,33 +9276,54 @@ const CTX_TOPICS = {water: "Water", bills: "Bills", jobs_tax: "Jobs and taxes", 
 const CTX_WEIGHTS = {anchoring: ["Anchoring", "how much their starting reasons count"], uptake: ["Uptake", "how much points they hear count"],
   confidence_gate: ["Confidence gate", "how far a point may be from their view"], conformity: ["Conformity", "how far they lean to the room in public"],
   reactivity: ["Reactivity", "how easily they get worked up"], drift_cap: ["Drift cap", "how far traits may drift in a week"]};
-const CTX_LOOPS = [
-  ["Chat", [
-    ["Meets someone", "Decides at their desk whether to talk. A no holds for a while.", "meet"],
-    ["The last line stirs memories", "What was just said lights up related memories, shown only as pointers."],
-    ["Looks before answering", "May open, search, read, reflect or note first. Can also answer or leave right here.", "look"],
-    ["Says the next line", "A private thought and a spoken line. Skipped if they already answered while looking.", "turn"],
-    ["Last word", "When one leaves, the other gets one closing line.", "closing"],
-    ["The chat is summed up", "One sentence that both of them remember.", "summarize_conversation"]],
-    "Steps 2 to 4 repeat, one resident after the other, until someone leaves (20 rounds at most). A leave before the third line doesn't count."],
-  ["After-chat review", [
-    ["Lists the other's points", "Only in runs on the newer prompts (v2); older runs do this inside the review.", "review_points"],
-    ["Reviews the chat in private", "Which points count, which of their reasons changed, what causes what, and trust.", "review"],
-    ["The rules check the answer", "Trust changes first. A point counts only if it quotes something the other really said."],
-    ["The stance is worked out", "By formula, from reasons and expected effects. The model never writes the number."],
-    ["What was said is remembered", "Points they took in and points they rejected both become memories."]],
-    "Each resident in the chat does this alone."],
-  ["Night", [
-    ["Thinks over each person", "One reflection for everyone they talked to that day.", "reflect"],
-    ["Goes over promises and reasons", "What was promised, conceded or left open, and which reasons changed overnight.", "ledger"],
-    ["Names memory topics", "Memories are grouped again, new groups get a name, and unused links fade.", "topics"],
-    ["Rewrites their status and plan", "From yesterday's memories and the night's thoughts.", "day"],
-    ["Plans the morning", "At their desk, before the hourly schedule is made.", "morning"]],
-    "Runs once for each resident when a new day starts. The first day has only the morning."],
-  ["Free time", [
-    ["The day leaves open time", "Checked when a new activity starts, at most once an hour."],
-    ["Chooses where to spend it", "Can look something up twice at most, then picks a place or carries on.", "free"],
-    ["Goes there", "Or carries on with what they were doing."]], ""]];
+const LP_NOTES = {"me.md": "w r?", "beliefs.md": "w r?", "causes.md": "w r?", "changes.md": "w r?", "people/<name>.md": "w r?", "plans.md": "r w?", "diary/<day>.md": "r? w?"};
+const LP_MIND = {"identity.json": "r", "beliefs.jsonl": "r", "causal.jsonl": "r"};
+const LP_TALK = {agent: {...LP_MIND, "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r", "associative_memory/nodes.json": "r"}};
+const LP_FOLDERS = {notes: "minds/<agent>/notes/", agent: "minds/<agent>/", all: "minds/", town: "town map/", persona: "personas/<agent>/bootstrap_memory/", run: "experiment/"};
+const LP_FILES = {"me.md": "who they are", "beliefs.md": "stance and reasons", "causes.md": "what leads to what", "changes.md": "how they changed, and why", "people/<name>.md": "trust, and notes on someone",
+  "plans.md": "what they mean to do", "diary/<day>.md": "their own words", "identity.json": "who they are", "beliefs.jsonl": "reasons and how much each counts", "causal.jsonl": "what leads to what", "relations.json": "trust in people",
+  "graph.jsonl": "memories and topics", "desk.jsonl": "log of desk choices", "turns.jsonl": "log of each reply", "mind_log.jsonl": "log of every change", "graph_log.jsonl": "log of each night",
+  "stances.jsonl": "log of stances", "news.jsonl": "news they read", "facts.txt": "what the town knows", "scratch.json": "status, plan and current activity", "associative_memory/nodes.json": "past chats and events", "conversations.jsonl": "every chat, word for word"};
+const CTX_LOOPS = {
+  chat: {steps: [
+    ["Meets someone", "Decides whether to talk. A no holds for 180 steps.", "meet", {notes: LP_NOTES, agent: {"graph.jsonl": "r w?", "desk.jsonl": "w"}}],
+    ["Says the next line", "A private thought and a spoken line. Not asked if they already answered in step 4.", "turn", LP_TALK],
+    ["The line stirs memories", "Finds memories close to what was just said. None: straight to step 2.", null, {agent: {"graph.jsonl": "r", "turns.jsonl": "w"}}],
+    ["Looks before answering", "Up to 3 looks, thoughts or notes. Can answer or leave right here.", "look",
+      {notes: {...Object.fromEntries(Object.keys(LP_NOTES).map((k) => [k, "r?"])), "diary/<day>.md": "r? w?"}, agent: {"graph.jsonl": "r w?", "turns.jsonl": "w"}}],
+    ["Last word", "The one left behind gets a closing line. Skipped if the 20 rounds run out.", "closing", LP_TALK],
+    ["The chat is summed up", "One sentence that both remember.", "summarize_conversation", {persona: {"associative_memory/nodes.json": "w"}, run: {"conversations.jsonl": "w"}}]],
+    edges: [[1, 2, "yes"], [2, 3, "the other's turn"], [3, 4], [4, 5, "leaves"], [5, 6]],
+    lanes: [["left", 4, 2, "Repeats until someone leaves, 20 rounds at most", "back"], ["right", 2, 5, "Leaves (from the third line on)"]],
+    ends: [["right", 1, "No: carries on or walks off"]]},
+  after: {steps: [
+    ["Lists the other's points", "Each point with the words it came from. Only in runs on the newer prompts (v2).", "review_points", {agent: {"identity.json": "r"}, town: {"facts.txt": "r"}}],
+    ["Reviews the chat in private", "Which points count, which reasons changed, what causes what, and trust.", "review", {agent: {...LP_MIND, "relations.json": "r", "graph.jsonl": "r", "mind_log.jsonl": "w"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}}],
+    ["The rules check the answer", "Trust changes first. A point counts only if it quotes something the other said.", null, {agent: {"relations.json": "w?", "beliefs.jsonl": "w?", "causal.jsonl": "w?", "mind_log.jsonl": "w"}}],
+    ["The stance is worked out", "A formula, from reasons and expected effects. Never the model.", null, {agent: {...LP_MIND, "mind_log.jsonl": "w?"}, all: {"stances.jsonl": "w"}}],
+    ["What was said is remembered", "Points taken in, points rejected, and what they said themselves.", null, {agent: {"graph.jsonl": "w?"}}],
+    ["Their notes are rewritten", "Once everyone in the chat is done. Their own notes, plans and diary are kept.", null, {notes: {"me.md": "w", "beliefs.md": "w", "causes.md": "w", "changes.md": "w", "people/<name>.md": "w"}, agent: {...LP_MIND, "relations.json": "r", "mind_log.jsonl": "r"}}],
+    ["Notes what to plan", "When the chat's time is up in the town.", "planning_thought_on_convo", {persona: {"associative_memory/nodes.json": "w"}}],
+    ["Notes what stood out", "One more memory of the chat.", "memo_on_convo", {persona: {"associative_memory/nodes.json": "w"}}]],
+    edges: [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8]],
+    lanes: [["left", 5, 1, "Next agent in the chat", "back"]],
+    ends: [["right", 3, "Not said: doesn't count"]]},
+  night: {start: "A new day starts", steps: [
+    ["Thinks someone over", "One reflection for each person they talked to that day.", "reflect", {agent: {"identity.json": "r", "graph.jsonl": "r w?", "graph_log.jsonl": "w"}, all: {"news.jsonl": "r"}, persona: {"associative_memory/nodes.json": "r"}}],
+    ["Goes over promises and reasons", "What was promised, conceded or left open, and which reasons changed.", "ledger", {agent: {"identity.json": "r", "beliefs.jsonl": "r w?", "graph.jsonl": "r w?", "graph_log.jsonl": "w", "mind_log.jsonl": "w?"}, all: {"news.jsonl": "r", "stances.jsonl": "w?"}}],
+    ["Memories are grouped again", "Close memories form topics.", null, {agent: {"graph.jsonl": "r w", "graph_log.jsonl": "w"}}],
+    ["Names new topics", "Only topics that are new or changed a lot. Then unused links fade.", "topics", {agent: {"graph.jsonl": "r w", "graph_log.jsonl": "w"}}],
+    ["Rewrites status and plan", "From yesterday's memories and the night's thoughts.", "day", {agent: {...LP_MIND, "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r w"}}],
+    ["Plans the morning", "Up to 8 looks, thoughts or notes, before the hourly schedule is made.", "morning", {notes: LP_NOTES, agent: {"graph.jsonl": "r w?", "desk.jsonl": "w"}, persona: {"scratch.json": "r w"}}]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]],
+    lanes: [["left", 2, 1, "Next person they talked to", "back"], ["right", 0, 6, "First day: straight to the morning"]], ends: []},
+  free: {steps: [
+    ["The day leaves open time", "Checked when a new activity starts, at most once an hour.", null, {persona: {"scratch.json": "r"}}],
+    ["Chooses where to spend it", "Up to 2 looks, thoughts or notes, then a place or carrying on.", "free", {notes: LP_NOTES, agent: {"graph.jsonl": "r w?", "desk.jsonl": "w"}, persona: {"scratch.json": "r"}}],
+    ["Goes there", "Walks over and spends 30 minutes.", null, {persona: {"scratch.json": "w"}}]],
+    edges: [[1, 2, "yes"], [2, 3, "picks a place"]],
+    lanes: [["left", 3, 1, "Next activity", "back"]],
+    ends: [["right", 1, "No: the day goes on"], ["right", 2, "Stays: carries on"]]}};
 
 const ctx = (() => {
   const p = new URLSearchParams(location.hash.slice(1)), page = p.get("ctx") || null;
@@ -9218,10 +9333,7 @@ const ctxSim = () => view || liveSim;
 const ctxAgent = () => ctx.page?.startsWith("agent:") ? ctx.page.slice(6) : null;
 const ctxSigned = (v, n = 2) => { const t = Math.abs(v).toFixed(n); return +t ? `${v < 0 ? "−" : "+"}${t}` : t; };
 const ctxCap = (s) => { const t = String(s).replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
-const ctxTag = (kind) => `<span class="ctx-tag ${kind}">${ctxCap(kind)}</span>`;
-const ctxSide = (v) => v > 0 ? `<span class="ctx-up">For</span>` : `<span class="ctx-down">Against</span>`;
 const ctxWhen = (t) => { const d = parseGameTime(t) || new Date(String(t).replace(" ", "T")); return isNaN(d) ? String(t || "") : `${d.toLocaleDateString("en-US", {month: "short", day: "numeric"})}, ${d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"})}`; };
-const ctxBars = (o) => `<div class="ctx-bars">${Object.entries(o).map(([k, v]) => `<div><span>${esc(k)}</span><i style="--v:${v * 100}%"></i><span class="ctx-num">${v.toFixed(2)}</span></div>`).join("")}</div>`;
 
 async function ctxGet(part, query = {}) {
   try {
@@ -9243,75 +9355,129 @@ function maker(model, provider) {
   const logo = MAKERS.find(([re]) => re.test(model))?.[1] || (provider === "ollama" ? "ollama" : null);
   return logo ? `<span class="maker" style="--logo: url(${PROVIDERS}${logo}.svg)" aria-hidden="true"></span>` : `<span class="maker" aria-hidden="true">${esc(model[0].toUpperCase())}</span>`;
 }
-const USE_STEPS = {step: "Daily life and chats", desk: "Free-time choices", mind_review: "After-chat review", opinion_probe: "Stance scoring", whisper_trace: "Tracing whispers", other: "Other"};
-const use = {runs: [], picked: new Set()};
+const USE_STEPS = {step: "Daily life, chats and nights", desk: "Choices", mind_review: "After-chat review", opinion_probe: "Stance scoring", whisper_trace: "Whisper tracing", embedding: "Embeddings", other: "Other", loose: "Tests, not linked to a run"};
+const USE_COLS = {name: "Run", model: "Model", game: "Game time", secs: "Model time", pace: "Per game day", tokens: "Tokens", errors: "Failed"};
+const USE_HUES = ["talk", "choice", "night", "daily", "after", "judge"].map((k) => SPEND_COLORS[k]);
+const use = {raw: "", runs: [], cells: [], providers: {}, hue: new Map(), pick: null, run: null, sort: "last", down: true};
+const useSum = (cells, k = "secs") => cells.reduce((a, c) => a + c[k], 0);
+const useMaker = (model) => maker(model, use.providers[model]);
+const useLong = (r) => r.game_hours >= 6;
+function useBy(cells, key) {
+  const by = new Map();
+  for (const c of cells) by.set(c[key], [...(by.get(c[key]) || []), c]);
+  return [...by].sort((a, b) => useSum(b[1]) - useSum(a[1]));
+}
+function useLoad(raw) {
+  const d = JSON.parse(raw), read = (rows, loose) => rows.map(([hour, model, source, est, secs, tin, out, calls, errors]) =>
+    ({day: new Date(hour * 1000).setHours(0, 0, 0, 0), model, purpose: loose ? "loose" : source in USE_STEPS ? source : "other", est, secs, tokens: tin + out, out, calls, errors, embed: source === "embedding"}));
+  use.raw = raw;
+  use.providers = d.providers;
+  use.runs = d.runs.map((r) => {
+    const cells = read(r.cells), chat = useBy(cells.filter((c) => !c.embed && !c.est), "model").map(([n]) => n), secs = useSum(cells);
+    return {...r, cells, models: chat, model: chat[0] || "", game: r.game_hours, secs, pace: useLong(r) ? secs / r.game_hours * 24 : null, tokens: useSum(cells, "tokens"), errors: useSum(cells, "errors")};
+  });
+  use.cells = [...use.runs.flatMap((r) => r.cells), ...read(d.unlinked, true)];
+  const chat = useBy(use.cells.filter((c) => !c.embed), "model").map(([n]) => n);
+  use.hue = new Map(chat.map((n, i) => [n, USE_HUES[i % USE_HUES.length]]));
+}
+const useHue = (model) => use.hue.get(model) || SPEND_COLORS.embed;
+const useShare = (v, all) => !all ? "" : v / all < .01 ? "<1%" : `${Math.round(v / all * 100)}%`;
+function useTip(title, cells, split) {
+  const all = useSum(cells), chat = cells.filter((c) => !c.embed && !c.est), est = useSum(cells.filter((c) => c.est)), secs = useSum(chat);
+  return esc(tipTable(title, [["Model time", useTime(all)],
+    ...(split ? useBy(cells, "model").map(([n, cs]) => [{html: `<span class="us-tip" style="--c:${useHue(n)}">${esc(n)}${useMaker(n)}</span>`}, `${useTime(useSum(cs))} <span class="tip-dim">${esc(useShare(useSum(cs), all))}</span>`]) : []),
+    ...(split === "day" ? [] : [["Tokens", num(useSum(cells, "tokens"))], ["Calls", num(useSum(cells, "calls"))], ...(secs ? [["Tokens written / s", (useSum(chat, "out") / secs).toFixed(1)]] : []), ["Failed calls", String(useSum(cells, "errors"))]]),
+    ...(est ? [["Of which estimated", useTime(est)]] : [])]));
+}
+function useRows(cells, by, picks) {
+  const rows = useBy(cells, by), all = useSum(cells), top = Math.max(1e-9, ...rows.map(([, cs]) => useSum(cs)));
+  return `<div class="uo-list">${rows.map(([key, cs]) => {
+    const label = by === "model" ? key : USE_STEPS[key], secs = useSum(cs), tag = picks ? "button" : "div";
+    return `<${tag} class="us-row uo-row"${picks ? ` type="button" data-uo-by="${by}" data-uo-key="${esc(key)}" aria-pressed="${use.pick?.by === by && use.pick.key === key}"` : ""} data-tip-html="${useTip(esc(label), cs, by === "purpose")}">
+      <span class="us-name"><span>${esc(label)}</span>${by === "model" ? useMaker(key) : ""}${cs.some((c) => c.est) ? `<span class="ctx-tag guess">${cs.every((c) => c.est) ? "Estimate" : "Part estimate"}</span>` : ""}<b>${useTime(secs)}</b><small>${esc(useShare(secs, all))}</small></span>
+      <span class="us-bar">${useBy(cs, "model").map(([n, part]) => `<i style="--v:${useSum(part) / top * 100}%;--c:${useHue(n)}"></i>`).join("")}</span></${tag}>`;
+  }).join("")}</div>`;
+}
 async function usePage() {
-  const key = ctx.key;
-  ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">Loading…</div></div></div>`);
-  const d = await fetch("/dashboard/usage/runs/").then((r) => r.ok ? r.json() : null).catch(() => null);
-  if (ctx.page !== "usage" || ctx.key !== key) return;
-  if (!d) { ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">Usage couldn't be loaded.</div></div></div>`); return; }
-  use.runs = d.runs;
-  if (!use.picked.size) for (const r of [d.runs.find((r) => r.name === ctxSim()), ...d.runs].filter(Boolean)) if (use.picked.size < 2) use.picked.add(r.name);
-  const t = d.all.totals, rate = (m) => m.chat && m.secs ? (m.out / m.secs).toFixed(1) : "–";
-  ctxFrame(`<div class="ctx-body"><div class="ctx-col">
-      <h3>Models</h3>
-      <table class="use-table"><thead><tr><th>Model</th><th>Calls</th><th>Tokens</th><th>Time</th><th>Tokens written / s</th><th>Failed</th></tr></thead><tbody>${[...d.all.models].sort((a, b) => b.secs - a.secs).map((m) =>
-        `<tr><td><span class="use-name">${maker(m.name, m.provider)}${esc(m.name)}</span></td><td>${num(m.calls)}</td><td>${num(m.in + m.out)}</td><td>${useTime(m.secs)}</td><td>${rate(m)}</td><td>${m.errors}</td></tr>`).join("")}</tbody></table>
-      <h3>Model time</h3>
-      <p class="ctx-sub">${useTime(t.secs)} and ${num(t.in + t.out)} tokens since ${esc(new Date(d.since * 1000).toLocaleDateString(undefined, {month: "short", day: "numeric"}))}${d.unlinked ? `, of which ${useTime(d.unlinked.secs)} came from tests not linked to a run` : ""}.</p>
-      <section class="u-card use-time">${spendChart(d.all.series, MEASURES.time)}</section>
-      <h3>Runs</h3>
-      <table class="use-table"><thead><tr><th>Tick runs to compare</th><th>Game time</th><th>Tokens</th><th>Time</th></tr></thead><tbody>${d.runs.map((r) =>
-        `<tr><td><label class="use-name"><input type="checkbox" data-use-run="${esc(r.name)}"${use.picked.has(r.name) ? " checked" : ""}>${esc(runTitle(r.name))}</label></td><td>${r.game_hours ? useTime(r.game_hours * 3600) : "–"}</td><td>${num(r.totals.in + r.totals.out)}</td><td>${useTime(r.totals.secs)}</td></tr>`).join("")}</tbody></table>
-    </div><div class="ctx-col" id="use-compare"></div></div>`);
-  useCompare();
-  thinTicks($("ctx"));
+  const key = ctx.key, wait = (text) => ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">${text}</div></div></div>`);
+  if (use.raw) useShow(); else wait("Loading…");
+  const raw = await fetch("/dashboard/usage/runs/").then((r) => r.ok ? r.text() : null).catch(() => null);
+  if (ctx.key !== key || raw === use.raw) return;
+  if (!raw) { if (!use.raw) wait("Usage couldn't be loaded."); return; }
+  useLoad(raw);
+  if (use.cells.length) useShow(); else wait("No model calls recorded yet.");
 }
-function useCompare() {
-  const runs = use.runs.filter((r) => use.picked.has(r.name));
-  if (!runs.length) { $("use-compare").innerHTML = `<div class="ctx-empty">Tick a run to see it here.</div>`; return; }
-  const day = (r, v) => r.game_hours >= 6 ? v / r.game_hours * 24 : null;
-  const row = (label, of, fmt) => {
-    const vals = runs.map(of), top = Math.max(...vals.map((v) => v || 0));
-    return `<tr><td>${label}</td>${vals.map((v) => `<td>${v == null ? "–" : `<span class="use-bar">${fmt(v)}<i style="--v:${top ? v / top * 100 : 0}%"></i></span>`}</td>`).join("")}</tr>`;
-  };
-  const steps = new Map();
-  for (const r of runs) for (const s of r.sources) { const k = USE_STEPS[s.name] || USE_STEPS.other, by = steps.get(k) || steps.set(k, new Map()).get(k); by.set(r.name, (by.get(r.name) || 0) + s.secs); }
-  const most = (by) => Math.max(...by.values()), usd4 = (v) => `$${v.toFixed(2)}`, group = (l) => `<tr class="use-group"><td colspan="${runs.length + 1}">${l}</td></tr>`;
-  $("use-compare").innerHTML = `<h3>Compare</h3><table class="use-table"><thead><tr><th></th>${runs.map((r) => `<th>${esc(runTitle(r.name))}</th>`).join("")}</tr></thead><tbody>
-    <tr><td>Chat model</td>${runs.map((r) => `<td>${r.chat_models.map((m) => `<span class="use-name" style="justify-content:flex-end">${maker(m.name, m.provider)}${esc(m.name)}</span>`).join("") || "–"}</td>`).join("")}</tr>
-    ${row("Game time", (r) => r.game_hours * 3600, useTime)}
-    ${group("Per game day")}
-    ${row("Model time", (r) => day(r, r.totals.secs), useTime)}
-    ${row("Tokens", (r) => day(r, r.totals.in + r.totals.out), num)}
-    ${row("Calls", (r) => day(r, r.totals.calls), (v) => num(Math.round(v)))}
-    ${group("Whole run")}
-    ${row("Model time", (r) => r.totals.secs, useTime)}
-    ${row("Tokens", (r) => r.totals.in + r.totals.out, num)}
-    ${row("Tokens written / s", (r) => r.chat_secs ? r.chat_out / r.chat_secs : null, (v) => v.toFixed(1))}
-    ${row("Failed calls", (r) => r.totals.errors, String)}
-    ${group("Where the time went")}
-    ${[...steps].sort((a, b) => most(b[1]) - most(a[1])).map(([k, by]) => row(esc(k), (r) => by.get(r.name) || 0, useTime)).join("")}
-    ${group("The same chat tokens at OpenAI's prices")}
-    ${row("GPT-4o mini", (r) => r.would_cost["gpt-4o-mini"], usd4)}
-    ${row("GPT-4o", (r) => r.would_cost["gpt-4o"], usd4)}
-  </tbody></table>`;
+function useShow(focus) {
+  if (ctx.tab === "runs") useRuns(); else useOverview();
+  if (focus) $("ctx").querySelector(focus)?.focus({preventScroll: true});
 }
-$("ctx").addEventListener("change", (e) => {
-  const name = e.target.dataset?.useRun;
-  if (!name) return;
-  if (e.target.checked) use.picked.add(name); else use.picked.delete(name);
-  useCompare();
-});
-$("ctx").addEventListener("mousemove", (e) => { if (ctx.page === "usage") chartTipMove(e); });
-
-function ctxText(text) {
-  return text.trim().split(/\n\s*\n/).map((block) => {
-    const [lead, ...items] = block.split(/\n- |^- /).map((t) => t.replace(/\s+/g, " ").trim());
-    return `${lead ? `<p class="ctx-sub">${items.length ? `<b>${esc(lead)}</b>` : esc(lead)}</p>` : ""}${items.length ? `<ul>${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}`;
+function usePace() {
+  const last = use.runs.find(useLong);
+  if (!last) return "";
+  const like = use.runs.filter((r) => useLong(r) && r.agents === last.agents && r.model === last.model).slice(0, 5), paces = like.map((r) => r.pace), lo = useTime(Math.min(...paces)), hi = useTime(Math.max(...paces));
+  return `<span data-tip-html="${esc(tipTable("Model time per game day", like.map((r) => [runTitle(r.name), useTime(r.pace)]), `${last.agents} agents on ${last.model}, runs of 6 game hours or more.`))}">Next run: <b>${lo === hi ? lo : `${lo} to ${hi}`}</b> per game day</span>`;
+}
+function useOverview() {
+  const pick = use.pick, cells = pick ? use.cells.filter((c) => c[pick.by] === pick.key) : use.cells;
+  ctxFrame(`<div class="ctx-body uo-over"><div class="ctx-col uo-main">
+      <div class="uo-head"><span><b>${useTime(useSum(cells))}</b> ${pick ? esc(pick.by === "model" ? pick.key : USE_STEPS[pick.key]) : "model time"}</span>${pick ? `<button class="btn small" type="button" data-uo-all>Show all</button>` : usePace()}</div>
+      <div class="uo-chart" id="uo-chart"></div>
+      <div class="us-key uo-key">${useBy(cells, "model").map(([n]) => `<span><i style="--c:${useHue(n)}"></i>${esc(n)}</span>`).join("")}</div>
+    </div><div class="ctx-col"><h3>By model</h3>${useRows(use.cells, "model", true)}<h3>By purpose</h3>${useRows(use.cells, "purpose", true)}</div></div>`);
+  useDraw();
+}
+function useDraw() {
+  const box = $("uo-chart");
+  if (!box?.clientWidth || !box.clientHeight) return;
+  const pick = use.pick, days = [], W = box.clientWidth, H = box.clientHeight, L = 44, R = W - 4, T = 10, B = H - 22;
+  const last = Math.max(...use.cells.map((c) => c.day));
+  for (const d = new Date(Math.min(...use.cells.map((c) => c.day))); +d <= last; d.setDate(d.getDate() + 1)) days.push(+d);
+  const byDay = new Map(useBy(pick ? use.cells.filter((c) => c[pick.by] === pick.key) : use.cells, "day"));
+  const most = Math.max(...[...byDay.values()].map((cs) => useSum(cs))), unit = most < 3600 ? 60 : 3600, axis = niceAxis(most / unit, Math.max(2, Math.floor((B - T) / 70))), top = axis.top * unit;
+  const slot = (R - L) / days.length, w = Math.min(slot * .84, 72), every = Math.ceil(58 / slot), order = [...use.hue.keys()];
+  const name = (d, o) => new Date(d).toLocaleDateString("en-US", o);
+  const svg = days.map((d, i) => {
+    const x = L + slot * i, cs = byDay.get(d) || [];
+    let y = B;
+    const bars = useBy(cs, "model").sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99)).map(([n, part]) => { const h = useSum(part) / top * (B - T); y -= h; return `<rect x="${(x + (slot - w) / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${useHue(n)}"/>`; }).join("");
+    return `${bars}${i % every ? "" : `<text class="axis" x="${(x + slot / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${name(d, {month: "short", day: "numeric"})}</text>`}<rect class="uo-day" x="${x.toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${B - T}" data-tip-html="${useTip(name(d, {weekday: "short", month: "short", day: "numeric"}), cs, "day")}"/>`;
   }).join("");
+  const grid = Array.from({length: axis.ticks + 1}, (_, k) => k / axis.ticks).map((v) => { const y = B - v * (B - T); return `<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text class="axis y" x="${L - 8}" y="${y + 4}" text-anchor="end">${+(v * axis.top).toFixed(2)}${unit === 60 ? "m" : "h"}</text>`; }).join("");
+  box.innerHTML = `<svg class="trail-axis" width="${W}" height="${H}" role="img" aria-label="Model time per day: ${esc(days.map((d) => `${name(d, {month: "short", day: "numeric"})} ${useTime(useSum(byDay.get(d) || []))}`).join(", "))}">${grid}${svg}</svg>`;
 }
+function useRuns() {
+  if (!use.runs.length) { ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty">No runs have used a model yet.</div></div></div>`); return; }
+  const run = use.runs.find((r) => r.name === use.run) || use.runs.find((r) => r.name === ctxSim()) || use.runs[0], key = use.sort;
+  use.run = run.name;
+  const of = (r) => key === "name" ? runTitle(r.name) : r[key], way = use.down ? -1 : 1;
+  const rows = [...use.runs].sort((a, b) => { const x = of(a), y = of(b); return x == null || y == null ? (x == null) - (y == null) : way * (typeof x === "string" ? x.localeCompare(y, undefined, {numeric: true}) : x - y); });
+  const none = `<span class="uo-none">–</span>`;
+  const at = $("uo-wrap")?.scrollTop || 0;
+  ctxFrame(`<div class="ctx-body uo-runs"><div class="ctx-col uo-main"><div class="uo-wrap" id="uo-wrap"><table class="uo-table" role="grid" aria-label="Runs"><thead><tr>${Object.entries(USE_COLS).map(([k, label]) =>
+      `<th scope="col"${k === key ? ` aria-sort="${use.down ? "descending" : "ascending"}"` : ""}><button type="button" data-uo-sort="${k}">${label}${k === key ? use.down ? " ↓" : " ↑" : ""}</button></th>`).join("")}</tr></thead><tbody>${rows.map((r) =>
+      `<tr data-uo-run="${esc(r.name)}" aria-selected="${r === run}"><td><button type="button"${runTitle(r.name) === r.name ? "" : ` title="${esc(r.name)}"`}>${esc(runTitle(r.name))}</button></td><td>${r.models.map((n) => `<span title="${esc(n)}">${useMaker(n)}</span>`).join(" ") || none}</td><td>${r.game ? useTime(r.game * 3600) : none}</td><td>${useTime(r.secs)}</td><td>${r.pace == null ? "" : useTime(r.pace)}</td><td>${num(r.tokens)}</td><td${r.errors ? ` class="uo-bad"` : ""}>${r.errors}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="ctx-col"><div class="uo-head"><b>${esc(runTitle(run.name))}</b><button class="btn small" type="button" data-uo-open="${esc(run.name)}"${run.saved ? "" : " disabled"}>Open its Usage tab</button></div>
+      <h3>By purpose</h3>${useRows(run.cells, "purpose")}<h3>By model</h3>${useRows(run.cells, "model")}
+      ${run.saved ? "" : `<p class="uo-note">This run's folder isn't in storage, so it can't be opened. Game time assumes 10-second steps.</p>`}</div></div>`);
+  $("uo-wrap").scrollTop = at;
+}
+new ResizeObserver(() => { if (ctx.page === "usage") useDraw(); }).observe($("ctx"));
+$("ctx").addEventListener("click", (e) => {
+  if (ctx.page !== "usage") return;
+  const hit = (attr) => e.target.closest(`[data-uo-${attr}]`)?.dataset, row = hit("by"), sort = hit("sort")?.uoSort, open = hit("open")?.uoOpen, run = hit("run")?.uoRun;
+  if (row) {
+    use.pick = use.pick?.by === row.uoBy && use.pick.key === row.uoKey ? null : {by: row.uoBy, key: row.uoKey};
+    useShow(`[data-uo-by="${row.uoBy}"][data-uo-key="${CSS.escape(row.uoKey)}"]`);
+  } else if (hit("all")) { use.pick = null; useShow("[data-uo-by]"); }
+  else if (sort) {
+    use.down = use.sort === sort ? !use.down : !["name", "model"].includes(sort);
+    use.sort = sort;
+    useShow(`[data-uo-sort="${sort}"]`);
+  } else if (open) {
+    if (open === ctxSim()) ctxClose(); else switchRun(open);
+    document.querySelector('[data-pane="p-usage"]').click();
+  } else if (run) { use.run = run; useShow(`[data-uo-run="${CSS.escape(run)}"] button`); }
+});
 
 function ctxSync() {
   const box = $("ctx"), sim = ctxSim(), agent = ctxAgent();
@@ -9352,79 +9518,273 @@ function ctxProblem(d) {
   ctxFrame(`<div class="ctx-body one"><div class="ctx-col"><div class="ctx-empty"><span>${esc(d.error)}</span>${d.has?.start && ctx.from === "run" ? `<button class="btn small" type="button" data-ctx-from="start">Show their starting persona</button>` : ""}</div></div></div>`);
 }
 
+const townPicks = {};
+const townHours = (p) => p.kind === "home" ? "Private" : p.hours === "always" ? "Always open" : p.hours ? p.hours.split("-").map((h) => `${h % 12 || 12}${h % 24 < 12 ? "am" : "pm"}`).join("\u2060–\u2060") : "";
+const townShort = (text) => text.split(/[.:](?=\s|$)/)[0];
+const townFace = (name) => rosterOrder().includes(name) ? `<img src="${sprite(name)}" alt="" style="--who:${agentColor(name)}">` : "";
+const townPerson = (name) => `<span class="tn-person">${townFace(name)}${esc(name)}</span>`;
+const townSource = (file) => `<p class="tn-source">From the map's current files: ${esc(ctx.info.maze)}/${file}</p>`;
+const townFull = (text) => /^[.:]?$/.test(text.slice(townShort(text).length)) ? "" : `<p class="tn-text">${esc(text)}</p>`;
+const townRow = (key, inner, cls = "") => `<button class="tn-row ${cls}" type="button" data-town-pick="${esc(key)}" aria-pressed="false">${inner}</button>`;
+function townBlocks(text) {
+  return text.trim().split(/\n\s*\n/).map((block) => {
+    const [lead, ...items] = block.split(/\n- |^- /).map((t) => t.replace(/\s+/g, " ").trim());
+    return {lead, items};
+  });
+}
+function townNews() {
+  const items = whisperItems(), known = new Set(items.map((w) => w.text)), extra = new Map();
+  for (const r of ctx.info.news) {
+    if (known.has(r.text)) continue;
+    if (!extra.has(r.text)) extra.set(r.text, {id: `paper-${extra.size}`, text: r.text, targets: [], sent: [], failed: {}, status: "sent", received: {}});
+    const w = extra.get(r.text);
+    if (!w.sent.includes(r.name)) { w.targets.push(r.name); w.sent.push(r.name); w.received[r.name] = {time: r.time}; }
+  }
+  const time = (t) => parseGameTime(t) || new Date(String(t).replace(" ", "T"));
+  return [...items, ...extra.values()].map((w) => {
+    const first = Object.values(w.received || {}).map((r) => r.time).sort((a, b) => time(a) - time(b))[0], at = first || w.at;
+    return {key: `news:${w.id}`, w, f: whisperFacts(w), arrived: w.sent.length > 0, at, order: at ? +time(at) : Infinity};
+  }).sort((a, b) => b.arrived - a.arrived || a.order - b.order);
+}
+function townRules() {
+  const blocks = townBlocks(ctx.info.rules.replace(/^.* rules\n/, "")), listed = ctx.info.places.filter((p) => p.hours || p.owner).map((p) => p.name);
+  return {note: blocks.filter((b) => !b.items.length).map((b) => b.lead).join(" "),
+    groups: blocks.map((b) => ({...b, items: b.items.filter((t) => !listed.some((name) => t.startsWith(name)))})).filter((b) => b.items.length)};
+}
+
 function ctxTown(d) {
-  const news = new Map();
-  for (const r of d.news) { const k = `${r.time}|${r.text}`; news.set(k, {...r, who: [...(news.get(k)?.who || []), r.name]}); }
-  const hours = (p) => p.kind === "home" ? "Private" : p.hours === "always" ? "Always open" : p.hours ? p.hours.split("-").map((h) => `${h}:00`).join("\u2060–\u2060") : "";
-  const none = (what) => `<p class="ctx-sub">This run's map has no ${what}.</p>`;
-  ctxFrame(`<div class="ctx-body"><div class="ctx-col">
-    <h3>Floor plan</h3><div class="ctx-map" id="ctx-map"></div>
-    <h3>Places</h3>${d.places.length ? `<table class="ctx-table"><thead><tr><th>Place</th><th>Open</th><th>Owner</th><th>Rooms</th></tr></thead><tbody>${d.places.map((p) =>
-      `<tr><td>${esc(p.name)}</td><td>${esc(hours(p))}</td><td>${esc(p.owner || "")}</td><td class="ctx-sub">${esc((p.rooms || []).join(", "))}</td></tr>`).join("")}</tbody></table>` : none("list of places")}
-  </div><div class="ctx-col">
-    <h3>Datacenter facts</h3>${d.facts ? ctxText(d.facts) : none("shared facts")}
-    <h3>News in this run</h3>${news.size ? [...news.values()].map((r) => `<div class="ctx-card"><p>${esc(r.text)}</p><p class="ctx-sub">${esc(ctxWhen(r.time))} · ${esc(r.who.join(", "))}</p></div>`).join("") : `<p class="ctx-sub">No news reached anyone in this run.</p>`}
-    <h3>Town rules</h3>${d.rules ? ctxText(d.rules.replace(/^.* rules\n/, "")) : none("written rules")}
-  </div></div>`);
+  const list = `<div class="tn-col tn-scroll" id="tn-list"></div>`;
+  for (const id of ["tn-list", "tn-detail"]) delete drawn[id];
+  ctxFrame(ctx.tab === "places"
+    ? `<div class="ctx-body tn-places"><div class="tn-left"><div class="tn-map" id="ctx-map"><div class="ctx-empty">${d.maze ? "Loading…" : "This run doesn't say which map it used."}</div></div><div class="tn-detail" id="tn-detail" aria-live="polite"></div></div>${list}</div>`
+    : `<div class="ctx-body">${list}<div class="tn-detail tn-scroll" id="tn-detail" aria-live="polite"></div></div>`);
+  townList();
   ctxMap();
 }
+function townList() {
+  const d = ctx.info, none = (what) => `<p class="tn-none">${what}</p>`;
+  let html;
+  if (ctx.tab === "places") {
+    html = d.places.length ? `<table class="tn-table"><thead><tr><th>Place</th><th>Open</th><th>Owner</th></tr></thead><tbody>${d.places.map((p) =>
+      `<tr data-town-pick="${esc(p.name)}"><td><button type="button" aria-pressed="false">${esc(p.name)}</button></td><td>${esc(townHours(p)) || "–"}</td><td>${p.owner ? townPerson(p.owner) : ""}</td></tr>`).join("")}</tbody></table>` : none("This run's map has no list of places.");
+  } else if (ctx.tab === "status") {
+    const facts = d.facts ? townBlocks(d.facts).flatMap((b) => b.items) : [], news = townNews();
+    const rows = (arrived) => news.filter((n) => n.arrived === arrived).map((n) => townRow(n.key,
+      `<i></i><span class="tn-name">${esc(whisperName(n.w))}</span>${faceStack(arrived ? n.w.sent : n.w.targets, whisperTip(arrived ? n.w.sent : n.w.targets))}<span class="tn-when">${["sent", "scheduled"].includes(n.f.status) ? "" : `${esc(n.f.label)} · `}${esc(ctxWhen(n.at))}</span>`, `tn-news${arrived ? " in" : ""}`)).join("");
+    const group = (title, arrived, note = "") => rows(arrived) && `<h3>${title}${note}</h3><div class="tn-line">${rows(arrived)}</div>`;
+    html = `<h3>What everyone knows</h3>${facts.map((t, i) => townRow(`fact:${i}`, `<span class="tn-name">${esc(townShort(t))}</span>`)).join("") || none("This run's map has no shared facts.")}
+      ${news.length ? group("News that arrived", true) + group("News that hasn't arrived", false, `<span class="tn-when">Run is at ${esc(ctxWhen(data.sim.curr_time))}</span>`) : `<h3>News</h3>${none("This run has no news.")}`}`;
+  } else {
+    html = !d.rules ? none("This run's map has no written rules.") : townRules().groups.map((b, g) => `<h3>${esc(b.lead || "Rules")}</h3>${b.items.map((t, i) => townRow(`rule:${g}:${i}`, `<span class="tn-name">${esc(townShort(t))}</span>`)).join("")}`).join("");
+  }
+  paint($("tn-list"), html);
+  townShow();
+}
+function townShow(pick) {
+  const keys = [...$("tn-list").querySelectorAll("[data-town-pick]")].map((el) => el.dataset.townPick);
+  if (pick) townPicks[ctx.tab] = pick;
+  let key = townPicks[ctx.tab];
+  if (!keys.includes(key)) key = (ctx.tab === "status" && townNews().filter((n) => n.arrived).pop()?.key) || keys[0];
+  for (const el of $("ctx").querySelectorAll("[data-town-pick]")) {
+    const on = el.dataset.townPick === key;
+    el.classList.toggle("on", on);
+    (el.querySelector("button") || el).setAttribute("aria-pressed", String(on));
+  }
+  $("ctx").querySelector(".tn-outline")?.setAttribute("d", $("ctx").querySelector(".tn-place.on > .act-walls")?.getAttribute("d") || "");
+  paint($("tn-detail"), key ? townDetail(key) : `<div class="ctx-empty">Nothing to show for this run.</div>`);
+}
+function townDetail(key) {
+  const d = ctx.info, [kind, a, b] = key.split(":"), title = (t, note = "") => `<h2>${esc(t)}</h2>${note && `<p class="ctx-sub">${note}</p>`}`;
+  if (ctx.tab === "places") {
+    const p = d.places.find((x) => x.name === key), kinds = {public: "Public", shared: "Shared", workplace: "Workplace", home: "Home"};
+    const facts = [["Kind", esc(kinds[p.kind] || p.kind)], ["Open", esc(townHours(p))], ["Owner", p.owner && `${townPerson(p.owner)}${rosterOrder().includes(p.owner) ? "" : ` <span class="ctx-sub">not in this run</span>`}`], ["Rooms", esc((p.rooms || []).join(", "))]].filter(([, v]) => v);
+    return `${title(p.name)}${facts.length ? `<dl class="facts">${facts.map(([l, v]) => `<dt>${l}</dt><dd>${v}</dd>`).join("")}</dl>` : `<p class="ctx-sub">The map gives no hours, owner or rooms.</p>`}`;
+  }
+  if (kind === "news") {
+    const n = townNews().find((x) => x.key === key), {w, f} = n;
+    const heard = (name) => w.received?.[name] ? esc(ctxWhen(w.received[name].time)) : w.failed?.[name] ? `Didn't arrive: ${esc(w.failed[name])}` : f.status === "cancelled" ? "Cancelled" : "Not yet";
+    return `${title(whisperName(w), `${n.arrived ? "Arrived" : esc(f.label)} ${esc(ctxWhen(n.at))}${w.inherited ? " · earlier run" : ""}`)}<p class="tn-text">${esc(w.text)}</p>
+      <h3>${n.arrived ? "Who heard it" : "Who it is for"}</h3>${w.targets.map((name) => `<div class="tn-who">${townPerson(name)}<span class="tn-when">${heard(name)}</span></div>`).join("")}`;
+  }
+  if (kind === "fact") {
+    const text = townBlocks(d.facts).flatMap((x) => x.items)[a];
+    return `${title(townShort(text), "Everyone in town knows this")}${townFull(text)}${townSource("facts.txt")}`;
+  }
+  const {note, groups} = townRules(), text = groups[a].items[b], named = d.places.filter((p) => text.toLowerCase().includes(p.name.toLowerCase()));
+  return `${title(townShort(text))}${townFull(text)}
+    ${named.length ? `<h3>Places it names</h3>${named.map((p) => `<button class="tn-row" type="button" data-town-place="${esc(p.name)}"><span class="tn-name">${esc(p.name)}</span><span class="tn-when">${esc(townHours(p))}</span></button>`).join("")}` : ""}
+    ${note ? `<h3>If someone breaks it</h3><p class="ctx-sub">${esc(note)}</p>` : ""}${townSource("rules.txt")}`;
+}
+function townLabels(sectors, {W, H, k, ox, oy}) {
+  const owner = (x, y) => x < 0 || y < 0 || x >= sectors.w || y >= sectors.h ? undefined : sectors.at(x, y);
+  const covers = (b, ok) => {
+    for (let y = Math.floor((b.y - oy) / k); y <= Math.floor((b.y + b.h - oy) / k); y++) for (let x = Math.floor((b.x - ox) / k); x <= Math.floor((b.x + b.w - ox) / k); x++) if (!ok(owner(x, y))) return false;
+    return true;
+  };
+  const out = [], size = (lines) => ({lines, w: labelWidth(lines) + 6, h: lines.length * 12 + 4});
+  for (const s of sectors) {
+    const name = s.name.trim(), wide = (s.x1 - s.x0 + 1) * k, mx = ox + (s.sx / s.n + .5) * k, my = oy + (s.sy / s.n + .5) * k;
+    const inside = size(planName(name, wide - 10)), spots = [];
+    for (let y = s.y0; y <= s.y1; y += .5) for (let x = s.x0; x <= s.x1; x += .5) spots.push({...inside, x: ox + x * k, y: oy + y * k});
+    const gap = (b) => Math.hypot(b.x + b.w / 2 - mx, b.y + b.h / 2 - my), near = (list) => list.sort((a, b) => gap(a) - gap(b));
+    const outside = [name, null].flatMap((one) => {
+      const box = size(one ? [one] : planName(name, wide)), found = [];
+      for (const y of [oy + (s.y1 + 1) * k + 2, oy + s.y0 * k - box.h - 2]) for (let shift = -wide / 2; shift <= wide / 2; shift += k / 2) found.push({...box, x: ox + (s.x0 + s.x1 + 1) / 2 * k - box.w / 2 + shift, y, cost: Math.abs(shift)});
+      return found.sort((a, b) => a.cost - b.cost);
+    });
+    const clear = (b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H && !out.some((o) => planClash(b, o));
+    const own = (b) => clear(b) && covers(b, (at) => at === name), reach = (b, axis, by) => { let n = 0; while (own({...b, [axis]: b[axis] + (n + 1) * by})) n++; return n; };
+    const centred = (b) => b && ["y", "x"].reduce((c, axis) => ({...c, [axis]: c[axis] + (reach(c, axis, 1) - reach(c, axis, -1)) / 2}), b);
+    const spot = centred(near(spots).find(own)) || outside.find((b) => clear(b) && covers(b, (at) => !at));
+    if (spot) out.push({...spot, name});
+  }
+  return out;
+}
 function ctxMap() {
+  if (ctx.tab === "status" && ctx.info && !ctx.info.error) townList();
   const box = $("ctx-map"), sectors = ctx.info?.maze && actMap(ctx.info.maze);
-  if (!box || ctx.mapped || !sectors || !actData || actSim !== ctxSim()) return;
-  const W = box.clientWidth, H = box.clientHeight, fit = planFit(sectors, W, H), owner = Object.fromEntries(ctx.info.places.map((p) => [p.name, p.owner]));
-  const rooms = sectors.map((s) => { const who = owner[s.name.trim()], mine = rosterOrder().includes(who); return `<path d="${planRoom(s, fit)}" fill="${mine ? agentColor(who) : "var(--ink)"}" fill-opacity="${mine ? .3 : .08}"/>`; });
-  const names = townNames(sectors, fit, new Map()).flatMap((l) => l.lines.map((t, i) => `<text class="act-label" x="${l.x + l.w / 2}" y="${l.y + 10 + i * 12}" text-anchor="middle">${esc(t)}</text>`));
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Floor plan of the town">${rooms.join("")}${planWalls(sectors, fit)}${names.join("")}</svg>`;
+  if (!box || ctx.mapped || !sectors) return;
   ctx.mapped = true;
+  if (!ctx.info.places.length) { ctx.info.places = sectors.map((s) => ({name: s.name.trim()})); townList(); }
+  const W = box.clientWidth, H = box.clientHeight, fit = planFit(sectors, W - 24, H - 48), owner = Object.fromEntries(ctx.info.places.map((p) => [p.name, p.owner]));
+  fit.ox += 12; fit.oy += 24;
+  const labels = new Map(townLabels(sectors, {...fit, W, H}).map((l) => [l.name, l]));
+  const rooms = sectors.map((s) => {
+    const name = s.name.trim(), who = owner[name], mine = rosterOrder().includes(who), l = labels.get(name), is = (x, y) => x >= 0 && y >= 0 && x < sectors.w && y < sectors.h && sectors.at(x, y) === name;
+    const edges = sectors.edges.filter(([x, y, flat]) => is(x, y) || (flat ? is(x, y - 1) : is(x - 1, y)));
+    return `<g class="tn-place" role="button" tabindex="0" data-town-pick="${esc(name)}" aria-label="${esc(name)}" aria-pressed="false" style="--c:${mine ? agentColor(who) : "var(--ink)"}"><title>${esc(name)}</title><path class="${mine ? "mine" : ""}" d="${planRoom(s, fit)}"/>${planWalls({edges}, fit)}${l ? l.lines.map((t, i) => `<text class="act-label" x="${(l.x + l.w / 2).toFixed(1)}" y="${(l.y + 12 + i * 12).toFixed(1)}" text-anchor="middle">${esc(t)}</text>`).join("") : ""}</g>`;
+  });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Floor plan of the town">${rooms.join("")}<path class="tn-outline"/></svg>`;
+  townShow();
+}
+$("ctx").addEventListener("click", (e) => {
+  const go = e.target.closest("[data-town-place]"), el = e.target.closest("[data-town-pick]");
+  if (go) { townPicks.places = go.dataset.townPlace; ctxOpen("town", {tab: "places"}); return; }
+  if (!el) return;
+  townShow(el.dataset.townPick);
+  if (el.closest("svg")) $("tn-list").querySelector(".on")?.scrollIntoView({block: "nearest"});
+});
+$("ctx").addEventListener("keydown", (e) => {
+  const el = e.target.closest("g[data-town-pick]");
+  if (el && ["Enter", " "].includes(e.key)) { e.preventDefault(); el.dispatchEvent(new MouseEvent("click", {bubbles: true})); }
+});
+
+const AG_SOURCE = {survey: "Survey", guess: "Guess", written: "Written"};
+const AG_FROM = {survey: (g) => `Answers of survey respondent ${esc(g.respondent)}.`, guess: () => "Our choice, not measured.", written: () => "Made up for this town."};
+const agSrc = (kind) => `<span class="pv-src ${kind}">${AG_SOURCE[kind]}</span>`;
+const agFrom = (kind) => `<p class="ctx-sub">${agSrc(kind)} ${AG_FROM[kind](ctx.info.profile.grounding || {})}</p>`;
+const agSide = (v) => v > 0 ? `<span class="pv-for">For</span>` : v < 0 ? `<span class="pv-against">Against</span>` : `<span class="pv-mixed">Mixed</span>`;
+const agValue = (k) => ctxCap(k === "green" ? "environment" : k);
+const agRanked = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
+const agItem = (key, cls, body) => `<button class="pv-row ${cls}" type="button" data-ag-item="${esc(key)}" aria-pressed="false">${body}</button>`;
+const agBar = (label, v) => `<span>${esc(label)}</span><i style="--v:${v * 100}%"></i><span class="ctx-num">${v.toFixed(2)}</span>`;
+const agBars = (rows) => rows.map(([k, v]) => `<div class="pv-row bar">${agBar(ctxCap(k), v)}</div>`).join("");
+const agScale = (now, was = now) => { const at = (s) => `left:${(s + 1) * 50}%`; return `<div class="ctx-scale">${was === now ? "" : `<i style="${at(was)}"></i>`}<i class="now" style="${at(now)}"></i></div>`; };
+const agSum = (rows) => rows.reduce((a, e) => a + e.push, 0);
+const agReal = () => ctx.info.profile.grounding?.respondent ? "survey" : "guess";
+const agStakeSide = (s) => {
+  const sides = new Set(ctx.info.profile.reasons.filter((r) => (s.reasons || []).includes(r.claim)).map((r) => Math.sign(r.polarity)));
+  return sides.size ? agSide(sides.size > 1 ? 0 : [...sides][0]) : `<span class="pv-mixed">No side</span>`;
+};
+const agPush = (label, was, now, top, open = null, key = "") => {
+  const tag = open === null ? "div" : "button", moved = ctxSigned(was, 3) !== ctxSigned(now, 3);
+  return `<${tag} class="pv-push"${open === null ? "" : ` type="button" data-ag-open="${key}" aria-expanded="${open}"`}><span title="${esc(label)}"><span>${esc(label)}</span>${open === null ? "" : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`}</span><span class="bar"><i style="--c:var(--${now < 0 ? "down" : "up"});${now < 0 ? "right" : "left"}:50%;width:${Math.abs(now) < .0005 ? 0 : `max(2px, ${Math.abs(now) / top * 50}%)`}"></i></span><span class="ctx-num">${ctxSigned(now, 3)}</span><span class="ctx-was">${moved ? `was ${ctxSigned(was, 3)}` : ""}</span></${tag}>`;
+};
+
+function ctxWho(d) {
+  const p = d.profile, i = p.identity, g = p.grounding || {}, real = agReal(), agent = ctxAgent(), words = i.self_description || {}, values = agRanked(p.values);
+  const none = `<p class="ctx-sub pv-heard-text">None saved.</p>`;
+  const more = [["words", "Own words", words.actual?.trim() || "None saved", real], ["world", "Worldview", Object.keys(p.kahan).map(ctxCap).join(", "), "guess"],
+    ["messengers", "Trust in messengers", agRanked(p.messengers).slice(0, 2).map(([k]) => ctxCap(k)).join(", "), "guess"],
+    ["survey", "Survey respondent", g.respondent ? [g.age_band, g.sex, g.party].filter(Boolean).join(", ") : "None saved", real]];
+  ctxFrame(`<div class="ctx-body pv-page" style="--who:${agentColor(agent)}"><div class="pv-main">
+    <section class="pv-head">${agItem("bio", "who", `<img src="${sprite(agent)}" alt=""><span><span><b>${esc(i.name)}</b></span><span>${esc(i.background)}</span><span class="ctx-sub">${[i.age, i.home?.split(":").pop(), i.traits.join(", ")].filter(Boolean).map(esc).join(" · ")}</span></span>`)}
+      ${agItem("stance", "stance", `<span><b>${ctxSigned(d.now.stance)}</b>${esc(ctxCap(d.now.word))}</span>${agScale(d.now.stance)}`)}</section>
+    <section class="pv-two"><div><h3>Top values ${agSrc(real)}<button class="w-link" type="button" data-ag-item="values" aria-pressed="false">All ${values.length}</button></h3>${values.slice(0, 5).map(([k, v]) => agItem(`value.${k}`, "bar", agBar(agValue(k), v))).join("") || none}</div>
+      <div><h3>Big Five ${agSrc(real)}</h3>${BIG_FIVE.map(([k, l]) => agItem(`trait.${k}`, "bar", agBar(l, p.big_five[k]))).join("")}</div></section>
+    <section><h3>What's at stake ${agSrc("guess")}</h3>${(i.stakes || []).map((s, n) => agItem(`stake.${n}`, "line", `${agStakeSide(s)}<span>${esc(s.text)}</span>`)).join("") || none}</section>
+    <section><h3>Starting reasons ${agSrc("guess")}</h3>${p.reasons.map((r, n) => agItem(`reason.${n}`, "line", `${agSide(r.polarity)}<span>${esc(r.claim)}</span><span class="ctx-num">${r.start.toFixed(2)}</span>`)).join("") || none}</section>
+    <section class="pv-two">${more.map(([k, l, text, src]) => agItem(k, "more", `<span>${l}</span><span>${esc(text)}</span>${agSrc(src)}`)).join("")}</section>
+  </div><div class="ctx-col pv-detail" id="pv-detail" role="region" aria-label="Details" aria-live="polite"></div></div>`);
+  agShow(ctx.item);
+}
+function agShow(key) {
+  const d = ctx.info, p = d.profile, i = p.identity, g = p.grounding || {}, real = agReal(), values = agRanked(p.values);
+  const quote = (t) => `<p>“${esc(String(t).trim())}”</p>`;
+  const valueList = () => values.map(([k, v]) => agItem(`value.${k}`, "bar", agBar(agValue(k), v))).join("");
+  const views = {
+    bio: () => `<h3>${esc(i.name)}</h3><p>${esc(i.background)}</p><h4>Routine</h4><p>${esc(i.routine)}</p><h4>Traits</h4><p>${esc(i.traits.join(", "))}</p>${agFrom("written")}`,
+    stance: () => {
+      const own = agSum(d.now.evidence.filter((e) => !e.heard)), heard = agSum(d.now.evidence.filter((e) => e.heard)), top = Math.max(.01, ...[own, heard, d.now.expected].map(Math.abs));
+      return `<h3>Stance on the datacenter</h3><div class="ctx-stance"><b>${ctxSigned(d.now.stance)}</b><span>${esc(ctxCap(d.now.word))}</span></div>${agScale(d.now.stance)}<div class="ctx-ends"><span>−1 against</span><span>0</span><span>for +1</span></div>
+        <h4>What pushes it</h4>${[["Their own reasons", own], ["What others said", heard], ["Effects they expect", d.now.expected]].map(([l, v]) => agPush(l, v, v, top)).join("")}
+        <h4>Where it comes from</h4><p class="ctx-sub">Worked out by formula from their saved mind.${d.recorded ? ` The run last recorded ${ctxSigned(d.recorded.stance)} on ${esc(ctxWhen(d.recorded.time))}.` : ""}</p>
+        <button class="btn small" type="button" data-ctx-tab="mind">Try changes in Mind</button>`;
+    },
+    values: () => `<h3>All ${values.length} values</h3>${agFrom(real)}${valueList()}`,
+    value: (k) => {
+      const v = p.values[k], rank = values.filter(([, x]) => x > v).length + 1, tied = values.filter(([, x]) => x === v).length > 1;
+      return `<h3>${esc(agValue(k))}</h3><div class="pv-big">${v.toFixed(2)}</div><p>Rank ${rank} of ${values.length}${tied ? ", tied" : ""}</p>${agFrom(real)}<p class="ctx-sub">${d.rank_only.includes(k) ? "Tied to no outcome. It only shifts the ranking of the others." : "Raises how much they care about the outcomes it is tied to."}</p><h4>All ${values.length} values</h4>${valueList()}`;
+    },
+    trait: (k) => `<h3>${esc(BIG_FIVE.find(([x]) => x === k)[1])}</h3><div class="pv-big">${p.big_five[k].toFixed(2)}</div>${agFrom(real)}<h4>Effect on stance</h4><p>${d.moves[`big_five.${k}`] ? "Moves it. How much is an uncalibrated first guess." : "None."}</p>`,
+    stake: (n) => {
+      const s = i.stakes[n], tied = p.reasons.filter((r) => (s.reasons || []).includes(r.claim));
+      return `<h3>What's at stake</h3>${quote(s.text)}<p class="ctx-sub">${esc(CTX_TOPICS[s.topic] || ctxCap(s.topic || ""))}</p>
+        ${tied.length ? `<h4>Reasons behind the side</h4>${tied.map((r) => `<p>${agSide(r.polarity)} · ${esc(r.claim)}</p>`).join("")}` : `<p class="ctx-sub">No starting reason is linked to it, so it takes no side.</p>`}
+        <h4>Where it comes from</h4>${s.grounded ? `<p>${/twin-2k/i.test(s.grounded) ? agSrc("survey") : `<span class="pv-src">Based on</span>`} ${esc(s.grounded)}</p>` : ""}<p>${agSrc("guess")} ${esc(s.guess || "All of it.")}</p>`;
+    },
+    reason: (n) => { const r = p.reasons[n]; return `<h3>Starting reason</h3><p>${agSide(r.polarity)} · ${esc(r.claim)}</p><h4>Strength</h4><p>${r.start.toFixed(2)} at the start${r.start === r.strength ? "" : `, ${r.strength.toFixed(2)} now`}</p><h4>Topic</h4><p>${esc(CTX_TOPICS[r.topic] || ctxCap(r.topic))}</p>${agFrom("guess")}`; },
+    words: () => `<h3>In their own words</h3>${[["actual", "Is"], ["aspire", "Wants to be"], ["ought", "Ought to be"]].filter(([k]) => i.self_description?.[k]).map(([k, l]) => `<h4>${l}</h4>${quote(i.self_description[k])}`).join("") || `<p class="ctx-sub">None saved.</p>`}${agFrom(real)}`,
+    world: () => `<h3>Worldview</h3>${agBars([...agRanked(p.kahan), ["Institution trust", p.institutional_trust]])}${agFrom("guess")}`,
+    messengers: () => `<h3>Trust in messengers</h3>${agBars(agRanked(p.messengers))}${agFrom("guess")}`,
+    survey: () => `<h3>${g.respondent ? `Survey respondent ${esc(g.respondent)}` : "Survey respondent"}</h3>${g.respondent ? `<dl class="facts">${Object.entries(g).filter(([k, v]) => !["dataset", "respondent"].includes(k) && v !== null && typeof v !== "object").map(([k, v]) => `<dt>${esc(ctxCap(k))}</dt><dd>${esc(typeof v === "number" ? +v.toFixed(2) : v)}</dd>`).join("")}</dl>` : `<p class="ctx-sub">None is saved for this version, so all of it is a guess.</p>`}
+      ${g.dataset ? `<h4>Dataset</h4><p class="ctx-sub">${esc(g.dataset)}</p>` : ""}${p.note ? `<h4>Note saved with them</h4><p class="ctx-sub">${esc(p.note)}</p>` : ""}`};
+  const [kind, name] = String(key).split("."), has = {value: () => name in p.values, trait: () => name in p.big_five, stake: () => i.stakes?.[name], reason: () => p.reasons[name]}[kind];
+  if (!Object.hasOwn(views, kind) || has && !has()) return agShow("stance");
+  const box = $("pv-detail"), focused = box.contains(document.activeElement) && document.activeElement.dataset.agItem, top = box.scrollTop;
+  ctx.item = key;
+  box.innerHTML = views[kind](name);
+  box.scrollTop = focused ? top : 0;
+  for (const b of $("ctx").querySelectorAll("[data-ag-item]")) b.setAttribute("aria-pressed", String(b.dataset.agItem === key));
+  if (focused) box.querySelector(`[data-ag-item="${CSS.escape(focused)}"]`)?.focus({preventScroll: true});
 }
 
-function ctxWho({profile: p}) {
-  const i = p.identity, g = p.grounding || {}, real = g.respondent ? "survey" : "guess", words = i.self_description || {};
-  const facts = Object.entries(g).filter(([k, v]) => !["dataset", "respondent"].includes(k) && typeof v !== "object").map(([k, v]) => `<dt>${esc(ctxCap(k))}</dt><dd>${esc(typeof v === "number" ? +v.toFixed(2) : v)}</dd>`).join("");
-  const byName = (o) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => [ctxCap(k === "green" ? "environment" : k), v]));
-  ctxFrame(`<div class="ctx-body"><div class="ctx-col">
-    <h3>Background ${ctxTag("written")}</h3><p>${esc(i.background)}</p><p class="ctx-sub">Age ${esc(i.age)} · ${esc(i.traits.join(", "))}${i.home ? ` · ${esc(i.home.split(":").pop())}` : ""}</p>
-    <h3>Routine ${ctxTag("written")}</h3><p>${esc(i.routine)}</p>
-    <h3>In their own words ${ctxTag(real)}</h3>${[["actual", "Is"], ["aspire", "Wants to be"], ["ought", "Ought to be"]].filter(([k]) => words[k]).map(([k, l]) => `<p><span class="ctx-sub">${l}:</span> “${esc(words[k].trim())}”</p>`).join("") || `<p class="ctx-sub">None saved.</p>`}
-    <h3>What's at stake ${ctxTag("guess")}</h3>${(i.stakes || []).map((s) => `<div class="ctx-card"><p>“${esc(s.text)}”</p>
-      ${s.grounded ? `<p class="ctx-sub">${ctxTag("survey")} ${esc(s.grounded)}</p>` : ""}${s.guess ? `<p class="ctx-sub">${ctxTag("guess")} ${esc(s.guess)}</p>` : ""}</div>`).join("") || `<p class="ctx-sub">None saved.</p>`}
-    <h3>Starting reasons ${ctxTag("guess")}</h3>${p.reasons.map((r) => `<div class="ctx-card"><p>${ctxSide(r.polarity)} · ${esc(r.claim)}</p><p class="ctx-sub">Strength ${r.start.toFixed(2)} at the start${r.start !== r.strength ? `, ${r.strength.toFixed(2)} now` : ""}</p></div>`).join("")}
-  </div><div class="ctx-col">
-    <h3>Where this comes from</h3><p class="ctx-sub">${ctxTag("survey")} answers of one real survey respondent. ${ctxTag("guess")} our choice, not measured. ${ctxTag("written")} made up for this town.</p>
-    ${g.respondent ? `<div class="ctx-card"><p>Respondent ${esc(g.respondent)}</p><dl class="facts">${facts}</dl></div>` : `<p class="ctx-sub">No survey respondent is saved for this version, so all of it is a guess.</p>`}
-    <h3>Big Five ${ctxTag(real)}</h3>${ctxBars(Object.fromEntries(BIG_FIVE.map(([k, l]) => [l, p.big_five[k]])))}
-    <h3>Values ${ctxTag(real)}</h3>${ctxBars(byName(p.values))}
-    <h3>Worldview ${ctxTag("guess")}</h3>${ctxBars({...byName(p.kahan), "Trust in institutions": p.institutional_trust})}
-    <h3>Trust in messengers ${ctxTag("guess")}</h3>${ctxBars(byName(p.messengers))}
-    <details><summary>The note saved with this persona</summary><p class="ctx-sub">${esc(p.note)}</p>${g.dataset ? `<p class="ctx-sub">${esc(g.dataset)}</p>` : ""}</details>
-  </div></div>`);
-}
-
-function ctxSlide(key, label, long = false) {
-  const d = ctx.info, was = d.controls[key], effect = d.moves[key] ? "" : ` <span class="ctx-tag">no effect here</span>`;
-  return `<div class="ctx-slide${long ? " long" : ""}" data-key="${key}"><label for="ctx-${key}">${label}${effect}</label>
-    <input id="ctx-${key}" type="range" min="0" max="1" step="0.01"><output for="ctx-${key}"></output><button class="w-link" type="button" data-ctx-undo aria-label="Put back ${was.toFixed(2)}">was ${was.toFixed(2)}</button></div>`;
+function ctxSlide(key, label, title, cls = "") {
+  const was = ctx.info.controls[key].toFixed(2);
+  return `<div class="ctx-slide ${cls}" data-key="${esc(key)}"><label for="ctx-${esc(key)}" title="${esc(title)}">${label}</label>
+    <input id="ctx-${esc(key)}" type="range" min="0" max="1" step="0.01"><output for="ctx-${esc(key)}"></output><button class="w-link" type="button" data-ctx-undo aria-label="Put back ${was}" title="Put back ${was}">↺</button></div>`;
 }
 function ctxMind(d) {
-  const args = d.arguments, stakes = ctx.info.profile.identity.stakes || [], heard = d.now.evidence.filter((e) => e.heard), own = d.now.evidence.filter((e) => !e.heard);
-  const claim = (i) => `${ctxSide(args[i].polarity)} · ${esc(args[i].claim)}${args[i].source_role === "self" ? " <small>said by themselves</small>" : ""}`;
-  const values = Object.keys(d.controls).filter((k) => k.startsWith("values.")).sort((a, b) => d.controls[b] - d.controls[a]);
-  const value = (k) => ctxSlide(k, esc(ctxCap(k === "values.green" ? "environment" : k.slice(7)))), rank = (k) => d.rank_only.includes(k.slice(7));
-  const reach = BIG_FIVE.filter(([k]) => d.moves[`big_five.${k}`]).map(([, l]) => l).join(" and ");
+  const args = d.arguments, keys = Object.keys(d.controls), moves = (k) => d.moves[k], of = (kind) => keys.filter((k) => k.startsWith(`${kind}.`));
+  const label = (key) => {
+    const [kind, name] = key.split("."), a = args[name];
+    if (kind === "reason") return [`${agSide(a.polarity)} · ${esc(a.claim)}`, a.claim];
+    if (kind === "trust") { const text = `Trust in ${a.source_person.split(" ")[0]}, ${ctxWhen(a.t)}${a.trust == null ? " (not recorded)" : ""}`; return [`<span class="pv-heard" style="--who:${agentColor(a.source_person)}"><img src="${sprite(a.source_person)}" alt=""><span>${esc(text)}</span></span>`, text]; }
+    const text = kind === "big_five" ? BIG_FIVE.find(([k]) => k === name)?.[1] || name : kind === "stakes" ? CTX_TOPICS[name] || ctxCap(name) : agValue(name);
+    return [esc(text), text];
+  };
+  const slide = (key, cls) => ctxSlide(key, ...label(key), cls), slides = (list) => list.filter(moves).map((k) => slide(k)).join("");
+  const own = d.now.evidence.filter((e) => !e.heard).map((e) => `reason.${e.members[0]}`), heard = d.now.evidence.filter((e) => e.heard);
+  const values = of("values").sort((a, b) => d.controls[b] - d.controls[a]), rank = (k) => d.rank_only.includes(k.slice(7));
+  const section = (title, body, cls = "") => body ? `<section><h3>${title}</h3><div class="${cls}">${body}</div></section>` : "";
+  const said = heard.map((e) => { const trust = `trust.${e.members[0]}`, points = e.members.map((i) => `reason.${i}`).filter(moves);
+    return moves(trust) || points.length ? `${moves(trust) ? slide(trust) : `<div class="pv-heard-text">${label(trust)[0]}</div>`}${points.map((k) => slide(k, "sub")).join("")}` : ""; }).join("");
+  const still = keys.filter((k) => !moves(k)), weights = Object.keys(d.now.weights).filter((k) => !moves(`weights.${k}`)), quiet = still.length + weights.length;
+  const odd = d.older_weights.map((k) => `${k.replace(/_/g, " ")} ${d.now.weights[k]}`).join(", ");
   Object.assign(ctx, {base: d.now, now: d.now});
-  ctxFrame(`<div class="ctx-body play"><div class="ctx-col">
-    <div class="ctx-play-head"><p class="ctx-sub">Nothing here is saved. It shows how the stance is worked out from these numbers, not what they would do in a run.</p><button class="btn small" type="button" id="ctx-reset" data-ctx-reset>Reset</button></div>
-    <h3>Big Five</h3>${BIG_FIVE.map(([k, l]) => ctxSlide(`big_five.${k}`, l)).join("")}
-    <p class="ctx-sub">Turning these traits into weights is an uncalibrated first guess. ${reach ? `Only ${reach} reaches the stance` : "None reaches the stance here"}; the others shape how they talk and react.</p>
-    <h3>How much each topic matters to them</h3>${Object.keys(d.controls).filter((k) => k.startsWith("stakes.")).map((k) => ctxSlide(k, CTX_TOPICS[k.slice(7)] || esc(k.slice(7)))).join("")}
-    <p class="ctx-sub">The highest one also raises anchoring.${stakes.length ? ` Their written stakes carry weights of their own (${stakes.map((s) => (+s.weight).toFixed(1)).join(", ")}), used for memory and mood; those have no effect here.` : ""}</p>
-    <h3>Their own reasons</h3>${own.map((e) => ctxSlide(`reason.${e.members[0]}`, claim(e.members[0]), true)).join("")}
-    <h3>What they took in from others</h3>${heard.map((e) => { const a = args[e.members[0]]; return `<div class="ctx-card"><p>${esc(a.source_person)} <span class="ctx-sub">${esc(ctxWhen(a.t))}</span></p>
-      ${ctxSlide(`trust.${e.members[0]}`, a.trust == null ? "Trust <small>not recorded</small>" : "Trust in them")}${e.members.map((i) => ctxSlide(`reason.${i}`, claim(i), true)).join("")}</div>`; }).join("") || `<p class="ctx-sub">Nothing yet, so trust and uptake have no effect here.</p>`}
-    <p class="ctx-sub">Trust is what they felt about the speaker at that chat. Trust in people and messengers in general is stored too, but has no effect here.</p>
-    <h3>Values</h3><p class="ctx-sub">Only their order counts: a value matters by how high it ranks among the rest.</p>${values.filter((k) => !rank(k)).map(value).join("")}
-    ${d.rank_only.length ? `<details><summary>${d.rank_only.length} values tied to no outcome: they only shift the ranking</summary>${values.filter(rank).map(value).join("")}</details>` : ""}
-  </div><div class="ctx-col"><div id="ctx-result" aria-live="polite"></div></div></div>`);
+  ctxFrame(`<div class="ctx-body pv-page pv-mind"><div class="pv-side"><div class="pv-main">
+      ${section("Their own reasons", slides(own))}
+      ${section("How much each topic matters", slides(of("stakes")))}
+      ${section("What others said", said || `<p class="ctx-sub pv-heard-text">Nothing taken in yet.</p>`)}
+      ${section("Big Five", slides(of("big_five")))}
+      ${section("Values, by rank", slides(values.filter((k) => !rank(k))), "pv-two")}
+      ${section("Values that only shift the ranking", slides(values.filter(rank)), "pv-two")}
+      <div id="pv-still"${ctx.still ? "" : " hidden"}>${section("No effect on stance", still.map((k) => slide(k)).join(""))}</div>
+    </div><div class="pv-foot">${quiet ? `<button class="btn small" type="button" data-ag-still aria-expanded="${!!ctx.still}" aria-controls="pv-still">No effect on stance (${quiet})</button>` : ""}<span class="ctx-sub">Nothing here is saved</span><button class="btn small" type="button" id="ctx-reset" data-ctx-reset>Reset</button></div></div>
+    <div class="pv-result"><div id="ctx-result" aria-live="polite"></div><div class="ctx-col">
+      ${d.recorded && Math.abs(d.recorded.stance - d.now.stance) > 0.00006 ? `<details class="pv-note"><summary>The run last recorded ${ctxSigned(d.recorded.stance)}</summary>On ${esc(ctxWhen(d.recorded.time))}. The formula or their mind changed after that; this page uses today's formula.</details>` : ""}
+      ${odd ? `<details class="pv-note"><summary>This run saved older weights</summary>From an older formula: ${esc(odd)}. Each switches to today's when you move what it comes from.</details>` : ""}
+      <div id="pv-pushes"></div></div></div></div>`);
   ctxPaint();
 }
 function ctxPaint() {
@@ -9438,22 +9798,22 @@ function ctxPaint() {
   }
   $("ctx-reset").disabled = !n;
   $("ctx-reset").textContent = n ? `Reset ${n} change${n === 1 ? "" : "s"}` : "Reset";
-  const rows = now.evidence.map((e, i) => { const a = d.arguments[e.members[0]]; return [e.heard ? `${a.source_person.split(" ")[0]}: ${e.members.length > 1 ? `${e.members.length} points, ${ctxWhen(a.t)}` : a.claim}` : a.claim, base.evidence[i].push, e.push]; });
-  const was = (o) => Object.fromEntries(o.map((x) => [x.name, x.push])), before = was(base.outcomes);
-  const effects = now.outcomes.map((o) => [`${o.effect > 0 ? "More" : "Less"} ${o.name}`, before[o.name], o.push]).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
-  const top = Math.max(0.01, ...[...rows, ["", base.expected, now.expected]].flatMap((r) => [Math.abs(r[1]), Math.abs(r[2])]));
-  const moved = (a, b) => ctxSigned(a, 3) !== ctxSigned(b, 3);
-  const push = ([label, a, b]) => `<div class="ctx-push"><span title="${esc(label)}">${esc(label)}</span><span class="bar"><i style="--c:var(--${b < 0 ? "down" : "up"});${b < 0 ? "right" : "left"}:50%;width:${Math.abs(b) < .0005 ? 0 : `max(2px, ${Math.abs(b) / top * 50}%)`}"></i></span><span class="ctx-num">${ctxSigned(b, 3)}</span><span class="ctx-was">${moved(a, b) ? `was ${ctxSigned(a, 3)}` : ""}</span></div>`;
-  const odd = d.older_weights.map((k) => `${k.replace(/_/g, " ")} ${base.weights[k]}`).join(", ");
-  const open = $("ctx-result").querySelector("details")?.open, at = (s) => `left:${(s + 1) * 50}%`, same = base.stance === now.stance;
-  $("ctx-result").innerHTML = `<div class="ctx-stance"><b>${ctxSigned(now.stance)}</b><span>${esc(ctxCap(now.word))}</span>${same ? "" : `<span class="ctx-sub">was ${ctxSigned(base.stance)}, ${esc(base.word)}</span>`}</div>
-    <div class="ctx-scale">${same ? "" : `<i style="${at(base.stance)}"></i>`}<i class="now" style="${at(now.stance)}"></i></div><div class="ctx-ends"><span>−1 against</span><span>0</span><span>for +1</span></div>
-    ${d.recorded && Math.abs(d.recorded.stance - base.stance) > 0.00006 ? `<p class="ctx-sub">The run itself recorded ${ctxSigned(d.recorded.stance)}. The formula or their mind changed after that; this page uses today's formula.</p>` : ""}
-    ${odd ? `<p class="ctx-sub">This run saved weights from an older formula (${esc(odd)}). Each switches to today's when you move what it comes from.</p>` : ""}
-    <h3>What pushes it</h3>${rows.map(push).join("")}${push(["What they expect it to cause", base.expected, now.expected])}
-    <details${open ? " open" : ""}><summary>Each expected effect</summary>${effects.map(push).join("")}</details>
-    <p class="ctx-sub">These add up to ${ctxSigned(now.evidence.reduce((a, e) => a + e.push, now.expected), 3)}, which is squeezed into −1 to +1.</p>
-    <h3>Weights behind it</h3><table class="ctx-table"><tbody>${Object.entries(now.weights).map(([k, v]) => `<tr><td>${CTX_WEIGHTS[k]?.[0] || esc(ctxCap(k))}<div class="ctx-sub">${CTX_WEIGHTS[k]?.[1] || ""}</div></td><td>${d.moves[`weights.${k}`] ? "" : `<span class="ctx-tag">no effect here</span>`}</td><td class="ctx-num">${v.toFixed(3)}</td><td class="ctx-was">${v === base.weights[k] ? "" : `was ${base.weights[k].toFixed(3)}`}</td></tr>`).join("")}</tbody></table>`;
+  const rows = now.evidence.map((e, i) => { const a = d.arguments[e.members[0]]; return {heard: e.heard, label: e.heard ? `${a.source_person.split(" ")[0]}, ${ctxWhen(a.t)}: ${e.members.length > 1 ? `${e.members.length} points` : a.claim}` : a.claim, was: base.evidence[i].push, push: e.push}; });
+  const own = rows.filter((r) => !r.heard), heard = rows.filter((r) => r.heard), before = Object.fromEntries(base.outcomes.map((o) => [o.name, o.push]));
+  const effects = now.outcomes.map((o) => ({label: `${o.effect > 0 ? "More" : "Less"} ${o.name}`, was: before[o.name], push: o.push})).sort((a, b) => Math.abs(b.push) - Math.abs(a.push));
+  const said = {was: heard.reduce((a, r) => a + r.was, 0), push: agSum(heard)}, expected = {was: base.expected, push: now.expected};
+  const top = Math.max(0.01, ...[...rows, said, expected].flatMap((r) => [Math.abs(r.was), Math.abs(r.push)]));
+  const open = ctx.open ||= {}, same = base.stance === now.stance, box = $("pv-pushes"), focused = box.contains(document.activeElement) && document.activeElement.dataset.agOpen;
+  const part = (key, label, sum, list) => agPush(label, sum.was, sum.push, top, !!open[key], key) + (open[key] ? `<div class="pv-sub">${list.map((r) => agPush(r.label, r.was, r.push, top)).join("")}</div>` : "");
+  const weight = ([k, v]) => `<div class="pv-push" title="${esc(CTX_WEIGHTS[k]?.[1] || "")}"><span>${CTX_WEIGHTS[k]?.[0] || esc(ctxCap(k))}</span><span></span><span class="ctx-num">${v.toFixed(3)}</span><span class="ctx-was">${v === base.weights[k] ? "" : `was ${base.weights[k].toFixed(3)}`}</span></div>`;
+  const all = Object.entries(now.weights), moving = all.filter(([k]) => d.moves[`weights.${k}`]), quiet = all.filter(([k]) => !d.moves[`weights.${k}`]);
+  $("ctx-result").innerHTML = `<div class="ctx-stance"><b>${ctxSigned(now.stance)}</b><span>${esc(ctxCap(now.word))}</span>${same ? "" : `<span class="ctx-was">was ${ctxSigned(base.stance)}, ${esc(base.word)}</span>`}</div>
+    ${agScale(now.stance, base.stance)}<div class="ctx-ends"><span>−1 against</span><span>0</span><span>for +1</span></div>`;
+  box.innerHTML = `<h3>What pushes it</h3>${own.map((r, i) => agPush(r.label, r.was, r.push, top, !!open[`own${i}`], `own${i}`)).join("")}
+    ${heard.length ? part("heard", `What others said (${heard.length})`, said, heard) : ""}${part("expected", `Effects they expect (${effects.length})`, expected, effects)}
+    ${agPush("Total, squeezed into −1 to +1", agSum(base.evidence) + base.expected, agSum(now.evidence) + now.expected, Infinity).replace(/<span class="bar">.*?<\/i><\/span>/, "<span></span>")}
+    <h3>Weights behind it</h3>${moving.map(weight).join("")}${ctx.still && quiet.length ? `<h3>Weights with no effect on stance</h3>${quiet.map(weight).join("")}` : ""}`;
+  if (focused) box.querySelector(`[data-ag-open="${focused}"]`)?.focus({preventScroll: true});
 }
 async function ctxCompute() {
   if (ctx.busy) { ctx.again = true; return; }
@@ -9470,19 +9830,70 @@ function ctxSetValue(key, v) {
   ctxPaint(); ctxCompute();
 }
 
+const AG_MOMENTS = [["Chat", ["meet", "look", "turn", "closing"]],
+  ["After chat", ["review_points", "review", "summarize_conversation", "planning_thought_on_convo", "memo_on_convo", "chat_poignancy"]],
+  ["Night", ["reflect", "ledger", "topics", "day", "morning"]], ["Daily life", null], ["Measuring", ["datacenter_stance"]]];
 function ctxPrompts(d) {
   if (!d.kinds.length) return ctxProblem({error: "This run kept no prompts for this resident."});
-  const list = (own) => d.kinds.filter((k) => k.own === own).map((k) => `<button class="ctx-kind" type="button" data-ctx-kind="${k.kind}" aria-pressed="false">${esc(k.label)}<span>${k.n}</span></button>`).join("");
-  ctxFrame(`<div class="ctx-body kinds"><div class="ctx-col"><h3>Sent as them</h3>${list(true)}<h3>Helper questions about them</h3>${list(false)}</div><div class="ctx-col ctx-read" id="ctx-read"></div></div>`);
-  ctxKind(d.kinds[0].kind);
+  const placed = new Set(AG_MOMENTS.flatMap(([, kinds]) => kinds || []));
+  const groups = AG_MOMENTS.map(([name, kinds]) => [name, d.kinds.filter((k) => kinds ? kinds.includes(k.kind) : !placed.has(k.kind))]).filter(([, list]) => list.length);
+  const row = (k) => `<button class="ctx-kind" type="button" data-ctx-kind="${esc(k.kind)}" aria-pressed="false" title="${k.own ? "Sent as them" : "Helper question about them"}">${esc(ctxCap(k.label.replace(/^(After a chat|Night|Morning): /, "")))}<span>${k.n}</span></button>`;
+  ctxFrame(`<div class="ctx-body kinds"><div class="ctx-col pv-kinds">${groups.map(([name, list]) => `<h3>${name}</h3>${list.map(row).join("")}`).join("")}</div><div class="ctx-col ctx-read pv-prompt" id="ctx-read"></div></div>`);
+  ctxKind(groups[0][1][0].kind);
 }
+const LP_MODES = {r: "reads", w: "writes", "r?": "may read", "w?": "may write"};
+const lpSeen = new ResizeObserver(() => lpDraw());
 function ctxLoops() {
-  const d = ctx.info, count = Object.fromEntries((d.kinds || []).map((k) => [k.kind, k.n]));
-  const step = ([title, text, kind], i) => { const n = count[kind], tag = kind ? "button" : "div";
-    return `<${tag} class="ctx-step"${kind ? ` type="button" data-ctx-kind="${kind}" aria-pressed="false"${n ? "" : " disabled"}` : ""}><i>${i + 1}</i><b>${title}</b><span>${kind ? n ? `${n} prompt${n === 1 ? "" : "s"}` : "not in this run" : "no prompt"}</span><small>${text}</small></${tag}>`; };
-  ctxFrame(`<div class="ctx-body"><div class="ctx-col">${[CTX_LOOPS[Object.keys(CTX_TABS.loops).indexOf(ctx.tab)]].map(([name, steps, note]) => `<h3>${name}</h3><div class="ctx-flow">${steps.map(step).join("")}${note ? `<div class="ctx-again">${note}</div>` : ""}</div>`).join("")}</div>
-    <div class="ctx-col ctx-read" id="ctx-read"><div class="ctx-empty">${esc(d.error || "Pick a step to read a real prompt from this run.")}</div></div></div>`);
+  const d = ctx.info, {start, steps, lanes, ends} = CTX_LOOPS[ctx.tab], top = start ? 2 : 1;
+  const count = lpCounts(), first = steps.findIndex(([, , kind]) => count[kind]), row = (i) => i + top - 1;
+  ctxFrame(`<div class="ctx-body lp-body"><div class="lp-pane"><div class="lp-map" id="lp-map" role="group" aria-label="Steps" style="--n:${steps.length + top - 1}"><svg aria-hidden="true"></svg>
+      ${start ? `<span class="lp-end mid" data-lp="0" style="grid-row:1">${start}</span>` : ""}
+      ${steps.map(([title, , kind], i) => `<button class="lp-node${!kind ? " code" : count[kind] || d.error ? "" : " none"}" type="button" data-lp="${i + 1}" aria-pressed="false" style="grid-row:${i + top}"><i>${i + 1}</i><b>${title}</b><small>${lpCount(kind)}</small></button>`).join("")}
+      ${lanes.map(([side, a, b, label, back]) => `<span class="lp-end ${side} ${back || ""}" style="grid-row:${row(Math.min(a, b))} / ${row(Math.max(a, b)) + 1}">${label}</span>`).join("")}
+      ${ends.map(([side, i, label]) => `<span class="lp-end ${side}" style="grid-row:${row(i)}">${label}</span>`).join("")}</div></div>
+    <div class="lp-side"><div class="lp-about" id="lp-about" aria-live="polite"></div><ul class="lp-tree" id="lp-tree" aria-label="Files this step uses" title="Memory and mind files are held in memory and saved with the run." tabindex="0"></ul><div class="ctx-col ctx-read lp-read" id="ctx-read"></div></div></div>`);
+  lpSeen.disconnect(); lpSeen.observe($("lp-map"));
+  lpPick(Math.max(first, 0) + 1);
 }
+const lpCounts = () => Object.fromEntries((ctx.info.kinds || []).map((k) => [k.kind, k.n]));
+function lpCount(kind) {
+  const n = lpCounts()[kind];
+  return !kind ? "no prompt" : ctx.info.error ? "prompts not saved" : n ? `${n} prompt${n === 1 ? "" : "s"}` : "not in this run";
+}
+function lpPick(i) {
+  const [title, text, kind, files] = CTX_LOOPS[ctx.tab].steps[i - 1];
+  document.querySelectorAll("button[data-lp]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.lp === i)));
+  $("lp-about").innerHTML = `<h3>${title}</h3><p>${text}</p>`;
+  $("lp-tree").innerHTML = Object.entries(files).map(([folder, own]) => `<li><span>${esc(LP_FOLDERS[folder])}</span><ul>${Object.entries(own).map(([name, modes]) => `<li><span>${esc(name)}</span><small>${LP_FILES[name]}</small><span>${modes.split(" ").map((m) => `<em class="${m[0]}">${LP_MODES[m]}</em>`).join("")}</span></li>`).join("")}</ul></li>`).join("");
+  $("lp-tree").scrollTop = 0;
+  Object.assign(ctx, {kind: null, calls: [], at: 0});
+  $("ctx-read").innerHTML = `<div class="ctx-empty">${!kind ? "No prompt here: the code does this step." : ctx.info.error ? esc(ctx.info.error) : lpCounts()[kind] ? "Loading…" : "This run never sent this prompt."}</div>`;
+  if (lpCounts()[kind]) ctxKind(kind);
+}
+function lpDraw() {
+  const map = $("lp-map");
+  if (!map || !CTX_LOOPS[ctx.tab]) return;
+  const {edges, lanes, ends} = CTX_LOOPS[ctx.tab], box = map.getBoundingClientRect();
+  const at = (i) => { const r = map.querySelector(`[data-lp="${i}"]`).getBoundingClientRect(); return {left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top, x: (r.left + r.right) / 2 - box.left, y: (r.top + r.bottom) / 2 - box.top}; };
+  const edge = at(1), line = (path, back) => `<path class="${back || ""}" d="${path}" marker-end="url(#lp-tip${back ? "-back" : ""})"/>`;
+  const tip = (id, cls) => `<marker id="${id}" class="${cls}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 8 4 0 8Z"/></marker>`;
+  map.querySelectorAll(".lp-tag").forEach((t) => t.remove());
+  map.querySelector("svg").innerHTML = `<defs>${tip("lp-tip", "")}${tip("lp-tip-back", "back")}</defs>`
+    + edges.map(([a, b, label]) => {
+      const p = at(a), q = at(b);
+      if (label) map.insertAdjacentHTML("beforeend", `<span class="lp-tag" style="left:${edge.x}px;top:${(p.bottom + q.top) / 2}px">${label}</span>`);
+      return line(`M${edge.x} ${p.bottom + 2}V${q.top - 2}`);
+    }).join("")
+    + lanes.map(([side, a, b, , back]) => {
+      const p = at(a), q = at(b), s = side === "left" ? -1 : 1, x = edge[side] + s * 26, v = Math.sign(q.y - p.y) * 10;
+      return line(`M${p[side] + s * 2} ${p.y}H${x - s * 10}Q${x} ${p.y} ${x} ${p.y + v}V${q.y - v}Q${x} ${q.y} ${x - s * 10} ${q.y}H${q[side] + s * 2}`, back);
+    }).join("")
+    + ends.map(([side, i]) => { const p = at(i), s = side === "left" ? -1 : 1; return line(`M${p[side] + s * 2} ${p.y}h${s * 26}`); }).join("");
+}
+$("ctx").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-lp]");
+  if (b) lpPick(+b.dataset.lp);
+});
 async function ctxKind(kind) {
   const key = ctx.key, agent = ctxAgent();
   ctx.kind = kind;
@@ -9527,6 +9938,9 @@ $("ctx").addEventListener("click", (e) => {
   else if (b.dataset.ctxFrom) ctxOpen(ctx.page, {from: b.dataset.ctxFrom});
   else if ("ctxReset" in b.dataset) { ctx.set = {}; ctxPaint(); ctxCompute(); }
   else if ("ctxUndo" in b.dataset) { const key = b.closest("[data-key]").dataset.key; ctxSetValue(key, ctx.info.controls[key]); }
+  else if (b.dataset.agItem) agShow(b.dataset.agItem);
+  else if (b.dataset.agOpen) { ctx.open[b.dataset.agOpen] = !ctx.open[b.dataset.agOpen]; ctxPaint(); }
+  else if ("agStill" in b.dataset) { ctx.still = !ctx.still; b.setAttribute("aria-expanded", String(ctx.still)); $("pv-still").hidden = !ctx.still; if (ctx.still) $("pv-still").scrollIntoView({block: "nearest"}); ctxPaint(); }
   else if (b.dataset.ctxKind) ctxKind(b.dataset.ctxKind);
   else if (b.dataset.ctxStep) ctxRead(ctx.at + +b.dataset.ctxStep);
 });

@@ -55,11 +55,18 @@ class RunUsageTests(SimpleTestCase):
     write(self.folder / "judge_calls.jsonl", 20)
     self.assertEqual(self.cells(), {("Tom Whitaker", "judge", 0): 22})
 
-  def test_scoring_joins_the_run_total_but_not_its_chat_model(self):
-    (self.folder / "judge_calls.jsonl").write_text(json.dumps({"name": "Tom Whitaker", "step": 0, "model": "claude-haiku", "in": 20, "out": 2, "secs": 1}) + "\n")
-    (self.folder / "opinions_offline.jsonl").write_text("{}\n")
+  def test_every_hour_model_and_purpose_adds_up_and_estimates_stay_apart(self):
+    (self.folder / "judge_calls.jsonl").write_text(json.dumps({"name": "Tom Whitaker", "step": 0, "model": "claude-haiku", "in": 20, "out": 2, "secs": 1, "estimated": True}) + "\n")
+    offline = self.folder / "opinions_offline.jsonl"
+    offline.write_text("{}\n")
+    os.utime(offline, (7300, 7300))
     run = dashboard._UsageTotals()
-    run.add({"ts": 5.0, "model": "qwen", "in": 10, "out": 1, "cost": 0, "secs": 2, "source": "step", "step": 0})
+    call = {"ts": 5.0, "model": "qwen", "in": 10, "out": 1, "cost": 0, "secs": 2, "source": "step", "step": 0, "persona": "Tom Whitaker"}
+    for more in ({}, {"ok": False}, {"kind": "embedding"}, {"ts": 3700.0}):
+      run.add({**call, **more})
     row = dashboard._run_summary("stg-a", run, dashboard.judge_rows("stg-a"))
-    self.assertEqual((row["totals"]["in"], row["chat_out"], [m["name"] for m in row["chat_models"]]), (30, 1, ["qwen"]))
-    self.assertEqual(run.totals["in"], 10)
+    self.assertCountEqual(row["cells"], [
+      [0, "qwen", "step", False, 4, 20, 2, 2, 1], [0, "qwen", "embedding", False, 2, 10, 1, 1, 0],
+      [3600, "qwen", "step", False, 2, 10, 1, 1, 0], [7200, "claude-haiku", "opinion_probe", True, 1, 20, 2, 1, 0]])
+    self.assertEqual((row["saved"], row["agents"], len(run.cells)), (True, 1, 3))
+    self.assertFalse(dashboard._run_summary("stg-gone", run, [])["saved"])

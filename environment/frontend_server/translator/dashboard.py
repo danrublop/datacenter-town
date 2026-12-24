@@ -7,7 +7,6 @@ environment/frontend_server, like the rest of translator/views.py.
 """
 import bisect
 import collections
-import copy
 import datetime
 import functools
 import glob
@@ -1736,15 +1735,13 @@ def _add(t, r):
   t["secs"] += r.get("secs") or 0
 
 
-def _bucket(sums, at, r):
-  """[cost, tokens, calls, secs, {model: [cost, tokens, calls, secs]}] for one bucket; the split is the time chart's hover."""
-  s = sums.setdefault(at, [0, 0, 0, 0, {}])
-  m = s[4].setdefault(r.get("model") or "other", [0, 0, 0, 0])
-  for t in (s, m):
-    t[0] += r["cost"] or 0
-    t[1] += r.get("in", 0) + r.get("out", 0)
-    t[2] += 1
-    t[3] += r.get("secs") or 0
+def _add_cell(cells, r):
+  """Model time, tokens, calls and failures for one real hour, model and purpose."""
+  purpose = "embedding" if r.get("kind") == "embedding" else r.get("source") or "other"
+  key = (int(r["ts"] // 3600) * 3600, r.get("model") or "other", purpose, bool(r.get("estimated")))
+  cell = cells.setdefault(key, [0, 0, 0, 0, 0])
+  for i, amount in enumerate((r.get("secs") or 0, r.get("in", 0), r.get("out", 0), 1, not r.get("ok", True))):
+    cell[i] += amount
 
 
 class _UsageTotals:
@@ -1754,7 +1751,7 @@ class _UsageTotals:
     self.totals = _blank()
     self.groups = {"persona": {}, "source": {}, "model": {}}
     self.errors = collections.deque(maxlen=8)
-    self.hours, self.days = {}, {}
+    self.cells = {}
     self.step_totals, self.step_span = _blank(), None
     self.first = self.last = None
     self.providers = {}
@@ -1769,9 +1766,7 @@ class _UsageTotals:
       self.errors.append({"ts": r["ts"], "model": r.get("model"), "status": r.get("status"),
                           "error": r.get("error"), "persona": r.get("persona")})
     self.providers[r.get("model") or "other"] = r.get("provider")
-    hour = int(r["ts"] // 3600) * 3600
-    _bucket(self.hours, hour, r)
-    _bucket(self.days, _hour_day(hour), r)
+    _add_cell(self.cells, r)
     if r.get("source") == "step":
       _add(self.step_totals, r)
       if r.get("step") is not None:
@@ -1780,19 +1775,11 @@ class _UsageTotals:
     self.first = min(r["ts"], self.first or r["ts"])
     self.last = max(r["ts"], self.last or r["ts"])
 
-  def scope(self, series):
+  def scope(self):
     groups = lambda g: sorted(({"name": k, **v} for k, v in g.items()), key=lambda x: -x["cost"])
     return {"totals": dict(self.totals), "agents": groups(self.groups["persona"]),
             "sources": groups(self.groups["source"]), "models": [{**g, "provider": self.providers.get(g["name"])} for g in groups(self.groups["model"])],
-            "errors": list(self.errors)[::-1], "series": series}
-
-  def wall_series(self):
-    """Hourly buckets, or daily once the span exceeds 72 hours."""
-    if self.first is None:
-      return {"kind": "wall", "size": 3600, "points": []}
-    daily = self.last - self.first > 72 * 3600
-    return {"kind": "wall", "size": 86400 if daily else 3600,
-            "points": _fill(self.days if daily else self.hours, 86400 if daily else 3600, daily)}
+            "errors": list(self.errors)[::-1]}
 
 
 def _usage_reset():
@@ -1855,23 +1842,6 @@ def _totals(rows):
 def _local_day(ts):
   """Local midnight at or before <ts>."""
   return int(time.mktime(time.localtime(ts)[:3] + (0, 0, 0, 0, 0, -1)))
-
-
-@functools.lru_cache(maxsize=4096)
-def _hour_day(hour):
-  return _local_day(hour)
-
-
-def _fill(sums, size, local_days=False):
-  """The buckets in time order as [start, *sums], with empty ones filled in as zero."""
-  if not sums:
-    return []
-  out, b = [], min(sums)
-  while b <= max(sums):
-    out.append([b, *sums.get(b, [0, 0, 0, 0, {}])])
-    # Days can be 23 or 25 hours across a DST change.
-    b = _local_day(b + 26 * 3600) if local_days else b + size
-  return out
 
 
 # A saved run made on another machine has no rows in this one's usage log, but its own
@@ -1948,7 +1918,7 @@ def dashboard_usage(request):
         "avg": sum(ok_chat) / len(ok_chat) if ok_chat else None,
         "p95": ok_chat_sorted[int(len(ok_chat_sorted) * 0.95)] if ok_chat else None,
         "n": len(ok_chat)},
-      "scope": run.scope(None),
+      "scope": run.scope(),
       "unpriced": sorted(_usage["unpriced"], key=str),
       "prices": {k: list(v) for k, v in PRICES.items()},
     })
@@ -1964,42 +1934,30 @@ def judge_rows(sim):
   return [{**r, "ts": ts, "kind": "chat", "source": "opinion_probe", "persona": r.get("name"), "cost": _cost(r)} for r in rows]
 
 
-COMPARE_MODELS = ("gpt-4o-mini", "gpt-4o")
-
-
-def _with(totals, rows):
-  if not rows:
-    return totals
-  totals = copy.deepcopy(totals)
-  for r in rows:
-    totals.add(r)
-  return totals
+def _cells(run, judged=()):
+  cells = {key: list(cell) for key, cell in run.cells.items()}
+  for r in judged:
+    _add_cell(cells, r)
+  return [[*key, round(secs, 2), *rest] for key, (secs, *rest) in cells.items()]
 
 
 def _run_summary(name, run, judged):
-  sec_per_step = (_read_json(f"storage/{name}/reverie/meta.json", {}) or {}).get("sec_per_step") or 10
-  chat = [m for m in run.groups["model"].values() if m["chat"]]
-  tokens = {k: sum(m[k] for m in chat) for k in ("in", "out")}
-  chat_models = [m for m in run.scope(None)["models"] if m["chat"]]
-  whole = _with(run, judged)
-  scope = whole.scope(None)
-  return {"name": name, "chat_models": chat_models, "totals": scope["totals"], "sources": scope["sources"], "models": scope["models"],
+  meta = _read_json(f"storage/{name}/reverie/meta.json")
+  sec_per_step = (meta or {}).get("sec_per_step") or 10
+  return {"name": name, "saved": bool(meta), "agents": len(run.groups["persona"]), "last": run.last,
           "game_hours": (run.step_span[1] - run.step_span[0] + 1) * sec_per_step / 3600 if run.step_span else 0,
-          "chat_out": tokens["out"], "chat_secs": sum(m["secs"] for m in chat), "last": run.last,
-          "would_cost": {m: _llm_usage.cost(m, tokens["in"], 0, tokens["out"]) for m in COMPARE_MODELS}}
+          "cells": _cells(run, judged)}
 
 
 def dashboard_usage_runs(request):
-  """Every run's usage on this machine, newest first, and all of it together."""
+  """Every run's usage on this machine, newest first, and the calls no run made."""
   with _usage_lock:
     _usage_read()
-    named = {name: run for name, run in _usage["runs"].items() if name and SIM_NAME.match(name)}
-    judged = {name: [r for r in judge_rows(name) if "ts" in r] for name in named}
-    every = _with(_usage["all"], [r for rows in judged.values() for r in rows])
-    runs = [_run_summary(name, run, judged[name]) for name, run in named.items()]
+    runs = [_run_summary(name, run, [r for r in judge_rows(name) if "ts" in r])
+            for name, run in _usage["runs"].items() if name and SIM_NAME.match(name)]
     loose = _usage["runs"].get(None)
-    return JsonResponse({"runs": sorted(runs, key=lambda r: -r["last"]), "all": every.scope(every.wall_series()),
-                         "since": _usage["since"], "unlinked": dict(loose.totals) if loose else None})
+    return JsonResponse({"runs": sorted(runs, key=lambda r: -r["last"]), "unlinked": _cells(loose) if loose else [],
+                         "providers": _usage["all"].providers})
 
 
 def dashboard_log(request):
