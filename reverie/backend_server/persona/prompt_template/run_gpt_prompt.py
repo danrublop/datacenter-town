@@ -3052,11 +3052,8 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
   prompt = generate_prompt(prompt_input, prompt_template)
   hook = getattr(init_persona, "desk_hook", None)
   if v2.ON and hook and "stony_brook" in prompt_template:   # MIND_PROMPTS=v2: the turn prompt (DeskHook.turn_prompt)
-    try:
-      prompt = hook.turn_prompt(init_persona, target_persona.scratch.name, curr_chat, retrieved,
-                                leaving="is leaving now:" in curr_context)
-    except Exception:   # a mind failure never stops the run: the original prompt instead
-      get_logger("mind").exception("turn_prompt failed for %s", init_persona.scratch.name)
+    prompt = hook.turn_prompt(init_persona, target_persona.scratch.name, curr_chat, retrieved,
+                              leaving="is leaving now:" in curr_context)
   print (prompt)
   fail_safe = get_fail_safe() 
   # Stony Brook on a local reasoning model: each turn is thought through, not recited.

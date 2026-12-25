@@ -17,6 +17,7 @@ resident opens, thinks and says is its own.
 import json
 import re
 
+from . import v2
 from .desk import strip_thinking
 
 CUE_AT = 0.77
@@ -111,7 +112,7 @@ def page(head, cues, done, name, allowed=INNER):
         lines += ["What you have done so far, just now:"]
         for cmd, result in done:
             lines += [f"> {cmd}", result.strip()[:1200], ""]
-    lines += [f"Before {name} answers, {name} can look into what comes to mind, or just answer.",
+    lines += [f"Before {'you answer, you' if v2.ON else f'{name} answers, {name}'} can look into what comes to mind, or just answer.",
               "What comes to mind is only where a memory is: its details (numbers, dates, what was said) are "
               "inside. Open it before relying on them.",
               "Answer with exactly ONE line, one of:",
@@ -152,13 +153,13 @@ def final_prompt(prompt, cues, out, name):
     before its output format, so the JSON turn (chat_turn) is unchanged."""
     lines = ["", cues]
     if out["done"]:
-        lines.append(f"What {name} just did in their head:")
+        lines.append("What you just did in your head:" if v2.ON else f"What {name} just did in their head:")
     for cmd, result in out["done"]:
         lines += [f"> {cmd}", result.strip()[:1200]]
     if out["verb"] == "say" and out["draft"]:
-        lines.append(f"{name} was about to say: {out['draft']}")
+        lines.append(f"{'You were' if v2.ON else f'{name} was'} about to say: {out['draft']}")
     elif out["verb"] == "leave":
-        lines.append(f"{name} had decided to leave.")
+        lines.append(f"{'You' if v2.ON else name} had decided to leave.")
     return insert(prompt, "\n".join(lines))
 
 

@@ -1065,6 +1065,26 @@ def test_v1_prompts_unchanged():
   assert got == V1_HASHES, {k: got[k] for k in got if got[k] != V1_HASHES[k]}
 
 
+def test_b8_ledger_counts_only_the_other_persons_words():
+  from types import SimpleNamespace as NS
+  from datetime import datetime
+  from mind_bridge import DeskHook
+  b = bridge()
+  answer = ('{"settled": [], "new": [{"kind": "question", "by": "Tom", "text": "show the math", "line": "Then show us the math."}],'
+            ' "my_reasons": [{"number": 1, "change": "weaker", "because": "numbers aren\'t published yet"},'
+            ' {"number": 2, "change": "stronger", "because": "Then show us the math."}]}')
+  ask = lambda p: answer if '"settled"' in p else "I keep thinking about it."
+  hook = DeskHook(b, ask, lambda t: [1, 0, 0], ask_fast=lambda p: ask(p) if '"settled"' in p else "Name: x\nSummary: y")
+  chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[
+    ["Maya Okonkwo", "You're right, numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
+  args = b.govs["Tom Whitaker"].p.arguments
+  first, second = args[0].strength, args[1].strength
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  args = b.govs["Tom Whitaker"].p.arguments
+  assert args[0].strength == round(first - 0.1, 4), "Maya's words should ground a change"
+  assert args[1].strength == second, "Tom's own words must not ground a change"
+
+
 if __name__ == "__main__":
   tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
   for t in tests: t()

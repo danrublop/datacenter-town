@@ -22,6 +22,7 @@ import uuid
 from datetime import datetime, timezone
 
 import run_env
+from mind import v2
 
 
 class ExperimentLogger:
@@ -274,6 +275,7 @@ class ExperimentLogger:
       "llm_provider": llm_provider,
       "chat_model": run_env.chat_model(chat_model),
       "run_env": run_env.RUN_ENV,
+      "mind_prompts": "v2" if v2.ON else "v1",
       "embedding_provider": embedding_provider,
       "embedding_model": embedding_model,
       "code": _git_state(),

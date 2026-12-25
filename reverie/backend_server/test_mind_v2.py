@@ -36,7 +36,7 @@ def test_word_levels_round_trip():
   labels = b.reason_labels("Tom Whitaker", ["Maya Okonkwo"], "", "Tom Whitaker|t|review")
   label, number = next(iter(labels.items()))
   a = p.arguments[number - 1]
-  r = {"thoughts": "hm", "heard": [], "causes": [], "trust": [], "stance": "against", "why": "",
+  r = {"thoughts": "hm", "heard": {}, "causes": [], "trust": [], "stance": "against", "why": "",
        "my_reasons": [{"reason": label, "why": "said so", "counts": "a lot"}]}
   out = b.from_words("Tom Whitaker", r, [], labels)
   assert out["my_reasons"] == [{"number": number, "counts": 0.8, "why": "said so"}]
@@ -58,15 +58,14 @@ def test_v2_review_asks_in_words_and_stamps_mv():
       return json.dumps({"points": [{"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs",
                                      "point": "brings permanent jobs", "topic": "jobs_tax", "side": "for"}],
                          "i_said": ["the noise"]})
-    point = prompt.split(" put to you\n")[1].split("## Your task")[0].strip()[2:]
     return json.dumps({"thoughts": "jobs are real", "my_reasons": [], "causes": [], "trust": [],
-                       "heard": [{"point": point, "why": "numbers add up", "counts": "somewhat"}],
+                       "heard": {"brings permanent jobs": {"why": "numbers add up", "counts": "somewhat"}},
                        "stance": "against", "why": ""})
 
   out = b.after_conversation(CONV, None, ask)
   assert [c[0] for c in calls] == ["Tom Whitaker", "Tom Whitaker", "Maya Okonkwo", "Maya Okonkwo"]
   assert [c[2] for c in calls] == [False, True, False, True]
-  assert calls[1][3]["properties"]["heard"]["items"]["properties"]["counts"]["enum"] == list(v2.LEVELS)
+  assert calls[1][3]["properties"]["heard"]["properties"]["brings permanent jobs"]["properties"]["counts"]["enum"] == list(v2.LEVELS)
   tom_review = out["Tom Whitaker"]
   assert tom_review["heard"][0]["claim"] == "brings permanent jobs" and tom_review["heard"][0]["convinced"] == 0.5
   assert any(a.claim == "brings permanent jobs" and a.strength == 0.5 for a in tom.p.arguments)
@@ -99,6 +98,7 @@ def test_shuffling_is_seeded_and_logged():
   finally:
     v2.shuffled = natural
   row = json.loads(open(os.path.join(b.folder, "Tom Whitaker", "turns.jsonl")).readline())
+  assert row["mv"] == 2
   assert row["seed"] == f"Tom Whitaker|{tom.scratch.curr_time}|turn|{len(chat)}"
   assert seen and seen[0][1] == row["seed"] and len(seen[0][0]) >= 2
   assert row["cues"] == [p["label"] for p in seen[0][0]][::-1]
@@ -127,6 +127,11 @@ def test_turn_prompt_v2_shape():
   from mind import turn
   assert turn.insert(p, "CUES").index("CUES") < turn.insert(p, "CUES").index("## Your turn")
   assert "## Your turn" not in p[:turn.task_at(p)]
+  assert p.count("## Where you begin") == 1
+  inner = turn.page("HEAD", "CUES", [], "Tom Whitaker") + "".join(
+    turn.final_prompt("P", "CUES", {"done": [("open 1", "x")], "verb": verb, "draft": "Hi."}, "Tom Whitaker") for verb in ("say", "leave"))
+  assert "Before you answer, you can look into" in inner and "What you just did in your head:" in inner
+  assert "You were about to say: Hi." in inner and "You had decided to leave." in inner and "Tom" not in inner
 
 
 def test_turn_prompt_v2_reaches_the_model_split():
@@ -165,6 +170,7 @@ def test_desk_page_v2_shuffles_menu_thinks_off_and_says_so_far():
   assert sorted(menu.splitlines()) == sorted(COMMANDS.splitlines()) and menu != COMMANDS
   assert "So far today:" in page
   rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "desk.jsonl"))]
+  assert rows[-1]["mv"] == 2
   assert rows[-1]["trace"][0]["think"] is False
   assert rows[-1]["trace"][0]["seed"].startswith("Tom Whitaker|") and rows[-1]["trace"][0]["seed"].endswith("|desk|0")
 
@@ -193,6 +199,128 @@ def test_v2_reflect_and_ledger_prompts_build_and_parse():
   ledger_row = next(r for r in reversed(logs) if r["action"] == "ledger")
   assert ledger_row["mv"] == 2 and ledger_row["seed"] == "Tom Whitaker|2023-02-13|ledger:Maya Okonkwo"
   assert next(r for r in reversed(logs) if r["action"] == "reflect")["mv"] == 2
+
+
+def _review_ask(points, judged, calls):
+  def ask(name, prompt, think=True, max_tokens=900, format=None):
+    calls.append({"name": name, "prompt": prompt, "think": think, "max_tokens": max_tokens, "format": format})
+    if format and "points" in format["properties"]:
+      return json.dumps({"points": points, "i_said": []})
+    return judged(prompt, think, format)
+  return ask
+
+
+def test_b1_turn_keeps_the_newest_news():
+  b = bridge()
+  b.news = [{"name": "Tom Whitaker", "time": f"2023-02-{14 + k}T08:00:00",
+             "text": f"You read in the local paper: item {k}, " + "the council said a great deal more about it. " * 3}
+            for k in range(7)]
+  hook = DeskHook(b, lambda p: "{}", lambda t: [1, 0.01])
+  hook.turn_memories = lambda *a, **k: ""
+  begin = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [], {}).split("## Now")[0]
+  assert "item 6," in begin, begin
+  assert "item 2," not in begin
+
+
+def test_b2_memories_cut_for_space_stay_reachable():
+  b = bridge()
+  g = b.graphs["Tom Whitaker"]
+  ids = [f"m{k}" for k in range(40)]
+  for k, i in enumerate(ids):
+    g.add_memory(i, f"memory number {k}: " + "the trucks went past the house again and again. " * 2, [1, 0.01 * k])
+  hook = DeskHook(b, lambda p: "{}", lambda t: [1, 0.01])
+  def memories(*a, **k):
+    hook.shown["Tom Whitaker"] = set(ids)
+    return "".join(f"- {g.nodes[i]['text']}\n" for i in ids)
+  hook.turn_memories = memories
+  prompt = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [], {})
+  shown = hook.shown["Tom Whitaker"]
+  assert shown and len(shown) < len(ids)
+  assert all(g.nodes[i]["text"] in prompt for i in shown)
+
+
+def test_b3_points_step_has_room():
+  b, calls = bridge(), []
+  ask = _review_ask([], lambda *a: json.dumps({"thoughts": "", "heard": {}, "my_reasons": [], "causes": [], "trust": [],
+                                                "stance": "against", "why": ""}), calls)
+  b.after_conversation(CONV, None, ask)
+  assert calls[0]["max_tokens"] >= 1000
+
+
+def test_b4_judge_sees_side_and_line_and_reasons_have_sides():
+  b, calls = bridge(), []
+  point = {"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs", "point": "brings permanent jobs",
+           "topic": "jobs_tax", "side": "for"}
+  ask = _review_ask([point], lambda *a: "{}", calls)
+  b.after_conversation(CONV, None, ask)
+  judge = calls[1]["prompt"].split("## The points")[1]
+  assert "for the datacenter" in judge and "It'll bring real permanent jobs" in judge
+  reasons = calls[1]["prompt"].split("## Your reasons now")[1].split("##")[0]
+  assert all(" for it" in l or " against it" in l for l in reasons.strip().splitlines())
+
+
+def test_b5_text_is_capped_and_a_failed_judgement_retries_without_thinking():
+  b, calls = bridge(), []
+  point = {"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs", "point": "brings permanent jobs",
+           "topic": "jobs_tax", "side": "for"}
+  def judged(prompt, think, format):
+    if think:
+      return "x" * 5000
+    return json.dumps({"thoughts": "fine", "heard": {"brings permanent jobs": {"why": "ok", "counts": "somewhat"}},
+                       "my_reasons": [], "causes": [], "trust": [], "stance": "against", "why": ""})
+  out = b.after_conversation(CONV, None, _review_ask([point], judged, calls))
+  tom = [c for c in calls if c["name"] == "Tom Whitaker"]
+  assert [c["think"] for c in tom] == [False, True, False]
+  assert out["Tom Whitaker"]["heard"][0]["convinced"] == 0.5
+  def strings(x):
+    if isinstance(x, dict):
+      if x.get("type") == "string" and "enum" not in x:
+        yield x
+      for v in x.values():
+        yield from strings(v)
+  for c in tom:
+    assert all("maxLength" in s for s in strings(c["format"])), c["format"]
+
+
+def test_b6_every_point_gets_a_slot_and_drops_are_logged():
+  b, calls = bridge(), []
+  pts = [{"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs", "point": "brings permanent jobs",
+          "topic": "jobs_tax", "side": "for"},
+         {"speaker": "Maya Okonkwo", "line": "The aquifer is huge and nobody will notice", "point": "water is plentiful",
+          "topic": "water", "side": "for"}]
+  ask = _review_ask(pts, lambda *a: json.dumps({"thoughts": "", "heard": {}, "my_reasons": [], "causes": [], "trust": [],
+                                                "stance": "against", "why": ""}), calls)
+  tom = b.govs["Tom Whitaker"]
+  n0 = len(tom.log)
+  b.after_conversation(CONV, None, ask)
+  heard = calls[1]["format"]["properties"]["heard"]
+  assert heard["type"] == "object" and heard["required"] == ["brings permanent jobs"]
+  rows = [r for r in tom.log[n0:] if r["action"] == "heard" and not r["ok"]]
+  reasons = " | ".join(r["reason"] for r in rows)
+  assert "not something they said" in reasons and "no rating" in reasons
+
+
+def test_b7_a_failed_v2_turn_stops_instead_of_falling_back():
+  import persona.prompt_template.run_gpt_prompt as rgp
+  b = bridge()
+  hook = DeskHook(b, lambda p: "{}", lambda t: [1, 0.01])
+  def broken(*a, **k):
+    raise RuntimeError("turn prompt broke")
+  hook.turn_prompt = broken
+  saved = rgp.ChatGPT_safe_generate_response_OLD
+  rgp.ChatGPT_safe_generate_response_OLD = lambda *a, **k: {"utterance": "Hi.", "end": False}
+  sc = lambda name: NS(name=name, curr_time=datetime(2023, 2, 13, 9), curr_tile=(1, 1), act_description="walking",
+                       get_str_iss=lambda: "ISS " + name)
+  try:
+    rgp.run_gpt_generate_iterative_chat_utt(
+      NS(access_tile=lambda t: {"world": "Stony Brook", "sector": "Town square", "arena": "square"}),
+      NS(scratch=sc("Tom Whitaker"), a_mem=NS(seq_chat=[]), desk_hook=hook), NS(scratch=sc("Maya Okonkwo")),
+      {}, "They meet.", [["Maya Okonkwo", "Morning, Tom."]])
+  except RuntimeError:
+    return
+  finally:
+    rgp.ChatGPT_safe_generate_response_OLD = saved
+  raise AssertionError("a broken v2 turn fell back to the v1 prompt")
 
 
 if __name__ == "__main__":
