@@ -246,7 +246,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :is(#activity, #console-card):has(#p-refl:not([hidden])) .search-line[data-for="p-refl"],
 :is(#activity, #console-card):has(#p-console:not([hidden])) .search-line[data-for="p-console"],
 :is(#activity, #console-card):has(#p-events:not([hidden])) .search-line[data-for="p-events"],
-:is(#activity, #console-card):has(#p-log:not([hidden])) .search-line[data-for="p-log"] { display: flex; }
+:is(#activity, #console-card):has(#p-log:not([hidden])) .search-line[data-for="p-log"],
+:is(#activity, #console-card):has(#p-mind:not([hidden])) .search-line[data-for="p-mind"] { display: flex; }
 /* The search is a filled pill, like the selected tab beside it. */
 .tabs-search > .search-line { position: relative; z-index: 1; width: 100%; align-self: center; gap: var(--space-2); border-bottom: 0;
   padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--paper); transition: box-shadow 120ms ease-out; }
@@ -315,6 +316,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #inspector { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); }
 .agent-pick { grid-column: 1; grid-row: 1; align-self: center; min-width: 0; padding-left: var(--space-2); font-size: var(--fs-head); font-weight: var(--w-medium); }
 .ctx-pick.agent-pick > button { width: auto; max-width: 100%; }
+.agent-pick :is(button, .who-opt) > span { color: var(--who); }
 .agent-pick > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-pick > button > img { flex: none; }
 .ctx-pick.agent-pick > .convo-menu { left: var(--space-2); max-height: min(420px, 48vh); }
@@ -2237,6 +2239,7 @@ div.uo-row:hover { background: none; }
           <div class="search-line" data-for="p-convos" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="convo-q" type="search" placeholder="Search" aria-label="Search chats"></div>
           <div class="search-line" data-for="p-events" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="w-q" type="search" placeholder="Search" aria-label="Search whispers"></div>
           <div class="search-line" data-for="p-refl" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label" id="mem-q-label">Steer map</span><input class="log-search" id="mem-q" type="search" placeholder="Steer map" aria-label="Search memories; Enter steers the map by it"></div>
+          <div class="search-line" data-for="p-mind" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="mind-q" type="search" placeholder="Search" aria-label="Search"></div>
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Chats</button>
@@ -7575,29 +7578,21 @@ const mindPush = (x) => Math.abs(x.push) < .005 ? "None" : `${x.push < 0 ? "Agai
 const mindReach = (x) => { const n = x.swing * 50; return !x.swing ? "Nothing" : n < 1 ? "Under 1 point" : `${Math.round(n)} point${Math.round(n) === 1 ? "" : "s"}`; };
 const mindKind = (x) => x.id in MIND_PARTS && !["anchoring", "uptake", "trust"].includes(x.id) ? "unused" : x.swing ? "" : "none";
 const mindTone = (x) => Math.abs(x.push) < .005 ? "var(--muted)" : `var(--${x.push < 0 ? "down" : "up"})`;
-const MIND_SHARE = [.24, .15, .11, .28, .12, .1];
-const mindSpan = (sets) => Math.max(1, ...sets.flatMap((pushes) => [1, -1].map((side) => pushes.reduce((n, x) => n + Math.max(0, x * side), 0))));
-function mindPlaces(dots, size, span, x0, x1, H) {
-  const out = {}, half = (x1 - x0) / 2, mid = x0 + half;
-  let foot = H;
-  MIND_SHARE.forEach((share, row) => {
-    const tall = share * H, y = foot - tall / 2, put = [];
-    foot -= tall;
-    for (const x of dots.filter((d) => d.row === row).sort((a, b) => size(b) - size(a))) {
-      const r = size(x), at = mid + Math.max(-1, Math.min(1, x.push / span)) * half, room = Math.max(0, tall / 2 - r - 1), tries = [];
-      for (let dx = 0; dx <= half; dx += 2) for (let dy = 0; dy <= room; dy += 2) for (const sx of dx ? [-1, 1] : [1]) for (const sy of dy ? [-1, 1] : [1]) tries.push([dx * (x.swing ? 4 : 1) + dy, at + sx * dx, y + sy * dy]);
-      const spot = tries.sort((a, b) => a[0] - b[0]).find(([, cx, cy]) => (cx - mid) * x.push >= 0 && cx - r >= x0 - 12 && cx + r <= x1 + 12 && put.every(([px, py, pr]) => Math.hypot(cx - px, cy - py) >= r + pr + 2)) || [0, at, y];
-      put.push([spot[1], spot[2], r]);
-      out[x.id] = [spot[1], spot[2]];
-    }
-  });
-  return out;
+const MIND_CORE = 15;
+function mindSizes(dots, spot, unit) {
+  const full = new Map(dots.map((x) => [x.id, x.id === "stance" ? MIND_CORE : x.swing ? Math.max(2, unit * Math.sqrt(x.swing)) : 3]));
+  let fit = 1;
+  dots.forEach((a, i) => dots.slice(0, i).forEach((b) => {
+    const core = [a, b].some((x) => x.id === "stance") ? MIND_CORE : 0, gap = Math.hypot(spot[a.id][0] - spot[b.id][0], spot[a.id][1] - spot[b.id][1]);
+    fit = Math.min(fit, (gap - 1 - core) / (full.get(a.id) + full.get(b.id) - core));
+  }));
+  return (x) => x.id === "stance" ? MIND_CORE : full.get(x.id) * fit;
 }
 function mindMapHtml(base, a, W, H) {
-  const CORE = 15, dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing), size = (x) => x.id === "stance" ? CORE : x.swing ? Math.max(2, Math.min(W, H) * .045 * Math.sqrt(x.swing)) : 3;
-  const spot = mindPlaces(a.dots, size, mindSpan([...mind.d.agents, a].map((x) => x.points.map((y) => y.push))), 12, W - 12, H), row = Object.fromEntries(a.dots.map((x) => [x.id, x.row]));
+  const dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing), spot = Object.fromEntries(a.dots.map((x) => [x.id, [16 + x.at[0] * (W - 32), 16 + x.at[1] * (H - 32)]]));
+  const size = mindSizes(a.dots, spot, Math.min(W, H) * .045);
   const focus = dots.some((x) => x.id === mind.at) ? mind.at : dots[0].id;
-  const lines = a.feeds.filter(([from, to]) => row[from] !== row[to]).map(([from, to]) => { const on = mind.open && [from, to].includes(mind.open), [[x1, y1], [x2, y2]] = [spot[from], spot[to]]; return [on, `<line class="mm-link${["trust", "uptake"].includes(from) ? " heard" : ""}${on ? " on" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`]; }).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join("");
+  const lines = a.feeds.map(([from, to]) => { const on = mind.open && [from, to].includes(mind.open), [[x1, y1], [x2, y2]] = [spot[from], spot[to]]; return [on, `<line class="mm-link${["trust", "uptake"].includes(from) ? " heard" : ""}${on ? " on" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`]; }).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join("");
   const marks = dots.map((x) => {
     const [cx, cy] = spot[x.id].map((v) => v.toFixed(1)), r = size(x), name = mindName(x), changed = x.id in mind.set;
     return `<g class="mm-dot${changed ? " changed" : ""}" role="button" tabindex="${x.id === focus ? 0 : -1}" data-mind-dot="${esc(x.id)}" aria-pressed="${x.id === mind.open}" aria-label="${esc(name)}"${mindTip(`${name}\n${x.swing ? `Can move the stance ${mindReach(x).toLowerCase()}` : mindAbout(x)}`)}><circle class="hit" cx="${cx}" cy="${cy}" r="${Math.max(8, r)}"/><circle class="mm-mark ${mindKind(x)}" style="--c:${mindTone(x)}" cx="${cx}" cy="${cy}" r="${r.toFixed(1)}"/></g>`;
@@ -7605,7 +7600,7 @@ function mindMapHtml(base, a, W, H) {
   const taken = a.dots.filter((x) => size(x) >= 3).map((x) => { const [cx, cy] = spot[x.id], r = size(x); return [cx - r, cy - r, cx + r, cy + r, r > 8 ? 2 : 1]; }), labels = [];
   const label = (x, must, spare = 0, most = 24) => {
     const full = `${x.who ? `${firstName(x.who)}: ` : ""}${mindName(x)}`, text = full.length > most ? `${full.slice(0, most - 1).trimEnd()}…` : full, w = labelWidth([text]) * 12 / 11, r = size(x) + 4, [cx, cy] = spot[x.id];
-    const tries = [[cx + r, cy], [cx - r - w, cy], [cx - w / 2, cy - r - 6], [cx - w / 2, cy + r + 6]].map(([left, mid]) => [Math.max(0, Math.min(W - w, left)), mid]);
+    const over = Math.max(0, Math.min(W - w, cx - w / 2)), tries = [...[cx + r, cx - r - w].filter((left) => left >= 0 && left + w <= W).map((left) => [left, cy]), [over, cy - r - 6], [over, cy + r + 6]];
     const hits = ([left, mid]) => mid < 6 || mid > H - 6 ? 99 : taken.reduce((n, [x0, y0, x1, y1, cost]) => n + (left < x1 && left + w > x0 && mid - 7 < y1 && mid + 7 > y0 ? cost : 0), 0);
     const best = tries.reduce((p, q) => hits(q) < hits(p) ? q : p);
     if (hits(best) && most > 18 && full.length > 18) return label(x, must, spare, 18);
@@ -7613,21 +7608,21 @@ function mindMapHtml(base, a, W, H) {
     taken.push([best[0], best[1] - 7, best[0] + w, best[1] + 7, 9]);
     labels.push(`<text class="mm-label${must ? " on" : ""}" x="${best[0].toFixed(1)}" y="${(best[1] + 4).toFixed(1)}">${esc(text)}</text>`);
   };
-  const picked = dots.find((x) => x.id === mind.open), [sx, sy] = spot.stance, band = stanceBand(mindScore(a)), was = mindScore(base) === mindScore(a) ? "" : `<text class="mm-label mm-was" x="${(sx + CORE + 6).toFixed(1)}" y="${(sy + 4).toFixed(1)}">was ${mindScore(base)}</text>`;
-  if (was) taken.push([sx + CORE, sy - 8, sx + CORE + 50, sy + 8, 9]);
+  const picked = dots.find((x) => x.id === mind.open), [sx, sy] = spot.stance, band = stanceBand(mindScore(a)), was = mindScore(base) === mindScore(a) ? "" : `<text class="mm-label mm-was" x="${(sx + MIND_CORE + 6).toFixed(1)}" y="${(sy + 4).toFixed(1)}">was ${mindScore(base)}</text>`;
+  if (was) taken.push([sx + MIND_CORE, sy - 8, sx + MIND_CORE + 50, sy + 8, 9]);
   if (picked) label(picked, true);
   dots.slice(0, MIND_LABELS).filter((x) => x !== picked && x.swing).forEach((x, i) => label(x, false, i < 5 ? 1 : 0));
-  return `<svg class="mm" width="${W}" height="${H}" role="group" aria-label="${esc(`Every part of the mind of ${a.name}. Arrow keys go from the biggest to the smallest`)}">${lines}${marks}<g${mindTip(`Stance ${mindScore(a)}/100\n${band.label}`)}><circle class="mm-core" style="--c:${band.color}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${CORE}"/><text class="mm-now" fill="${band.color}" x="${sx.toFixed(1)}" y="${(sy + 5).toFixed(1)}">${mindScore(a)}</text></g>${labels.join("")}${was}</svg>`;
+  return `<svg class="mm" width="${W}" height="${H}" role="group" aria-label="${esc(`Every part of the mind of ${a.name}. Arrow keys go from the biggest to the smallest`)}">${lines}${marks}<g${mindTip(`Stance ${mindScore(a)}/100\n${band.label}`)}><circle class="mm-core" style="--c:${band.color}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${MIND_CORE}"/><text class="mm-now" fill="${band.color}" x="${sx.toFixed(1)}" y="${(sy + 5).toFixed(1)}">${mindScore(a)}</text></g>${labels.join("")}${was}</svg>`;
 }
 function mindFacts(base, a) {
   const find = (x, id) => x.dots.find((y) => y.id === id), x = find(a, mind.open), key = (cls, tone, text) => `<div class="kn-top-row mm-key ${cls}" style="--c:${tone}"><i></i><span>${text}</span></div>`;
   const head = (title) => `<div class="kn-tops-head">${title}${Object.keys(mind.set).length ? `<button type="button" class="w-link" data-mind-reset>Reset</button>` : ""}</div>`;
-  if (!x) return `${head("<span>Key</span>")}${key("", "var(--up)", "Pushes toward for")}${key("", "var(--down)", "Pushes toward against")}${key("none", "var(--muted)", "No effect on the stance")}${key("", "color-mix(in srgb, var(--faint) 45%, var(--panel))", "Saved, never used")}<p>Left is against, right is for. Bigger dots count more. Pick one to try a change.</p>`;
+  if (!x) return `${head("<span>Key</span>")}${key("", "var(--up)", "Pushes toward for")}${key("", "var(--down)", "Pushes toward against")}${key("none", "var(--muted)", "No effect on the stance")}${key("", "color-mix(in srgb, var(--faint) 45%, var(--panel))", "Saved, never used")}<p>Linked parts sit close together. Bigger dots count more. Pick one to try a change.</p>`;
   const old = find(base, x.id), row = (label, show) => { const [now, was] = [show(x), show(old)]; return `<div class="mm-fact"><span>${label}</span><span>${now}${now === was ? "" : ` <span class="mm-was">was ${was.split(" ")[0] === now.split(" ")[0] ? was.split(" ").slice(1).join(" ") || was : was}</span>`}</span></div>`; };
   const next = a.feeds.filter(([from]) => from === x.id).map(([, to]) => to), own = next.filter((to) => to.startsWith("reason.")).length;
   const feeds = own ? [`${own} ${x.id === "anchoring" ? "reason" : "heard point"}${own === 1 ? "" : "s"}`] : next.map((to) => to === "stance" ? "Stance" : mindName(find(a, to)));
   return `${head(`<b>${esc(mindName(x))}</b>`)}<p>${esc(mindAbout(x))}</p>${x.value == null ? "" : row(x.id.startsWith("effect") ? "Expected change" : "Value", (y) => y.value.toFixed(2).replace("-", "−"))}
-    ${mindKind(x) === "unused" ? "" : row(x.row < 3 ? "What it feeds" : "Pushes now", mindPush) + row("Can move stance", mindReach)}${feeds.length ? `<div class="mm-fact"><span>Feeds</span><span>${esc(feeds.join(", "))}</span></div>` : ""}`;
+    ${mindKind(x) === "unused" ? "" : row(x.topic ? "Pushes now" : "What it feeds", mindPush) + row("Can move stance", mindReach)}${feeds.length ? `<div class="mm-fact"><span>Feeds</span><span>${esc(feeds.join(", "))}</span></div>` : ""}`;
 }
 function mindSliders(base) {
   const name = (key) => {

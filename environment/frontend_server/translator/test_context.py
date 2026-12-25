@@ -7,7 +7,7 @@ from pathlib import Path
 
 from django.test import RequestFactory, SimpleTestCase
 
-from translator import context, dashboard
+from translator import context, dashboard, mind_layout
 
 TOM, MAYA = "Tom Whitaker", "Maya Okonkwo"
 
@@ -112,7 +112,7 @@ class ContextTests(SimpleTestCase):
   def dots(self, name=TOM, changes=None, formula="today"):
     return {x["id"]: x for x in self.mind(name, changes or {}, formula=formula)[1]["dots"]}
 
-  def test_the_map_places_are_the_pushes_and_the_same_every_time(self):
+  def test_the_map_is_the_same_every_time_and_its_pushes_add_up(self):
     for formula in context.FORMULAS:
       for name, changes in ((TOM, {}), (MAYA, {}), (TOM, {"big_five.O": 1, "reason.0": 0, "stakes.water": 1})):
         dots = self.dots(name, changes, formula)
@@ -121,29 +121,41 @@ class ContextTests(SimpleTestCase):
         self.assertAlmostEqual(dots["stance"]["push"], sum(topics.values()), places=12)
         self.assertAlmostEqual(math.tanh(dots["stance"]["push"] / 2), dots["stance"]["value"], places=12)
         for t, push in topics.items():
-          self.assertAlmostEqual(push, sum(x["push"] for x in dots.values() if x["row"] == 3 and x["topic"] == t), places=12)
+          self.assertAlmostEqual(push, sum(x["push"] for k, x in dots.items() if k.startswith(("reason.", "effect.")) and x["topic"] == t), places=12)
           self.assertEqual({dots[f"stakes.{t}"]["push"], dots[f"care.{t}"]["push"]}, {push})
         self.assertAlmostEqual(dots["values.green"]["push"], topics["water"] + topics["environment"], places=12)
         self.assertAlmostEqual(dots["big_five.O"]["push"], dots["anchoring"]["push"] + dots["uptake"]["push"], places=12)
     self.assertEqual(self.dots(formula="run")["values.autonomy"]["push"], 0)
 
-  def test_everyone_has_the_same_rows_and_links_only_go_up(self):
-    tom, maya = self.dots(), self.dots(MAYA)
-    row = lambda dots: {k: x["row"] for k, x in dots.items() if not k.startswith("reason.")}
-    self.assertEqual(row(tom), row(maya))
-    self.assertEqual({k: row(tom)[k] for k in ("big_five.O", "values.green", "anchoring", "stakes.water", "trust", "worldview", "care.water", "effect.noise", "topic.water", "stance")},
-                     {"big_five.O": 0, "values.green": 0, "anchoring": 1, "stakes.water": 1, "trust": 1, "worldview": 1, "care.water": 2, "effect.noise": 3, "topic.water": 4, "stance": 5})
+  def test_shared_parts_sit_in_the_same_place_for_everyone(self):
+    at = lambda dots: {k: x["at"] for k, x in dots.items() if not k.startswith("reason.")}
+    tom, run = at(self.dots()), at(self.dots(formula="run"))
+    self.assertGreater(len(tom), 60)
+    self.assertEqual(tom, at(self.dots(MAYA)))
+    self.assertEqual(run, {k: tom[k] for k in run})
+    moved = self.dots(changes={"big_five.O": 1, "reason.0": 0})
+    self.assertEqual({k: x["at"] for k, x in moved.items()}, {k: x["at"] for k, x in self.dots().items()})
+    causal = context._mind("causal")
+    before = mind_layout.shared_places(causal)
+    mind_layout.shared_places.cache_clear()
+    self.assertEqual(mind_layout.shared_places(causal), before)
+
+  def test_no_two_parts_share_a_place(self):
+    topics = [t for t in context._mind("layers").TOPICS for _ in range(4)]
+    at = list(mind_layout.places(context._mind("causal"), {f"reason.{i}": t for i, t in enumerate(topics)}).values())
+    self.assertTrue(all(0 <= v <= 1 for xy in at for v in xy))
+    self.assertGreater(min(math.dist(a, b) for i, a in enumerate(at) for b in at[:i]), .04)
+
+  def test_reasons_follow_care_only_in_todays_formula(self):
     for formula in context.FORMULAS:
-      now = self.mind(changes={}, formula=formula)[1]
-      at = {x["id"]: x["row"] for x in now["dots"]}
-      self.assertTrue(all(at[a] < at[b] or b == "anchoring" for a, b in now["feeds"]))
-      self.assertEqual(any(a.startswith("care.") and b.startswith("reason.") for a, b in now["feeds"]), formula == "today")
+      feeds = self.mind(changes={}, formula=formula)[1]["feeds"]
+      self.assertEqual(any(a.startswith("care.") and b.startswith("reason.") for a, b in feeds), formula == "today")
 
   def test_dot_sizes_are_how_far_each_part_moves_the_stance(self):
     for formula in context.FORMULAS:
       for name in (TOM, MAYA):
         dots, p = self.dots(name, formula=formula), context._mind("layers").Persona.load(f"storage/run/minds/{name}")
-        for key in ("big_five.C", "big_five.E", "big_five.A", "big_five.N", *context.UNUSED):
+        for key in ("big_five.C", "big_five.E", "big_five.A", "big_five.N", *mind_layout.UNUSED):
           self.assertEqual((dots[key]["swing"], dots[key]["push"]), (0, 0), key)
         self.assertTrue(all(0 <= x["swing"] < 2 for x in dots.values()))
         stance = dots["stance"]["value"]
