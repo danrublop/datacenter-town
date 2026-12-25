@@ -18,6 +18,8 @@ Never on for research runs: replayed routines ignore what changed in the residen
 import json
 import os
 
+import run_env
+
 ROUTINE = {
     "run_gpt_prompt_wake_up_hour": lambda p: (),
     "run_gpt_prompt_daily_plan": lambda p, wake_up_hour, *a, **k: (wake_up_hour,),
@@ -73,7 +75,8 @@ class Replay:
         def replayed(*args, **kwargs):
             p = args[at]
             world = (p.scratch.living_area or "").split(":")[0]
-            key = json.dumps([name, world, p.scratch.name, *key_of(*args, **kwargs)], default=str)
+            own = run_env.agent_models.get(p.scratch.name)
+            key = json.dumps([name, world, p.scratch.name, *key_of(*args, **kwargs), *([{"model": own}] if own else [])], default=str)
             if key in self.store and known(name, self.store[key], p, args):
                 self.hits += 1
                 logged(name, self.store[key])

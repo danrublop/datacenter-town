@@ -68,7 +68,8 @@ def _write_json_atomic(path, obj):
 class ReverieServer: 
   def __init__(self, 
                fork_sim_code,
-               sim_code):
+               sim_code,
+               agent_models=None):
     setup_logging()
     # Persona construction loads existing memory nodes. Do not let a logger
     # left by another server instance mistake that bootstrap work for new
@@ -98,7 +99,11 @@ class ReverieServer:
 
     with open(f"{sim_folder}/reverie/meta.json", "w") as outfile: 
       reverie_meta["fork_sim_code"] = fork_sim_code
+      if agent_models is not None:
+        reverie_meta["agent_models"] = agent_models
       outfile.write(json.dumps(reverie_meta, indent=2))
+
+    run_env.agent_models = reverie_meta.get("agent_models", {})
 
     # LOADING REVERIE'S GLOBAL VARIABLES
     # The start datetime of the Reverie: 
@@ -216,6 +221,7 @@ class ReverieServer:
       "start_time": self.curr_time.strftime("%B %d, %Y, %H:%M:%S"),
       "seconds_per_step": self.sec_per_step,
       "maze_name": self.maze.maze_name,
+      "agent_models": run_env.agent_models,
     })
     set_experiment_logger(self.experiment_logger)
 
@@ -265,6 +271,7 @@ class ReverieServer:
     reverie_meta["maze_name"] = self.maze.maze_name
     reverie_meta["persona_names"] = list(self.personas.keys())
     reverie_meta["step"] = self.step
+    reverie_meta["agent_models"] = run_env.agent_models
     reverie_meta_f = f"{sim_folder}/reverie/meta.json"
     with open(reverie_meta_f, "w") as outfile: 
       outfile.write(json.dumps(reverie_meta, indent=2))
@@ -1163,6 +1170,11 @@ if __name__ == '__main__':
     i = args.index("--run")
     initial_commands += [f"run {int(args[i + 1])}"]
     args = args[:i] + args[i + 2:]
+  agent_models = None
+  if "--models" in args:
+    i = args.index("--models")
+    agent_models = json.loads(args[i + 1])
+    args = args[:i] + args[i + 2:]
   if len(args) == 2:
     origin, target = args
   else:
@@ -1172,7 +1184,7 @@ if __name__ == '__main__':
   log.info("User selected fork=%s target=%s (run_env=%s)", origin, target,
            run_env.RUN_ENV)
 
-  rs = ReverieServer(origin, target)
+  rs = ReverieServer(origin, target, agent_models)
   rs.open_server(initial_commands)
 
 

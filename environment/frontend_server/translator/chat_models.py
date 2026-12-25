@@ -38,6 +38,24 @@ def chosen(utils_path=f"{BACKEND_DIR}/utils.py"):
   return found and found[1]
 
 
+def picked(models, people):
+  """The agents given a model of their own; the rest follow the default for new runs."""
+  if not isinstance(models, dict) or set(models) - set(people):
+    raise ValueError("Pick models only for agents in this run.")
+  usual = chosen()
+  own = {name: model for name, model in models.items() if model != usual}
+  if not own:
+    return {}
+  try:
+    here = installed()
+  except (OSError, ValueError, KeyError):
+    raise ValueError("Ollama isn't running, so the models couldn't be checked.") from None
+  for name, model in own.items():
+    if not (isinstance(model, str) and here.get(model, {}).get("chats")):
+      raise ValueError(f"{name}'s model isn't a chat model on this computer.")
+  return own
+
+
 def settings():
   code = lift("llm/client.py", "NUM_CTX", "THINK_BUDGET", "ollama_options")
   plain, thinking = (code.ollama_options(0, 0, think) for think in (False, True))

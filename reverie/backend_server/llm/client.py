@@ -10,6 +10,7 @@ Supports:
 import re
 import time
 import inspect
+from functools import lru_cache
 from typing import List, Optional
 
 from utils import *
@@ -85,7 +86,7 @@ def chat_completion(messages,
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
   provider = (provider or globals().get("llm_provider", "openai")).lower()
   # Staging runs use a cheaper model for every chat call (run_env.py).
-  model = run_env.chat_model(_chat_model_name(model))
+  model = run_env.chat_model(_chat_model_name(model), usage.context.get("persona"), usage.context.get("source"))
   prompt_chars = sum(len(m.get("content") or "") for m in messages)
   operation = _trace_operation()
   t0 = time.time()
@@ -154,6 +155,15 @@ last_thinking = ""   # the latest Ollama call's reasoning, for callers that keep
 NUM_CTX = 8192   # Ollama's default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
 
 
+@lru_cache(maxsize=None)
+def can_think(model, base):
+  """Ollama refuses a think request for a model without it, so an agent's own model is asked first."""
+  import json as _json, urllib.request
+  req = urllib.request.Request(base + "/api/show", _json.dumps({"model": model}).encode(), {"Content-Type": "application/json"})
+  with urllib.request.urlopen(req, timeout=30) as reply:
+    return "thinking" in _json.load(reply).get("capabilities", [])
+
+
 def ollama_options(temperature, max_tokens, think):
   """Qwen3's model card: never decode greedily (it loops and repeats); these are its settings."""
   return {"temperature": max(temperature or 0, 0.6 if think else 0.7), "top_p": 0.95 if think else 0.8,
@@ -166,6 +176,8 @@ def _ollama_chat(messages, model, temperature, max_tokens, stop, think, format=N
   on or off per call. The reasoning comes back separately and is dropped here."""
   import json as _json, urllib.request
   base = (globals().get("ollama_base_url") or "http://localhost:11434").rstrip("/")
+  if think and model in run_env.agent_models.values():
+    think = can_think(model, base)
   options = ollama_options(temperature, max_tokens, think)
   if stop:
     options["stop"] = stop if isinstance(stop, list) else [stop]

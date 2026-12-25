@@ -23,9 +23,14 @@ STAGING_PREFIX = "stg-"
 PRODUCTION_PREFIX = "prod-"
 
 
-def chat_model(requested):
-  """The model a chat call actually uses."""
-  return STAGING_CHAT_MODEL if STAGING else requested
+MEASURING = ("opinion_probe", "whisper_trace")
+agent_models = {}
+
+
+def chat_model(requested, agent=None, source=None):
+  """The model a chat call actually uses: the agent's own if this run gave it one, except when a judge measures it."""
+  own = None if source in MEASURING else agent_models.get(agent)
+  return own or (STAGING_CHAT_MODEL if STAGING else requested)
 
 
 def run_name(name):

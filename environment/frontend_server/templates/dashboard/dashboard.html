@@ -900,7 +900,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .icon-btn::after { content: "\200b"; }
 .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn[aria-expanded="true"] { background: var(--paper); }
-#settings { border-radius: var(--radius-card); padding: var(--space-4); width: min(400px, calc(100vw - 32px)); }
 #settings h2 { margin: 0 0 var(--space-3); font-size: var(--fs-head); font-weight: var(--w-medium); }
 .s-card { background: var(--hover); border-radius: var(--radius-card); padding: var(--space-3); margin-bottom: var(--space-2); }
 .s-card .card-head { margin-bottom: var(--space-2); }
@@ -1164,15 +1163,20 @@ dialog {
   color: var(--ink); padding: var(--space-5); width: min(460px, calc(100vw - 32px));
   max-height: calc(100vh - 32px); overflow: auto;
 }
-dialog::backdrop { background: rgb(20 22 26 / .45); }
-/* When the window has room, dropdowns overflow the dialog rather than scrolling it. */
-#run-dialog, #whisper-dialog { width: min(600px, calc(100vw - 32px)); }
-@media (min-height: 560px) and (min-width: 600px) { #run-dialog { overflow: visible; } }
+dialog::backdrop, .scrim { background: rgb(0 0 0 / .5); }
+.scrim { position: absolute; z-index: 19; inset: 0; }
+.slide { position: fixed; z-index: 20; inset: 0 auto 0 var(--at, 240px); box-sizing: border-box; width: min(560px, calc(100vw - var(--at, 240px))); height: 100dvh; max-height: none; margin: 0; border: 0; border-right: 1px solid var(--divider); border-radius: 0; outline: none; scrollbar-width: thin; }
+.slide h2 { display: flex; align-items: center; min-height: 32px; }
+.slide h2 > .slide-x { justify-content: center; margin: 0 calc(-1 * var(--space-2)) 0 auto; }
 #run-dialog p { margin-bottom: var(--space-1); }
 #run-dialog #r-intro:empty { display: none; }
 #run-dialog .r-from { margin-top: var(--space-3); }
 #run-dialog .r-from[hidden] { display: none; }
 #run-dialog label { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-meta); }
+.r-model { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); font-size: var(--fs-sub); }
+.r-model > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-model .dd-trigger { padding-block: var(--space-1); font-size: var(--fs-sub); font-weight: var(--w-regular); }
+.r-model .dd .dd-menu { min-width: 200px; }
 #run-dialog .hint { margin-top: var(--space-1); }
 #run-dialog .hint:empty { display: none; }
 .r-grid { display: grid; gap: 0 var(--space-3); }
@@ -2060,11 +2064,9 @@ button.tn-step:is(:hover, :focus-visible) { background: var(--row-hover); }
 .lo-answer h4 { margin-bottom: var(--space-1); color: var(--t-head); font-size: var(--fs-body); font-weight: var(--w-bold); }
 
 .stage { position: relative; }
-.drawer { position: absolute; z-index: 20; inset: 0 auto 0 0; width: min(560px, 100%); display: flex; border-right: 1px solid var(--divider); animation: drawer-in 220ms ease-in-out; }
+.drawer { position: absolute; z-index: 20; inset: 0 auto 0 0; width: min(560px, 100%); display: flex; border-right: 1px solid var(--divider); }
 .drawer > .card { flex: 1; min-width: 0; overflow: hidden; }
 #console-close { justify-content: center; margin-right: 12px; }
-@keyframes drawer-in { from { transform: translateX(-24px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 .side-foot { display: flex; flex-direction: column; gap: 2px; margin-inline: calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-2) 0; border-top: 1px solid var(--divider); }
 .side.folded .side-foot { margin-top: auto; }
 .maker { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: var(--fs-axis); font-weight: var(--w-bold); color: var(--ink); }
@@ -2098,14 +2100,14 @@ div.uo-row:hover { background: none; }
     <button class="side-row side-fold" id="side-fold" type="button" aria-label="Collapse sidebar" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
   </div>
   <div class="side-actions">
-    <button class="side-row" id="btn-run" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
-    <button class="side-row" id="btn-fork-here" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
+    <button class="side-row" id="btn-run" data-slide="run-dialog" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
+    <button class="side-row" id="btn-fork-here" data-slide="run-dialog" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="side-label">New run</span></button>
     <button class="side-row" id="btn-context" type="button" aria-expanded="false" aria-controls="context-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></svg><span class="side-label">Context</span></button>
     <div class="side-drop closed" id="context-drop"><div class="side-sub" id="context-menu"></div></div>
     <button class="side-row" id="btn-usage" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span class="side-label">Models</span></button>
     <button class="side-row" id="btn-stop" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="side-label">Pause</span></button>
     <button class="side-row" id="btn-end" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="side-label">Stop</span></button>
-    <button class="side-row" id="btn-whisper" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg><span class="side-label">Whisper</span></button>
+    <button class="side-row" id="btn-whisper" data-slide="whisper-dialog" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></svg><span class="side-label">Whisper</span></button>
   </div>
   <div class="run-group side-title" id="pin-title" hidden>Pinned</div>
   <div class="pin-list" id="pin-menu" role="listbox" aria-label="Pinned runs" hidden></div>
@@ -2113,7 +2115,7 @@ div.uo-row:hover { background: none; }
   <div class="run-list" id="run-menu" role="listbox" aria-label="Run to view"></div>
   <div class="side-foot">
     <button class="side-row" id="btn-console" type="button" aria-expanded="false" aria-controls="console"><span class="side-label">Console</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></button>
-    <button class="side-row" id="btn-settings" type="button"><span class="side-label">Settings</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="side-row" id="btn-settings" data-slide="settings" type="button"><span class="side-label">Settings</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
 </aside>
 <div class="run-menu" id="run-actions" role="menu" aria-label="Run options" hidden>
@@ -2126,6 +2128,7 @@ div.uo-row:hover { background: none; }
   <button class="btn small" id="btn-budget-edit" type="button">Change the cap</button>
 </div>
 
+<div class="scrim" id="console-scrim" hidden></div>
 <div class="drawer" id="console" hidden>
     <section class="card" aria-label="Console" id="console-card">
       <div class="tabs" role="tablist">
@@ -2319,9 +2322,9 @@ div.uo-row:hover { background: none; }
   <input id="run-search" type="search" placeholder="Search runs" aria-label="Search runs" autocomplete="off">
   <div class="find-list" id="find-list" role="listbox" aria-label="Matching runs"></div>
 </dialog>
-<dialog id="run-dialog">
+<dialog class="slide" tabindex="-1" id="run-dialog">
   <form method="dialog" id="run-form">
-    <h2><span id="r-title">New run</span><span class="kn-info" id="r-info" role="note">i</span></h2>
+    <h2><span id="r-title">New run</span><span class="kn-info" id="r-info" role="note">i</span><button class="side-row side-fold slide-x" type="button" data-slide-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>
     <p id="r-intro"></p>
     <div class="seg r-from" id="r-from" role="group" aria-label="Start from">
       <button type="button" data-run-from="fresh" aria-pressed="true">Start fresh</button>
@@ -2331,6 +2334,7 @@ div.uo-row:hover { background: none; }
       <div><label for="r-fork-btn" id="r-fork-label">Start from</label><div class="dd" data-dd="r-fork"><button class="btn dd-trigger" type="button" id="r-fork-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Continue from"><span class="dd-name"></span><svg class="chev-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></button><div class="run-menu dd-menu" role="listbox" aria-label="Continue from" hidden></div></div><input type="hidden" id="r-fork"></div>
       <div><label for="r-sim">Name for the new run</label><input id="r-sim" pattern="[A-Za-z0-9_\-]+" autocomplete="off"></div>
     </div>
+    <div id="r-models" hidden><label>Models</label><div class="r-grid r-two" id="r-model-list"></div></div>
     <label for="r-history-btn">Seed memories</label>
     <div class="dd" data-dd="r-history"><button class="btn dd-trigger" type="button" id="r-history-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Seed memories"><span class="dd-name"></span><svg class="chev-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></button><div class="run-menu dd-menu" role="listbox" aria-label="Seed memories" hidden></div></div><input type="hidden" id="r-history">
     <div class="hint" id="r-history-hint"></div>
@@ -2354,8 +2358,8 @@ div.uo-row:hover { background: none; }
 </dialog>
 
 
-<dialog id="whisper-dialog" aria-labelledby="w-heading">
-  <h2 id="w-heading">New whisper<span class="kn-info" role="note" data-tip="New whisper&#10;Becomes a memory for the people you pick, as if they'd heard it themselves." aria-label="Becomes a memory for the people you pick, as if they'd heard it themselves.">i</span></h2>
+<dialog class="slide" tabindex="-1" id="whisper-dialog" aria-labelledby="w-heading">
+  <h2 id="w-heading">New whisper<span class="kn-info" role="note" data-tip="New whisper&#10;Becomes a memory for the people you pick, as if they'd heard it themselves." aria-label="Becomes a memory for the people you pick, as if they'd heard it themselves.">i</span><button class="side-row side-fold slide-x" type="button" data-slide-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>
   <div id="w-later"></div>
   <div id="w-drafts"></div>
   <button class="btn" id="w-add" type="button">Add another whisper</button>
@@ -2368,9 +2372,9 @@ div.uo-row:hover { background: none; }
   </div>
 </dialog>
 
-<dialog id="settings">
+<dialog class="slide" tabindex="-1" id="settings">
   <form method="dialog" id="settings-form">
-    <h2>Settings</h2>
+    <h2>Settings<button class="side-row side-fold slide-x" type="button" data-slide-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>
     <section class="s-card" id="s-run-actions" hidden>
       <div class="card-head">This run</div>
       <div class="s-actions">
@@ -4249,7 +4253,7 @@ function openWhisper(prefill) {
   if (prefill || !started) box.insertAdjacentHTML("beforeend", draftHtml(prefill));
   $("w-error").textContent = "";
   updateWhisperForm();
-  if (!$("whisper-dialog").open) $("whisper-dialog").showModal();
+  if (!$("whisper-dialog").open) slideOpen("whisper-dialog");
   box.lastElementChild.scrollIntoView({block: "nearest"});
 }
 // Close the form, then open `pane` if given (the Whispers chart, after sending).
@@ -7355,7 +7359,7 @@ function ddOpen(box, open) {
   box.querySelector(".dd-trigger").setAttribute("aria-expanded", String(open));
   if (open) (box.querySelector('[aria-selected="true"]') || box.querySelector(".run-opt"))?.focus();
 }
-document.querySelectorAll(".dd").forEach((box) => {
+function ddBind(box) {
   const id = box.dataset.dd;
   box.querySelector(".dd-trigger").onclick = () => {
     const open = box.querySelector(".dd-menu").hidden;
@@ -7380,7 +7384,8 @@ document.querySelectorAll(".dd").forEach((box) => {
     const i = opts.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1);
     opts[Math.max(0, Math.min(opts.length - 1, i))]?.focus();
   };
-});
+}
+document.querySelectorAll(".dd").forEach(ddBind);
 document.addEventListener("click", (e) => {
   document.querySelectorAll(".dd").forEach((box) => { if (!box.contains(e.target)) ddOpen(box, false); });
 });
@@ -7444,6 +7449,7 @@ function openRun(fork) {
   runMode = live ? "live" : "start";
   const start = runMode === "start";
   $("r-start").hidden = !start;
+  if (!start) $("r-models").hidden = true;
   $("r-from").hidden = !start;
   $("r-sim").required = start;
   $("r-title").textContent = start ? "New run" : `Run ${data.liveSim}`;
@@ -7475,10 +7481,28 @@ function openRun(fork) {
     showSeedHint(seedCount(data?.events), data.liveSim);
   }
   updateRunSpans();
-  $("run-dialog").showModal();
+  slideOpen("run-dialog");
 }
 
-$("r-fork").onchange = loadForkSeeds;
+async function loadRunModels() {
+  const fork = $("r-fork").value, from = (data?.sims || []).find((x) => x.name === fork), again = runFrom === "continue";
+  $("r-models").hidden = true;
+  $("r-model-list").innerHTML = "";
+  const d = await fetch("/dashboard/models/").then((r) => r.ok ? r.json() : null).catch(() => null);
+  const chat = Object.keys(d?.models || {}).filter((n) => d.models[n].chats);
+  if (fork !== $("r-fork").value || again !== (runFrom === "continue") || runMode !== "start" || !from?.agents?.length || !chat.length) return;
+  const list = from.agents.map((name, i) => {
+    const pick = again ? from.models?.[name] : modelKept(name);
+    return {name, id: `r-model-${i}`, model: chat.includes(pick) ? pick : d.chosen};
+  });
+  $("r-model-list").innerHTML = list.map(({name, id, model}) => `<div class="r-model"><span>${esc(firstName(name))}</span><div class="dd" data-dd="${id}"><button class="btn dd-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(name)}'s model"><span class="dd-name"></span><svg class="chev-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></button><div class="run-menu dd-menu" role="listbox" aria-label="${esc(name)}'s model" hidden></div></div><input type="hidden" id="${id}" data-run-model="${esc(name)}" value="${esc(model)}"></div>`).join("");
+  for (const {id} of list) {
+    ddBind(document.querySelector(`[data-dd="${id}"]`));
+    ddSet(id, chat.map((n) => ({value: n, name: n, note: n === d.chosen ? "default" : ""})));
+  }
+  $("r-models").hidden = false;
+}
+$("r-fork").onchange = () => { loadForkSeeds(); loadRunModels(); };
 // Start fresh: from a starting point (a base town, no run history). Continue a run: from a saved run, where it got to.
 let runFrom = "fresh";
 function setRunFrom(mode, pick = "") {
@@ -7493,6 +7517,7 @@ function setRunFrom(mode, pick = "") {
     : fresh ? (list.find((o) => o.value === "base_the_ville_datacenter_n8") || list[0])?.value || "" : list[0]?.value || "";
   ddSet("r-fork", list);
   loadForkSeeds();
+  loadRunModels();
 }
 document.querySelectorAll("[data-run-from]").forEach((b) => { b.onclick = () => setRunFrom(b.dataset.runFrom); });
 $("r-steps").oninput = updateRunSpans;
@@ -7521,7 +7546,8 @@ $("r-go").onclick = async () => {
       if (!res.ok) { $("r-error").textContent = body.error; return; }
     }
     if (start) {
-      const res = await fetch("/dashboard/launch/", {method: "POST", body: JSON.stringify({fork: $("r-fork").value, sim: $("r-sim").value.trim(), history, run_steps: steps})});
+      const models = $("r-models").hidden ? [] : [...$("r-model-list").querySelectorAll("[data-run-model]")];
+      const res = await fetch("/dashboard/launch/", {method: "POST", body: JSON.stringify({fork: $("r-fork").value, sim: $("r-sim").value.trim(), history, run_steps: steps, ...(models.length ? {models: Object.fromEntries(models.map((el) => [el.dataset.runModel, el.value]))} : {})})});
       const body = await res.json();
       if (!res.ok) { $("r-error").textContent = body.error; return; }
       view = null;
@@ -7772,26 +7798,60 @@ for (const bar of document.querySelectorAll(".tabs-search")) {
   });
 }
 $("btn-whisper").onclick = () => openWhisper();
+const slides = document.querySelectorAll(".slide");
+function slideShade() {
+  const on = !$("console").hidden || [...slides].some((x) => x.open);
+  $("console-scrim").hidden = !on;
+  document.querySelector(".board").inert = on;
+}
+function slideShut() {
+  for (const box of slides) box.close();
+  if (!$("console").hidden) showConsole(false);
+}
+function slideOpen(id) {
+  const box = $(id);
+  slideShut();
+  box.style.setProperty("--at", `${document.querySelector(".side").getBoundingClientRect().right}px`);
+  box.show();
+  box.focus();
+  box.scrollTop = 0;
+  slideShade();
+}
+for (const box of slides) {
+  box.addEventListener("close", slideShade);
+  box.querySelector("[data-slide-close]").onclick = () => box.close();
+}
+document.querySelector(".side").addEventListener("click", (e) => {
+  const b = e.target.closest("button"), own = b?.dataset.slide;
+  if (!b || b.id === "btn-console") return;
+  if (own && $(own).open) e.stopPropagation();
+  slideShut();
+}, true);
 function showConsole(open) {
+  if (open) for (const box of slides) box.close();
   $("console").hidden = !open;
+  slideShade();
   $("btn-console").setAttribute("aria-expanded", String(open));
   if (open) $("console-card").querySelector('.tab[aria-selected="true"]').click();
 }
 for (const b of document.querySelectorAll("[data-con-pane]")) b.onclick = () => $("console-card").querySelector(`.tab[data-pane="${b.dataset.conPane}"]`).click();
 $("btn-console").onclick = () => showConsole($("console").hidden);
+$("console-scrim").onclick = slideShut;
 $("console-close").onclick = () => { showConsole(false); $("btn-console").focus(); };
 const MENUS = ".run-menu, .convo-menu, .log-menu, .slash-menu, .rp-speed-menu, .dd-menu";
 let escTaken = false;
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   const typed = e.target.matches?.("input:not([type=range], [type=checkbox]), textarea") && e.target.value;
-  escTaken = !!typed || !!document.querySelector("dialog[open]") || [...document.querySelectorAll(MENUS)].some((el) => el.checkVisibility());
+  escTaken = !!typed || !!document.querySelector("dialog[open]:not(.slide)") || [...document.querySelectorAll(MENUS)].some((el) => el.checkVisibility());
 }, true);
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   for (const menu of document.querySelectorAll(".log-menu:not([hidden])")) if (menu.checkVisibility()) menu.previousElementSibling.click();
   if (escTaken || e.defaultPrevented) return;
-  if (!$("console").hidden) $("console-close").click();
+  const open = [...slides].find((x) => x.open);
+  if (open) { open.close(); document.querySelector(`[data-slide="${open.id}"]:not([hidden])`)?.focus(); }
+  else if (!$("console").hidden) $("console-close").click();
   else if (ctx.page) ctxClose();
 });
 $("btn-usage").onclick = () => ctxOpen("usage");
@@ -7859,7 +7919,7 @@ function openSettings() {
   $("s-budget-hint").textContent = spent != null ? `${usd(spent)} spent so far` : "Stops and saves at the cap";
   updateAutosaveSpan();
   $("s-error").textContent = "";
-  $("settings").showModal();
+  slideOpen("settings");
 }
 function stepsSpan(input, out) {
   const n = parseInt($(input).value, 10) || 0;
@@ -10022,13 +10082,13 @@ function miKeep() {
   ctxPaint();
   toast("Saved in this browser. The run is unchanged.");
 }
-const modelKey = () => `dash-model:${ctxAgent()}`;
+const modelKey = (agent = ctxAgent()) => `dash-model:${agent}`;
 function modelKeep(name) {
   try { if (name === ctx.models.chosen) localStorage.removeItem(modelKey()); else localStorage.setItem(modelKey(), name); } catch { toast("Couldn't save: the browser blocked it."); }
   ctx.model = name;
 }
-function modelKept() {
-  try { return localStorage.getItem(modelKey()); } catch { return null; }
+function modelKept(agent) {
+  try { return localStorage.getItem(modelKey(agent)); } catch { return null; }
 }
 async function modelLoad() {
   const key = ctx.key, get = (url) => fetch(url).then((r) => r.ok ? r.text() : null).catch(() => null), run = ctx.from === "run";
@@ -10058,8 +10118,8 @@ function modelDraw() {
     return;
   }
   const chat = Object.keys(models || {}).filter((n) => models[n].chats), past = use.cells.filter((c) => c.model === ctx.model && !c.embed && !c.est), secs = useSum(past);
-  box.innerHTML = `<h3>Model${ctx.model === chosen ? "" : ` <span class="pv-src" title="New runs still use ${esc(chosen)} for every agent">Preview</span>`}</h3>
-    ${chat.length ? `<div class="ctx-pick"><button type="button" data-ctx-pick aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(ctx.model)}, choose a model">${maker(ctx.model)}${esc(ctx.model)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="convo-menu" role="listbox" aria-label="Models" hidden>${chat.map((n) => `<button class="who-opt" type="button" role="option" data-model="${esc(n)}" aria-selected="${n === ctx.model}" aria-pressed="${n === ctx.model}">${maker(n)}<span>${esc(n)}</span>${n === chosen ? "<small>in use</small>" : ""}</button>`).join("")}</span></div>` : name(ctx.model)}
+  box.innerHTML = `<h3 title="Used for ${esc(firstName(ctxAgent()))} in new runs. You can change it in the New run form">Model</h3>
+    ${chat.length ? `<div class="ctx-pick"><button type="button" data-ctx-pick aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(ctx.model)}, choose a model">${maker(ctx.model)}${esc(ctx.model)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="convo-menu" role="listbox" aria-label="Models" hidden>${chat.map((n) => `<button class="who-opt" type="button" role="option" data-model="${esc(n)}" aria-selected="${n === ctx.model}" aria-pressed="${n === ctx.model}">${maker(n)}<span>${esc(n)}</span>${n === chosen ? "<small>default</small>" : ""}</button>`).join("")}</span></div>` : name(ctx.model)}
     ${fold("specs", "<span>Specs</span>", [...modelSpecs(ctx.model), ["Speed here", secs ? `${(useSum(past, "out") / secs).toFixed(1)} tokens a second` : "Not tried yet"]])}`;
 }
 function ctxMind(d) {

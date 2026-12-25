@@ -33,6 +33,13 @@ class ModelTests(SimpleTestCase):
     self.assertEqual(d["settings"]["window"], d["settings"]["plain"]["num_ctx"])
     self.assertNotEqual(d["settings"]["plain"]["temperature"], d["settings"]["thinking"]["temperature"])
 
+  def test_only_agents_with_a_model_of_their_own_are_passed_on(self):
+    with mock.patch.object(chat_models, "_ollama", self.reply), mock.patch.object(chat_models, "chosen", return_value="usual"):
+      self.assertEqual(chat_models.picked({"Tom": "qwen3:8b", "Maya": "usual"}, ["Tom", "Maya"]), {"Tom": "qwen3:8b"})
+      for bad in ({"Ann": "qwen3:8b"}, {"Tom": "nomic-embed-text"}, {"Tom": "gone"}, {"Tom": ["qwen3:8b"]}, []):
+        with self.assertRaises(ValueError):
+          chat_models.picked(bad, ["Tom", "Maya"])
+
   def test_the_model_for_new_runs_follows_the_run_mode(self):
     with tempfile.TemporaryDirectory() as folder:
       path = Path(folder, "utils.py")

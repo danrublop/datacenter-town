@@ -119,7 +119,7 @@ def _sims():
                  "curr_time": meta.get("curr_time", ""),
                  "fork": meta.get("fork_sim_code"),
                  "maze": meta.get("maze_name"),
-                 "agents": meta.get("persona_names", []),
+                 "agents": meta.get("persona_names", []), "models": meta.get("agent_models", {}),
                  "mtime": os.path.getmtime(meta_path), **labels.get(name, {})})
   return sorted(sims, key=lambda s: -s["mtime"])
 
@@ -2198,6 +2198,15 @@ def dashboard_launch(request):
   if not 0 <= run_steps <= 100000:
     return JsonResponse({"error": "Steps must be between 0 and 100000."}, status=400)
 
+  models = body.get("models")
+  if models is not None:
+    from translator import chat_models
+    people = _read_json(f"storage/{fork}/reverie/meta.json").get("persona_names", [])
+    try:
+      models = chat_models.picked(models, people)
+    except ValueError as e:
+      return JsonResponse({"error": str(e)}, status=400)
+
   # Checked in the backend, which holds the key; a run without one only fails once it's loaded.
   key = _dashboard_llm("key", None, timeout=20) or {}
   if not key.get("ok"):
@@ -2208,6 +2217,8 @@ def dashboard_launch(request):
     args += ["--history", history]
   if run_steps:
     args += ["--run", str(run_steps)]
+  if models is not None:
+    args += ["--models", json.dumps(models)]
   os.makedirs(f"{BACKEND_DIR}/logs", exist_ok=True)
   out = open(f"{BACKEND_DIR}/logs/reverie_console.log", "a")
   log_at = out.tell()  # where this run's output starts, for _start_error
