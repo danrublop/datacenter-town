@@ -25,6 +25,7 @@ from .layers import OTHER, SEED, TOPICS, Argument, Fact
 from .v2 import MV, ON as V2
 
 MAX_TRUST_STEP = 0.1
+MAX_REVIEW_STEP = 0.1
 GOAL_BASIS_MIN = 0.5
 FLIP_AT = 0.15
 
@@ -103,6 +104,15 @@ def side_of(side):
     t = re.sub(r"\s+(of\s+)?(it|the datacenter|the data center)$", "", str(side).strip().lower().strip(" ."))
     return SIDES.get(t)
 
+
+
+def _step(old, new):
+    """One review moves a reason or a trust at most MAX_REVIEW_STEP toward what the resident asked for."""
+    return round(old + max(-MAX_REVIEW_STEP, min(MAX_REVIEW_STEP, new - old)), 4)
+
+
+def _held(asked, got):
+    return "" if asked == got else f" [asked {asked}, limited to {MAX_REVIEW_STEP} a review]"
 
 class Governor:
     def __init__(self, persona, now=None):
@@ -234,10 +244,11 @@ class Governor:
             if heard_lines is not None and name not in heard_lines:
                 continue
             entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
+            asked, val = val, _step(entry["trust"], val)
             if entry["trust"] == val:
                 continue
             old, entry["trust"] = entry["trust"], val
-            self._log("trust", "L2", name, old, val, mem, reason=why(t))
+            self._log("trust", "L2", name, old, val, mem, reason=why(t) + _held(asked, val))
         for h in items("heard")[:MAX_HEARD]:
             try:
                 side = h.get("side", h.get("polarity"))
@@ -279,10 +290,11 @@ class Governor:
             except (KeyError, TypeError, ValueError, IndexError, AssertionError):
                 self._log("reweigh", "L3", str(m)[:80], None, None, mem, ok=False, reason="no such reason")
                 continue
-            if round(counts, 4) == old.strength:
+            new = _step(old.strength, round(counts, 4))
+            if new == old.strength:
                 continue
-            self.p.arguments[i] = replace(old, strength=round(counts, 4))
-            self._log("reweigh", "L3", old.claim[:80], old.strength, round(counts, 4), mem, reason=why(m))
+            self.p.arguments[i] = replace(old, strength=new)
+            self._log("reweigh", "L3", old.claim[:80], old.strength, new, mem, reason=why(m) + _held(round(counts, 4), new))
         for c in items("causes"):
             try:
                 eff = str(c.get("effect", c.get("sign"))).lower()

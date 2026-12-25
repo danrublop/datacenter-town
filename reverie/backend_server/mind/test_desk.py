@@ -79,7 +79,7 @@ def test_changes_md_lists_their_reasons():
                        "my_reasons": [{"number": 1, "counts": 0.95, "why": "the noise matters more"}],
                        "stance": "strongly against", "why": "more sure now"}, [], ["conversation@x"])
     ch = render(f.gov)["changes.md"]
-    assert "trust in Maya Okonkwo went from 0.5 to 0.3, because she brushed off the noise" in ch
+    assert "trust in Maya Okonkwo went from 0.5 to 0.4, because she brushed off the noise" in ch
     assert "I moved away from the datacenter (now strongly against it)" in ch and "more sure now" in ch
     assert not re.search(r"[+-]0\.\d", ch + render(f.gov)["beliefs.md"])
     rows = [{"action": "heard", "target": "jobs", "old": None, "new": None, "reason": "dismissed: no"},

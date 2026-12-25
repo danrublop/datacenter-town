@@ -68,8 +68,8 @@ def test_their_own_decisions_are_applied():
   b.after_conversation(CONV, None, ask_from(REVIEWS))
   assert tom.stance() < tom_before and maya.stance() < maya_before
   assert len(tom.p.arguments) == n_tom
-  assert tom.p.arguments[0].strength == 0.95 and tom.p.arguments[0].claim == first_reason.claim
-  assert tom.p.relations.people["Maya Okonkwo"]["trust"] == 0.35
+  assert tom.p.arguments[0].strength == 0.8 and tom.p.arguments[0].claim == first_reason.claim
+  assert tom.p.relations.people["Maya Okonkwo"]["trust"] == 0.4
   took = maya.p.arguments[n_maya:]
   assert len(took) == 1 and took[0].strength == 0.4 and took[0].source_person == "Tom Whitaker"
   assert took[0].memory_ids == (MEM,)
@@ -101,7 +101,22 @@ def test_loose_answers_still_count():
            "trust": 0.6, "stance": 0.6, "why": "still for it"}
   b.after_conversation(CONV, None, ask_from({**REVIEWS, "Maya Okonkwo": loose}))
   assert maya.p.arguments[n].topic == "noise_property" and maya.p.arguments[n].strength == 0.3
-  assert maya.p.arguments[0].strength == 0.5
+  assert maya.p.arguments[0].strength == 0.8
+
+
+def test_one_review_moves_a_reason_or_a_trust_at_most_a_tenth():
+  b = bridge()
+  tom = b.govs["Tom Whitaker"]
+  start = tom.p.arguments[0].strength
+  for _ in range(3):
+    tom.self_review({"my_reasons": [{"number": 1, "counts": 0.0, "why": "not sure any more"}],
+                     "trust": [{"name": "Maya Okonkwo", "trust": 1.0, "why": "she listened"}]}, set(), ("m",))
+  assert tom.p.arguments[0].strength == round(start - 0.3, 4)
+  assert tom.p.relations.people["Maya Okonkwo"]["trust"] == 0.8
+  held = [e for e in tom.log if e["action"] in ("reweigh", "trust")]
+  assert len(held) == 6 and all("limited to 0.1 a review" in e["reason"] for e in held)
+  tom.self_review({"my_reasons": [{"number": 1, "counts": round(start - 0.25, 4)}]}, set(), ("m",), {})
+  assert tom.p.arguments[0].strength == round(start - 0.25, 4) and "limited" not in tom.log[-1]["reason"]
 
 
 def test_fixed_layers_cannot_be_touched():
@@ -251,7 +266,7 @@ def test_review_dedupes_and_counts_alias():
   heard["heard"][0].update(convinced=0.4, line="Jobs, again.")
   b.after_conversation(conv2, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
   assert len(tom.arguments) == n + 1 and tom.arguments[-1].strength == 0.4
-  assert tom.arguments[0].strength == 0.33
+  assert tom.arguments[0].strength == 0.5
   assert "(for it, heard from Maya Okonkwo)" in b.note("Tom Whitaker") or "(against it" in b.note("Tom Whitaker")
 
 
@@ -333,7 +348,7 @@ def test_review_shows_what_bears_on_the_talk():
   assert all(f"{i}. " in p for i in range(1, seeds + 1))
   assert "bills 10" in p.split("Other reasons you hold")[1]
   tom.self_review({"my_reasons": [{"number": seeds + 31, "counts": 0.5}]}, set(), ("m",), {})
-  assert tom.p.arguments[seeds + 30].strength == 0.5
+  assert tom.p.arguments[seeds + 30].strength == 0.15
   assert any(e["action"] == "reweigh" for e in tom.log)
 
 
