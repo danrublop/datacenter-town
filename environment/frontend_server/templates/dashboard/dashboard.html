@@ -354,11 +354,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Profile spaced like Plan: 12px from the stance line to the first heading, 8px heading to card, 12px card to the next heading. */
 :is(#a-stance, #a-stance > .stance-rest, #a-profile > .mt-scroll) > .convo-day { padding-bottom: var(--space-2); }
 #a-stance > .convo-day:first-child { padding-top: var(--space-1); }
-:is(#a-stance > .stance-rest, #a-profile > .mt-scroll) > .m-card { margin-bottom: 0; }
+#a-profile > .mt-scroll > .m-card { margin-bottom: 0; }
 :is(#a-stance, #a-profile) .mind-why { margin: 0; }
-/* The Stance tab: the position, stepper and scale held at the top; under them the rest scrolls, faded at the edges it
-   runs past as the other lists are: short text cut at three lines, Now and the summary in full, each in a card as the
-   Day lists' rows are. */
 #inspector > :is(#a-stance, #a-profile):not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
 #a-stance > *, #a-stance > .stance-rest > * { flex: none; }
 :is(#a-stance > .stance-rest, .mt-scroll) { flex: 1 1 0; min-height: 0; overflow-y: auto; --fade-t: 0px; --fade-b: var(--space-6);
@@ -366,11 +363,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent); }
 :is(#a-stance > .stance-rest, .mt-scroll).at-end { --fade-b: 0px; }
 :is(#a-stance > .stance-rest, .mt-scroll).scrolled { --fade-t: var(--space-5); }
-/* Now and the summary on Stance, and each Profile section, in a card as the Day lists' rows are. */
-#inspector :is(#a-stance, #a-profile) .m-card.mind-box { padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
+#inspector #a-profile .m-card.mind-box { padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
 #a-stance .none { color: var(--faint); }
-/* Since the last reading: a row each, its time, its mark (the Memory map's shapes; a whisper's diamond in amber), what. */
-/* A fixed box whatever it holds, so Now / Summary under it stays put; the list scrolls in it, faded at the edge it runs under. */
 /* The steppers (a Stance reading, a Day's day): one look; the date in a fixed width so the arrows never move. */
 .stepper { display: inline-flex; align-items: center; gap: var(--space-1); }
 .stepper > .when { display: inline-block; width: 92px; overflow: hidden; white-space: nowrap; text-align: center; font-size: var(--fs-meta); color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -401,7 +395,7 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* The score on the scale: the bands as a soft strip, the dot ringed in the card's colour so it reads on any band. */
 /* The position, then room for the number over the dot (with or without a reading, so nothing below moves). */
 #inspector #a-stance .m-card.stance-scale { padding-top: 7px; padding-bottom: 3px; margin-bottom: 0; }  /* 16px from the position to the bar, and from its labels to the next title */
-#a-stance .stance-scale.none .stance-track > i { opacity: .25; }
+#a-stance:has(.stance-scale.none) .stance-track > i { opacity: .25; }
 .stance-track { position: relative; display: block; height: 6px; }
 .stance-track > i { position: absolute; top: 0; bottom: 0; opacity: .55; }
 .stance-track > i:first-child { border-radius: 3px 0 0 3px; }
@@ -409,6 +403,18 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .stance-track > b { position: absolute; top: 50%; width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--paper); transition: left 300ms ease-out; }
 .stance-ends { display: flex; justify-content: space-between; margin-top: var(--space-1); font-size: var(--fs-axis); color: var(--faint); }
 @media (prefers-reduced-motion: reduce) { .stance-track > b { transition: none; } }
+.stance-rest { display: flex; flex-direction: column; }
+#a-stance > .stance-rest > .push { flex: 1 0 30px; max-height: 44px; padding-inline: var(--inner-x); color: var(--faint); font-size: var(--fs-axis); line-height: 14px; }
+.push > .stance-track { margin-top: var(--space-1); }
+.push > .stance-track > span { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--c); }
+.push > .stance-track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+.stance-sum { position: relative; }
+.stance-sum > .side-row { gap: var(--space-1); color: var(--muted); font-size: var(--fs-sub); }
+.stance-sum > .side-row svg { width: 14px; height: 14px; }
+.stance-sum > .side-row[aria-expanded="true"] svg { transform: rotate(180deg); }
+.stance-sum .when { margin-left: auto; color: var(--faint); font-size: var(--fs-meta); }
+.stance-sum > .side-row[aria-expanded="true"] { background: var(--row-on); }
+.stance-sum > .convo-menu { inset: auto 0 calc(100% + var(--space-1)); width: auto; max-width: none; max-height: min(280px, 35vh); grid-template-columns: 1fr; padding: var(--space-3); }
 /* The Day tab fits its pane: its lists scroll inside their own box with their edges faded. */
 #inspector > #a-mind:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
 /* The Day switcher's centre level with the Memory map's When title, as the other tabs' first titles are. */
@@ -1885,10 +1891,6 @@ body { background: var(--panel); }
 .mt-id .mt-who { width: auto; margin-left: var(--space-2); }
 .mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
 .mt-row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 48px 44px; align-items: center; gap: var(--space-2); min-height: 21px; padding-inline: var(--inner-x); color: var(--muted); font-size: var(--fs-sub); }
-.mt-row.push { grid-template-columns: 6.4em minmax(0, 1fr); }
-.push > .mt-bar { height: 6px; }
-.push > .mt-bar::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--faint); }
-#a-stance .push > .stance-ends { margin: 0; }
 .mt-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-row small { color: var(--faint); font-size: var(--fs-meta); }
 .mt-row.dim, .mt-row.dim .ctx-num { color: var(--faint); }
@@ -3797,7 +3799,6 @@ function emptyMsg(text) { return `<div class="empty-msg"><span>${text}</span></d
 const INFO = {
   "trail-card": "Where each whisper went\nWhether a chat passed it on is a model's reading of that chat; it can be wrong.",
   pushes: (d) => `What pushes them\nOne bar per topic: left pushes them against the datacenter, right for it. Longer pushes harder, on one scale for everyone here.\n${d?.start ? "This run saved no minds, so this is the starting persona." : `Worked out from their mind ${view ? "at the end of the run" : "so far"}, not read by the judge.`} Hover a bar for what is behind it.`,
-  summary: "Summary\nWhat they say they're doing, as of the last save.",
   topics: "Trends\nMemories that say similar things are grouped by clustering their embeddings; ones that fit no group stay grey.\nEach is named by a model, or by its top words.",
   "trends-card": "Trends over time\nEach line is a trend's share of memories per stretch of time, smoothed over 3 stretches.\nA dashed line is an idea on in the Lens: the share of each stretch's memories within its closest %, the cutoff named beside it. Move the Closest dial to change it.\nPinch to zoom (it sets When), double-click for the whole run.",
   "topics-card": "Share of memories by trend\nEach bar is the % of that agent's grouped memories in one trend. Trends under 5 memories have no bar, so bars don't add to 100%.\nFollows the Memory map's filters. Click a bar to steer the Lens by that trend; Shift-click to add more.",
@@ -6586,19 +6587,19 @@ function planFade() {
 }
 // The stance text and the Day lists fade at the edge they scroll under.
 for (const id of ["a-mind", "a-stance"]) $(id).addEventListener("scroll", (e) => { if (e.target.matches?.(".plan-list-box, .stance-rest")) markListEnd(e.target); }, true);
+function stanceTrackHtml(mark, named = true) {
+  const bands = data?.network?.bands?.length ? data.network.bands.map((b) => [b.min, b.max, b.label, b.color]) : STANCE_BANDS;
+  const seg = bands.map(([lo, hi, label, color]) => `<i style="left:${lo}%;width:${Math.max(1, hi - lo + (hi === 100 ? 0 : 1))}%;background:${color}"${named ? ` title="${esc(`${label}: ${lo}–${hi}`)}"` : ""}></i>`).join("");
+  return `<span class="stance-track">${seg}${mark}</span>`;
+}
 // The 0–100 scale in its bands' colours, with the score placed on it: a dot in its band's colour, kept inside the
 // scale at either end. Before a reading, the scale alone, the same height.
 function stanceScaleHtml(st) {
-  const bands = data?.network?.bands?.length ? data.network.bands.map((b) => [b.min, b.max, b.label, b.color]) : STANCE_BANDS;
-  const seg = bands.map(([lo, hi, label, color]) => `<i style="left:${lo}%;width:${Math.max(1, hi - lo + (hi === 100 ? 0 : 1))}%;background:${color}" title="${esc(`${label}: ${lo}–${hi}`)}"></i>`).join("");
   const dot = st ? `<b style="left:clamp(8px, ${st.score}%, calc(100% - 8px));--c:${st.color}" title="${esc(`${st.score}/100`)}"></b>` : "";
-  return `<div class="m-card stance-scale${st ? "" : " none"}" role="img" aria-label="${esc(st ? `${st.score} of 100, ${st.label}` : "No reading yet")}"><span class="stance-track">${seg}${dot}</span><span class="stance-ends"><span>Opposed 0</span><span>50</span><span>100 Support</span></span></div>`;
+  return `<div class="m-card stance-scale${st ? "" : " none"}" role="img" aria-label="${esc(st ? `${st.score} of 100, ${st.label}` : "No reading yet")}">${stanceTrackHtml(dot)}<span class="stance-ends"><span>Opposed 0</span><span>50</span><span>100 Support</span></span></div>`;
 }
-// The Stance tab, as of the card's step, fitting its card: what they're doing now; on casts built to measure belief
-// change, what's at stake for them and what moves them, a few lines each; then their own summary of where things
-// stand, taking the rest of the card and scrolling inside it. The reading itself opens from the stance line.
 // The reading the Stance tab shows: null for the latest, else the step of one stepped back to with its arrows (per agent).
-let stanceAt = null, stanceAtAgent = null;
+let stanceAt = null, stanceAtAgent = null, summaryOpen = false;
 const MIND_PUSHES = [["reasons", "Their own reasons"], ["heard", "Heard in chats"], ["causes", "Expected effects"]];
 function pushesHtml() {
   const d = mind.d, a = mindSaved(), net = (x, k) => MIND_PUSHES.reduce((n, [part]) => n + x.pushes[k][part], 0);
@@ -6609,10 +6610,10 @@ function pushesHtml() {
     const split = !all ? [] : MIND_PUSHES.map(([part, label]) => { const x = a.pushes[k][part], share = Math.round(100 * Math.abs(x) / all); return [label, x, x && `${share || "<1"}%`]; });
     const tip = tipTable(name, split.map(([label, x, share]) => [label, x ? `<span class="pv-${side(x).toLowerCase()}">${side(x)}</span> ${esc(share)}` : "None"]), split.length ? "Share of all the push on this topic" : "Nothing pushes them on this");
     const said = `${name}: ${v ? side(v).toLowerCase() : "no push"}. ${split.map(([label, x, share]) => `${label}: ${x ? `${side(x).toLowerCase()} ${share}` : "none"}`).join(", ")}`;
-    return `<div class="mt-row push" data-push="${k}"${a ? ` role="img" aria-label="${esc(said)}" data-tip-html="${esc(tip)}"` : ""}><span>${l}</span><span class="mt-bar"><i style="--c:var(--${v < 0 ? "down" : "up"});left:${(v < 0 ? 50 - long : 50).toFixed(2)}%;width:${long.toFixed(2)}%"></i></span></div>`;
+    return `<div class="push" data-push="${k}"${a ? ` role="img" aria-label="${esc(said)}" data-tip-html="${esc(tip)}"` : ""}><span>${l}</span>${stanceTrackHtml(`<span style="--c:var(--${v < 0 ? "down" : "up"});left:${(v < 0 ? 50 - long : 50).toFixed(2)}%;width:${long.toFixed(2)}%"></span>`, false)}</div>`;
   }).join("");
   const note = !d ? "Loading…" : !a ? "No mind saved" : d.start ? "Starting persona" : view ? "End of run" : "";
-  return `${mindHead(`What pushes them${info(INFO.pushes(d))}`, `<span class="when">${note}</span>`)}<div class="mt-row push" aria-hidden="true"><span></span><span class="stance-ends"><span>Against</span><span>For</span></span></div>${rows}`;
+  return `${mindHead(`What pushes them${info(INFO.pushes(d))}`, `<span class="when">${note}</span>`)}${rows}`;
 }
 function stanceHtml(a) {
   const at = cardStep(), rows = agentReadings(a.name);
@@ -6621,14 +6622,13 @@ function stanceHtml(a) {
   if (i < 0) { stanceAt = null; i = rows.length - 1; }
   const st = rows.length ? readingStance(rows, i) : null;
   const cap = (x) => { x = String(x); return x.charAt(0).toUpperCase() + x.slice(1); };
-  const head = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
   const when = (t) => { const d = t instanceof Date ? t : parseGameTime(t); return d ? `<span class="when">${esc(dayTime(d))}</span>` : ""; };
   // Their summary (saved runs keep one every so often): the latest at the card's step. Before the first, none: the
   // end-of-run one would be from later than the card's step.
   // Before the first one is saved, the earliest: the cast's opening status, who they are as the run begins.
   const hist = (a.history || []).filter((h) => at == null || (h.step ?? 0) <= at);
   const sum = hist.length ? hist[hist.length - 1] : at != null && a.history?.length ? {...a.history[0], time: null, cast: true} : at == null && a.currently ? {currently: a.currently} : null;
-  const summary = `<div class="m-card mind-sum mind-box">${sum?.currently ? `<p class="mind-why">${namesHtml(cap(sum.currently.replace(/^\s*Status:\s*/i, "")))}</p>` : `<p class="mind-why none">None yet.</p>`}</div>`;
+  const summary = `<div class="stance-sum">${summaryOpen ? `<div class="convo-menu" id="stance-sum" role="region" aria-label="Summary"><p class="mind-why${sum?.currently ? "" : " none"}">${sum?.currently ? namesHtml(cap(sum.currently.replace(/^\s*Status:\s*/i, ""))) : "None yet."}</p></div>` : ""}<button class="side-row" type="button" data-stance-sum aria-expanded="${summaryOpen}" aria-controls="stance-sum"><span>Summary</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>${sum?.cast ? `<span class="when">From the cast</span>` : sum?.time ? when(sum.time) : ""}</button></div>`;
   // Where they stand, first.
   // The arrows step through the readings so far; past the newest, while replaying, › moves the replay on to the next
   // reading. With no reading yet, the same rows: "No reading yet" for the position, the stepper's slot empty.
@@ -6642,8 +6642,18 @@ function stanceHtml(a) {
     : `<span class="mind-pos none">No reading yet</span>`;
   const stance = `<div class="convo-day mind-head">${pos}${steps}</div>`
     + (st?.step != null ? `<button class="mind-scale-open" type="button"${opens}>${stanceScaleHtml(st)}</button>` : stanceScaleHtml(st));  // always there, so the sections under it never move
-  return `${stance}<div class="stance-rest">${pushesHtml()}${head(`Summary${info(INFO.summary)}`, sum?.cast ? `<span class="when">From the cast</span>` : sum?.time ? when(sum.time) : "")}${summary}</div>`;
+  return `${stance}<div class="stance-rest">${pushesHtml()}</div>${summary}`;
 }
+function summaryShow(open) {
+  summaryOpen = open;
+  renderAgent();
+}
+document.addEventListener("click", (e) => { if (summaryOpen && !clickedIn(e, ".stance-sum")) summaryShow(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !summaryOpen) return;
+  summaryShow(false);
+  $("a-stance").querySelector("[data-stance-sum]")?.focus();
+});
 
 $("inspector").addEventListener("mousemove", chartTipMove);
 $("a-profile").addEventListener("click", (e) => {
@@ -6660,6 +6670,7 @@ $("inspector").addEventListener("click", (e) => {
   if (rd) { showReadingMemories(openAgent, +rd.dataset.openReading); return; }
   const mt = e.target.closest("[data-plan-tab]");
   if (mt) { planTab = mt.dataset.planTab; renderAgent(); return; }
+  if (e.target.closest("[data-stance-sum]")) { summaryShow(!summaryOpen); $("a-stance").querySelector("[data-stance-sum]")?.focus(); return; }
   const ss = e.target.closest("[data-stance-step]");
   if (ss && !ss.disabled) {
     const rows = agentReadings(openAgent), i = stanceAt == null ? rows.length - 1 : rows.findIndex((r) => r.step === stanceAt);
