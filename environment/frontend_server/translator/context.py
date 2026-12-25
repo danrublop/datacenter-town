@@ -99,8 +99,19 @@ def parse_changes(raw, controls):
   return out
 
 
+def _fork(p):
+  """A copy whose numbers can be changed, much quicker than a deep copy."""
+  q = copy.copy(p)
+  q.disposition, q.weights, q.causal = copy.copy(p.disposition), copy.copy(p.weights), copy.copy(p.causal)
+  q.disposition.big_five, q.disposition.values = dict(p.disposition.big_five), dict(p.disposition.values)
+  q.weights.stakes_weight = dict(p.weights.stakes_weight)
+  q.arguments = [copy.copy(a) for a in p.arguments]
+  q.causal.links = {k: copy.copy(link) for k, link in p.causal.links.items()}
+  return q
+
+
 def changed_persona(p, changes):
-  p = copy.deepcopy(p)
+  p = _fork(p)
   if not changes:
     return p
   derive = _mind("engine").starting_weights
@@ -180,36 +191,47 @@ RUN_LATER = ("developer transparency", "local control")
 FORMULAS = ("today", "run")
 
 
+def _by_topic(p, outcomes):
+  causal = _mind("causal")
+  mine = lambda t: [c for n, c in outcomes.items() if causal.OUTCOMES[n].topic == t]
+  return {t: sum(mine(t)) / len(mine(t)) if mine(t) else p.weights.stakes_weight.get(t, 0.0) for t in _mind("layers").TOPICS}
+
+
+def _behind(formula):
+  """Outcome -> the values behind it, with their shares, for the outcomes this formula counts."""
+  every = {n: o.values for n, o in _mind("causal").OUTCOMES.items()}
+  return every if formula == "today" else {n: RUN_OUTCOMES.get(n, v) for n, v in every.items() if n not in RUN_LATER}
+
+
 def _cares(p, formula):
   """(topic care, outcome care). "run" is the formula before 22 Dec: raw value ratings, no care on reasons, two outcomes fewer."""
-  causal, w, v = _mind("causal"), p.weights, p.disposition.values
-  if formula == "today":
-    return causal.topic_care(w.stakes_weight, v), {n: causal.care(n, w.stakes_weight, v) for n in causal.OUTCOMES}
-  rated = any(k in v for k in causal.VALUE_KEYS)
+  causal, today, v = _mind("causal"), formula == "today", p.disposition.values
+  rated = causal.normalised(v) if today else v if any(k in v for k in causal.VALUE_KEYS) else {}
   out = {}
-  for n, o in causal.OUTCOMES.items():
-    if n not in RUN_LATER:
-      stake = w.stakes_weight.get(o.topic, 0.0)
-      out[n] = 0.5 * stake + 0.5 * sum(x * v.get(k, 0.0) for k, x in RUN_OUTCOMES.get(n, o.values).items()) if rated else stake
-  return None, out
+  for n, behind in _behind(formula).items():
+    stake = p.weights.stakes_weight.get(causal.OUTCOMES[n].topic, 0.0)
+    out[n] = 0.5 * stake + 0.5 * sum(x * rated.get(k, 0.0) for k, x in behind.items()) if rated else stake
+  return _by_topic(p, out) if today else None, out
 
 
-def stance_points(p, formula="today"):
+def stance_points(p, formula="today", cares=None):
   """Every reason, heard point and expected effect with its log-odds push; a chat's push is shared by -ln(1 - strength * care)."""
   causal, engine = _mind("causal"), _mind("engine")
-  care, outcomes = _cares(p, formula)
-  out = []
+  care, outcomes = cares or _cares(p, formula)
+  out, links = [], list(p.causal.links.values())
   for g in _evidence_groups(p.arguments):
     points = [p.arguments[i] for i in g["members"]]
     term = sum(engine.evidence(points, p.weights, care))
     parts = [-math.log(max(1e-12, 1 - a.strength * (1.0 if care is None else care.get(a.topic, 1.0)))) for a in points]
-    for a, x in zip(points, parts):
+    for i, a, x in zip(g["members"], points, parts):
       share = (x / sum(parts) if sum(parts) else 1 / len(points)) if g["heard"] else 1
       out.append({"part": "heard" if g["heard"] else "reasons", "topic": a.topic, "text": a.claim, "push": term * share,
-                  "strength": a.strength, "who": a.source_person if g["heard"] else None, "trust": a.trust})
+                  "strength": a.strength, "who": a.source_person if g["heard"] else None, "trust": a.trust,
+                  "keys": [f"reason.{i}", *([f"trust.{g['members'][0]}"] if g["heard"] else [])]})
   for n, c in outcomes.items():
     o, effect = causal.OUTCOMES[n], p.causal.effect(causal.ROOT, n)
-    out.append({"part": "causes", "topic": o.topic, "text": n, "push": round(o.valence * effect * c, 4), "effect": effect})
+    out.append({"part": "causes", "topic": o.topic, "text": n, "push": round(o.valence * effect * c, 4), "effect": effect,
+                "keys": sorted({f"cause.{links.index(link)}" for path in p.causal.paths(causal.ROOT, n) for link in path})})
   return out
 
 
@@ -229,9 +251,98 @@ def _topic_care(p, formula):
   care, outcomes = _cares(p, formula)
   if care is not None:
     return care
-  causal, layers = _mind("causal"), _mind("layers")
-  mine = lambda t: [c for n, c in outcomes.items() if causal.OUTCOMES[n].topic == t]
-  return {t: sum(mine(t)) / len(mine(t)) if mine(t) else p.weights.stakes_weight.get(t, 0.0) for t in layers.TOPICS}
+  return _by_topic(p, outcomes)
+
+
+def mind_sum(p, formula):
+  """One mind and how it adds up to a stance, in one formula."""
+  pushes = topic_pushes(p, formula)
+  stance = _stance(pushes)
+  return {"big_five": p.disposition.big_five, "values": p.disposition.values, "weights": _numbers(p.weights),
+          "topic_weights": p.weights.stakes_weight, "points": stance_points(p, formula), "care": _topic_care(p, formula),
+          "pushes": pushes, "stance": stance, "word": _mind("governor").stance_word(stance), "controls": _controls(p),
+          "links": [[link.src, link.dst, link.sign] for link in p.causal.links.values()]}
+
+
+SWEEP = (0.0, 0.25, 0.5, 0.75, 1.0)
+UNUSED = ("worldview", "messenger_trust", "conformity", "confidence_gate")
+ROWS = {"big_five": 0, "values": 0, "care": 2, "reason": 3, "effect": 3, "topic": 4, "stance": 5}
+
+
+def mind_dots(p, formula):
+  """Every part of one mind for the map: row, value, how far it can move the stance alone, and its push now (for a part that only feeds others, theirs)."""
+  causal, derive = _mind("causal"), _mind("engine").starting_weights
+  cares, d = _cares(p, formula), p.disposition
+  points, controls = stance_points(p, formula, cares), _controls(p)
+  now, heard = sum(x["push"] for x in points), [k for k in controls if k.startswith("trust.")]
+  effects, engine = {x["text"]: x["effect"] for x in points if x["part"] == "causes"}, _mind("engine")
+
+  def total(q, c=None):
+    care, outcomes = c or _cares(q, formula)
+    return sum(engine.evidence(q.arguments, q.weights, care)) + sum(round(causal.OUTCOMES[n].valence * effects[n] * x, 4) for n, x in outcomes.items())
+
+  sweep = lambda keys, c=cares: [total(changed_persona(p, dict.fromkeys(keys, x)), c) for x in SWEEP] if keys else [now]
+  dots, spread = {}, [derive({"O": o, "A": 0, "N": 0}, {"any": s}, {}) for o in (0, 1) for s in (0, 1)]
+
+  topics = dict.fromkeys(_mind("layers").TOPICS, 0.0)
+  for x in points:
+    topics[x["topic"]] += x["push"]
+  reasons, told = (sum(x["push"] for x in points if x["part"] == part) for part in ("reasons", "heard"))
+  behind = {v: list(dict.fromkeys(causal.OUTCOMES[n].topic for n, shares in _behind(formula).items() if v in shares)) for v in d.values}
+  fed = {"big_five.O": reasons + told, "anchoring": reasons, "uptake": told, "trust": told,
+         **{f"{kind}.{t}": x for t, x in topics.items() for kind in ("stakes", "care")},
+         **{f"values.{v}": sum(topics[t] for t in ts) for v, ts in behind.items()}}
+
+  def add(key, value, sums=(), push=None, keys=(), **more):
+    ends = [math.tanh(x / 2) for x in (*sums, now)]
+    dots[key] = {"id": key, "row": ROWS.get(key.partition(".")[0], 1), "value": value, "swing": round(max(ends) - min(ends), 6),
+                 "keys": list(keys), "push": fed.get(key, 0.0) if push is None else push, **more}
+
+  def weighed(name, x):
+    q = copy.copy(p)
+    q.weights = copy.copy(p.weights)
+    setattr(q.weights, name, x)
+    return q
+
+  def cared(topic, x):
+    care, outcomes = cares
+    return care and {**care, topic: x}, {n: x if causal.OUTCOMES[n].topic == topic else c for n, c in outcomes.items()}
+
+  for key, value in controls.items():
+    kind = key.partition(".")[0]
+    if kind in ("big_five", "stakes", "values"):
+      add(key, value, sweep([key], cares if kind == "big_five" else None), keys=[key])
+  for name in ("anchoring", "uptake"):
+    low, high = (end(getattr(w, name) for w in spread) for end in (min, max))
+    add(name, getattr(p.weights, name), [total(weighed(name, low + (high - low) * x), cares) for x in SWEEP],
+        keys=["big_five.O", *([f"stakes.{max(p.weights.stakes_weight, key=p.weights.stakes_weight.get)}"] if name == "anchoring" else [])])
+  for topic, value in _topic_care(p, formula).items():
+    add(f"care.{topic}", value, [total(p, cared(topic, x)) for x in SWEEP],
+        keys=[f"stakes.{topic}", *(f"values.{v}" for v, ts in behind.items() if topic in ts)])
+    add(f"topic.{topic}", None, [now - topics[topic]], topics[topic], [f"stakes.{topic}"])
+  people = [controls[k] for k in heard] or [r.get("trust", 0.5) for r in p.relations.people.values()]
+  add("trust", sum(people) / len(people) if people else None, sweep(heard), keys=heard)
+  for x in points:
+    if x["part"] == "causes":
+      side, care = causal.OUTCOMES[x["text"]].valence, cares[1][x["text"]]
+      sure = lambda v, x=x: changed_persona(p, dict.fromkeys(x["keys"], v)).causal.effect(causal.ROOT, x["text"])
+      sums = [now - x["push"] + side * care * sure(v) for v in SWEEP] if x["keys"] else [now]
+      add(f"effect.{x['text']}", x["effect"], sums, x["push"], x["keys"], topic=x["topic"])
+    else:
+      add(x["keys"][0], x["strength"], sweep(x["keys"][:1]), x["push"], x["keys"], topic=x["topic"], text=x["text"], who=x["who"])
+  saved = p.relations.messengers.values()
+  for name, value in zip(UNUSED, (None, sum(saved) / len(saved) if saved else None, p.weights.conformity, p.weights.confidence_gate)):
+    add(name, value)
+  add("stance", math.tanh(now / 2), push=now)
+  links = [["big_five.O", "anchoring"], ["big_five.O", "uptake"], ["big_five.O", "confidence_gate"], ["big_five.A", "conformity"]]
+  for t in topics:
+    links += [[f"stakes.{t}", f"care.{t}"], [f"stakes.{t}", "anchoring"], [f"topic.{t}", "stance"]]
+  links += [[f"values.{v}", f"care.{t}"] for v, ts in behind.items() for t in ts]
+  for k, x in dots.items():
+    if x["row"] == ROWS["reason"]:
+      by = () if k.startswith("effect.") else ("uptake", "trust") if x["who"] else ("anchoring",)
+      links += [[a, k] for a in by] + ([] if by and cares[0] is None else [[f"care.{x['topic']}", k]]) + [[k, f"topic.{x['topic']}"]]
+  return {"dots": list(dots.values()), "feeds": [e for e in links if e[0] in dots and e[1] in dots]}
 
 
 def context_minds(request, sim):
@@ -253,13 +364,10 @@ def context_minds(request, sim):
     return _error(str(e), 503)
   matches = lambda f: all(abs(_stance(pushes[f][n]) - s) < 2e-4 for n, s in recorded.items() if n in minds)
   formula = next((f for f in FORMULAS if recorded and matches(f)), "today")
-  word = _mind("governor").stance_word
   return JsonResponse({"formula": formula, "matches": not recorded or matches(formula),
                        "quiet_values": sorted(_mind("causal").UNMAPPED_VALUES), "agents": [{
-    "name": n, "big_five": p.disposition.big_five, "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
-    "values": p.disposition.values, "weights": _numbers(p.weights), "topic_weights": p.weights.stakes_weight,
-    "points": stance_points(p, formula), "care": _topic_care(p, formula), "pushes": pushes[formula][n], "stance": _stance(pushes[formula][n]),
-    "word": word(_stance(pushes[formula][n])), "recorded": recorded.get(n)} for n, p in minds.items()]})
+    "name": n, "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
+    "recorded": recorded.get(n), **mind_sum(p, formula)} for n, p in minds.items()]})
 
 
 def _linked(folder):
@@ -298,6 +406,8 @@ def context_mind(request, sim):
   recorded = [] if start else [(r["stance"][name], r.get("time")) for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl")
                                if name in (r.get("stance") or {})]
   changed = changed_persona(p, changes)
+  if request.GET.get("formula") in FORMULAS:
+    return JsonResponse({**mind_sum(changed, request.GET["formula"]), **mind_dots(changed, request.GET["formula"])})
   reply = {"has": has, "controls": controls, "changes": changes, "now": stance_parts(changed)}
   if "set" in request.GET:
     before = _written(p)

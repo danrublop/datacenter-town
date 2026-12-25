@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import tempfile
@@ -6,7 +7,7 @@ from pathlib import Path
 
 from django.test import RequestFactory, SimpleTestCase
 
-from translator import context
+from translator import context, dashboard
 
 TOM, MAYA = "Tom Whitaker", "Maya Okonkwo"
 
@@ -89,6 +90,92 @@ class ContextTests(SimpleTestCase):
     Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": "t", "stance": {TOM: 0.123}}) + "\n")
     self.assertEqual([self.get(context.context_minds)[1][k] for k in ("formula", "matches")], ["today", False])
     self.assertEqual(self.get(context.context_minds, **{"from": "start"})[1]["formula"], "today")
+
+  def test_the_pushes_add_up_and_a_what_if_matches_the_agents_page(self):
+    changes = {"big_five.O": .9, "reason.0": .1, "reason.3": .9, "trust.3": 1, "values.green": 1, "stakes.water": 1, "cause.0": 1}
+    for name in (TOM, MAYA):
+      for change in ({}, *({k: v} for k, v in changes.items() if k != "trust.3" or name == TOM), changes if name == TOM else {}):
+        change = {k: v for k, v in change.items() if k in self.mind(name)[1]["controls"]}
+        page = self.mind(name, change)[1]["now"]
+        for formula in context.FORMULAS:
+          flow = self.mind(name, change, formula=formula)[1]
+          by_topic = {t: sum(x["push"] for x in flow["points"] if x["topic"] == t) for t in flow["pushes"]}
+          for t, parts in flow["pushes"].items():
+            self.assertAlmostEqual(by_topic[t], sum(parts.values()), places=12)
+          self.assertAlmostEqual(math.tanh(sum(by_topic.values()) / 2), flow["stance"], places=12)
+          if formula == "today":
+            self.assertAlmostEqual(flow["stance"], page["stance"], places=12)
+    start = next(a for a in self.get(context.context_minds)[1]["agents"] if a["name"] == TOM)
+    same = self.mind(changes={}, formula="today")[1]
+    self.assertEqual({k: start[k] for k in start if k in same}, {k: same[k] for k in same if k in start})
+
+  def dots(self, name=TOM, changes=None, formula="today"):
+    return {x["id"]: x for x in self.mind(name, changes or {}, formula=formula)[1]["dots"]}
+
+  def test_the_map_places_are_the_pushes_and_the_same_every_time(self):
+    for formula in context.FORMULAS:
+      for name, changes in ((TOM, {}), (MAYA, {}), (TOM, {"big_five.O": 1, "reason.0": 0, "stakes.water": 1})):
+        dots = self.dots(name, changes, formula)
+        self.assertEqual(dots, self.dots(name, changes, formula))
+        topics = {k[6:]: x["push"] for k, x in dots.items() if k.startswith("topic.")}
+        self.assertAlmostEqual(dots["stance"]["push"], sum(topics.values()), places=12)
+        self.assertAlmostEqual(math.tanh(dots["stance"]["push"] / 2), dots["stance"]["value"], places=12)
+        for t, push in topics.items():
+          self.assertAlmostEqual(push, sum(x["push"] for x in dots.values() if x["row"] == 3 and x["topic"] == t), places=12)
+          self.assertEqual({dots[f"stakes.{t}"]["push"], dots[f"care.{t}"]["push"]}, {push})
+        self.assertAlmostEqual(dots["values.green"]["push"], topics["water"] + topics["environment"], places=12)
+        self.assertAlmostEqual(dots["big_five.O"]["push"], dots["anchoring"]["push"] + dots["uptake"]["push"], places=12)
+    self.assertEqual(self.dots(formula="run")["values.autonomy"]["push"], 0)
+
+  def test_everyone_has_the_same_rows_and_links_only_go_up(self):
+    tom, maya = self.dots(), self.dots(MAYA)
+    row = lambda dots: {k: x["row"] for k, x in dots.items() if not k.startswith("reason.")}
+    self.assertEqual(row(tom), row(maya))
+    self.assertEqual({k: row(tom)[k] for k in ("big_five.O", "values.green", "anchoring", "stakes.water", "trust", "worldview", "care.water", "effect.noise", "topic.water", "stance")},
+                     {"big_five.O": 0, "values.green": 0, "anchoring": 1, "stakes.water": 1, "trust": 1, "worldview": 1, "care.water": 2, "effect.noise": 3, "topic.water": 4, "stance": 5})
+    for formula in context.FORMULAS:
+      now = self.mind(changes={}, formula=formula)[1]
+      at = {x["id"]: x["row"] for x in now["dots"]}
+      self.assertTrue(all(at[a] < at[b] or b == "anchoring" for a, b in now["feeds"]))
+      self.assertEqual(any(a.startswith("care.") and b.startswith("reason.") for a, b in now["feeds"]), formula == "today")
+
+  def test_dot_sizes_are_how_far_each_part_moves_the_stance(self):
+    for formula in context.FORMULAS:
+      for name in (TOM, MAYA):
+        dots, p = self.dots(name, formula=formula), context._mind("layers").Persona.load(f"storage/run/minds/{name}")
+        for key in ("big_five.C", "big_five.E", "big_five.A", "big_five.N", *context.UNUSED):
+          self.assertEqual((dots[key]["swing"], dots[key]["push"]), (0, 0), key)
+        self.assertTrue(all(0 <= x["swing"] < 2 for x in dots.values()))
+        stance = dots["stance"]["value"]
+        for key in [k for k in context._controls(p) if k in dots]:
+          tried = [context._stance(context.topic_pushes(context.changed_persona(p, {key: x / 4}), formula)) for x in range(5)] + [stance]
+          self.assertAlmostEqual(dots[key]["swing"], max(tried) - min(tried), places=3, msg=f"{formula} {name} {key}")
+    self.assertEqual(self.dots()["effect.local control"]["swing"], 0)
+    self.assertEqual(self.dots(changes={"reason.3": 0, "reason.4": 0})["trust"]["swing"], 0)
+
+  def test_dot_pushes_match_the_points_and_topics_care_is_the_minds_own(self):
+    now, p = self.mind(changes={}, formula="today")[1], context._mind("layers").Persona.load(f"storage/run/minds/{TOM}")
+    dots = {x["id"]: x for x in now["dots"]}
+    self.assertAlmostEqual(math.tanh(sum(x["push"] for k, x in dots.items() if k.startswith(("reason.", "effect."))) / 2), now["stance"], places=5)
+    care = context._mind("causal").topic_care(p.weights.stakes_weight, p.disposition.values)
+    for topic, value in care.items():
+      self.assertAlmostEqual(dots[f"care.{topic}"]["value"], value, places=12)
+    for n, value in context._cares(p, "today")[1].items():
+      self.assertEqual(value, context._mind("causal").care(n, p.weights.stakes_weight, p.disposition.values))
+
+  def test_each_point_names_the_sliders_that_move_it(self):
+    before = self.mind(changes={}, formula="today")[1]
+    self.assertEqual([x["keys"] for x in before["points"] if x["part"] == "heard"], [["reason.3", "trust.3"], ["reason.4", "trust.3"]])
+    for i, point in enumerate(before["points"]):
+      for key in point["keys"]:
+        after = self.mind(changes={key: 0 if before["controls"][key] else 1}, formula="today")[1]
+        self.assertNotEqual(after["points"][i]["push"], point["push"], (point["text"], key))
+
+  def test_the_stance_chart_gets_every_saved_mind_stance(self):
+    rows = [{"time": "t", "stance": {TOM: -.5}, "reading": {}}, {"time": "u", "stance": {TOM: -.4}}]
+    Path("storage/run/minds/stances.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    self.assertEqual(dashboard._mind_stances("run"), [{"time": "t", "stance": {TOM: -.5}}, {"time": "u", "stance": {TOM: -.4}}])
+    self.assertEqual(dashboard._mind_stances("none"), [])
 
   def test_points_from_one_talk_count_once(self):
     self.assertEqual([e["members"] for e in self.mind()[1]["now"]["evidence"]], [[0], [1], [2], [3, 4]])

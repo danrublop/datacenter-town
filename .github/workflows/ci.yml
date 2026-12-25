@@ -70,6 +70,7 @@ jobs:
           node scripts/ci/check_stance_graph.js
           node scripts/ci/check_whisper_composer.js
           node scripts/ci/check_run_name.js
+          node scripts/ci/check_mind_map.js
 
   secrets:
     runs-on: ubuntu-latest

@@ -18,6 +18,7 @@ shutil.copytree(ROOT / FRONT / "storage" / run, box / FRONT / "storage" / run)
 (box / FRONT / "temp_storage").mkdir()
 (box / BACK / "logs").mkdir(parents=True)
 shutil.copytree(ROOT / BACK / "llm", box / BACK / "llm")
+shutil.copytree(ROOT / BACK / "mind", box / BACK / "mind")
 shutil.copy(ROOT / BACK / "whisper_plan.py", box / BACK)
 with socket.socket() as s:
   s.bind(("127.0.0.1", 0))

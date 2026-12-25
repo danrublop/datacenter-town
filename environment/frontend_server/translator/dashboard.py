@@ -200,6 +200,11 @@ def _opinions(rows):
           for r in rows]
 
 
+def _mind_stances(sim):
+  """The stance each resident's own mind worked out after every chat and night."""
+  return [{"time": r.get("time"), "stance": r.get("stance") or {}} for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl")]
+
+
 EVIDENCE_SHOWN = 5
 # nodes.json can be large: cached per path by mtime, in an LRU so a live and a saved run don't evict each other.
 _nodes_cache = collections.OrderedDict()
@@ -419,6 +424,7 @@ def dashboard_run(request, sim):
     "conversations": _run_log(sim, "conversations.jsonl", None, start),
     "events": _run_log(sim, "events.jsonl", None, start),
     "opinions": _opinions(opinions),
+    "mind_stances": _mind_stances(sim),
     "whispers": whispers,
     "mentions": _mentions(sim, start),
     "network": network_summary(sim, names, view["step"]),
@@ -1684,6 +1690,7 @@ def dashboard_state(request):
       state["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
       state["agent"]["persona"] = _persona(sim, agent)
     data["opinions"] = _opinions(opinions)
+    data["mind_stances"] = _mind_stances(sim)
     data["whispers"] = whispers = _whispers(sim)
     # Logs only grow: the page sends the row counts it holds (?logs=<version>) and gets just the rows
     # past them; ?lean=1 (a saved run in view) gets none.
