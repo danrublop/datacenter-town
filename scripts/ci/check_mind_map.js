@@ -21,4 +21,14 @@ for (const [x1, H] of [[421, 420], [328, 312]]) {
     for (const b of dots.slice(0, i)) assert.ok(Math.hypot(x - at[b.id][0], y - at[b.id][1]) >= size(a) + size(b), `${a.id} and ${b.id} overlap`);
   });
 }
-console.log("Mind map OK");
+const pushes = (net) => Object.fromEntries(["water", "bills", "jobs_tax", "noise_property", "developer", "environment"].map((t, i) => [t, {reasons: net[i], heard: .1, causes: -.1}]));
+const agents = [{name: "A", pushes: pushes([-.5, -1, .8, 0, .2, -.3])}, {name: "B", pushes: pushes([0, 0, 2, 0, 0, 0])}];
+const bars = new Function("mind", "mindSaved", `const view = "run", esc = String, info = String, INFO = {pushes: () => ""}, tipTable = () => "", mindHead = () => "";
+${part(/const MIND_TOPICS = .*/)}\n${part(/const MIND_TOPIC_NAMES = .*/)}\n${part(/const MIND_PUSHES = .*/)}\n${part(/function pushesHtml\([\s\S]*?\n\}/)}\nreturn pushesHtml();`)({d: {agents}}, () => agents[0]);
+const widths = [...bars.matchAll(/--c:var\(--(up|down)\);left:([\d.]+)%;width:([\d.]+)%/g)].map(([, side, left, width]) => {
+  assert.ok(Math.abs(side === "down" ? +left + +width - 50 : left - 50) < .02, "every bar starts at zero");
+  return (side === "down" ? -width : +width) / 50 * 2;
+});
+assert.equal(widths.length, 6);
+assert.ok(Math.abs(widths.reduce((n, x) => n + x, 0) + .8) < .01, "the bars add up to the agent's total push, on the biggest push of anyone");
+console.log("Mind map and stance bars OK");

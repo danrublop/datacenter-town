@@ -371,14 +371,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mind-head .w-link { font-size: var(--fs-meta); }
 #a-mind .mind-head { padding-bottom: var(--space-2); }
 /* Profile spaced like Plan: 12px from the stance line to the first heading, 8px heading to card, 12px card to the next heading. */
-:is(#a-stance, #a-stance > .stance-rest, #a-profile) > .convo-day { padding-bottom: var(--space-2); }
-:is(#a-stance, #a-profile) > .convo-day:first-child { padding-top: var(--space-1); }
-:is(#a-stance > .stance-rest, #a-profile) > .m-card { margin-bottom: 0; }
-:is(#a-stance, #a-profile, #p-mind) .mind-why { margin: 0; }
+:is(#a-stance, #a-stance > .stance-rest, #a-profile > .mt-scroll) > .convo-day { padding-bottom: var(--space-2); }
+#a-stance > .convo-day:first-child { padding-top: var(--space-1); }
+:is(#a-stance > .stance-rest, #a-profile > .mt-scroll) > .m-card { margin-bottom: 0; }
+:is(#a-stance, #a-profile) .mind-why { margin: 0; }
 /* The Stance tab: the position, stepper and scale held at the top; under them the rest scrolls, faded at the edges it
    runs past as the other lists are: short text cut at three lines, Now and the summary in full, each in a card as the
    Day lists' rows are. */
-#inspector > #a-stance:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+#inspector > :is(#a-stance, #a-profile):not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
 #a-stance > *, #a-stance > .stance-rest > * { flex: none; }
 :is(#a-stance > .stance-rest, .mt-scroll) { flex: 1 1 0; min-height: 0; overflow-y: auto; --fade-t: 0px; --fade-b: var(--space-6);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent);
@@ -387,7 +387,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :is(#a-stance > .stance-rest, .mt-scroll).scrolled { --fade-t: var(--space-5); }
 /* Now and the summary on Stance, and each Profile section, in a card as the Day lists' rows are. */
 #inspector :is(#a-stance, #a-profile) .m-card.mind-box { padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
-#a-stance .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }  /* as tall as it is, up to three lines; the summary under it glides to its place (renderAgent) */
 #a-stance .none { color: var(--faint); }
 /* Since the last reading: a row each, its time, its mark (the Memory map's shapes; a whisper's diamond in amber), what. */
 /* A fixed box whatever it holds, so Now / Summary under it stays put; the list scrolls in it, faded at the edge it runs under. */
@@ -399,7 +398,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .stance-step:disabled { opacity: .35; cursor: default; }
 .stance-step .tool-icon { width: 14px; height: 14px; }
 :is(#a-stance, #a-stance > .stance-rest) > .mind-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.now-where { color: var(--muted); }
 #a-stance .mind-pos { color: var(--ink-head); font-size: var(--fs-sub); font-weight: var(--w-medium); }
 #a-stance .mind-score-n { font-size: var(--fs-sub); color: var(--muted); font-variant-numeric: tabular-nums; }
 #a-stance .mind-score-n b { font-weight: var(--w-medium); }
@@ -416,9 +414,8 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 #a-stance .mind-pos .mind-score-n { font-size: var(--fs-sub); color: var(--faint); font-weight: var(--w-regular); }
 #a-stance .mind-pos .mind-score-n b { font-weight: var(--w-medium); }
 #a-stance .when, .stepper > .when { font-weight: var(--w-regular); }
-#a-stance .now-where { font-weight: var(--w-regular); }
 #a-stance > .stance-rest > .convo-day { padding-top: 20px; padding-bottom: 6px; }
-:is(#a-stance, #a-profile, #p-mind) .mind-why { font-size: var(--fs-sub); line-height: 1.55; }
+:is(#a-stance, #a-profile) .mind-why { font-size: var(--fs-sub); line-height: 1.55; }
 #a-stance .stance-ends { margin-top: 6px; }
 /* The score on the scale: the bands as a soft strip, the dot ringed in the card's colour so it reads on any band. */
 /* The position, then room for the number over the dot (with or without a reading, so nothing below moves). */
@@ -477,20 +474,16 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 #a-mind .plan-body { margin-top: calc(var(--space-3) - var(--space-2)); }
 /* The switcher's edge lines up with the card under it. */
 .mind-head .seg { margin-left: calc(-1 * var(--space-2)); }
-#inspector .convo-row .convo-top .pair { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .convo-row.static { cursor: default; }
 .convo-row.static:hover { background: none; }
-.chat.mini { gap: var(--space-2); margin: var(--space-1) 0 var(--space-2); }
-.chat.mini .msg > img { width: 24px; height: 24px; }
-.chat.mini .msg-text { font-size: var(--fs-body); }
 .view-text { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--muted); }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-body); align-items: baseline; }
 .facts dt { color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-medium); }
 .facts dd { margin: 0; color: var(--muted); }
 .mind-who { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-meta); }
 .mind-who img { width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--who); border-radius: 6px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
-#a-profile > .m-card + .m-card { margin-top: 4px; }
-#a-profile > .convo-day ~ .convo-day { padding-top: var(--space-2); }
+#a-profile .m-card + .m-card { margin-top: 4px; }
+.pf-head { flex: none; display: flex; justify-content: space-between; align-items: center; height: 24px; margin-bottom: var(--space-1); }
 .pf-open { display: inline-flex; padding: 3px; }
 #a-profile .facts { grid-template-columns: 5.4em minmax(0, 1fr); row-gap: 2px; font-size: var(--fs-sub); line-height: 1.55; }
 #a-profile .facts dt { font-weight: var(--w-regular); }
@@ -1776,7 +1769,7 @@ body { background: var(--panel); }
 #a-ask .ask-bar input { background: var(--lift); }
 /* Each tab's header row out to the agent chips' edges, left and right: the Stance and Profile tabs' first label, the
    Day switcher and stepper, the interview's row. */
-#inspector > .pane:is(#a-stance, #a-profile) > .convo-day:first-child { padding-inline: 0; }
+#inspector > #a-stance > .convo-day:first-child { padding-inline: 0; }
 #a-mind .plan-card > .plan-head { left: 0; right: 0; }
 #a-ask .convo-bar.ask-top { margin-inline: calc(var(--space-4) - var(--space-5)); }
 
@@ -1931,30 +1924,27 @@ body { background: var(--panel); }
 .mt-id { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-sub); white-space: nowrap; }
 .mt-id .mt-who { width: auto; margin-left: var(--space-2); }
 .mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
-#p-mind .seg button { white-space: nowrap; }
-#p-mind .convo-day { flex: none; padding-block: var(--space-2) 6px; }
-.mt-row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 64px 44px; align-items: center; gap: var(--space-2); min-height: 22px; color: var(--muted); font-size: var(--fs-sub); }
+.mt-row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 48px 44px; align-items: center; gap: var(--space-2); min-height: 21px; padding-inline: var(--inner-x); color: var(--muted); font-size: var(--fs-sub); }
+.mt-row.push { grid-template-columns: 6.4em minmax(0, 1fr); }
+.push > .mt-bar { height: 6px; }
+.push > .mt-bar::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--faint); }
+#a-stance .push > .stance-ends { margin: 0; }
 .mt-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#p-mind .mt-row { grid-template-columns: minmax(0, 1fr) 48px 44px; min-height: 21px; }
 .mt-row small { color: var(--faint); font-size: var(--fs-meta); }
 .mt-row.dim, .mt-row.dim .ctx-num { color: var(--faint); }
-.mt-row.total { border-top: 1px solid var(--line); }
-.mt-row.total b { font-weight: var(--w-medium); color: var(--ink-head); }
 .mt-bar { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
 .mt-bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
-.mt-values { display: grid; grid-template-columns: minmax(0, 1fr); }
-.mt-values .mt-row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1); }
+.mt-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-4); }
+.mt-values .mt-row { grid-template-columns: minmax(0, 1fr) auto; }
 .mt-key { display: flex; justify-content: center; align-items: center; gap: var(--space-1); height: 22px; color: var(--faint); font-size: var(--fs-meta); }
 .mt-key i { width: 14px; margin-left: var(--space-2); border-top: 1.5px solid var(--c); }
 .mt-key i.weight { border-top-style: dashed; }
-.mt-view { flex: 1; min-height: 0; display: grid; grid-template-columns: 62% minmax(0, 1fr); gap: 0 var(--space-3); padding: 0 var(--inner-x) var(--space-2); }
-.mt-view > svg, .mt-hex > svg { display: block; margin: 0 auto; overflow: visible; }
-.mt-view > svg, .mt-hex { align-self: center; }
-.mt-hex { min-width: 0; }
-.mt-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
-.mt-side > .mt-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.mt-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.mt-hex { flex: none; }
+.mt-hex > svg { display: block; margin: 0 auto; overflow: visible; }
+.mt-side { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.mt-side > .mt-scroll { scrollbar-width: thin; }
 .mt-side > :not(.mt-scroll) { flex: none; }
-.mt-side > .convo-day:first-child { padding-top: 0; }
 .mh-ring { fill: none; stroke: var(--line); }
 .mh-spoke { stroke: var(--line); }
 .mh-label { fill: var(--muted); font-size: 12px; }
@@ -2245,8 +2235,8 @@ div.uo-row:hover { background: none; }
         <span class="tabs-title" id="charts-title" aria-hidden="true">Datacenter stance</span>
         
         <button class="tab" role="tab" aria-selected="true" data-pane="stance-card">Stance</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="topics-card">Topics</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="trends-card">Trends</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="topics-card">Trends</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="trends-card">Over time</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="trail-card">Whispers</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="social-card">Network</button>
       </div>
@@ -2258,12 +2248,12 @@ div.uo-row:hover { background: none; }
         </div>
         <div id="stance"></div>
       </section>
-      <section class="stance" id="topics-card" hidden aria-label="How many memories each topic holds">
-        <div class="stance-head"><h2>Share of memories by topic</h2></div>
+      <section class="stance" id="topics-card" hidden aria-label="How many memories each trend holds">
+        <div class="stance-head"><h2>Share of memories by trend</h2></div>
         <div id="topic-bars"></div>
       </section>
       <section class="stance" id="trends-card" hidden aria-label="What the agents talk about over the run">
-        <div class="stance-head"><h2>Topics over time</h2></div>
+        <div class="stance-head"><h2>Trends over time</h2></div>
         <div class="kn-trend" id="topic-trend"></div>
       </section>
       <section class="trail" id="trail-card" hidden aria-labelledby="trail-heading">
@@ -3851,10 +3841,11 @@ function emptyMsg(text) { return `<div class="empty-msg"><span>${text}</span></d
 // Each card's ⓘ: how it was worked out and what to be careful about, in one place so the wording is easy to keep.
 const INFO = {
   "trail-card": "Where each whisper went\nWhether a chat passed it on is a model's reading of that chat; it can be wrong.",
+  pushes: (d) => `What pushes them\nOne bar per topic: left pushes them against the datacenter, right for it. Longer pushes harder, on one scale for everyone here.\n${d?.start ? "This run saved no minds, so this is the starting persona." : `Worked out from their mind ${view ? "at the end of the run" : "so far"}, not read by the judge.`} Hover a bar for what is behind it.`,
   summary: "Summary\nWhat they say they're doing, as of the last save.",
-  topics: "Topics\nMemories that say similar things are grouped by clustering their embeddings; ones that fit no group stay grey.\nEach is named by a model, or by its top words.",
-  "trends-card": "Topics over time\nEach line is a topic's share of memories per stretch of time, smoothed over 3 stretches.\nA dashed line is an idea on in the Lens: the share of each stretch's memories within its closest %, the cutoff named beside it. Move the Closest dial to change it.\nPinch to zoom (it sets When), double-click for the whole run.",
-  "topics-card": "Share of memories by topic\nEach bar is the % of that agent's topic memories on one topic. Topics under 5 memories have no bar, so bars don't add to 100%.\nFollows the Memory map's filters. Click a bar to steer the Lens by that topic; Shift-click to add more.",
+  topics: "Trends\nMemories that say similar things are grouped by clustering their embeddings; ones that fit no group stay grey.\nEach is named by a model, or by its top words.",
+  "trends-card": "Trends over time\nEach line is a trend's share of memories per stretch of time, smoothed over 3 stretches.\nA dashed line is an idea on in the Lens: the share of each stretch's memories within its closest %, the cutoff named beside it. Move the Closest dial to change it.\nPinch to zoom (it sets When), double-click for the whole run.",
+  "topics-card": "Share of memories by trend\nEach bar is the % of that agent's grouped memories in one trend. Trends under 5 memories have no bar, so bars don't add to 100%.\nFollows the Memory map's filters. Click a bar to steer the Lens by that trend; Shift-click to add more.",
 };
 const info = (text) => `<span class="kn-info" role="note" data-tip="${esc(text)}" aria-label="${esc(text)}">i</span>`;
 
@@ -5233,8 +5224,9 @@ function renderStance() {
   stanceMinds = {};
   stanceGeom = null;
   if (!rows.length) {
-    stanceHide();
+    const empty = drawn.stance;
     paint($("stance"), stanceFrame() + emptyMsg(sim && !view && !every ? "Stance readings are off." : noData("stance readings")));
+    if (drawn.stance !== empty) stanceHide();
     $("stance-note").textContent = "";
     return;
   }
@@ -5988,13 +5980,13 @@ function steerItems(q) {
   // 0.10 for half a word or a typo, whose closest memories are noise).
   const clear = !knowCos || Math.max(...knowCos) - (knowCos.med ??= [...knowCos].sort((a, b) => a - b)[knowCos.length >> 1]) >= 0.15;
   const hits = clear ? [...(knowHits?.keys() || [])].filter((k) => inMap.has(k)) : [];
-  const label = (t) => t.label || `topic ${t.id}`;
+  const label = (t) => t.label || `trend ${t.id}`;
   const byName = know.topics.filter((t) => !onTopic(t.id) && label(t).toLowerCase().includes(s));
   const inHits = new Map();
   for (const k of hits) { const t = know.byKey.get(k)?.topic; if (t >= 0 && !onTopic(t)) inHits.set(t, (inHits.get(t) || 0) + 1); }
   const topics = [...new Set([...byName.map((t) => t.id), ...[...inHits].filter(([, k]) => k >= 3).sort((a, b) => b[1] - a[1]).map(([id]) => id)])].slice(0, 4)
     .map((id) => know.topics.find((t) => t.id === id)).filter(Boolean)
-    .map((t) => ({kind: "topic", id: t.id, label: label(t), note: inHits.get(t.id) ? `${inHits.get(t.id)} matches` : "", group: "Topics"}));
+    .map((t) => ({kind: "topic", id: t.id, label: label(t), note: inHits.get(t.id) ? `${inHits.get(t.id)} matches` : "", group: "Trends"}));
   const mems = (knowCos ? hits : []).slice(0, 3).map((k) => know.byKey.get(k)).map((p) => ({kind: "idea", pole: `point:${p.key}`,
     label: knowShort(p.description || "", 56), note: firstName(p.agent), group: "Closest memories"}));
   const ideas = lensMine.ideas.filter((x) => x.label.toLowerCase().includes(s) && !lens.chips.some((c) => c.pole === x.pole)).slice(-3).reverse()
@@ -6053,7 +6045,6 @@ $("mem-q").addEventListener("keydown", (e) => {
 
 // The town as a floor plan, each building shaded by how long the agents spent there.
 let actData = null, actSim = null, actFetched = 0, actBusy = false;
-// Where everyone was over the run, for the town map and for a replay's Now; fetched again when stale.
 function actLoad() {
   const sim = view || liveSim;
   if (sim && (sim !== actSim || (!actBusy && Date.now() - actFetched > (view ? 60000 : 5000)))) {
@@ -6393,7 +6384,6 @@ function openAgentPanel(name) {
   if (name !== openAgent) {
     openAgent = name;
     try { localStorage.setItem("dash-open-agent", name); } catch (err) { /* private mode */ }
-    nowChatOpen = false;
   }
   syncSelected();
   refreshFocus();
@@ -6487,12 +6477,10 @@ function stanceArrow(name, tip = true) {
   const dir = st.trend === "↑" ? "up" : st.trend === "↓" ? "down" : "same";
   return `<svg class="stance-arrow" viewBox="-6 -6 12 12"${tip ? ` data-tip-html="${esc(stanceTipHtml(name, st))}"` : ""}>${trailShiftMark(dir, 0, 0, 4.5)}</svg>`;
 }
-let nowChatOpen = false;
 
 function renderAgent() {
   const a = data?.sim?.agent;
   // A poll sent before a switch can still bring the previous agent.
-  // The stance line sits on the Stance tab only, under Now; the chips above carry every score.
   paint($("stance-line"), "");
   paint($("ask-stance"), `<span class="ask-label">Ask ${esc(firstName(openAgent || ""))}</span>`);
   if (!a || a.name !== openAgent) {
@@ -6501,27 +6489,15 @@ function renderAgent() {
     const msg = openAgent ? "Loading…" : noData("agents"), wait = `<p class="mind-why">${msg}</p>`;
     paint($("a-stance"), `<div class="convo-day mind-head"><span>Reasoning</span></div><div class="m-card">${wait}</div>`);
     paint($("a-mind"), `<div class="plan-body"><div class="plan-card"><div class="plan-head" inert>${mindSeg("data-x", [["schedule", "Schedule"], ["goals", "Goals"]], "schedule")}</div>${emptyMsg(msg)}</div></div>`);
-    const head = (t) => `<div class="convo-day">${t}</div>`;
-    paint($("a-profile"), `<div class="convo-day mind-head"><span>About</span></div><div class="m-card">${wait}</div>`);
+    paint($("a-profile"), `${profileHead()}${emptyMsg(msg)}`);
     return;
   }
 
 
-  if (view) actLoad();  // a replay's Now reads where they were
-  // Now's text sets where the summary starts: when that moves, the summary glides from where it was.
-  const sumAt = () => $("a-stance").querySelector(".mind-sum")?.getBoundingClientRect().top;
-  // Not when it first fills in (a "Loading…" Now giving way to the text), nor on another agent's tab.
-  const ready = !view || !!actData;
-  const sumWas = $("a-stance").hidden || stanceDrawn !== a.name || !stanceReady || !ready ? null : sumAt();
-  stanceDrawn = a.name; stanceReady = ready;
+  mindLoad();
   paint($("a-stance"), stanceHtml(a));
   const rest = $("a-stance").querySelector(".stance-rest");
   if (rest) markListEnd(rest);
-  const sumNow = sumWas == null ? null : sumAt(), dy = sumNow == null ? 0 : sumWas - sumNow;
-  if (Math.abs(dy) > 1 && !lensReduce.matches) {
-    const els = [...$("a-stance").querySelectorAll(".mind-sum")]; const head = els[0]?.previousElementSibling;
-    for (const el of [head, ...els].filter(Boolean)) el.animate([{transform: `translateY(${dy}px)`}, {transform: "none"}], {duration: 260, easing: "cubic-bezier(.2, .7, .3, 1)"});
-  }
   // Day, for the card's day: the schedule and the goals they woke up with.
   // The run keeps the planned schedule only for the day it was saved on; any other day's is rebuilt from where they were.
   const day = dayView(), saved = parseGameTime(data?.sim?.curr_time), savedDay = saved && new Date(saved).setHours(0, 0, 0, 0);
@@ -6549,22 +6525,35 @@ function renderAgent() {
 function renderProfile() {
   const a = data?.sim?.agent;
   if (!a || a.name !== openAgent) return;
-  paint($("a-profile"), profileHtml(a));
+  paint($("a-profile"), profileHead(a) + (profileView === "about" ? `<div class="mt-scroll">${aboutHtml(a)}</div>` : profileMindHtml()));
   for (const el of $("a-profile").querySelectorAll(".mt-scroll")) markListEnd(el);
 }
-function profileHtml(a) {
+const PROFILE_VIEWS = [["about", "About"], ["self", "Who they are"], ["care", "Cares about"]];
+let profileView = PROFILE_VIEWS.find(([v]) => v === new URLSearchParams(location.hash.slice(1)).get("profile"))?.[0] || "about";
+function profileHead(a) {
+  const p = a?.persona, label = `Open ${p?.start ? "starting" : "full"} mind`;
+  const link = p ? `<button class="w-link pf-open" type="button" data-pf-open="${esc(a.name)}" data-pf-from="${p.start ? "start" : "run"}" aria-label="${label}" data-tip="${label}"><svg class="chev-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></button>` : "";
+  return `<div class="plan-head pf-head">${mindSeg("data-profile-view", PROFILE_VIEWS, profileView)}${link}</div>`;
+}
+function profileMindHtml() {
+  const d = mind.d, a = mindSaved(), box = $("a-profile");
+  if (!d) return emptyMsg("Loading…");
+  if (d.error) return emptyMsg(esc(d.error));
+  if (!a) return emptyMsg(`No mind saved for ${esc(firstName(openAgent))}.`);
+  const h = box.clientHeight - 38, r = mindR(box.clientWidth - 32, h - Math.max(122, h * .4));
+  return `<div class="mt-view">${(profileView === "care" ? mindCareHtml : mindSelfHtml)(a, r, d)}</div>`;
+}
+function aboutHtml(a) {
   const p = a.persona, s = p?.survey || {}, words = p?.words || {}, stakes = p?.stakes || [], home = placeName(a.living_area) || place(a.living_area);
   const own = (t) => String(t || "").replace(new RegExp(`^(${[a.name, a.first_name].filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}) `), "");
   const text = (t) => `<p class="mind-why">${namesHtml(ctxCap(String(t).trim()))}</p>`, card = (x) => `<div class="m-card mind-box">${x}</div>`;
   const head = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
   const rows = [["Age, home", [a.age, home, home && s.household > 1 && `${s.household} people`].filter(Boolean).join(", ")], ["Traits", a.innate], ["Usual day", own(a.lifestyle)],
     ["Work", s.employment], ["School", s.education], ["Politics", [s.party, s.ideology].filter(Boolean).join(", ")], ["Cares about", !p && a.values], ["Changes mind", a.persuadability]].filter(([, v]) => v);
-  const label = `Open ${p?.start ? "starting" : "full"} mind`;
-  const link = p ? `<button class="w-link pf-open" type="button" data-pf-open="${esc(a.name)}" data-pf-from="${p.start ? "start" : "run"}" aria-label="${label}" data-tip="${label}"><svg class="chev-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></button>` : "";
   const stake = stakes.length ? stakes.map((k) => card(`<div class="pf-stake"><span>${k.side ? `<span class="pv-${k.side}">${ctxCap(k.side)}</span>` : "Mixed"}<small>${esc(mindTopic(k.topic))}</small></span><p class="mind-why">${esc(String(k.text || "").trim())}</p></div>`)).join("") : a.stake ? card(text(a.stake)) : "";
   const said = [["actual", "Now"], ["aspire", "Wants to be"]].filter(([k]) => words[k]);
-  return `${head("About", link)}${a.learned ? card(text(a.learned)) : ""}${rows.length ? card(`<dl class="facts">${rows.map(([l, v]) => `<dt>${l}</dt><dd>${namesHtml(ctxCap(v))}</dd>`).join("")}</dl>`) : ""}
-    ${stake ? head("At stake") + stake : ""}${said.length ? head("Own words") + card(said.map(([k, l]) => `<p class="mind-why"><small>${l}:</small> ${namesHtml(ctxCap(words[k].trim()))}</p>`).join("")) : ""}<div class="convo-fade"></div>`;
+  return `${a.learned ? card(text(a.learned)) : ""}${rows.length ? card(`<dl class="facts">${rows.map(([l, v]) => `<dt>${l}</dt><dd>${namesHtml(ctxCap(v))}</dd>`).join("")}</dl>`) : ""}
+    ${stake ? head("At stake") + stake : ""}${said.length ? head("Own words") + card(said.map(([k, l]) => `<p class="mind-why"><small>${l}:</small> ${namesHtml(ctxCap(words[k].trim()))}</p>`).join("")) : ""}`;
 }
 
 const BIG_FIVE = [["O", "Openness"], ["C", "Conscientiousness"], ["E", "Extraversion"], ["A", "Agreeableness"], ["N", "Neuroticism"]];
@@ -6681,7 +6670,21 @@ function stanceScaleHtml(st) {
 // stand, taking the rest of the card and scrolling inside it. The reading itself opens from the stance line.
 // The reading the Stance tab shows: null for the latest, else the step of one stepped back to with its arrows (per agent).
 let stanceAt = null, stanceAtAgent = null;
-let stanceDrawn = null, stanceReady = false;  // whose Stance tab was last drawn, and whether its Now had loaded
+const MIND_PUSHES = [["reasons", "Their own reasons"], ["heard", "Heard in chats"], ["causes", "Expected effects"]];
+function pushesHtml() {
+  const d = mind.d, a = mindSaved(), net = (x, k) => MIND_PUSHES.reduce((n, [part]) => n + x.pushes[k][part], 0);
+  const top = a && Math.max(...d.agents.flatMap((x) => MIND_TOPICS.map(([k]) => Math.abs(net(x, k))))) || 1;
+  const side = (v) => v < 0 ? "Against" : "For";
+  const rows = MIND_TOPICS.map(([k, l]) => {
+    const v = a ? net(a, k) : 0, all = a ? MIND_PUSHES.reduce((n, [part]) => n + Math.abs(a.pushes[k][part]), 0) : 0, long = Math.abs(v) / top * 50, name = MIND_TOPIC_NAMES[k] || l;
+    const split = !all ? [] : MIND_PUSHES.map(([part, label]) => { const x = a.pushes[k][part], share = Math.round(100 * Math.abs(x) / all); return [label, x, x && `${share || "<1"}%`]; });
+    const tip = tipTable(name, split.map(([label, x, share]) => [label, x ? `<span class="pv-${side(x).toLowerCase()}">${side(x)}</span> ${esc(share)}` : "None"]), split.length ? "Share of all the push on this topic" : "Nothing pushes them on this");
+    const said = `${name}: ${v ? side(v).toLowerCase() : "no push"}. ${split.map(([label, x, share]) => `${label}: ${x ? `${side(x).toLowerCase()} ${share}` : "none"}`).join(", ")}`;
+    return `<div class="mt-row push" data-push="${k}"${a ? ` role="img" aria-label="${esc(said)}" data-tip-html="${esc(tip)}"` : ""}><span>${l}</span><span class="mt-bar"><i style="--c:var(--${v < 0 ? "down" : "up"});left:${(v < 0 ? 50 - long : 50).toFixed(2)}%;width:${long.toFixed(2)}%"></i></span></div>`;
+  }).join("");
+  const note = !d ? "Loading…" : !a ? "No mind saved" : d.start ? "Starting persona" : view ? "End of run" : "";
+  return `${mindHead(`What pushes them${info(INFO.pushes(d))}`, `<span class="when">${note}</span>`)}<div class="mt-row push" aria-hidden="true"><span></span><span class="stance-ends"><span>Against</span><span>For</span></span></div>${rows}`;
+}
 function stanceHtml(a) {
   const at = cardStep(), rows = agentReadings(a.name);
   if (stanceAtAgent !== a.name) { stanceAt = null; stanceAtAgent = a.name; }
@@ -6690,33 +6693,13 @@ function stanceHtml(a) {
   const st = rows.length ? readingStance(rows, i) : null;
   const cap = (x) => { x = String(x); return x.charAt(0).toUpperCase() + x.slice(1); };
   const head = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
-  const text = (x, cls = "") => `<div class="m-card"><p class="mind-why${cls}">${namesHtml(cap(x))}</p></div>`;
   const when = (t) => { const d = t instanceof Date ? t : parseGameTime(t); return d ? `<span class="when">${esc(dayTime(d))}</span>` : ""; };
-  const doingHtml = (x) => `<div class="m-card mind-box"><p class="mind-why">${namesHtml(cap(x))}</p></div>`;  // in full, in a card
-  // Now: a live run's own state; a replay's, from where they were at its step. Where goes in the title.
-  let now = "", nowWhen = "", nowWhere = "";
-  if (at == null && !view) {
-    const doing = a.act_description || "", talking = a.chatting_with && a.chat && a.chat.length;
-    nowWhere = a.act_address ? placeName(a.act_address, a.name) : "";
-    now = (doing ? doingHtml(doing) : text("Nothing under way.", " none"))
-      + (talking ? `<button class="convo-row" type="button" data-toggle-chat><span class="convo-main"><span class="convo-top"><span class="pair">Talking with ${esc(firstName(a.chatting_with))} ${nowChatOpen ? "↓" : "→"}</span><span class="when">now</span></span></span></button>
-      ${nowChatOpen ? `<div class="chat mini">${a.chat.map(([who, line]) => `
-        <div class="msg ${who === a.name ? "right" : "left"}" style="--who:${agentColor(who)}"><img src="${sprite(who)}" alt="${esc(who)}"><div class="msg-lines"><div class="msg-text">${esc(line)}</div></div></div>`).join("")}</div>` : ""}` : "");
-  } else {
-    const step = at ?? data?.sim?.step ?? 0, every = actData?.every || 6;
-    const stay = actSim === (view || liveSim) && (actData?.agents?.[a.name] || []).find(([from, to]) => from <= step && step <= to + every);
-    // Walking up to someone is "<persona> Their Name" in the movement records: that's who, not where.
-    nowWhere = stay ? (stay[2].startsWith("<persona>") ? `with ${stay[2].replace(/^<persona>\s*/, "")}` : placeName(stay[2], a.name)) : "";
-    nowWhen = timeAtStep(step) ? when(timeAtStep(step)) : "";
-    now = stay ? doingHtml(stay[3] || "here") : text(actData ? "Not seen anywhere yet." : "Loading…", " none");
-  }
   // Their summary (saved runs keep one every so often): the latest at the card's step. Before the first, none: the
   // end-of-run one would be from later than the card's step.
   // Before the first one is saved, the earliest: the cast's opening status, who they are as the run begins.
   const hist = (a.history || []).filter((h) => at == null || (h.step ?? 0) <= at);
   const sum = hist.length ? hist[hist.length - 1] : at != null && a.history?.length ? {...a.history[0], time: null, cast: true} : at == null && a.currently ? {currently: a.currently} : null;
   const summary = `<div class="m-card mind-sum mind-box">${sum?.currently ? `<p class="mind-why">${namesHtml(cap(sum.currently.replace(/^\s*Status:\s*/i, "")))}</p>` : `<p class="mind-why none">None yet.</p>`}</div>`;
-  const sec = (title, x) => x ? head(title) + text(x, " clamp") : "";
   // Where they stand, first.
   // The arrows step through the readings so far; past the newest, while replaying, › moves the replay on to the next
   // reading. With no reading yet, the same rows: "No reading yet" for the position, the stepper's slot empty.
@@ -6730,13 +6713,15 @@ function stanceHtml(a) {
     : `<span class="mind-pos none">No reading yet</span>`;
   const stance = `<div class="convo-day mind-head">${pos}${steps}</div>`
     + (st?.step != null ? `<button class="mind-scale-open" type="button"${opens}>${stanceScaleHtml(st)}</button>` : stanceScaleHtml(st));  // always there, so the sections under it never move
-  // Where they stand first, held at the top; under it what they're doing, then their summary, both in full in cards,
-  // scrolling under the stance.
-  return `${stance}<div class="stance-rest">${head(`Now${nowWhere ? ` · <span class="now-where">${esc(nowWhere)}</span>` : ""}`, nowWhen)}${now}${head(`Summary${info(INFO.summary)}`, sum?.cast ? `<span class="when">From the cast</span>` : sum?.time ? when(sum.time) : "")}${summary}</div>`;
+  return `${stance}<div class="stance-rest">${pushesHtml()}${head(`Summary${info(INFO.summary)}`, sum?.cast ? `<span class="when">From the cast</span>` : sum?.time ? when(sum.time) : "")}${summary}</div>`;
 }
 
 $("inspector").addEventListener("mousemove", chartTipMove);
-$("a-profile").addEventListener("click", (e) => { const b = e.target.closest("[data-pf-open]"); if (b) ctxOpen(`agent:${b.dataset.pfOpen}`, {from: b.dataset.pfFrom}); });
+$("a-profile").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pf-open]"), pick = e.target.closest("[data-profile-view]")?.dataset.profileView;
+  if (b) ctxOpen(`agent:${b.dataset.pfOpen}`, {from: b.dataset.pfFrom});
+  if (pick) { profileView = pick; renderProfile(); saveState(); $("a-profile").querySelector(`[data-profile-view="${pick}"]`)?.focus(); }
+});
 $("a-profile").addEventListener("scroll", (e) => { if (e.target.matches?.(".mt-scroll")) markListEnd(e.target); }, true);
 new ResizeObserver(renderProfile).observe($("a-profile"));
 $("inspector").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
@@ -6746,7 +6731,6 @@ $("inspector").addEventListener("click", (e) => {
   if (rd) { showReadingMemories(openAgent, +rd.dataset.openReading); return; }
   const mt = e.target.closest("[data-plan-tab]");
   if (mt) { planTab = mt.dataset.planTab; renderAgent(); return; }
-  if (e.target.closest("[data-toggle-chat]")) { nowChatOpen = !nowChatOpen; renderAgent(); return; }
   const ss = e.target.closest("[data-stance-step]");
   if (ss && !ss.disabled) {
     const rows = agentReadings(openAgent), i = stanceAt == null ? rows.length - 1 : rows.findIndex((r) => r.step === stanceAt);
@@ -7601,18 +7585,18 @@ const mindValue = (k) => k === "green" ? "Environment" : ctxCap(k);
 const MIND_CARE_AXES = MIND_TOPICS.map(([k, l]) => [k, l, "", MIND_TOPIC_NAMES[k] || l]);
 const MIND_WEIGHTS = [["anchoring", "Anchoring", "own reasons", .5, 3, "How much their starting reasons count"], ["uptake", "Uptake", "others' points", .1, .35, "How much points heard in chats count"],
   ["reactivity", "Reactivity", "mood only", .3, 1, "How easily they get worked up, when emotion is on. No effect on the stance itself"]];
-const MIND_VIEWS = [["map", "Map"], ["self", "Who they are"], ["care", "Cares about"]];
 const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons count. Set by openness and their top topic weight."], uptake: ["Uptake", "How much points heard in chats count. Set by openness."],
   trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."], worldview: ["Worldview", "Saved, but nothing uses it."], messenger_trust: ["Messenger trust", "Saved, but nothing uses it."],
   conformity: ["Conformity", "Set by agreeableness, but nothing uses it."], confidence_gate: ["Confidence gate", "Set by openness, but nothing uses it."]};
 const MIND_LABELS = 9;
-const mind = {sim: null, d: null, ask: 0, view: "map", who: null, set: {}, now: null, open: null};
+const mind = {sim: null, d: null, ask: 0, who: null, set: {}, now: null, open: null};
 const mindSim = () => view || liveSim;
 const mindSaved = () => mind.d?.agents?.find((x) => x.name === openAgent);
 async function mindLoad() {
   const sim = mindSim(), live = !view && (data?.status === "running" || data?.status === "idle"), key = `${sim}|${live ? data?.sim?.step : ""}`;
   if (!sim || mind.sim === key) return;
   const ask = ++mind.ask;
+  if (mind.sim?.split("|")[0] !== sim) mind.d = null;
   mind.sim = key;
   const get = (q) => fetch(`/dashboard/context/${encodeURIComponent(sim)}/minds/${q}`).then((r) => r.json()).catch(() => ({error: "The dashboard server didn't answer."}));
   let d = await get("");
@@ -7620,7 +7604,7 @@ async function mindLoad() {
   if (ask !== mind.ask) return;
   mind.d = d;
   renderMind();
-  renderProfile();
+  renderAgent();
   if (Object.keys(mind.set).length) mindTry();
 }
 async function mindTry() {
@@ -7759,18 +7743,16 @@ function mindSelf(a) {
 const mindHead = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
 const mindTip = (t) => t ? ` data-tip="${esc(t)}"` : "";
 const mindStart = (d) => d.start ? `<span class="convo-date">Starting persona</span>` : "";
-const mindR = (w, h) => Math.round(Math.max(48, Math.min(170, (h - 56) / 2, (w * .62 - 190) / 2 / Math.cos(Math.PI / 6))));
-function mindSelfHtml(a, w, h, d) {
+const mindR = (w, h) => Math.round(Math.max(48, Math.min(170, (h - 70) / 2, (w - 190) / 2 / Math.cos(Math.PI / 6))));
+function mindSelfHtml(a, r, d) {
   const color = agentColor(a.name), self = mindSelf(a);
-  return `<div class="mt-hex">${mindHex(self, MIND_SELF_AXES, {color, r: mindR(w, h - 22)})}<div class="mt-key" aria-hidden="true"></div></div><div class="mt-side">${mindHead("Personality", mindStart(d))}
-    ${MIND_SELF_AXES.map(([k, l, tag, tip]) => `<div class="mt-row${tag === "wording" ? " dim" : ""}"${mindTip(`${l} ${self[k].toFixed(2)}\n${tip}`)}><span>${l} <small>${tag}</small></span><span class="mt-bar"><i style="--c:${color};left:0;width:${Math.max(0, Math.min(1, self[k])) * 100}%"></i></span><span class="ctx-num">${self[k].toFixed(2)}</span></div>`).join("")}
-    ${mindHead("How they weigh things")}
+  return `<div class="mt-hex">${mindHex(self, MIND_SELF_AXES, {color, r})}<div class="mt-key" aria-hidden="true"></div></div><div class="mt-side">${mindHead("How they weigh things", mindStart(d))}
     ${MIND_WEIGHTS.map(([k, l, what, lo, hi, tip]) => `<div class="mt-row${k === "reactivity" ? " dim" : ""}"${mindTip(`${l}\n${tip}`)}><span>${l} <small>${what}</small></span><span class="mt-bar"><i style="--c:${color};left:0;width:${Math.max(0, Math.min(1, (a.weights[k] - lo) / (hi - lo))) * 100}%"></i></span><span class="ctx-num">${a.weights[k].toFixed(2)}</span></div>`).join("")}
     <div class="mt-row dim"${mindTip("No effect\nConformity, confidence gate, worldview, and trust in messengers and institutions are saved, but nothing uses them")}><span>Conformity, worldview</span><span></span><span class="ctx-num">unused</span></div></div>`;
 }
-function mindCareHtml(a, w, h, d) {
+function mindCareHtml(a, r, d) {
   const color = agentColor(a.name), values = Object.entries(a.values).sort((x, y) => y[1] - x[1]);
-  return `<div class="mt-hex">${mindHex(a.care, MIND_CARE_AXES, {color, r: mindR(w, h - 22), weights: a.topic_weights})}
+  return `<div class="mt-hex">${mindHex(a.care, MIND_CARE_AXES, {color, r, weights: a.topic_weights})}
     <div class="mt-key" style="--c:${color}"><i></i>Care<i class="weight"></i>Topic weight${info("Care\nHalf topic weight, half the values behind the topic.")}</div></div>
     <div class="mt-side">${mindHead(`<span>Values${info("Values\nThey set half of what they care about. Faint ones hardly count.")}</span>`, mindStart(d))}
     <div class="mt-scroll"><div class="mt-values">${values.map(([k, v]) => `<div class="mt-row${d.quiet_values.includes(k) ? " dim" : ""}"><span>${esc(mindValue(k))}</span><span class="ctx-num">${v.toFixed(2)}</span></div>`).join("")}</div></div></div>`;
@@ -7778,33 +7760,31 @@ function mindCareHtml(a, w, h, d) {
 function renderMind() {
   const box = $("p-mind"), main = $("mind-main"), who = `${mindSim()}|${openAgent}`;
   if (mind.who !== who) { Object.assign(mind, {who, set: {}, now: null, open: null}); $("mind-tune").innerHTML = ""; }
-  $("mind-pop").hidden = mind.view !== "map" || !mindSaved()?.dots?.length;
   if (box.hidden) return;
   mindLoad();
+  $("mind-pop").hidden = !mindSaved()?.dots?.length;
   const d = mind.d;
   if (!d) return paint(main, emptyMsg("Loading…"));
   if (d.error) return paint(main, emptyMsg(esc(d.error)));
   const base = mindSaved(), a = base && {...base, ...mind.now}, w = box.clientWidth - 32, h = box.clientHeight - 38;
-  const note = d.start ? "This run saved no minds, so this is the starting persona." : `Their mind at the end of the run, ${d.formula === "run" ? "in the formula that run used (the Agents page uses today's, so its total can differ)" : d.matches ? "worked out as the run did" : "in today's formula; the run recorded slightly different numbers"}. The agent card's Stance tab shows a judge's reading instead.`;
+  const note = d.start ? "This run saved no minds, so this is the starting persona." : `Their mind at the end of the run, ${d.formula === "run" ? "in the formula that run used (the Agents page uses today's, so its total can differ)" : d.matches ? "worked out as the run did" : "in today's formula; the run recorded slightly different numbers"}. The score on the agent card's Stance tab is a judge's reading instead.`;
   const band = a && stanceBand(Math.round((a.stance + 1) * 50)), how = a && (d.start ? `Starting persona, ${band.label.toLowerCase()}\n${note}` : `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 on the stance chart's scale\nWorked out from their mind, not read by the judge, so it can sit in a different band from the chart. ${note}`);
   const tried = mind.now ? `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 with your changes\nIt was ${Math.round((base.stance + 1) * 50)}/100. Nothing is saved.` : `${how} On the map, left is against, right is for, and bigger dots can move the stance more.`;
   const id = a ? `<span class="kn-faces mt-who"><button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="true" style="--who:${agentColor(a.name)}" aria-label="${esc(a.name)}"${mindTip(a.name)}><img src="${sprite(a.name)}" alt=""></button></span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span style="color:${band.color}"${mindTip(tried)}>${esc(band.label)}</span>`}${info(tried)}${Object.keys(mind.set).length ? `<button type="button" class="w-link" data-mind-reset>Reset</button>` : ""}` : "";
-  const map = a && mind.view === "map", ready = map && a.dots?.length, held = document.activeElement?.closest?.("[data-mind-dot]")?.dataset.mindDot;
+  const ready = a?.dots?.length, held = document.activeElement?.closest?.("[data-mind-dot]")?.dataset.mindDot;
   const body = !a ? emptyMsg(`No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.`)
-    : ready ? mindMapHtml(base, a, w - 188 - 28, h - 12) : map ? emptyMsg(a.dots ? "The map couldn't be worked out." : "Loading…") : `<div class="mt-view">${(mind.view === "care" ? mindCareHtml : mindSelfHtml)(a, w, h, d)}</div>`;
-  paint(main, `<div class="convo-bar"><span class="mt-id">${id}</span><div class="convo-tools">${mindSeg("data-mind-view", MIND_VIEWS, mind.view)}</div></div>${body}`);
+    : ready ? mindMapHtml(base, a, w - 188 - 28, h - 12) : emptyMsg(a.dots ? "The map couldn't be worked out." : "Loading…");
+  paint(main, `<div class="convo-bar"><span class="mt-id">${id}</span></div>${body}`);
   if (held && !main.contains(document.activeElement)) mindDot(held)?.focus();
   if (ready) paint($("mind-facts"), mindFacts(base, a));
-  if (map && !base.dots && !mind.busy) mindTry();
-  for (const el of box.querySelectorAll(".mt-scroll")) markListEnd(el);
+  if (a && !base.dots && !mind.busy) mindTry();
 }
 $("p-mind").addEventListener("click", (e) => {
-  const cell = e.target.closest("[data-mind-agent]"), pick = e.target.closest("[data-mind-view]"), dot = e.target.closest("[data-mind-dot]"), undo = e.target.closest("[data-ctx-undo]");
+  const cell = e.target.closest("[data-mind-agent]"), dot = e.target.closest("[data-mind-dot]"), undo = e.target.closest("[data-ctx-undo]");
   if (undo) mindSet(undo.closest(".ctx-slide").dataset.key);
   else if (dot) mindOpen(mind.open === dot.dataset.mindDot ? null : dot.dataset.mindDot);
   else if (mind.open && e.target.closest(".mm")) mindOpen(null);
   if (e.target.closest("[data-mind-reset]")) { Object.assign(mind, {set: {}, now: null}); renderMind(); if (mind.open) ctxSlides($("mind-tune"), {}, mindSaved().controls); }
-  if (pick) { mind.view = pick.dataset.mindView; renderMind(); $("p-mind").querySelector(`[data-mind-view="${mind.view}"]`)?.focus(); }
   if (cell) { openAgentPanel(cell.dataset.mindAgent); $("p-mind").querySelector(`[data-mind-agent="${CSS.escape(cell.dataset.mindAgent)}"]`)?.focus(); }
 });
 $("p-mind").addEventListener("input", (e) => mindSet(e.target.closest(".ctx-slide").dataset.key, +e.target.value));
@@ -7817,7 +7797,6 @@ $("p-mind").addEventListener("keydown", (e) => {
   const all = [...$("mind-main").querySelectorAll("[data-mind-dot]")];
   all[(all.indexOf(dot) + step + all.length) % all.length].focus();
 });
-$("p-mind").addEventListener("scroll", (e) => { if (e.target.matches?.(".mt-scroll")) markListEnd(e.target); }, true);
 new ResizeObserver(renderMind).observe($("p-mind"));
 $("p-mind").addEventListener("mousemove", chartTipMove);
 $("p-mind").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
@@ -8626,7 +8605,7 @@ function dialArc(a0, a1) {
 }
 function dialHtml(key) {
   const d = DIALS[key], on = d.on(), v = d.get(), [kx, ky] = dialPt(dialAngle(d, v));
-  return `<div class="kn-dial-box${on ? "" : " off"}"><div class="kn-dial" data-dial="${key}" role="slider" tabindex="${on ? 0 : -1}" aria-label="${d.aria}${on ? "" : d.off || " (pick a topic first)"}" aria-valuemin="${d.min}" aria-valuemax="${d.max}" aria-valuenow="${v}"${on ? "" : ` aria-disabled="true"`}>
+  return `<div class="kn-dial-box${on ? "" : " off"}"><div class="kn-dial" data-dial="${key}" role="slider" tabindex="${on ? 0 : -1}" aria-label="${d.aria}${on ? "" : d.off || " (pick a trend first)"}" aria-valuemin="${d.min}" aria-valuemax="${d.max}" aria-valuenow="${v}"${on ? "" : ` aria-disabled="true"`}>
     <svg viewBox="-26 -26 52 52" aria-hidden="true"><path class="kn-dial-track" d="${dialArc(DIAL_A0, DIAL_A0 + DIAL_SWEEP)}"/><path class="kn-dial-fill" d="${dialArc(DIAL_A0, dialAngle(d, v) + 0.01)}"/><circle class="kn-dial-knob" cx="${kx.toFixed(2)}" cy="${ky.toFixed(2)}" r="4"/>
     <text class="kn-dial-v" y="4" text-anchor="middle">${on ? d.text(v) : "–"}</text></svg></div><span class="kn-ctl-name">${d.name}</span></div>`;
 }
@@ -8768,7 +8747,7 @@ function lensTopics() {
     return `<span class="kn-top-mine"><button class="kn-top-row${c ? ` on${state(c)}` : ""}" type="button" data-lens-idea="${esc(x.pole)}" aria-pressed="${!!c}" style="--c:${c?.color || "var(--faint)"}"${tip ? ` title="${esc(tip)}"` : ""}>${LENS_IDEA_ICON}<span>${esc(x.label)}</span><b>${c?.busy ? "…" : c?.error ? "!" : c?.n != null && lens.score ? c.n.toLocaleString() : ""}</b></button><button class="kn-top-x" type="button" data-lens-forget="${esc(x.pole)}" aria-label="${esc(`Remove the idea ${x.label}`)}" title="Remove this idea">×</button></span>`;
   }).join("");
   const rows = know.topics.filter((t) => n.get(t.id)).sort((a, b) => n.get(b.id) - n.get(a.id)).map((t) => {
-    const c = lens.chips.find((x) => lensIsTopic(x) && x.topicId === t.id), label = t.label || `topic ${t.id}`;
+    const c = lens.chips.find((x) => lensIsTopic(x) && x.topicId === t.id), label = t.label || `trend ${t.id}`;
     // As last drawn, if it was: the next draw eases on from there to the new numbers.
     const was = topsShown.get(`t${t.id}`), k = was && lens.score ? 100 : n.get(t.id), ps = was ? (lens.score ? was[0] : 0) : pass.get(t.id) || 0;
     const num = was ? Math.round(was[1]) : lens.score ? ps : k;
@@ -8781,7 +8760,7 @@ ${tr.keys.size} linked: traced back to it by sends, retellings and recalls.
 ${tr.similar ? `${tr.similar.size} similar: written after it and close in meaning; not proof it caused them.` : ""}`.trim())}">i</span><span title="${esc(tr.w.text || "")}">${esc(`Whisper: ${tr.w.text || ""}`)}</span><b>${all.toLocaleString()}</b></div>` : "";
   // Clear (the trace, ideas, Focus and search) just left of Focus, while there's any of them to clear.
   const clear = lens.chips.length || tr || lensFocus.length ? `<button class="w-link kn-lens-clear" type="button" data-lens-clear>Clear</button>` : "";
-  return wrow || ideas || rows ? `<div class="kn-tops-head"><span>Topics${info(INFO.topics)}</span><span class="kn-tops-acts">${clear}${focusBtn()}</span></div><div class="kn-tops" role="group" aria-label="Topics">${wrow}${ideas}${rows}</div>` : "";
+  return wrow || ideas || rows ? `<div class="kn-tops-head"><span>Trends${info(INFO.topics)}</span><span class="kn-tops-acts">${clear}${focusBtn()}</span></div><div class="kn-tops" role="group" aria-label="Trends">${wrow}${ideas}${rows}</div>` : "";
 }
 // While a dial or range moves: each topic's bar and count eased to the new numbers in place, without a repaint.
 // true while any is still moving. ponytail: rows that appear or empty out wait for the release's repaint.
@@ -8822,7 +8801,7 @@ function lensAddTopic(id) {
   const t = know.topics.find((x) => x.id === id), on = lens.chips.find((c) => lensIsTopic(c) && c.topicId === id);
   if (on) { lens.chips.splice(lens.chips.indexOf(on), 1); lens.rev++; return; }
   // A focus level's topics are its own, unknown to the server's map: sent as their memories (up to 200, the pole's limit).
-  const c = t && lensAdd((t.members ? `points:${t.members.slice(0, 200).join(",")}` : `topic:${(t.parts || [t.id]).join(",")}`), t.label || `topic ${t.id}`);
+  const c = t && lensAdd((t.members ? `points:${t.members.slice(0, 200).join(",")}` : `topic:${(t.parts || [t.id]).join(",")}`), t.label || `trend ${t.id}`);
   if (c) { c.topicId = id; c.topicLevel = lensFocus.length; c.color = knowTopicColor(id); }  // keeps its topic's colour, not a Lens one
 }
 
@@ -8909,7 +8888,7 @@ function knowTrend() {
     s.n[i]++; s.ps[i].push(p);
   }
   const topics = [...size.keys()].sort((a, b) => size.get(b) - size.get(a)), big = new Map(topics.slice(0, 8).map((id) => [id, knowTopicColor(id)]));  // the 8 biggest in colour, the map's colour for each
-  const label = (id) => know.topics.find((t) => t.id === id)?.label || `Topic ${id}`;
+  const label = (id) => know.topics.find((t) => t.id === id)?.label || `Trend ${id}`;
   // Each bin's share, a 3-bin moving average of the bins that have memories; a gap where a stretch has none.
   const series = topics.map((id) => {
     const s = ser.get(id) || {n: new Array(N).fill(0), ps: Array.from({length: N}, () => [])};
@@ -8952,7 +8931,7 @@ function knowTrend() {
   const agents = rosterOrder().filter((n) => know.points.some((p) => p.agent === n));
   // Inside the plot's top left, as on the knowledge map: the open agent's face, everyone's, and whose is shown.
   const scope = `<span class="kn-scope topic-scope" style="left:${plotL + 6}px;top:${top + 4}px"><button type="button" data-topic-scope="all" aria-pressed="${topicScope === "all"}" title="Every agent's memories">${faceStack(agents)}</button><button type="button" data-topic-scope="agent" aria-pressed="${topicScope === "agent"}" title="${esc(openAgent)}'s memories"><span class="faces"><img src="${sprite(openAgent)}" alt="" style="--who:${agentColor(openAgent)}"></span></button><span class="convo-date">${topicScope === "all" ? "All agents" : esc(firstName(openAgent))}</span></span>`;
-  box.innerHTML = `${scope}<svg class="trail-axis kn-tsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Each topic's share of the agents' memories over the run">${axis.under}${grid}${lines}${idLines}${dots}${names}${axis.labels}${hint}<g class="kn-thover"></g></svg>`;
+  box.innerHTML = `${scope}<svg class="trail-axis kn-tsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Each trend's share of the agents' memories over the run">${axis.under}${grid}${lines}${idLines}${dots}${names}${axis.labels}${hint}<g class="kn-thover"></g></svg>`;
   knowTGeom = {N, bw, z0, z1, F0, F1, plotL, plotR, top, plotB, cx, py, px, path, series, ideas: ideaLines, total, label, ringed, pickId: pick?.id};  // ringed: the lit points, redrawn over a hovered line
 }
 // The topic line nearest the pointer at the stretch under it, within 12px (the picked line first); null if none.
@@ -9055,14 +9034,14 @@ function topicBars() {
     r.set(p.agent, (r.get(p.agent) || 0) + 1);
     all.set(p.agent, (all.get(p.agent) || 0) + 1);
   }
-  const label = (id) => know.topics.find((t) => t.id === id)?.label || `Topic ${id}`;
+  const label = (id) => know.topics.find((t) => t.id === id)?.label || `Trend ${id}`;
   if (!agents.length) { paint(box, emptyMsg("Every agent is hidden: click a face on the Memory map.")); return; }
-  if (!rows.size) { paint(box, emptyMsg(noData("topics"))); return; }
+  if (!rows.size) { paint(box, emptyMsg(noData("trends"))); return; }
   // A new run or map placed on, Focus, set of topics or kinds shown orders the topics afresh.
   const base = `${knowSim}|${lensFocus.map((x) => x.keys.size).join()}|${know.topics.map((t) => t.id).join()}|${[...knowHidden].join()}|${rel}`;
   if (base !== topicGrid.base) Object.assign(topicGrid, {base, ids: topicOrder()});
   const ids = topicGrid.ids, on = new Set(lensTopicIds());
-  if (!ids.length) { paint(box, emptyMsg(`No topic has ${TC_MIN} memories under these filters.`)); return; }
+  if (!ids.length) { paint(box, emptyMsg(`No trend has ${TC_MIN} memories under these filters.`)); return; }
   const cnt = (id, a) => rows.get(id)?.get(a) || 0, share = (id, a) => all.get(a) ? cnt(id, a) / all.get(a) : 0;
   const top = Math.max(...ids.flatMap((id) => agents.map((a) => share(id, a))), 0.01);
   const pc = (v) => v > 0 && v < 0.005 ? "<1%" : `${Math.round(100 * v)}%`;
@@ -9080,7 +9059,7 @@ function topicBars() {
   const W = box.clientWidth || 1, H = box.clientHeight || 1, tick = topicTick(top);
   if (agents.length === 2) {
     const [A, B] = agents, room = "calc(100% - 15px)", held = ids.filter((id) => cnt(id, A) || cnt(id, B));  // room kept over the bars for their labels; only topics either holds
-    if (!held.length) { paint(box, emptyMsg(`${esc(firstName(A))} and ${esc(firstName(B))} hold none of these topics.`)); return; }
+    if (!held.length) { paint(box, emptyMsg(`${esc(firstName(A))} and ${esc(firstName(B))} hold none of these trends.`)); return; }
     const who = (a) => `<span class="fo-who">${face(a)}<span class="ag-name" style="--who:${agentColor(a)}">${esc(a)}</span><button class="ag-x" data-topic-hide="${esc(a)}" aria-label="Hide ${esc(a)}" data-tip="Hide ${esc(firstName(a))}">×</button></span>`;
     const bar = (id, a, o) => `<span class="${share(id, a) > share(id, o) ? "lead" : ""}"><em>${cnt(id, a) ? pc(share(id, a)) : ""}</em><i style="height:calc(${room} * ${(share(id, a) / top).toFixed(4)});background:${agentColor(a)}"></i></span>`;
     const tile = (id) => `<div class="ag-tile fo-t${on.has(id) ? " on" : ""}" data-topic-id="${id}" data-topic-bar="${id}" data-tip-html="${esc(tip(id, agents))}"><div class="ag-head">${esc(label(id))}</div><div class="fo-gb" style="--tick:calc(${room} * ${(tick / top).toFixed(4)})">${bar(id, A, B)}${bar(id, B, A)}</div></div>`;
@@ -9133,9 +9112,9 @@ function focusNote() {
 function knowShell(msg) {
   const shapes = MEM_KINDS.map(([k, l]) => `<span><svg viewBox="-6 -6 12 12" width="11" height="11" aria-hidden="true"><path d="${knowShape(k, 0, 0, 3.6)}" fill="var(--muted)"/></svg>${esc(l)}</span>`).join("");
   return `<div class="convo-bar reader-bar kn-top"><span class="kn-scope"><span class="kn-who">${knowFaces(rosterOrder(), true)}</span></span>
-    <div class="convo-tools" inert><div class="seg" role="group" aria-label="Colour by">${[["agent", "Agent"], ["topic", "Topic"]].map(([v, l]) => `<button type="button" aria-pressed="${v === knowColor}">${l}</button>`).join("")}</div>
+    <div class="convo-tools" inert><div class="seg" role="group" aria-label="Colour by">${[["agent", "Agent"], ["topic", "Trend"]].map(([v, l]) => `<button type="button" aria-pressed="${v === knowColor}">${l}</button>`).join("")}</div>
       <button class="btn icon" type="button" aria-label="Map options"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div></div>
-    <div class="kn-body"><aside class="kn-rail" inert><div class="kn-lens">${rangeHtml("when")}<div class="kn-tops-head"><span>Topics${info(INFO.topics)}</span>${focusBtn()}</div><div class="kn-tops"><span class="kn-tops-none">${msg === "Loading…" ? "" : esc(noData("topics"))}</span></div></div></aside>
+    <div class="kn-body"><aside class="kn-rail" inert><div class="kn-lens">${rangeHtml("when")}<div class="kn-tops-head"><span>Trends${info(INFO.topics)}</span>${focusBtn()}</div><div class="kn-tops"><span class="kn-tops-none">${msg === "Loading…" ? "" : esc(noData("trends"))}</span></div></div></aside>
       <div class="kn-stage kn-empty">${emptyMsg(msg)}<div class="kn-legend" inert><div class="kn-key">${shapes}</div></div>${msg === "Loading…" ? `<div class="kn-foot" inert><div class="kn-ctls">${dialHtml("keep")}${dialHtml("imp")}</div></div>` : ""}</div></div>`;
 }
 // A face per agent, each switching that agent's memories on or off (Option-click: only theirs, or everyone's again;
@@ -9176,7 +9155,7 @@ function knowCard() {
     : knowPick ? `<span class="kn-trace">${esc(knowPick)}<button class="w-link" type="button" data-know-unpick>Clear</button></span>` : "";
   const key = notes ? shapes.replace(/<\/div>$/, `${notes}</div>`) : shapes;
   const filtered = knowSize !== "importance" || knowHidden.size !== 1 || !knowHidden.has("event:object") || knowWhisper || rel;
-  const bar = `<div class="convo-bar reader-bar kn-top">${scope}<div class="convo-tools"><button class="btn icon" type="button" data-open-topics aria-pressed="${!$("topics-card").hidden}" aria-label="Topics chart" data-tip="Topics chart"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg></button>${seg("data-know-color", [["agent", "Agent"], ["topic", "Topic"]], knowColor, "Colour by")}
+  const bar = `<div class="convo-bar reader-bar kn-top">${scope}<div class="convo-tools"><button class="btn icon" type="button" data-open-topics aria-pressed="${!$("topics-card").hidden}" aria-label="Trends chart" data-tip="Trends chart"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg></button>${seg("data-know-color", [["agent", "Agent"], ["topic", "Trend"]], knowColor, "Colour by")}
     <button class="btn icon${filtered ? " on" : ""}" type="button" data-filter-toggle data-know-menu aria-expanded="${knowMenu}" aria-label="Map options" title="Map options"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button>${menu}</div></div>`;
   return `${bar}
     <div class="kn-body"><aside class="kn-rail">${lensHtml()}</aside><div class="kn-stage${knowHits || tr || topic ? " searching" : ""}"><canvas class="kn-canvas" aria-hidden="true"></canvas><svg class="kn-map" aria-label="Knowledge map"></svg><svg class="kn-over" aria-hidden="true"></svg>
@@ -9389,7 +9368,7 @@ function knowTip(p) {
   const d = memDate(p.created), topic = know.topics.find((t) => t.id === p.topic);
   const kind = p.kind === "event" ? {self: "Own action", other: "Seen", object: "Object state"}[p.ev] : MEM_KINDS.find(([k]) => k === p.kind)?.[1].slice(0, -1) || p.kind;
   const rows = [
-    topic && ["Topic", esc(topic.label)], p.poignancy != null && ["Importance", String(p.poignancy)],
+    topic && ["Trend", esc(topic.label)], p.poignancy != null && ["Importance", String(p.poignancy)],
     p.cited && ["Cited by", `${p.cited} stance reading${p.cited === 1 ? "" : "s"}`], p.stance != null && ["Stance then", tipStance(p.stance)],
     p.arg && know.argument === "model" && ["Argues", p.arg === "pro" ? "for" : p.arg === "against" ? "against" : "neither way"],
     p.count > 1 && ["Remembered", `${p.count} times`],
@@ -10693,6 +10672,7 @@ function saveState() {
   // An open reader only while its pane is the one showing.
   if (openConvo && !$("p-convos").hidden) p.set("convo", openConvo);
   if (reflOpen && !$("p-refl").hidden) p.set("refl", reflOpen);
+  if (profileView !== "about") p.set("profile", profileView);
   if (ctx.page) p.set("ctx", ctx.page);
   if (ctx.page) p.set("ctab", ctx.tab);
   if (ctx.page === "usage" && ctx.tab === "run") p.set("urun", use.run);
