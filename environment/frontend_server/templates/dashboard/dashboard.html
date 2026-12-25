@@ -405,7 +405,7 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 @media (prefers-reduced-motion: reduce) { .stance-track > b { transition: none; } }
 .stance-rest { display: flex; flex-direction: column; }
 #a-stance > .stance-rest > .push { flex: 1 0 30px; max-height: 44px; padding-inline: var(--inner-x); color: var(--faint); font-size: var(--fs-axis); line-height: 14px; }
-.push > .stance-track { margin-top: var(--space-1); }
+.push > .stance-track { margin-top: var(--space-1); border-radius: 3px; background: var(--line); }
 .push > .stance-track > span { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--c); }
 .push > .stance-track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
 .stance-sum { position: relative; }
@@ -6587,16 +6587,13 @@ function planFade() {
 }
 // The stance text and the Day lists fade at the edge they scroll under.
 for (const id of ["a-mind", "a-stance"]) $(id).addEventListener("scroll", (e) => { if (e.target.matches?.(".plan-list-box, .stance-rest")) markListEnd(e.target); }, true);
-function stanceTrackHtml(mark, named = true) {
-  const bands = data?.network?.bands?.length ? data.network.bands.map((b) => [b.min, b.max, b.label, b.color]) : STANCE_BANDS;
-  const seg = bands.map(([lo, hi, label, color]) => `<i style="left:${lo}%;width:${Math.max(1, hi - lo + (hi === 100 ? 0 : 1))}%;background:${color}"${named ? ` title="${esc(`${label}: ${lo}–${hi}`)}"` : ""}></i>`).join("");
-  return `<span class="stance-track">${seg}${mark}</span>`;
-}
 // The 0–100 scale in its bands' colours, with the score placed on it: a dot in its band's colour, kept inside the
 // scale at either end. Before a reading, the scale alone, the same height.
 function stanceScaleHtml(st) {
+  const bands = data?.network?.bands?.length ? data.network.bands.map((b) => [b.min, b.max, b.label, b.color]) : STANCE_BANDS;
+  const seg = bands.map(([lo, hi, label, color]) => `<i style="left:${lo}%;width:${Math.max(1, hi - lo + (hi === 100 ? 0 : 1))}%;background:${color}" title="${esc(`${label}: ${lo}–${hi}`)}"></i>`).join("");
   const dot = st ? `<b style="left:clamp(8px, ${st.score}%, calc(100% - 8px));--c:${st.color}" title="${esc(`${st.score}/100`)}"></b>` : "";
-  return `<div class="m-card stance-scale${st ? "" : " none"}" role="img" aria-label="${esc(st ? `${st.score} of 100, ${st.label}` : "No reading yet")}">${stanceTrackHtml(dot)}<span class="stance-ends"><span>Opposed 0</span><span>50</span><span>100 Support</span></span></div>`;
+  return `<div class="m-card stance-scale${st ? "" : " none"}" role="img" aria-label="${esc(st ? `${st.score} of 100, ${st.label}` : "No reading yet")}"><span class="stance-track">${seg}${dot}</span><span class="stance-ends"><span>Opposed 0</span><span>50</span><span>100 Support</span></span></div>`;
 }
 // The reading the Stance tab shows: null for the latest, else the step of one stepped back to with its arrows (per agent).
 let stanceAt = null, stanceAtAgent = null, summaryOpen = false;
@@ -6610,7 +6607,8 @@ function pushesHtml() {
     const split = !all ? [] : MIND_PUSHES.map(([part, label]) => { const x = a.pushes[k][part], share = Math.round(100 * Math.abs(x) / all); return [label, x, x && `${share || "<1"}%`]; });
     const tip = tipTable(name, split.map(([label, x, share]) => [label, x ? `<span class="pv-${side(x).toLowerCase()}">${side(x)}</span> ${esc(share)}` : "None"]), split.length ? "Share of all the push on this topic" : "Nothing pushes them on this");
     const said = `${name}: ${v ? side(v).toLowerCase() : "no push"}. ${split.map(([label, x, share]) => `${label}: ${x ? `${side(x).toLowerCase()} ${share}` : "none"}`).join(", ")}`;
-    return `<div class="push" data-push="${k}"${a ? ` role="img" aria-label="${esc(said)}" data-tip-html="${esc(tip)}"` : ""}><span>${l}</span>${stanceTrackHtml(`<span style="--c:var(--${v < 0 ? "down" : "up"});left:${(v < 0 ? 50 - long : 50).toFixed(2)}%;width:${long.toFixed(2)}%"></span>`, false)}</div>`;
+    const bar = (x) => `<span class="stance-track">${x}</span>`;
+    return `<div class="push" data-push="${k}"${a ? ` role="img" aria-label="${esc(said)}" data-tip-html="${esc(tip)}"` : ""}><span>${l}</span>${bar(`<span style="--c:var(--${v < 0 ? "down" : "up"});left:${(v < 0 ? 50 - long : 50).toFixed(2)}%;width:${long.toFixed(2)}%"></span>`)}</div>`;
   }).join("");
   const note = !d ? "Loading…" : !a ? "No mind saved" : d.start ? "Starting persona" : view ? "End of run" : "";
   return `${mindHead(`What pushes them${info(INFO.pushes(d))}`, `<span class="when">${note}</span>`)}${rows}`;
