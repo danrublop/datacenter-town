@@ -1931,7 +1931,6 @@ body { background: var(--panel); }
 .mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
 #p-mind .seg button { white-space: nowrap; }
 #p-mind .convo-day { flex: none; padding-block: var(--space-2) 6px; }
-.mt-face { flex: none; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--who); border-radius: 6px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
 .mt-row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 64px 44px; align-items: center; gap: var(--space-2); min-height: 22px; color: var(--muted); font-size: var(--fs-sub); }
 .mt-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #p-mind .mt-row { grid-template-columns: minmax(0, 1fr) 48px 44px; min-height: 21px; }
@@ -1946,15 +1945,6 @@ body { background: var(--panel); }
 .mt-key { display: flex; justify-content: center; align-items: center; gap: var(--space-1); height: 22px; color: var(--faint); font-size: var(--fs-meta); }
 .mt-key i { width: 14px; margin-left: var(--space-2); border-top: 1.5px solid var(--c); }
 .mt-key i.weight { border-top-style: dashed; }
-.mt-trust { flex: none; table-layout: fixed; border-spacing: 2px; margin: 0 auto var(--space-2); font-size: var(--fs-sub); }
-.mt-trust th { padding: 0; font-weight: var(--w-regular); color: var(--muted); }
-.mt-trust thead th:first-child { width: 92px; }
-.mt-trust button { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 2px var(--space-1); border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
-.mt-trust thead button { flex-direction: column; gap: 0; font-size: var(--fs-meta); }
-.mt-trust button:hover { background: var(--hover); color: var(--ink); }
-.mt-trust button[aria-pressed="true"] { color: var(--who); }
-.mt-trust td { height: var(--h); padding: 0; border-radius: 6px; background: color-mix(in srgb, var(--c) var(--k), var(--hover)); color: var(--ink); text-align: center; font-variant-numeric: tabular-nums; }
-.mt-trust td.none { background: none; color: var(--faint); }
 .mt-view { flex: 1; min-height: 0; display: grid; grid-template-columns: 62% minmax(0, 1fr); gap: 0 var(--space-3); padding: 0 var(--inner-x) var(--space-2); }
 .mt-view > svg, .mt-hex > svg { display: block; margin: 0 auto; overflow: visible; }
 .mt-view > svg, .mt-hex { align-self: center; }
@@ -7562,8 +7552,9 @@ const mindValue = (k) => k === "green" ? "Environment" : ctxCap(k);
 const MIND_CARE_AXES = MIND_TOPICS.map(([k, l]) => [k, l, "", MIND_TOPIC_NAMES[k] || l]);
 const MIND_WEIGHTS = [["anchoring", "Anchoring", "own reasons", .5, 3, "How much their starting reasons count"], ["uptake", "Uptake", "others' points", .1, .35, "How much points heard in chats count"],
   ["reactivity", "Reactivity", "mood only", .3, 1, "How easily they get worked up, when emotion is on. No effect on the stance itself"]];
-const MIND_VIEWS = [["self", "Who they are"], ["care", "Cares about"], ["trust", "Trust"]];
+const MIND_VIEWS = [["self", "Who they are"], ["care", "Cares about"]];
 const mind = {sim: null, d: null, ask: 0, view: "self"};
+const mindView = () => MIND_VIEWS.some(([k]) => k === mind.view) ? mind.view : (mind.view = "self");
 async function mindLoad() {
   const sim = view || liveSim, live = !view && (data?.status === "running" || data?.status === "idle"), key = `${sim}|${live ? data?.sim?.step : ""}`;
   if (!sim || mind.sim === key) return;
@@ -7594,10 +7585,8 @@ function mindSelf(a) {
   const people = Object.values(a.trust);
   return {...a.big_five, T: people.length ? people.reduce((x, y) => x + y, 0) / people.length : .5};
 }
-const mindFace = (n) => `<img class="mt-face" src="${sprite(n)}" alt="" style="--who:${agentColor(n)}">`;
 const mindHead = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
 const mindTip = (t) => t ? ` data-tip="${esc(t)}"` : "";
-const mindSum = (points) => points.reduce((x, p) => x + p.push, 0);
 const mindStart = (d) => d.start ? `<span class="convo-date">Starting persona</span>` : "";
 const mindR = (w, h) => Math.round(Math.max(48, Math.min(170, (h - 56) / 2, (w * .62 - 190) / 2 / Math.cos(Math.PI / 6))));
 function mindSelfHtml(a, w, h, d) {
@@ -7615,12 +7604,6 @@ function mindCareHtml(a, w, h, d) {
     <div class="mt-side">${mindHead(`<span>Values${info("Values\nThey set half of what they care about. Faint ones hardly count.")}</span>`, mindStart(d))}
     <div class="mt-scroll"><div class="mt-values">${values.map(([k, v]) => `<div class="mt-row${d.quiet_values.includes(k) ? " dim" : ""}"><span>${esc(mindValue(k))}</span><span class="ctx-num">${v.toFixed(2)}</span></div>`).join("")}</div></div></div>`;
 }
-function mindTrustHtml(agents, w, h) {
-  const n = agents.length, wide = Math.max(40, Math.min(180, Math.floor((w - 104) / n) - 2)), tall = Math.max(24, Math.min(110, Math.floor((h - 64) / n) - 2));
-  const who = (a) => `<button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="${a.name === openAgent}" style="--who:${agentColor(a.name)}">${mindFace(a.name)}${esc(firstName(a.name))}</button>`;
-  const cell = (a, b) => { const v = a.trust[b.name]; return a === b || v == null ? `<td class="none">–</td>` : `<td style="--c:var(--${v < .5 ? "down" : "up"});--k:${Math.round(Math.abs(v - .5) * 120)}%"${mindTip(`${firstName(a.name)} trusts ${firstName(b.name)} ${v.toFixed(2)}\n${v === .5 ? "As at the start" : `${v < .5 ? "Down" : "Up"} from 0.50 at the start`}`)}>${v.toFixed(2)}</td>`; };
-  return `<table class="mt-trust" style="--h:${tall}px;width:${94 + n * wide}px"><thead><tr><th></th>${agents.map((b) => `<th scope="col">${who(b)}</th>`).join("")}</tr></thead><tbody>${agents.map((a) => `<tr><th scope="row">${who(a)}</th>${agents.map((b) => cell(a, b)).join("")}</tr>`).join("")}</tbody></table>`;
-}
 function renderMind() {
   const box = $("p-mind");
   if (box.hidden) return;
@@ -7629,13 +7612,11 @@ function renderMind() {
   if (!d) return paint(box, emptyMsg("Loading…"));
   if (d.error) return paint(box, emptyMsg(esc(d.error)));
   const a = d.agents.find((x) => x.name === openAgent), w = box.clientWidth - 32, h = box.clientHeight - 38;
-  const top = Math.max(.01, ...d.agents.flatMap((x) => MIND_TOPICS.map(([k]) => Math.abs(mindSum(x.points.filter((p) => p.topic === k))))));
   const note = d.start ? "This run saved no minds, so this is the starting persona." : `Their mind at the end of the run, ${d.formula === "run" ? "in the formula that run used (the Agents page uses today's, so its total can differ)" : d.matches ? "worked out as the run did" : "in today's formula; the run recorded slightly different numbers"}. The agent card's Stance tab shows a judge's reading instead.`;
   const band = a && stanceBand(Math.round((a.stance + 1) * 50)), how = a && (d.start ? `Starting persona, ${band.label.toLowerCase()}\n${note}` : `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 on the stance chart's scale\nWorked out from their mind, not read by the judge, so it can sit in a different band from the chart. ${note}`);
-  const id = mind.view === "trust" ? `<span class="convo-date">Row trusts column${d.start ? " · start" : ""}</span>${info(`Trust\n${d.start ? "This run saved no minds, so these are the starting personas. " : ""}Sets how much that person's next points count. Everyone starts at 0.50.`)}`
-    : a ? `<span class="kn-faces mt-who"><button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="true" style="--who:${agentColor(a.name)}" aria-label="${esc(a.name)}"${mindTip(a.name)}><img src="${sprite(a.name)}" alt=""></button></span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span style="color:${band.color}"${mindTip(how)}>${esc(band.label)}</span>`}${info(how)}` : "";
-  const body = mind.view === "trust" ? mindTrustHtml(d.agents, w, h) : !a ? emptyMsg(`No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.`)
-    : `<div class="mt-view">${(mind.view === "care" ? mindCareHtml : mindSelfHtml)(a, w, h, d)}</div>`;
+  const id = a ? `<span class="kn-faces mt-who"><button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="true" style="--who:${agentColor(a.name)}" aria-label="${esc(a.name)}"${mindTip(a.name)}><img src="${sprite(a.name)}" alt=""></button></span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span style="color:${band.color}"${mindTip(how)}>${esc(band.label)}</span>`}${info(how)}` : "";
+  const body = !a ? emptyMsg(`No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.`)
+    : `<div class="mt-view">${(mindView() === "care" ? mindCareHtml : mindSelfHtml)(a, w, h, d)}</div>`;
   paint(box, `<div class="convo-bar"><span class="mt-id">${id}</span><div class="convo-tools">${mindSeg("data-mind-view", MIND_VIEWS, mind.view)}</div></div>${body}`);
   for (const el of box.querySelectorAll(".mt-scroll")) markListEnd(el);
 }
