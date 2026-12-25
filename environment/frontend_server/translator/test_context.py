@@ -3,6 +3,7 @@ import math
 import os
 import re
 import tempfile
+import unittest
 from pathlib import Path
 
 from django.test import RequestFactory, SimpleTestCase
@@ -10,6 +11,7 @@ from django.test import RequestFactory, SimpleTestCase
 from translator import context, dashboard, mind_layout
 
 TOM, MAYA = "Tom Whitaker", "Maya Okonkwo"
+THREE_DAYS = Path(__file__).resolve().parents[1] / "storage/stg-tom-maya-3d"
 
 
 def call(agent, text, source="step", operation="run_gpt_generate_iterative_chat_utt"):
@@ -24,6 +26,8 @@ class ContextTests(SimpleTestCase):
     self.addCleanup(os.chdir, os.getcwd())
     os.chdir(temp.name)
     context._calls.clear()
+    context._run_minds.cache_clear()
+    context._minds_reply.cache_clear()
     self.layers, self.governor = context._mind("layers"), context._mind("governor")
     self.save("run", {TOM: [("water", 1, .4, .3), ("bills", 1, .6, .3)], MAYA: []})
 
@@ -90,6 +94,80 @@ class ContextTests(SimpleTestCase):
     Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": "t", "stance": {TOM: 0.123}}) + "\n")
     self.assertEqual([self.get(context.context_minds)[1][k] for k in ("formula", "matches")], ["today", False])
     self.assertEqual(self.get(context.context_minds, **{"from": "start"})[1]["formula"], "today")
+
+  def log_a_run(self, reviews):
+    """Tom's mind after each review, with the log and stances a run writes."""
+    folder = "storage/run/minds/" + TOM
+    g = self.governor.Governor(self.layers.Persona.load(str(context.MIND_DIR / "personas" / TOM)))
+    nodes, after = {o for link in g.p.causal.links for o in link} | {"emissions"}, []
+    for i, (g.now, review) in enumerate(reviews):
+      g.self_review(review, nodes, [f"talk{i}"])
+      after.append(context.topic_pushes(g.p))
+    g.p.save(folder)
+    g.flush_log(f"{folder}/mind_log.jsonl")
+    Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": g.now, "stance": {TOM: round(g.stance(), 4)}}) + "\n")
+    return after
+
+  REVIEWS = [
+    ("February 13, 2023, 10:00:00", {"trust": [{"name": MAYA, "trust": .3, "why": "w"}], "causes": [{"from": "datacenter", "to": "emissions", "effect": "more", "sure": .5, "why": "w"}],
+      "heard": [{"speaker": MAYA, "claim": "jobs", "topic": "jobs_tax", "side": "for", "convinced": .3, "why": "w"}, {"speaker": MAYA, "claim": "no", "topic": "water", "side": "for", "convinced": 0, "why": "w"}]}),
+    ("2023-02-14 00:00:00", {"my_reasons": [{"number": 1, "counts": .2, "why": "w"}]}),
+    ("February 14, 2023, 11:00:00", {"heard": [{"speaker": MAYA, "claim": "jobs", "topic": "jobs_tax", "side": "for", "convinced": .6, "why": "w"}, {"speaker": MAYA, "claim": "well", "topic": "water", "side": "for", "convinced": .2, "why": "w"}]})]
+
+  def tom_at(self, at):
+    d = self.get(context.context_minds, at=at)[1]
+    return d, d["agents"][0]
+
+  def test_a_mind_is_rebuilt_at_any_time_from_its_log(self):
+    after = self.log_a_run(self.REVIEWS)
+    end = self.get(context.context_minds)[1]
+    first = self.get(context.context_minds, **{"from": "start"})[1]["agents"][0]
+    self.assertEqual((end["agents"][0]["at"], end["agents"][0]["pushes"]), (None, after[-1]))
+    self.assertEqual([self.tom_at(x)[1]["pushes"] for x in ("start", "February 13, 2023, 09:59:59")], [first["pushes"]] * 2)
+    self.assertEqual(self.tom_at("start")[1]["at"], "start")
+    for (when, _), pushes in zip(self.REVIEWS, after):
+      d, tom = self.tom_at(when)
+      self.assertEqual((tom["pushes"], d["top"]), (pushes, end["top"]))
+    self.assertEqual(len({json.dumps(x) for x in [first["pushes"], *after]}), 4)
+    self.assertEqual(self.tom_at("February 13, 2023, 10:00:00")[1]["at"], "February 13, 2023, 10:00:00")
+    self.assertGreaterEqual(end["top"], max(abs(sum(x.values())) for pushes in after for x in pushes.values()))
+    self.assertEqual(self.get(context.context_minds, at="noon")[0], 400)
+
+  def test_a_log_that_does_not_give_the_saved_mind_shows_the_end(self):
+    self.log_a_run(self.REVIEWS)
+    log = Path(f"storage/run/minds/{TOM}/mind_log.jsonl")
+    log.write_text("".join(x + "\n" for x in log.read_text().splitlines() if '"reweigh"' not in x))
+    d, tom = self.tom_at("February 13, 2023, 10:00:00")
+    self.assertEqual((tom["at"], tom["pushes"]), (None, self.get(context.context_minds)[1]["agents"][0]["pushes"]))
+    self.assertIsNone(d["agents"][1]["at"])
+
+  def test_the_saved_mind_settles_which_of_two_same_points_was_reweighed(self):
+    say = lambda topic: {"speaker": MAYA, "claim": "higher bills", "topic": topic, "side": "against", "convinced": .3, "why": "w"}
+    n = len(self.layers.Persona.load(str(context.MIND_DIR / "personas" / TOM)).arguments)
+    after = self.log_a_run([("February 13, 2023, 10:00:00", {"heard": [say("bills"), say("water")]}),
+                            ("February 13, 2023, 11:00:00", {"my_reasons": [{"number": n + 2, "counts": .2, "why": "w"}]})])
+    for when, pushes in zip(("February 13, 2023, 10:00:00", "February 13, 2023, 11:00:00"), after):
+      _, tom = self.tom_at(when)
+      self.assertEqual((tom["at"], tom["pushes"]), (when, pushes))
+
+  @unittest.skipUnless(THREE_DAYS.exists(), "the 3-day run is only on some machines")
+  def test_replaying_the_three_day_run_gives_its_saved_minds(self):
+    load, gaps = self.layers.Persona.load, 0
+    for name in (TOM, MAYA):
+      folder = THREE_DAYS / "minds" / name
+      end, rows = load(str(folder)), [json.loads(x) for x in (folder / "mind_log.jsonl").read_text().splitlines()]
+      steps = context.mind_steps(load(str(context.MIND_DIR / "personas" / name)), end, rows)
+      for formula in context.FORMULAS:
+        got, saved = context.topic_pushes(steps[-1][1], formula), context.topic_pushes(end, formula)
+        for topic, parts in saved.items():
+          for part, push in parts.items():
+            self.assertAlmostEqual(got[topic][part], push, delta=1e-9)
+      at = lambda when, steps=steps: next(p for t, p in reversed(steps) if t <= when)
+      for row in rows:
+        if row["action"] == "stance":
+          self.assertAlmostEqual(context._stance(context.topic_pushes(at(context._when(row["t"])), "run")), row["new"], delta=1e-4)
+          gaps += 1
+    self.assertEqual(gaps, 14)
 
   def test_the_pushes_add_up_and_a_what_if_matches_the_agents_page(self):
     changes = {"big_five.O": .9, "reason.0": .1, "reason.3": .9, "trust.3": 1, "values.green": 1, "stakes.water": 1, "cause.0": 1}

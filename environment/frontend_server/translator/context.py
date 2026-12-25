@@ -1,6 +1,7 @@
 """The dashboard's Context page: the town, one resident's mind with a stance playground, and the prompts a run sent. Reads only."""
 import collections
 import copy
+import functools
 import importlib
 import importlib.util
 import json
@@ -9,6 +10,8 @@ import os
 import re
 import sys
 import threading
+from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from django.http import JsonResponse
@@ -19,6 +22,7 @@ from translator.mind_layout import UNUSED, feeds, places
 
 MIND_DIR = Path(BACKEND_DIR, "mind").resolve()
 CALLS_KEPT = 4
+MIND_FILES = ("identity.json", "relations.json", "beliefs.jsonl", "causal.jsonl", "mind_log.jsonl")
 
 
 class Unavailable(Exception):
@@ -341,29 +345,118 @@ def mind_dots(p, formula):
   return {"dots": [{**x, "at": at[k]} for k, x in dots.items()], "feeds": [e for e in links if e[0] in dots and e[1] in dots]}
 
 
+def _when(text):
+  for form in ("%B %d, %Y, %H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+    try:
+      return datetime.strptime(str(text), form)
+    except ValueError:
+      pass
+  return None
+
+
+def _same_mind(p, q):
+  trust = lambda x: {n: r["trust"] for n, r in x.relations.people.items()}
+  return (p.arguments, p.causal, p.weights, p.disposition, trust(p)) == (q.arguments, q.causal, q.weights, q.disposition, trust(q))
+
+
+def mind_steps(start, end, rows):
+  """[(time, mind)] from the starting mind through every logged change, a tie settled by the saved mind; None if the log doesn't rebuild it."""
+  causal, other, seeds = _mind("causal"), _mind("layers").OTHER, len(start.arguments)
+  p, steps = _fork(start), [(datetime.min, start)]
+  p.relations = copy.deepcopy(start.relations)
+  heard = iter(end.arguments[seeds:])
+  for row in rows:
+    action, target, old, new, now = (row.get(k) for k in ("action", "target", "old", "new", "t"))
+    if not row.get("ok") or action not in ("trust", "heard", "reweigh", "cause") or action == "heard" and new == 0 and old is None:
+      continue
+    if action == "trust":
+      p.relations.people.setdefault(target, {"trust": 0.5, "closeness": 0.0})["trust"] = new
+    elif action == "cause":
+      src, dst = target.split(" -> ")
+      link = p.causal.links.get((src, dst))
+      p.causal.add(causal.Link(src, dst, new[0], link.strength if link else 0.5, new[1], "self", tuple(row["causes"])))
+    elif action == "heard" and old is None:
+      a = next(heard, None)
+      if a is None:
+        return None
+      p.arguments.append(replace(a, strength=new, t=now, trust=p.relations.people.get(a.source_person, {}).get("trust", 0.5)))
+    else:
+      hits = [i for i, a in enumerate(p.arguments) if a.strength == old and
+              (a.claim[:80] == target if action == "reweigh" else a.topic == target and a.source_role == other)]
+      if len(hits) > 1:
+        hits = [i for i in hits if end.arguments[i].strength == new]
+      if len(hits) != 1:
+        return None
+      a = p.arguments[hits[0]]
+      p.arguments[hits[0]] = replace(a, strength=new) if action == "reweigh" else replace(
+        a, strength=new, t=now, trust=p.relations.people.get(a.source_person, {}).get("trust", 0.5))
+    when = _when(now)
+    if when is None:
+      return None
+    if steps[-1][0] == when:
+      steps.pop()
+    q = _fork(p)
+    q.relations = copy.deepcopy(p.relations)
+    steps.append((when, q))
+  return steps if _same_mind(p, end) else None
+
+
+def _top_push(p, formula):
+  return max(abs(sum(x.values())) for x in topic_pushes(p, formula).values())
+
+
+@functools.lru_cache(maxsize=8)
+def _run_minds(sim, folders, start, stamp):
+  """(minds, their steps, the stances the run recorded, its formula, whether that matches, the largest topic push of the whole run)."""
+  load = _mind("layers").Persona.load
+  minds, steps, recorded = {n: load(folder) for n, folder in folders}, {}, []
+  if not start:
+    recorded = [(_when(r.get("time")), r.get("stance") or {}) for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl")]
+    for n, folder in folders:
+      first, rows = MIND_DIR / "personas" / n, _read_jsonl(f"{folder}/mind_log.jsonl")
+      if rows and (first / "identity.json").exists():
+        steps[n] = mind_steps(load(str(first)), minds[n], rows)
+  last = {n: s for _, stances in recorded for n, s in stances.items() if n in minds}
+  matches = lambda f: all(abs(_stance(topic_pushes(minds[n], f)) - s) < 2e-4 for n, s in last.items())
+  formula = next((f for f in FORMULAS if last and matches(f)), "today")
+  top = max(_top_push(q, formula) for n, p in minds.items() for q in [p, *(q for _, q in steps.get(n) or ())])
+  return minds, steps, recorded, formula, not last or matches(formula), top
+
+
+@functools.lru_cache(maxsize=256)
+def _minds_reply(sim, folders, start, stamp, names, at):
+  minds, steps, recorded, formula, matches, top = _run_minds(sim, folders, start, stamp)
+  known = {n: s for t, stances in recorded if not at or t and t <= at for n, s in stances.items()}
+  agents = []
+  for n, p in minds.items():
+    past = at and steps.get(n)
+    if past:
+      p = next(q for t, q in reversed(past) if t <= at)
+    agents.append({"name": n, "at": None if not past else "start" if at == datetime.min else at.strftime("%B %d, %Y, %H:%M:%S"),
+                   "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
+                   "recorded": known.get(n), **mind_sum(p, formula)})
+  return {"formula": formula, "matches": matches, "top": top, "quiet_values": sorted(_mind("causal").UNMAPPED_VALUES), "agents": agents}
+
+
 def context_minds(request, sim):
-  """Every resident's mind at the end of the run (or at the start), in the formula that gives what the run recorded."""
+  """Every resident's mind at the end of the run, at a game time (at=, or "start") or as the starting personas are now, in the formula that gives what the run recorded."""
   meta = _meta(sim)
   if not meta:
     return _error(f"No saved run named {sim}.")
-  start = request.GET.get("from") == "start"
-  names = meta.get("persona_names", [])
-  folders = {n: MIND_DIR / "personas" / n if start else Path(f"storage/{sim}/minds/{n}") for n in names}
-  folders = {n: f for n, f in folders.items() if (f / "identity.json").exists()}
+  start, at = request.GET.get("from") == "start", datetime.min if request.GET.get("at") == "start" else _when(request.GET.get("at"))
+  if "at" in request.GET and not at:
+    return _error("That isn't a game time.", 400)
+  names = tuple(meta.get("persona_names", []))
+  folders = tuple((n, str(MIND_DIR / "personas" / n if start else Path(f"storage/{sim}/minds/{n}"))) for n in names)
+  folders = tuple((n, f) for n, f in folders if os.path.exists(f"{f}/identity.json"))
   if not folders:
     return _error("This run saved no minds." if not start else "There are no starting personas for this run.")
+  files = [f"storage/{sim}/minds/stances.jsonl", *(f"{folder}/{f}" for _, folder in folders for f in MIND_FILES)]
+  stamp = tuple((os.stat(f).st_mtime_ns, os.stat(f).st_size) if os.path.exists(f) else None for f in files)
   try:
-    minds = {n: _mind("layers").Persona.load(str(f)) for n, f in folders.items()}
-    recorded = {} if start else {n: s for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl") for n, s in (r.get("stance") or {}).items()}
-    pushes = {f: {n: topic_pushes(p, f) for n, p in minds.items()} for f in FORMULAS}
+    return JsonResponse(_minds_reply(sim, folders, start, stamp, names, at))
   except Unavailable as e:
     return _error(str(e), 503)
-  matches = lambda f: all(abs(_stance(pushes[f][n]) - s) < 2e-4 for n, s in recorded.items() if n in minds)
-  formula = next((f for f in FORMULAS if recorded and matches(f)), "today")
-  return JsonResponse({"formula": formula, "matches": not recorded or matches(formula),
-                       "quiet_values": sorted(_mind("causal").UNMAPPED_VALUES), "agents": [{
-    "name": n, "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
-    "recorded": recorded.get(n), **mind_sum(p, formula)} for n, p in minds.items()]})
 
 
 def _linked(folder):

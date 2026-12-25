@@ -12,12 +12,12 @@ for (const [gap, fits] of [[17, false], [40, true]]) {
 }
 const pushes = (net) => Object.fromEntries(["water", "bills", "jobs_tax", "noise_property", "developer", "environment"].map((t, i) => [t, {reasons: net[i], heard: .1, causes: -.1}]));
 const agents = [{name: "A", pushes: pushes([-.5, -1, .8, 0, .2, -.3])}, {name: "B", pushes: pushes([0, 0, 2, 0, 0, 0])}];
-const bars = new Function("mind", "mindSaved", `const view = "run", esc = String, info = String, INFO = {pushes: () => ""}, tipTable = () => "", mindHead = () => "", stanceTrackHtml = (mark) => mark;
-${part(/const MIND_TOPICS = .*/)}\n${part(/const MIND_TOPIC_NAMES = .*/)}\n${part(/const MIND_PUSHES = .*/)}\n${part(/function pushesHtml\([\s\S]*?\n\}/)}\nreturn pushesHtml();`)({d: {agents}}, () => agents[0]);
+const bars = new Function("mindThen", "openAgent", `const view = "run", esc = String, info = String, INFO = {pushes: () => ""}, tipTable = () => "", mindHead = () => "", stanceTrackHtml = (mark) => mark;
+${part(/const MIND_TOPICS = .*/)}\n${part(/const MIND_TOPIC_NAMES = .*/)}\n${part(/const MIND_PUSHES = .*/)}\n${part(/function pushesHtml\([\s\S]*?\n\}/)}\nreturn pushesHtml();`)(() => ({agents, top: 4}), "A");
 const widths = [...bars.matchAll(/--c:var\(--(up|down)\);left:([\d.]+)%;width:([\d.]+)%/g)].map(([, side, left, width]) => {
   assert.ok(Math.abs(side === "down" ? +left + +width - 50 : left - 50) < .02, "every bar starts at zero");
-  return (side === "down" ? -width : +width) / 50 * 2;
+  return (side === "down" ? -width : +width) / 50 * 4;
 });
 assert.equal(widths.length, 6);
-assert.ok(Math.abs(widths.reduce((n, x) => n + x, 0) + .8) < .01, "the bars add up to the agent's total push, on the biggest push of anyone");
+assert.ok(Math.abs(widths.reduce((n, x) => n + x, 0) + .8) < .01, "the bars add up to the agent's total push, on the whole run's biggest push");
 console.log("Mind map and stance bars OK");
