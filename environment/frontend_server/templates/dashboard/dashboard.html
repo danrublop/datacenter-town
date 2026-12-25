@@ -1683,7 +1683,7 @@ body { background: var(--panel); }
 :is(#activity, #console-card), #inspector { --lift: var(--panel); }
 :is(#activity, #console-card) > .pane { --panel: var(--paper); }
 :is(#activity, #console-card) > .pane:not([hidden]) { margin: 0 var(--space-3); border-radius: 8px; background: var(--paper); padding-top: var(--space-2); }
-:is(#activity, #console-card) > .pane:is(#p-convos, #p-refl, #p-events, #p-log, #p-console) { padding-top: 0; }
+:is(#activity, #console-card) > .pane:is(#p-convos, #p-refl, #p-events, #p-log, #p-console, #p-mind) { padding-top: 0; }
 :is(#activity, #console-card) > .pane :is(.convo-row, .w-item, .c-row, details.log-step):hover,
 :is(#activity, #console-card) > .pane .btn { background: var(--lift); }
 /* Sticky top bars are solid, with a short fade under them; lists fade at the bottom while more is below. */
@@ -1927,7 +1927,7 @@ body { background: var(--panel); }
 #p-mind:not([hidden]) { display: flex; flex-direction: column; padding-block: 0; overflow: hidden; }
 #p-mind > .convo-bar { flex: none; margin-bottom: var(--space-1); }
 .mt-id { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-sub); white-space: nowrap; }
-.mt-id .pill { padding-right: var(--space-2); }
+.mt-id .mt-who { width: auto; margin-left: var(--space-2); }
 .mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
 #p-mind .seg button { white-space: nowrap; }
 #p-mind .convo-day { flex: none; padding-block: var(--space-2) 6px; }
@@ -7631,9 +7631,9 @@ function renderMind() {
   const a = d.agents.find((x) => x.name === openAgent), w = box.clientWidth - 32, h = box.clientHeight - 38;
   const top = Math.max(.01, ...d.agents.flatMap((x) => MIND_TOPICS.map(([k]) => Math.abs(mindSum(x.points.filter((p) => p.topic === k))))));
   const note = d.start ? "This run saved no minds, so this is the starting persona." : `Their mind at the end of the run, ${d.formula === "run" ? "in the formula that run used (the Agents page uses today's, so its total can differ)" : d.matches ? "worked out as the run did" : "in today's formula; the run recorded slightly different numbers"}. The agent card's Stance tab shows a judge's reading instead.`;
-  const how = a && (d.start ? `Starting persona, ${a.word}\n${note}` : `Worked out from their mind\n${note}`);
+  const band = a && stanceBand(Math.round((a.stance + 1) * 50)), how = a && (d.start ? `Starting persona, ${band.label.toLowerCase()}\n${note}` : `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 on the stance chart's scale\nWorked out from their mind, not read by the judge, so it can sit in a different band from the chart. ${note}`);
   const id = mind.view === "trust" ? `<span class="convo-date">Row trusts column${d.start ? " · start" : ""}</span>${info(`Trust\n${d.start ? "This run saved no minds, so these are the starting personas. " : ""}Sets how much that person's next points count. Everyone starts at 0.50.`)}`
-    : a ? `<span class="pill" style="--who:${agentColor(a.name)}"><img src="${sprite(a.name)}" alt="">${esc(firstName(a.name))}</span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span class="${a.stance < 0 ? "pv-against" : "pv-for"}"${mindTip(how)}>${esc(ctxCap(a.word))}</span>`}${info(how)}` : "";
+    : a ? `<span class="kn-faces mt-who"><button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="true" style="--who:${agentColor(a.name)}" aria-label="${esc(a.name)}"${mindTip(a.name)}><img src="${sprite(a.name)}" alt=""></button></span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span style="color:${band.color}"${mindTip(how)}>${esc(band.label)}</span>`}${info(how)}` : "";
   const body = mind.view === "trust" ? mindTrustHtml(d.agents, w, h) : !a ? emptyMsg(`No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.`)
     : `<div class="mt-view">${(mind.view === "care" ? mindCareHtml : mindSelfHtml)(a, w, h, d)}</div>`;
   paint(box, `<div class="convo-bar"><span class="mt-id">${id}</span><div class="convo-tools">${mindSeg("data-mind-view", MIND_VIEWS, mind.view)}</div></div>${body}`);
