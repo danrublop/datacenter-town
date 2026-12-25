@@ -68,6 +68,25 @@ class ContextTests(SimpleTestCase):
       total = sum(e["push"] for e in now["evidence"]) + now["expected"]
       self.assertAlmostEqual(engine.stance([], None, extra=total), now["stance"], places=12)
 
+  def test_topic_pushes_add_up_to_the_stance_in_both_formulas(self):
+    for name in (TOM, MAYA):
+      p = self.layers.Persona.load(f"storage/run/minds/{name}")
+      self.assertAlmostEqual(context._stance(context.topic_pushes(p)), self.governor.Governor(p).stance(), places=12)
+      self.assertNotAlmostEqual(context._stance(context.topic_pushes(p, "run")), self.governor.Governor(p).stance(), places=3)
+
+  def test_minds_use_the_formula_that_gives_what_the_run_recorded(self):
+    d = self.get(context.context_minds)[1]
+    self.assertEqual((d["formula"], d["matches"], [a["name"] for a in d["agents"]]), ("today", True, [TOM, MAYA]))
+    tom = d["agents"][0]
+    self.assertEqual((tom["trust"][MAYA], set(tom["care"]), round(tom["stance"], 4)), (0.5, set(tom["pushes"]), tom["recorded"]))
+    older = {n: round(context._stance(context.topic_pushes(self.layers.Persona.load(f"storage/run/minds/{n}"), "run")), 4) for n in (TOM, MAYA)}
+    Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": "t", "stance": older}) + "\n")
+    d = self.get(context.context_minds)[1]
+    self.assertEqual((d["formula"], round(d["agents"][1]["stance"], 4)), ("run", older[MAYA]))
+    Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": "t", "stance": {TOM: 0.123}}) + "\n")
+    self.assertEqual([self.get(context.context_minds)[1][k] for k in ("formula", "matches")], ["today", False])
+    self.assertEqual(self.get(context.context_minds, **{"from": "start"})[1]["formula"], "today")
+
   def test_points_from_one_talk_count_once(self):
     self.assertEqual([e["members"] for e in self.mind()[1]["now"]["evidence"]], [[0], [1], [2], [3, 4]])
 
@@ -157,6 +176,7 @@ class ContextTests(SimpleTestCase):
     os.rename("storage/run/minds", "storage/run/gone")
     status, d = self.mind()
     self.assertEqual((status, d["has"]), (404, {"run": False, "start": True}))
+    self.assertEqual(self.get(context.context_minds)[0], 404)
     self.assertEqual(self.get(context.context_prompts)[0], 404)
     self.assertEqual(self.get(context.context_town)[1]["news"], [])
 

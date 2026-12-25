@@ -1393,6 +1393,5 @@ that changed it, say why, then how much it counts for you now. Most nights no re
         out = self._moment("morning", persona, s, self.MORNING_STEPS)
         if out is None:
             return
-        sc.desk_go = None
         today = plans()[before:][-2:]
         sc.daily_plan_req = base + (f" Your own plan for today: {'; '.join(today)}." if today else "")

@@ -196,6 +196,29 @@ def test_desk_go_sets_where_to_walk():
   assert "no place called the moon" in pages[2] and tom.scratch.desk_go == "Lake park"
 
 
+def test_a_morning_choice_to_go_waits_until_they_are_up():
+  from types import SimpleNamespace as NS
+  from datetime import datetime
+  import persona.cognitive_modules.plan as plan
+  from mind_bridge import DeskHook
+  hook = DeskHook(bridge(), lambda p: "go Lake park", lambda t: [0.1, 0.1, 0.1])
+  tom = _persona("Tom Whitaker")
+  tom.s_mem = NS(tree={"Stony Brook": {"Lake park": {"park": {}}}})
+  hook.morning(tom, 7)
+  assert tom.scratch.desk_go == "Lake park"
+  went = []
+  plan._go_react = lambda p, place: went.append(place)
+  tom.scratch.act_event, tom.scratch.act_description = ("Tom", "is", "sleeping"), "sleeping"
+  plan.desk_go(tom)
+  assert went == [] and tom.scratch.desk_go == "Lake park"
+  tom.scratch.act_description, tom.scratch.curr_time = "making breakfast", datetime(2023, 2, 14, 7)
+  plan.desk_go(tom)
+  assert went == ["Lake park"] and tom.scratch.desk_go is None
+  tom.scratch.desk_go, tom.scratch.act_event = "Lake park", ("Tom", "chat with", "Maya")
+  plan.desk_go(tom)
+  assert went == ["Lake park"] and tom.scratch.desk_go is None
+
+
 def test_free_time_choice():
   from datetime import timedelta
   from types import SimpleNamespace as NS

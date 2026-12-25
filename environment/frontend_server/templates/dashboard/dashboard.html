@@ -386,7 +386,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #a-stance > .stance-rest.at-end { --fade-b: 0px; }
 #a-stance > .stance-rest.scrolled { --fade-t: var(--space-5); }
 /* Now and the summary on Stance, and each Profile section, in a card as the Day lists' rows are. */
-#inspector :is(#a-stance .m-card.mind-box, #a-profile .m-card.prof-sec) { padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
+#inspector #a-stance .m-card.mind-box { padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
 #a-stance .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }  /* as tall as it is, up to three lines; the summary under it glides to its place (renderAgent) */
 #a-stance .none { color: var(--faint); }
 /* Since the last reading: a row each, its time, its mark (the Memory map's shapes; a whisper's diamond in amber), what. */
@@ -484,30 +484,23 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .chat.mini .msg > img { width: 24px; height: 24px; }
 .chat.mini .msg-text { font-size: var(--fs-body); }
 .view-text { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--muted); }
-.prof-sec p { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--muted); }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-body); align-items: baseline; }
 .facts dt { color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-medium); }
 .facts dd { margin: 0; color: var(--muted); }
-.prof-who { display: flex; align-items: flex-end; gap: var(--space-3); }
-.prof-who > .facts { flex: 1; min-width: 0; }
-#a-profile > .convo-day:not(:first-child) { padding-top: 6px; }
-#a-profile .pers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1) var(--space-4); }
-#a-profile .pers-head { font-size: 11px; color: var(--muted, #888); margin-bottom: 2px; }
-#a-profile .pers-row { display: grid; grid-template-columns: 9.5em 1fr 2.2em; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; }
-#a-profile .pers-track { height: 6px; border-radius: 3px; background: var(--line, rgba(127,127,127,.2)); overflow: hidden; }
-#a-profile .pers-fill { display: block; height: 100%; border-radius: 3px; }
-#a-profile .pers-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted, #888); }
-#a-profile .pers-word { margin: 0 0 2px; font-size: 12px; line-height: 18px; }  /* always in full: never shortened */
-#a-profile .pers-word .pers-label, #a-profile .pers-seed { font-size: 12px; }
-#a-profile .pers-word .pers-label { color: var(--muted); margin-right: 4px; }
-#a-profile .pers-seed { margin: 0 0 2px; line-height: 18px; }
-#a-profile .pers-sign { font-size: 11px; margin-right: 4px; }
-#a-profile .pers-sign.up { color: var(--up); }
-#a-profile .pers-sign.down { color: var(--down); }
-#a-profile .pers-from { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--muted, #888); }  /* the sections a little closer, so the run's facts fit without scrolling */
-.prof-run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); margin: 0; font-size: var(--fs-sub); color: var(--muted); }
 .mind-who { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-meta); }
 .mind-who img { width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--who); border-radius: 6px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+#a-profile { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--fs-sub); }
+.pf-who { display: flex; align-items: flex-start; gap: var(--space-3); }
+.pf-text { flex: 1; min-width: 0; }
+.pf-text p { margin: 0; color: var(--ink); line-height: 1.5; }
+.pf-text .pf-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); color: var(--faint); font-size: var(--fs-meta); }
+.pf-facts { padding-top: var(--space-2); border-top: 1px solid var(--line); font-size: inherit; }
+.pf-facts dt { font-size: inherit; font-weight: var(--w-regular); }
+.pf-facts dd { color: var(--ink); line-height: 1.5; }
+.pf-stakes { padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.pf-stakes h4 { margin: 0 0 var(--space-1); color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-medium); }
+.pf-stakes p { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: var(--space-2); margin: 0 0 2px; line-height: 1.45; }
+.pf-open { flex: none; width: auto; min-height: 24px; margin-right: calc(-1 * var(--space-2)); font: inherit; color: var(--muted); }
 .prof-peg { flex: none; display: inline-block; vertical-align: bottom; background-repeat: no-repeat; image-rendering: pixelated; }
 .chev-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -1935,6 +1928,40 @@ body { background: var(--panel); }
 .kg-links { margin-inline: calc(-1 * var(--space-2)); }
 .kg-link > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .kg-link > small { flex: none; }
+#p-mind:not([hidden]) { display: flex; padding: 0; overflow: hidden; }
+.mt-page { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(176px, 30%) minmax(0, 1fr); }
+.mt-grid { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: var(--space-2); border-right: 1px solid var(--line); scrollbar-width: thin; }
+.mt-cell { display: grid; justify-items: center; gap: 0 var(--space-1); padding: var(--space-1) var(--space-2) var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; cursor: pointer; transition: background-color 120ms ease-out; }
+.mt-cell:hover { background: var(--row-hover); }
+.mt-cell[aria-pressed="true"] { background: var(--row-on); }
+.mt-cell svg { width: 100%; max-width: 74px; height: auto; }
+.mt-who { justify-self: stretch; display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sub); }
+.mt-who small { margin-left: auto; font-size: var(--fs-meta); }
+.mt-face { flex: none; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid var(--who); border-radius: 5px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
+.mt-focus { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 var(--space-4); font-size: var(--fs-sub); }
+.mt-head { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 44px; white-space: nowrap; }
+.mt-head b { min-width: 0; overflow: hidden; font-weight: var(--w-medium); text-overflow: ellipsis; }
+.mt-switch { flex: none; margin-left: auto; }
+.mt-head small { font-size: var(--fs-meta); }
+.mt-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 0 var(--space-4); padding-bottom: var(--space-3); scrollbar-width: thin; }
+.mt-body > svg { flex: none; overflow: visible; }
+.mt-list { flex: 1 1 220px; min-width: 200px; max-width: 360px; }
+.mt-list h4 { margin: var(--space-2) 0 2px; color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-medium); }
+.mt-list h4 small { margin-left: var(--space-2); font-weight: var(--w-regular); }
+.mt-list .mt-open { width: auto; margin: var(--space-2) 0 0 calc(-1 * var(--space-2)); font: inherit; }
+.mt-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 3.2em; align-items: center; gap: var(--space-2); min-height: 26px; }
+.mt-row > span:first-child { display: flex; align-items: center; gap: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-dim { color: var(--faint); }
+.mt-bar { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
+.mt-bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
+.mt-total { border-top: 1px solid var(--line); margin-top: var(--space-1); }
+.mh-ring { fill: none; stroke: var(--line); }
+.mh-spoke { stroke: var(--line); }
+.mh-label { fill: var(--muted); font-size: 12px; }
+.mh-label.dim { fill: var(--faint); }
+.mh-num { fill: var(--faint); font-variant-numeric: tabular-nums; }
+.mh-shape { fill: color-mix(in srgb, var(--c) 28%, transparent); stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; }
+.mh-other { fill: none; stroke: var(--c); stroke-opacity: .45; stroke-dasharray: 3 3; }
 .pv-for { color: var(--up); }
 .pv-against { color: var(--down); }
 .pv-mixed { color: var(--faint); }
@@ -2235,6 +2262,7 @@ div.uo-row:hover { background: none; }
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Chats</button>
+        <button class="tab" role="tab" aria-selected="false" data-pane="p-mind">Mind</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-usage">Usage</button>
       </div>
       <div class="pane" id="p-convos" hidden></div>
@@ -2253,6 +2281,7 @@ div.uo-row:hover { background: none; }
         </div>
         <div id="w-list"></div>
       </div>
+      <div class="pane" id="p-mind" hidden></div>
       <div class="pane" id="p-usage" hidden></div>
     </section>
   </div>
@@ -2535,6 +2564,7 @@ document.querySelectorAll(".tabs").forEach((bar) => {
     if (tab.dataset.pane === "topics-card") renderTopics();
     if (tab.dataset.pane === "trends-card") renderTrends();
     document.querySelector("[data-open-topics]")?.setAttribute("aria-pressed", !$("topics-card").hidden);
+    if (tab.dataset.pane === "p-mind") renderMind();
     if (tab.dataset.pane === "p-refl") renderMemory();
     else if ($("p-refl").hidden) setStanceMark(null);  // the chart marks only what's open on screen
   });
@@ -6307,6 +6337,7 @@ $("agent-strip").addEventListener("keydown", (e) => {
 });
 
 function refreshFocus() {
+  renderMind();
   renderRoster(); renderStance(); renderNetwork(); renderTrail(); drawTown(); renderTopics();
 }
 
@@ -6424,8 +6455,7 @@ function renderAgent() {
     paint($("a-stance"), `<div class="convo-day mind-head"><span>Reasoning</span></div><div class="m-card">${wait}</div>`);
     paint($("a-mind"), `<div class="plan-body"><div class="plan-card"><div class="plan-head" inert>${mindSeg("data-x", [["schedule", "Schedule"], ["goals", "Goals"]], "schedule")}</div>${emptyMsg(msg)}</div></div>`);
     const head = (t) => `<div class="convo-day">${t}</div>`;
-    paint($("a-profile"), `${head("Who they are")}<div class="prof-sec m-card"><dl class="facts"><dt>Age</dt><dd>–</dd><dt>Home</dt><dd>–</dd><dt>Traits</dt><dd>–</dd></dl></div>
-      ${head("Background")}<div class="prof-sec m-card">${wait}</div>${head("Daily life")}<div class="prof-sec m-card">${wait}</div>`);
+    paint($("a-profile"), `<div class="pf-who"><div class="pf-text"><p class="pf-meta">–</p><p>${msg}</p></div></div>`);
     return;
   }
 
@@ -6467,82 +6497,17 @@ function renderAgent() {
   }
   renderMemory();
 
-  // Who they are; what's at stake for them and what moves them are on the Stance tab.
-  const head = (title) => `<div class="convo-day">${title}</div>`;
-  const sec = (title, text) => text
-    ? `${head(title)}<div class="prof-sec m-card"><p>${namesHtml(String(text).charAt(0).toUpperCase() + String(text).slice(1))}</p></div>` : "";
-  const home = placeName(a.living_area) || place(a.living_area);
-  const who = a.age || home || a.innate ? `${head("Who they are")}<div class="prof-sec prof-who m-card"><dl class="facts">${a.age ? `<dt>Age</dt><dd>${esc(a.age)}</dd>` : ""}${home ? `<dt>Home</dt><dd>${esc(home)}</dd>` : ""}${a.innate ? `<dt>Traits</dt><dd>${esc(a.innate)}</dd>` : ""}</dl>${pegHtml(a.name)}</div>` : "";
-  paint($("a-profile"), `
-    ${who}
-    ${personaHtml(a)}
-    ${sec("Background", a.learned)}
-    ${sec("Daily life", a.lifestyle)}
-    ${runFactsHtml(a)}
-    <div class="convo-fade"></div>`);
+  const home = placeName(a.living_area) || place(a.living_area), stakes = a.persona?.stakes || [];
+  const about = String(a.learned || "").replace(new RegExp(`^${a.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} (is|was)\\b`), (_, v) => v === "is" ? "Is" : "Was");
+  const own = (t) => String(t || "").replace(new RegExp(`^(${[a.name, a.first_name].filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}) `), "");
+  const rows = [["Traits", a.innate], ["Usual day", own(a.lifestyle)], ["Cares about", a.values], ["Changes their mind", a.persuadability]].filter(([, v]) => v);
+  const sideOf = (k) => k.side ? `<span class="pv-${k.side}">${ctxCap(k.side)}</span>` : "<span></span>";
+  paint($("a-profile"), `<div class="pf-who">${pegHtml(a.name)}<div class="pf-text"><p class="pf-meta"><span>${[a.age, home].filter(Boolean).map(esc).join(" · ")}</span>${a.persona ? `<button class="side-row pf-open" type="button" data-pf-open="${esc(a.name)}">Open full mind</button>` : ""}</p>${about ? `<p>${namesHtml(about)}</p>` : ""}</div></div>
+    ${rows.length ? `<dl class="facts pf-facts">${rows.map(([l, v]) => `<dt>${l}</dt><dd>${namesHtml(ctxCap(v))}</dd>`).join("")}</dl>` : ""}
+    ${stakes.length || a.stake ? `<div class="pf-stakes"><h4>At stake</h4>${stakes.map((k) => `<p>${sideOf(k)}<span>“${esc(String(k.text || "").trim())}”</span></p>`).join("") || `<p><span></span><span>${namesHtml(ctxCap(a.stake))}</span></p>`}</div>` : ""}`);
 }
 
-// Personality from the mind layer: Big Five and their strongest values as bars (0 to 1), and the real survey
-// respondent (Twin-2K-500) those scores come from.
 const BIG_FIVE = [["O", "Openness"], ["C", "Conscientiousness"], ["E", "Extraversion"], ["A", "Agreeableness"], ["N", "Neuroticism"]];
-function personaHtml(a) {
-  const p = a.persona;
-  if (!p?.big_five) return "";
-  const color = agentColor(a.name);
-  const bar = (label, v) => `<div class="pers-row"><span class="pers-label">${esc(label)}</span><span class="pers-track"><span class="pers-fill" style="width:${Math.round(Math.max(0, Math.min(1, +v || 0)) * 100)}%;background:${color}"></span></span><span class="pers-num">${(+v || 0).toFixed(2)}</span></div>`;
-  const values = Object.entries(p.values || {}).filter(([k]) => k !== "green").sort((x, y) => y[1] - x[1]).slice(0, 5);
-  const g = p.grounding || {}, from = [g.age_band, g.sex, g.education, g.party, g.ideology].filter(Boolean).map(esc).join(" · ");
-  return `<div class="convo-day">Personality</div><div class="prof-sec m-card pers">
-    <div class="pers-col"><div class="pers-head">Big Five</div>${BIG_FIVE.map(([k, l]) => bar(l, p.big_five[k])).join("")}</div>
-    <div class="pers-col"><div class="pers-head">Values most</div>${values.map(([k, v]) => bar(k.charAt(0).toUpperCase() + k.slice(1), v)).join("")}</div>
-    ${from ? `<p class="pers-from">From survey respondent ${esc(g.respondent ?? "")}: ${from}</p>` : ""}</div>
-    ${wordsHtml(p.own_words)}${stakesHtml(p.stakes)}${weightsHtml(a, p)}${mindHtml(a, p)}${seedsHtml(p.seeds)}`;
-}
-// In their own words: the respondent's answers to who they aspire to be, ought to be, and are, always in full.
-function wordsHtml(w) {
-  const rows = [["aspire", "Aspires to be"], ["ought", "Ought to be"], ["actual", "Actually is"]].filter(([k]) => w?.[k]);
-  return rows.length ? `<div class="convo-day">In their own words</div><div class="prof-sec m-card">${rows.map(([k, l]) =>
-    `<p class="pers-word"><span class="pers-label">${l}</span> “${esc(String(w[k]).trim())}”</p>`).join("")}</div>` : "";
-}
-// Who they trust and what they care about (authored weights, 0 to 1), strongest first.
-function weightsHtml(a, p) {
-  const color = agentColor(a.name), nice = (k) => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, " & ");
-  const bars = (o) => Object.entries(o || {}).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="pers-row"><span class="pers-label">${esc(nice(k))}</span><span class="pers-track"><span class="pers-fill" style="width:${Math.round(Math.max(0, Math.min(1, +v || 0)) * 100)}%;background:${color}"></span></span><span class="pers-num">${(+v || 0).toFixed(2)}</span></div>`).join("");
-  return p.trust || p.cares ? `<div class="convo-day">Trust and cares</div><div class="prof-sec m-card pers">
-    <div class="pers-col"><div class="pers-head">Trusts</div>${bars(p.trust)}</div>
-    <div class="pers-col"><div class="pers-head">Cares about</div>${bars(p.cares)}</div></div>` : "";
-}
-// What's at stake for them, in their own voice, with how much each weighs (authored).
-function stakesHtml(st) {
-  return st?.length ? `<div class="convo-day">Stakes</div><div class="prof-sec m-card">${st.map((k) =>
-    `<p class="pers-word"><span class="pers-label">Weight ${(+k.weight || 0).toFixed(1)}</span> “${esc(String(k.text || "").trim())}”</p>`).join("")}</div>` : "";
-}
-// How they change their mind (derived from Big Five and stakes) and their worldview (authored, 0 to 1).
-const MIND_W = [["anchoring", "Anchoring", "how hard they hold their starting reasons"], ["uptake", "Uptake", "how much a point they hear moves them"],
-  ["reactivity", "Reactivity", "how strongly they react emotionally"], ["conformity", "Conformity", "how much they go along with others"],
-  ["confidence_gate", "Confidence gate", "how sure a claim must be before they take it in"]];
-function mindHtml(a, p) {
-  const m = p.mind || {}, rows = MIND_W.filter(([k]) => m[k] != null);
-  const color = agentColor(a.name), wv = Object.entries(p.worldview || {}).filter(([, v]) => v != null);
-  if (!rows.length && !wv.length) return "";
-  return `<div class="convo-day">How they change their mind</div><div class="prof-sec m-card">${rows.map(([k, l, d]) =>
-    `<p class="pers-word"><span class="pers-label">${l} ${(+m[k]).toFixed(2)}</span> ${d}</p>`).join("")}</div>
-    <div class="convo-day">Worldview</div><div class="prof-sec m-card pers"><div class="pers-col">${wv.map(([k, v]) => `<div class="pers-row"><span class="pers-label">${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span><span class="pers-track"><span class="pers-fill" style="width:${Math.round(Math.max(0, Math.min(1, +v)) * 100)}%;background:${color}"></span></span><span class="pers-num">${(+v).toFixed(2)}</span></div>`).join("")}</div></div>`;
-}
-// The reasons they began the run with (seeds), for or against, at their strength now (nights reweigh them).
-function seedsHtml(seeds) {
-  return seeds?.length ? `<div class="convo-day">Seed reasons <span class="when">strength now</span></div><div class="prof-sec m-card">${seeds.map((r) =>
-    `<p class="pers-seed"><span class="pers-sign ${r.polarity > 0 ? "up" : "down"}">${r.polarity > 0 ? "For" : "Against"}</span> ${esc(r.claim || "")} <span class="pers-num">${(+r.strength || 0).toFixed(1)}</span></p>`).join("")}</div>` : "";
-}
-
-// In this run, up to the card's step: how many conversations, reflections and stance readings.
-function runFactsHtml(a) {
-  const at = cardStep() ?? Infinity, upTo = (step) => (step ?? 0) <= at;
-  const talks = (data?.conversations || []).filter((c) => c.speakers?.includes(a.name) && upTo(c.step)).length;
-  const refl = (data?.events || []).filter((e) => e.event_type === "reflection" && e.agent === a.name && upTo(e.step)).length;
-  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-  return `<div class="convo-day">In this run</div><div class="prof-sec m-card"><p class="prof-run"><span>${n(talks, "chat", "chats")}</span><span>${n(refl, "reflection", "reflections")}</span><span>${n(agentReadings(a.name).length, "reading", "readings")}</span></p></div>`;
-}
 // An agent's whole figure, standing and facing out: their frame of the map's flat sprite sheet (16×24 frames, three
 // across, four rows per agent: down, left, right, up), drawn at k×.
 function pegHtml(name, k = 3) {
@@ -6713,10 +6678,11 @@ function stanceHtml(a) {
     + (st?.step != null ? `<button class="mind-scale-open" type="button"${opens}>${stanceScaleHtml(st)}</button>` : stanceScaleHtml(st));  // always there, so the sections under it never move
   // Where they stand first, held at the top; under it what they're doing, then their summary, both in full in cards,
   // scrolling under the stance.
-  return `${stance}<div class="stance-rest">${head(`Now${nowWhere ? ` · <span class="now-where">${esc(nowWhere)}</span>` : ""}`, nowWhen)}${now}${sec("What's at stake", a.stake)}${sec("Cares about", a.values)}${sec("Changes their mind", a.persuadability)}${head(`Summary${info(INFO.summary)}`, sum?.cast ? `<span class="when">From the cast</span>` : sum?.time ? when(sum.time) : "")}${summary}</div>`;
+  return `${stance}<div class="stance-rest">${head(`Now${nowWhere ? ` · <span class="now-where">${esc(nowWhere)}</span>` : ""}`, nowWhen)}${now}${head(`Summary${info(INFO.summary)}`, sum?.cast ? `<span class="when">From the cast</span>` : sum?.time ? when(sum.time) : "")}${summary}</div>`;
 }
 
 $("inspector").addEventListener("mousemove", chartTipMove);
+$("a-profile").addEventListener("click", (e) => { const b = e.target.closest("[data-pf-open]"); if (b) ctxOpen(`agent:${b.dataset.pfOpen}`, {from: "run"}); });
 $("inspector").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
 
 $("inspector").addEventListener("click", (e) => {
@@ -7326,7 +7292,7 @@ async function poll() {
     }
     ctxSync(); renderHeader(); renderSettings(); renderRoster(); renderAgent(); renderInterview();
     renderTitle();
-    renderConvos(); renderEvents(); renderMemory(); renderResults(); renderStance(); renderTrail(); renderNetwork(); actLoad(); if (!usage) renderUsage();
+    renderConvos(); renderEvents(); renderMemory(); renderResults(); renderStance(); renderTrail(); renderNetwork(); actLoad(); renderMind(); if (!usage) renderUsage();
     if ($("whisper-dialog").open) updateWhisperForm();
     saveState();
   } catch (e) { /* frontend server restarting */ }
@@ -7567,6 +7533,86 @@ $("r-go").onclick = async () => {
 };
 
 
+/* ---------------- mind ---------------- */
+
+const MIND_SELF_AXES = [["O", "Open", "Openness: how far they take in what others say, and how hard they hold on to their own reasons"], ["C", "Organised", "Conscientiousness: only how prompts describe them"],
+  ["E", "Outgoing", "Extraversion: only how they talk"], ["A", "Agreeable", "Agreeableness: only how they talk"], ["N", "Anxious", "Neuroticism: how easily they get worked up, when emotion is on"],
+  ["T", "Trust", "Average trust in the others. Each person's trust sets how much their next points count"]];
+const MIND_TOPICS = [["water", "Water"], ["bills", "Bills"], ["jobs_tax", "Jobs"], ["noise_property", "Noise"], ["developer", "Developer"], ["environment", "Environment"]];
+const MIND_TOPIC_NAMES = {jobs_tax: "Jobs and taxes", noise_property: "Noise and property"};
+const MIND_CARE_AXES = MIND_TOPICS.map(([k, l]) => [k, l, `${MIND_TOPIC_NAMES[k] || l}: how much it counts for them, half their stake in it and half the values behind it`]);
+const MIND_PARTS = [["reasons", "Their reasons"], ["heard", "What others said"], ["causes", "Effects they expect"]];
+const MIND_FAINT = ["C", "E", "A"];
+const mind = {sim: null, d: null, ask: 0, view: "self"};
+async function mindLoad() {
+  const sim = view || liveSim, live = !view && (data?.status === "running" || data?.status === "idle"), key = `${sim}|${live ? data?.sim?.step : ""}`;
+  if (!sim || mind.sim === key) return;
+  const ask = ++mind.ask;
+  mind.sim = key;
+  const get = (q) => fetch(`/dashboard/context/${encodeURIComponent(sim)}/minds/${q}`).then((r) => r.json()).catch(() => ({error: "The dashboard server didn't answer."}));
+  let d = await get("");
+  if (d.error && !d.error.startsWith("The dashboard")) { const first = await get("?from=start"); if (!first.error) d = {...first, start: true}; }
+  if (ask !== mind.ask) return;
+  mind.d = d;
+  renderMind();
+}
+function mindHex(values, axes, {color, big = false, others = []}) {
+  const W = big ? 280 : 74, H = big ? 214 : 74, r = big ? 74 : 33, cx = W / 2, cy = H / 2;
+  const at = (i, v) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * r * v, cy + Math.sin(a) * r * v]; };
+  const pts = (f) => axes.map((ax, i) => at(i, f(ax)).map((x) => x.toFixed(1)).join(",")).join(" ");
+  const shape = (vs) => pts(([k]) => Math.max(.03, Math.min(1, vs[k] ?? 0)));
+  const labels = big ? axes.map(([k, label, tip], i) => {
+    const [x, y] = at(i, 1.16), side = Math.abs(x - cx) < 4 ? "middle" : x < cx ? "end" : "start";
+    return `<text x="${x.toFixed(1)}" y="${(y + (i === 0 ? -2 : i === 3 ? 12 : 4)).toFixed(1)}" text-anchor="${side}" class="mh-label${axes === MIND_SELF_AXES && MIND_FAINT.includes(k) ? " dim" : ""}" data-tip="${esc(`${label} ${(values[k] ?? 0).toFixed(2)}\n${tip}`)}">${esc(label)} <tspan class="mh-num">${(values[k] ?? 0).toFixed(2)}</tspan></text>`;
+  }).join("") : "";
+  return `<svg class="mh" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${[1, .5].map((v) => `<polygon points="${pts(() => v)}" class="mh-ring"/>`).join("")}
+    ${axes.map((_, i) => { const [x, y] = at(i, 1); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="mh-spoke"/>`; }).join("")}
+    ${others.map(([vs, col]) => `<polygon points="${shape(vs)}" class="mh-other" style="--c:${col}"/>`).join("")}<polygon points="${shape(values)}" class="mh-shape" style="--c:${color}"/>${labels}</svg>`;
+}
+function mindSelf(a) {
+  const people = Object.values(a.trust);
+  return {...a.big_five, T: people.length ? people.reduce((x, y) => x + y, 0) / people.length : .5};
+}
+function renderMind() {
+  const box = $("p-mind");
+  if (box.hidden) return;
+  mindLoad();
+  const d = mind.d;
+  if (!d) return paint(box, emptyMsg("Loading…"));
+  if (d.error) return paint(box, emptyMsg(esc(d.error)));
+  const agents = d.agents, focus = agents.find((a) => a.name === openAgent) || agents[0], self = mind.view === "self";
+  const face = (n) => `<img class="mt-face" src="${sprite(n)}" alt="" style="--who:${agentColor(n)}">`;
+  const sum = (t) => t.reasons + t.heard + t.causes, total = (a) => Object.values(a.pushes).reduce((x, t) => x + sum(t), 0);
+  const top = Math.max(.01, ...agents.flatMap((a) => Object.values(a.pushes).map((t) => Math.abs(sum(t)))));
+  const side = (a, tip = "") => `<small class="${a.stance < 0 ? "pv-against" : "pv-for"}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(ctxCap(a.word))}</small>`;
+  const cell = (a) => `<button class="mt-cell" type="button" data-mind-agent="${esc(a.name)}" aria-pressed="${a === focus}" aria-label="${esc(a.name)}, ${esc(a.word)}">
+      <span class="mt-who">${face(a.name)}<span>${esc(firstName(a.name))}</span>${side(a)}</span>
+      ${self ? mindHex(mindSelf(a), MIND_SELF_AXES, {color: agentColor(a.name)}) : mindHex(a.care, MIND_CARE_AXES, {color: agentColor(a.name)})}</button>`;
+  const row = (label, bar, value, tip = "", cls = "") => `<div class="mt-row${cls}"${tip ? ` data-tip="${esc(tip)}"` : ""}><span>${label}</span>${bar}<span class="ctx-num">${value}</span></div>`;
+  const fill = (v, c) => `<span class="mt-bar"><i style="--c:${c};left:0;width:${Math.max(0, Math.min(1, v)) * 100}%"></i></span>`;
+  const push = (v) => `<span class="mt-bar"><i style="--c:var(--${v < 0 ? "down" : "up"});${v < 0 ? "right" : "left"}:50%;width:${Math.min(50, Math.abs(v) / top * 50)}%"></i></span>`;
+  const list = self
+    ? `<h4>Personality</h4>${MIND_SELF_AXES.slice(0, 5).map(([k, l, tip]) => row(`<span class="${MIND_FAINT.includes(k) ? "mt-dim" : ""}">${esc(l)}</span>`, fill(focus.big_five[k], agentColor(focus.name)), focus.big_five[k].toFixed(2), tip)).join("")}
+      <h4>Trust in others</h4>${Object.entries(focus.trust).sort((x, y) => y[1] - x[1]).map(([n, v]) => row(`${face(n)}${esc(firstName(n))}`, fill(v, agentColor(n)), v.toFixed(2))).join("") || "<small>No one yet.</small>"}`
+    : `<h4>What pushes them <small>against · for</small></h4>${MIND_TOPICS.map(([k, short]) => { const t = focus.pushes[k], name = MIND_TOPIC_NAMES[k] || short; return row(esc(name), push(sum(t)), ctxSigned(sum(t), 2), `${name}: ${ctxSigned(sum(t), 2)}\n${MIND_PARTS.map(([p, l]) => `${l} ${ctxSigned(t[p], 2)}`).join(", ")}`); }).join("")}
+      ${row("Total", "<span></span>", ctxSigned(total(focus), 2), "", " mt-total")}`;
+  const note = d.start ? ["Starting minds", "This run saved no minds yet, so these are the starting personas"] : d.formula === "run" ? ["Run's formula", "Worked out with the formula this run used, so it matches what it recorded"] : d.matches ? null : ["Today's formula", "The run recorded slightly different numbers"];
+  paint(box, `<div class="mt-page"><div class="mt-grid" role="group" aria-label="Agents">${agents.map(cell).join("")}</div>
+    <div class="mt-focus">
+      <div class="mt-head">${face(focus.name)}<b>${esc(focus.name)}</b>${side(focus, note ? `${note[0]}: ${note[1]}` : "")}
+        <div class="seg mt-switch" role="group" aria-label="Show">${[["self", "Who they are"], ["care", "What they care about"]].map(([k, l]) => `<button type="button" data-mind-view="${k}" aria-pressed="${mind.view === k}">${l}</button>`).join("")}</div></div>
+      <div class="mt-body">${self ? mindHex(mindSelf(focus), MIND_SELF_AXES, {color: agentColor(focus.name), big: true}) : mindHex(focus.care, MIND_CARE_AXES, {color: agentColor(focus.name), big: true, others: agents.filter((a) => a !== focus).map((a) => [a.care, agentColor(a.name)])})}
+        <div class="mt-list">${list}<button class="side-row mt-open" type="button" data-mind-open="${esc(focus.name)}">Open full mind</button></div></div></div></div>`);
+}
+$("p-mind").addEventListener("click", (e) => {
+  const cell = e.target.closest("[data-mind-agent]"), open = e.target.closest("[data-mind-open]"), pick = e.target.closest("[data-mind-view]");
+  if (pick) { mind.view = pick.dataset.mindView; renderMind(); $("p-mind").querySelector(`[data-mind-view="${mind.view}"]`)?.focus(); }
+  if (cell) { openAgentPanel(cell.dataset.mindAgent); $("p-mind").querySelector(`[data-mind-agent="${CSS.escape(cell.dataset.mindAgent)}"]`)?.focus(); }
+  if (open) ctxOpen(`agent:${open.dataset.mindOpen}`, {from: "run"});
+});
+$("p-mind").addEventListener("mousemove", chartTipMove);
+$("p-mind").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
+
 /* ---------------- API usage ---------------- */
 
 const usd = (n) => n == null ? "n/a" : n >= 100 ? `$${n.toFixed(0)}` : n >= 1 ? `$${n.toFixed(2)}` : n >= 0.01 ? `$${n.toFixed(3)}` : n >= 0.0001 ? `$${n.toFixed(4)}` : n > 0 ? "under $0.0001" : "$0";
@@ -7778,7 +7824,7 @@ for (const id of ["p-convos", "p-refl", "p-events", "p-log", "a-stance", "a-mind
 }
 $("p-usage").addEventListener("mousemove", chartTipMove);
 // The rest of the page (header, map, menus, dialogs); the charts and panes below run their own hover.
-const TIP_AREAS = "#p-console, #p-refl, #p-events, #trail-chart, #social-card, #inspector, #p-usage, #usage-kpis, #topics-card, #trends-card, #stance";
+const TIP_AREAS = "#p-mind, #p-console, #p-refl, #p-events, #trail-chart, #social-card, #inspector, #p-usage, #usage-kpis, #topics-card, #trends-card, #stance";
 document.addEventListener("mousemove", (e) => { if (!e.target.closest?.(TIP_AREAS)) chartTipMove(e); });
 // The tab-row search opens from its button and closes again when left empty.
 function openSearch(line) {

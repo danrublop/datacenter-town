@@ -4,6 +4,7 @@ import copy
 import importlib
 import importlib.util
 import json
+import math
 import os
 import re
 import sys
@@ -172,6 +173,84 @@ def _profile(p, folder):
 
 def _written(p, log_rows=()):
   return _mind("folder").render(_mind("governor").Governor(p), log_rows)
+
+
+RUN_OUTCOMES = {"permanent jobs": {"wealth": .3, "ambition": .3, "altruism": .4}}
+RUN_LATER = ("developer transparency", "local control")
+FORMULAS = ("today", "run")
+
+
+def _cares(p, formula):
+  """(topic care, outcome care). "run" is the formula before 22 Dec: raw value ratings, no care on reasons, two outcomes fewer."""
+  causal, w, v = _mind("causal"), p.weights, p.disposition.values
+  if formula == "today":
+    return causal.topic_care(w.stakes_weight, v), {n: causal.care(n, w.stakes_weight, v) for n in causal.OUTCOMES}
+  rated = any(k in v for k in causal.VALUE_KEYS)
+  out = {}
+  for n, o in causal.OUTCOMES.items():
+    if n not in RUN_LATER:
+      stake = w.stakes_weight.get(o.topic, 0.0)
+      out[n] = 0.5 * stake + 0.5 * sum(x * v.get(k, 0.0) for k, x in RUN_OUTCOMES.get(n, o.values).items()) if rated else stake
+  return None, out
+
+
+def topic_pushes(p, formula="today"):
+  """topic -> log-odds pushes from reasons, heard points and effects; a chat's push is shared by -ln(1 - strength * care)."""
+  causal, engine, layers = _mind("causal"), _mind("engine"), _mind("layers")
+  care, outcomes = _cares(p, formula)
+  out = {t: {"reasons": 0.0, "heard": 0.0, "causes": 0.0} for t in layers.TOPICS}
+  for g in _evidence_groups(p.arguments):
+    points = [p.arguments[i] for i in g["members"]]
+    term = sum(engine.evidence(points, p.weights, care))
+    if not g["heard"]:
+      out[points[0].topic]["reasons"] += term
+      continue
+    parts = [-math.log(max(1e-12, 1 - a.strength * (1.0 if care is None else care.get(a.topic, 1.0)))) for a in points]
+    for a, x in zip(points, parts):
+      out[a.topic]["heard"] += term * (x / sum(parts) if sum(parts) else 1 / len(points))
+  for n, c in outcomes.items():
+    o = causal.OUTCOMES[n]
+    out[o.topic]["causes"] += round(o.valence * p.causal.effect(causal.ROOT, n) * c, 4)
+  return out
+
+
+def _stance(pushes):
+  return math.tanh(sum(sum(x.values()) for x in pushes.values()) / 2)
+
+
+def _topic_care(p, formula):
+  care, outcomes = _cares(p, formula)
+  if care is not None:
+    return care
+  causal, layers = _mind("causal"), _mind("layers")
+  mine = lambda t: [c for n, c in outcomes.items() if causal.OUTCOMES[n].topic == t]
+  return {t: sum(mine(t)) / len(mine(t)) if mine(t) else p.weights.stakes_weight.get(t, 0.0) for t in layers.TOPICS}
+
+
+def context_minds(request, sim):
+  """Every resident's mind at the end of the run (or at the start), in the formula that gives what the run recorded."""
+  meta = _meta(sim)
+  if not meta:
+    return _error(f"No saved run named {sim}.")
+  start = request.GET.get("from") == "start"
+  names = meta.get("persona_names", [])
+  folders = {n: MIND_DIR / "personas" / n if start else Path(f"storage/{sim}/minds/{n}") for n in names}
+  folders = {n: f for n, f in folders.items() if (f / "identity.json").exists()}
+  if not folders:
+    return _error("This run saved no minds." if not start else "There are no starting personas for this run.")
+  try:
+    minds = {n: _mind("layers").Persona.load(str(f)) for n, f in folders.items()}
+    recorded = {} if start else {n: s for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl") for n, s in (r.get("stance") or {}).items()}
+    pushes = {f: {n: topic_pushes(p, f) for n, p in minds.items()} for f in FORMULAS}
+  except Unavailable as e:
+    return _error(str(e), 503)
+  matches = lambda f: all(abs(_stance(pushes[f][n]) - s) < 2e-4 for n, s in recorded.items() if n in minds)
+  formula = next((f for f in FORMULAS if recorded and matches(f)), "today")
+  word = _mind("governor").stance_word
+  return JsonResponse({"formula": formula, "matches": not recorded or matches(formula), "agents": [{
+    "name": n, "big_five": p.disposition.big_five, "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items()},
+    "care": _topic_care(p, formula), "pushes": pushes[formula][n], "stance": _stance(pushes[formula][n]),
+    "word": word(_stance(pushes[formula][n])), "recorded": recorded.get(n)} for n, p in minds.items()]})
 
 
 def _linked(folder):

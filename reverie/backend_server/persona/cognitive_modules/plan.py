@@ -1054,6 +1054,17 @@ def _go_react(persona, place, minutes=30):
                            None, None, None, None, None, None, (None, None, None))
 
 
+def desk_go(persona):
+  """v2: walk where the resident chose to go at its desk. A choice made on waking waits until it is up; one made mid-chat is dropped."""
+  sc = persona.scratch
+  go = getattr(sc, "desk_go", None)
+  if not go or "sleep" in (sc.act_description or ""):
+    return
+  sc.desk_go = None
+  if sc.act_event[1] != "chat with" and sc.curr_time.hour < 23:
+    _go_react(persona, go)
+
+
 def plan(persona, maze, personas, new_day, retrieved): 
   """
   Main cognitive function of the chain. It takes the retrieved memory and 
@@ -1114,13 +1125,7 @@ def plan(persona, maze, personas, new_day, retrieved):
       elif reaction_mode[:4] == "wait": 
         _wait_react(persona, reaction_mode)
 
-  # v2: somewhere the resident chose to go at its desk (waking up, or instead of talking).
-  go = getattr(persona.scratch, "desk_go", None)
-  if go:
-    persona.scratch.desk_go = None
-    sc = persona.scratch
-    if sc.act_event[1] != "chat with" and "sleep" not in (sc.act_description or "") and sc.curr_time.hour < 23:
-      _go_react(persona, go)
+  desk_go(persona)
       # elif reaction_mode == "do other things": 
       #   _chat_react(persona, focused_event, reaction_mode, personas)
 
