@@ -241,11 +241,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs-search > .search-line.open { min-width: 120px; }
 /* The tab row doesn't fit at full padding on narrower screens. */
 @media (max-width: 1599px) { :is(#activity, #console-card) > .tabs .tab { padding-inline: var(--space-2); } }
-.tabs-search > .search-line, .tabs-search > #usage-kpis { display: none; }
-/* The tabs sit right, so the figures can take all the room left of them; faded only if even that's too narrow. */
-:is(#activity, #console-card):has(#p-usage:not([hidden])) .tabs-search { flex: 1 1 auto; }
-:is(#activity, #console-card):has(#p-usage:not([hidden])) #usage-kpis { display: flex; align-self: center; min-width: 0; max-width: 100%; overflow: hidden; padding-right: 16px;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); }
+.tabs-search > .search-line { display: none; }
 :is(#activity, #console-card):has(#p-convos:not([hidden])) .search-line[data-for="p-convos"],
 :is(#activity, #console-card):has(#p-refl:not([hidden])) .search-line[data-for="p-refl"],
 :is(#activity, #console-card):has(#p-console:not([hidden])) .search-line[data-for="p-console"],
@@ -316,35 +312,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .act-talks text { fill: var(--ink); font-size: 9px; font-weight: var(--w-medium); }
 .act-walls { fill: none; stroke: var(--paper); stroke-width: 2; pointer-events: none; }
 .act-label { fill: var(--ink); font-size: var(--fs-axis); pointer-events: none; }
-/* Agent panel: a chip per agent, one always open (and followed on the map); clicking it again re-centres the map on them. */
-#inspector { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr); }
-#inspector > .agent-strip { grid-column: 1 / -1; grid-row: 2; }
-.open-name { grid-column: 1; grid-row: 1; align-self: center; margin: 0; padding-left: var(--card-x); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-head); font-weight: var(--w-medium); color: var(--ink-head); }
+#inspector { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); }
+.agent-pick { grid-column: 1; grid-row: 1; align-self: center; min-width: 0; padding-left: var(--space-2); font-size: var(--fs-head); font-weight: var(--w-medium); }
+.ctx-pick.agent-pick > button { width: auto; max-width: 100%; }
+.agent-pick > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-pick > button > img { flex: none; }
+.ctx-pick.agent-pick > .convo-menu { left: var(--space-2); max-height: min(420px, 48vh); }
+.agent-pick .who-opt small { flex: none; display: flex; align-items: center; gap: var(--space-1); margin-left: auto; color: var(--muted); font-size: var(--fs-sub); font-variant-numeric: tabular-nums; }
+.agent-pick .stance-arrow { width: 12px; height: 12px; }
+@media (max-width: 1599px) { #inspector > .tabs .tab { padding-inline: var(--space-2); } }
+@media (max-width: 1400px) { .ctx-pick.agent-pick > button { gap: 6px; padding-right: var(--space-1); font-size: var(--fs-title); } }
 #inspector > .tabs { grid-column: 2; grid-row: 1; justify-content: flex-end; padding: 0 var(--card-x) 0 0; }
-#inspector > .pane { grid-column: 1 / -1; grid-row: 4; min-height: 0; }
-.agent-strip { display: flex; gap: 6px; padding: 0 var(--card-x) var(--space-3); }
-/* The top of the tab's card, laid out as the Memory map's header row beside it: 16px in, 34px tall, faces level with its. */
-#agent-strip { height: calc(var(--row2-h) + 2px); box-sizing: border-box; padding: var(--space-2) calc(var(--space-3) + var(--space-4)) 0; }  /* the track's height, so the tab below doesn't move while it loads */
+#inspector > .pane { grid-column: 1 / -1; grid-row: 3; min-height: 0; margin-top: var(--space-2); }
 #a-mind > .m-card { height: calc(84px + 2 * var(--space-2)); }  /* the summary's (or stance reading's) height, loaded or not */  /* top in line with the memory card beside it */
-/* The agents in a row: each a face (as the Memory map shows them), its score and trend. The open one gets a pill
-   attached to its face: the same 2px line, height and corners as the face's outline, which stays as it is, so no face
-   moves or changes shape when the pick changes. */
-#agent-strip > .agent-track { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 26px; overflow-x: auto; scrollbar-width: none;
-  --fade-l: 0px; --fade-r: 0px;  /* fitRoster: a fade on whichever side has more chips past the edge */
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); }
-/* One fixed width for every chip, whatever its score says ("–", 7, 70): a face, two digits, the trend mark and 4px, so
-   no chip or the pick's outline changes width. A score of 100 drops its mark to fit (renderRoster). */
-.chip-agent { flex: none; width: calc(24px + 4px + 2ch + 4px + 10px + 4px); overflow: hidden; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; font-size: var(--fs-sub); font-weight: var(--w-medium); color: var(--who); }
-.chip-agent:not(.lit) { background: color-mix(in srgb, var(--who) 7%, transparent); }  /* a quiet pill in their colour, so each chip reads as one in a scrolling row */
-.chip-agent:hover:not(.lit) { background: color-mix(in srgb, var(--who) 12%, transparent); }
-.chip-agent:disabled { cursor: default; opacity: .6; }
-.chip-agent img { width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; }  /* .kn-scope .faces img's size and look */
-.chip-agent .stance-arrow { width: 12px; height: 12px; margin-left: -2px; }
-.chip-agent .v { min-width: 2ch; color: var(--faint); font-weight: var(--w-regular); font-variant-numeric: tabular-nums; }
-/* The ring runs 2px out from the face on every side with its corners concentric, so at the face it meets the face's own border. */
-.chip-agent.lit { background: color-mix(in srgb, var(--who) 14%, transparent); box-shadow: inset 0 0 0 2px var(--who); }
-.chip-agent.lit .v { color: var(--ink-head); font-weight: var(--w-medium); }
 #inspector .pane { padding: calc(var(--space-3) + var(--card-y-extra)) var(--card-x) 0; overscroll-behavior: none; }
 #inspector .pane > .convo-fade { margin-top: 0; }
 /* Memory's pinned bar offsets by this padding to cover it. */
@@ -354,9 +334,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mind-stance span { color: var(--muted); font-weight: var(--w-regular); }
 .mind-stance .lbl { font-weight: var(--w-medium); color: inherit; }
 .mind-stance.none { white-space: normal; font-size: var(--fs-sub); font-weight: var(--w-regular); color: var(--muted); }
-/* The open agent's stance, under the chips on every tab; lines up with the panes' text and dates. */
 #inspector > .mind-bar:empty { display: none; }
-#inspector > .mind-bar { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+#inspector > .mind-bar { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
   height: var(--row2-h); padding: 0 calc(var(--space-3) + var(--space-4)); }
 /* Text outside the cards starts where the text inside them does, in line with the stance line. */
 :is(#inspector > .pane, #p-refl) :is(.convo-day, .hint) { padding-inline: var(--inner-x); }
@@ -904,25 +883,11 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 #settings .row { margin-top: var(--space-3); }
 .s-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .warn-box { background: var(--amber-soft); border-radius: var(--radius-card); padding: var(--space-3) var(--space-3); font-size: var(--fs-body); margin-bottom: 14px; }
-#p-usage:not([hidden]) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }  /* the charts shrink to fit; never a scrolling tab */
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 /* Asymmetric padding centers the letters optically. */
 .seg button { border: 0; background: none; padding: 1.5px var(--space-2) 0.5px; border-radius: var(--radius-inner); font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--muted); cursor: pointer; }
 /* Tinted, not plain paper: on a paper card (dark mode especially) paper alone doesn't show. */
 .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--ink-head); }
-.u-kpis { flex: none; display: flex; align-items: baseline; gap: var(--space-3); white-space: nowrap; }
-.u-tools { flex: none; display: flex; align-items: center; gap: var(--space-2); }
-.u-tools .seg { flex: none; display: flex; }
-.u-tools .seg button { min-width: 0; padding-inline: var(--space-2); }
-.u-kpis > div { display: flex; align-items: baseline; }
-.u-kpis b { font-size: var(--fs-head); line-height: 1.25; font-weight: var(--w-medium); letter-spacing: -0.01em; margin-right: var(--space-1); font-variant-numeric: tabular-nums; }
-.u-kpis span { font-size: var(--fs-meta); color: var(--faint); }
-.u-kpis > .u-live span { margin-left: var(--space-1); }
-/* Switches on top, then the time chart beside cost by agent; failed calls replace both when open. */
-/* No top padding: the switches sit 8px down, as every other tab's controls do. */
-.u-grid { flex: 1 1 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 0 var(--card-x) var(--space-2); }  /* the space under the charts = the space above the switchers */
-.u-fails-link { font-size: var(--fs-meta); }
-.u-card { min-height: 0; display: flex; flex-direction: column; position: relative; padding: var(--space-2) var(--inner-x); border-radius: var(--radius-card); background: var(--hover); }
 .us-key { margin-right: auto; display: flex; flex-wrap: wrap; gap: 2px var(--space-3); min-width: 0; color: var(--muted); font-size: var(--fs-meta); }
 .us-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 @media (max-width: 1400px) { .us-key { column-gap: 6px; font-size: var(--fs-axis); } }
@@ -932,13 +897,11 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .tip-model { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .us-tip { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; color: var(--c); }
 .us-tip:not(:has(.maker))::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
-.us-main { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-2); }
 .us-chart { min-height: 90px; overflow: hidden; }
 .panning .us-chart { cursor: grabbing; }
 .us-chart svg { display: block; }
 .us-chart .us-hour { fill: transparent; }
 .us-chart .us-hour:hover { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
-.us-rows { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .us-row { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 3px; width: 100%; padding: 5px var(--space-2); border: 0; border-radius: var(--radius-inner); background: none; color: var(--ink); font: inherit; font-size: var(--fs-sub); text-align: left; cursor: pointer; }
 .us-row:hover { background: var(--row-hover); }
 .us-row[aria-pressed="true"] { background: var(--row-on); }
@@ -968,11 +931,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .chart-tip .tip-rows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-3); margin-top: var(--space-1); }
 .chart-tip .tip-rows > span:nth-child(odd) { font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
 .chart-tip .tip-rows > span:nth-child(even) { color: var(--ink); font-variant-numeric: tabular-nums; }
-.u-fails { flex: 1 1 0; min-height: 0; overflow: auto; }  /* a long list scrolls in its card, not the tab */
-.u-errlog { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); }
-.u-errlog .result { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-family: var(--mono); font-size: var(--fs-meta); line-height: 1.6; }
-.u-errlog .result .cmd { flex: none; font-size: var(--fs-meta); color: var(--brick); }
-.u-errlog .result .msg { min-width: 0; flex: 1; color: var(--muted); }
 .u-copy { margin-left: auto; flex: none; display: inline-flex; border: 0; background: none; padding: 2px; border-radius: var(--radius-inner); color: var(--muted); cursor: pointer; }
 .u-copy:hover { color: var(--ink); background: var(--hover); }
 .u-copy svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1370,7 +1328,7 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 .ag-x:hover { color: var(--ink-head); }
 #topic-bars.x-wait .ag-x { visibility: hidden; }
 .ag-x.ag-all { font-size: 11px; }  /* one agent left: brings everyone back in the ×'s place */  /* after a hide, the next tile's × waits for the pointer to move, so a double-click hides one */
-.ag-head img { width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; }  /* the agent card's faces (.chip-agent img) */
+.ag-head img { width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; }
 .ag-bars { flex: 1; min-height: 0; position: relative; display: flex; align-items: stretch; gap: 1px; border-bottom: 1px solid var(--faint);
   background: linear-gradient(to top, var(--line) 1px, transparent 1px) 0 100% / 100% var(--tick); }  /* a faint line every --tick */
 .ag-b { flex: 1; min-width: 0; display: flex; align-items: flex-end; cursor: pointer; }
@@ -1595,7 +1553,7 @@ dialog .w-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; 
 dialog .w-when.seg { gap: 2px; }
 dialog .w-when.seg label.w-pick { padding: 1.5px var(--space-2) 0.5px; border: 0; border-radius: var(--radius-inner); background: none; font-size: var(--fs-meta); color: var(--muted); }
 dialog .w-when.seg label.w-pick:has(input:checked) { background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--ink-head); }
-.w-people .w-pick:has(input:checked) { background: color-mix(in srgb, var(--who) 18%, var(--paper)); border-color: var(--who); }  /* in their colour, as the agent chips */
+.w-people .w-pick:has(input:checked) { background: color-mix(in srgb, var(--who) 18%, var(--paper)); border-color: var(--who); }
 dialog textarea { display: block; width: 100%; resize: vertical; border: 1px solid var(--line); background: var(--paper); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
 /* The game-time input sits beside the choice, its space kept when hidden, so the dialog never changes height. */
 .w-when-row { display: flex; align-items: center; gap: var(--space-2); }
@@ -1754,7 +1712,7 @@ body { background: var(--panel); }
 
 /* Every tab sits in one gray card, as the panes beside it do, its top level with theirs: the agents, then the stance
    line, then the tab. It's drawn behind the three grid rows; the pane keeps its old inset (card's 12px + 4px). */
-#inspector::before { content: ""; grid-column: 1 / -1; grid-row: 2 / 5; margin: 0 var(--space-3); border-radius: 8px; background: var(--paper); }
+#inspector::before { content: ""; grid-column: 1 / -1; grid-row: 2 / 4; margin: 0 var(--space-3); border-radius: 8px; background: var(--paper); }
 #inspector > :is(.mind-bar, .pane) { --panel: var(--paper); }
 /* The tabs' content 24px in from the card's sides, 8px further in than the agent row above it, as the Memory map's
    When and Topics sit under its header row; 8px at its foot. */
@@ -1763,12 +1721,10 @@ body { background: var(--panel); }
 #inspector :is(#a-stance, #a-mind, #a-profile) .m-card, #a-mind .convo-row { background: none; }
 #inspector :is(#a-stance, #a-mind, #a-profile) .m-card { padding-top: 0; }  /* a label sits right over its text, as Conversations' days do */
 /* The interview's own header carries its stance line. */
-#inspector > #a-ask:not([hidden]) { margin: 0 var(--space-3); padding-inline: var(--space-5); }
+#inspector > #a-ask:not([hidden]) { margin: var(--space-2) var(--space-3) 0; padding-inline: var(--space-5); }
 #a-ask #ask-form.ask-bar { margin-inline: calc(-1 * var(--space-5)); }
 #a-ask #ask-form.ask-bar::before { border-radius: 0 0 8px 8px; }
 #a-ask .ask-bar input { background: var(--lift); }
-/* Each tab's header row out to the agent chips' edges, left and right: the Stance and Profile tabs' first label, the
-   Day switcher and stepper, the interview's row. */
 #inspector > #a-stance > .convo-day:first-child { padding-inline: 0; }
 #a-mind .plan-card > .plan-head { left: 0; right: 0; }
 #a-ask .convo-bar.ask-top { margin-inline: calc(var(--space-4) - var(--space-5)); }
@@ -1919,8 +1875,10 @@ body { background: var(--panel); }
 .kg-link > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .kg-link > small { flex: none; }
 #p-mind:not([hidden]) { position: relative; display: flex; flex-direction: column; padding-block: 0; overflow: hidden; }
-#mind-main { display: contents; }
-#p-mind .convo-bar { flex: none; margin-bottom: var(--space-1); }
+#p-mind .convo-bar { flex: none; margin-bottom: 0; }
+#p-mind .kn-body { margin-inline: var(--inner-x) 0; }
+#p-mind #mind-bar::after { display: none; }
+#mind-map { position: relative; min-width: 0; min-height: 0; }
 .mt-id { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-sub); white-space: nowrap; }
 .mt-id .mt-who { width: auto; margin-left: var(--space-2); }
 .mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
@@ -1952,11 +1910,8 @@ body { background: var(--panel); }
 .mh-num { fill: var(--faint); font-variant-numeric: tabular-nums; }
 .mh-shape { fill: color-mix(in srgb, var(--c) 28%, transparent); stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; }
 .mh-other { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 3 3; }
-.mt-id .w-link, .mm-was { color: var(--amber); }
-.mm { flex: none; display: block; margin: var(--space-1) 0 0 var(--inner-x); overflow: visible; font-size: var(--fs-meta); }
-.mm-axis { fill: var(--faint); }
-.mm-rule { stroke: var(--line); opacity: .45; }
-.mm-zero { stroke: var(--faint); stroke-dasharray: 2 4; opacity: .7; }
+#mind-facts .w-link, .mm-was { color: var(--amber); }
+.mm { display: block; overflow: visible; font-size: var(--fs-meta); }
 .mm-link { stroke: var(--line); }
 .mm-link.heard { opacity: .45; }
 .mm-link.on { opacity: 1; stroke: var(--muted); stroke-width: 1.5; }
@@ -1972,19 +1927,20 @@ body { background: var(--panel); }
 .mm-label.mm-was { fill: var(--amber); }
 .mm-now { font-size: 14px; font-weight: var(--w-medium); text-anchor: middle; }
 .mm-core { fill: var(--panel); stroke: var(--c); stroke-width: 2; }
-#mind-pop { position: absolute; top: 44px; bottom: var(--space-2); right: calc(var(--card-x) + var(--inner-x) - 3px); box-sizing: border-box; width: 194px; padding: 0 3px; overflow-y: auto; color: var(--muted); font-size: var(--fs-meta); line-height: 16px; scrollbar-width: none; }
-#mind-pop h3 { margin: 0 0 var(--space-1); color: var(--ink-head); font-size: var(--fs-sub); font-weight: var(--w-medium); line-height: 18px; }
-#mind-pop p { margin: 0 0 var(--space-2); }
+#mind-facts { color: var(--muted); line-height: 16px; }
+#mind-facts .kn-tops-head { gap: var(--space-2); min-height: 26px; margin-bottom: var(--space-1); }
+#mind-facts .kn-tops-head b { color: var(--ink-head); font-size: var(--fs-sub); font-weight: var(--w-medium); }
+#mind-facts p { margin: 0 0 var(--space-2); }
+#mind-facts .kn-top-row + p { margin-top: var(--space-2); }
+.mm-key, .mm-key:hover { background: none; color: var(--muted); cursor: default; }
+.mm-key.none i { background: none; box-shadow: inset 0 0 0 1px var(--muted); }
 .mm-fact > :first-child { flex: none; }
 .mm-fact .mm-was { white-space: nowrap; }
 .mm-fact { display: flex; justify-content: space-between; gap: var(--space-2); min-height: 20px; }
 .mm-fact > :last-child { color: var(--ink-head); text-align: right; font-variant-numeric: tabular-nums; }
-.mm-key { display: flex; align-items: center; gap: var(--space-2); min-height: 20px; }
-.mm-key svg { flex: none; }
-#mind-tune:not(:empty) { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line); }
-#mind-pop .ctx-slide { grid-template-columns: minmax(0, 1fr) 2.2em 14px; gap: 0 var(--space-2); margin-inline: 0; padding: 2px 0; min-height: 24px; font-size: var(--fs-meta); }
-#mind-pop .ctx-slide:is(:hover, :focus-within) { background: none; }
-#mind-pop .ctx-slide label { grid-column: 1 / -1; line-height: 16px; white-space: normal; }
+#mind-tune .ctx-slide { flex: none; grid-template-columns: minmax(0, 1fr) 2.2em 14px; gap: 0 var(--space-2); margin-inline: 0; padding: 2px 0; min-height: 24px; font-size: var(--fs-meta); }
+#mind-tune .ctx-slide:is(:hover, :focus-within) { background: none; }
+#mind-tune .ctx-slide label { grid-column: 1 / -1; line-height: 16px; white-space: normal; }
 .pv-for { color: var(--up); }
 .pv-against { color: var(--down); }
 .pv-mixed { color: var(--faint); }
@@ -2281,12 +2237,10 @@ div.uo-row:hover { background: none; }
           <div class="search-line" data-for="p-convos" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="convo-q" type="search" placeholder="Search" aria-label="Search chats"></div>
           <div class="search-line" data-for="p-events" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="w-q" type="search" placeholder="Search" aria-label="Search whispers"></div>
           <div class="search-line" data-for="p-refl" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label" id="mem-q-label">Steer map</span><input class="log-search" id="mem-q" type="search" placeholder="Steer map" aria-label="Search memories; Enter steers the map by it"></div>
-          <div class="u-kpis" id="usage-kpis"></div>
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Chats</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-mind">Mind</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="p-usage">Usage</button>
       </div>
       <div class="pane" id="p-convos" hidden></div>
       <div hidden id="convo-filter-home"><button class="btn icon" id="convo-filter" type="button" data-filter-toggle aria-expanded="false" aria-label="Filter by agent" title="Filter by agent"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div>
@@ -2304,8 +2258,7 @@ div.uo-row:hover { background: none; }
         </div>
         <div id="w-list"></div>
       </div>
-      <div class="pane" id="p-mind" hidden><div id="mind-main"></div><div id="mind-pop" role="group" aria-label="The picked part" hidden><div id="mind-facts"></div><div id="mind-tune"></div></div></div>
-      <div class="pane" id="p-usage" hidden></div>
+      <div class="pane" id="p-mind" hidden><div class="convo-bar" id="mind-bar"></div><div class="kn-body"><aside class="kn-rail"><div class="kn-lens" id="mind-side" role="group" aria-label="The picked part" hidden><div id="mind-facts"></div><div class="kn-tops" id="mind-tune"></div></div></aside><div id="mind-map"></div></div></div>
     </section>
   </div>
   <div class="col-side">
@@ -2338,9 +2291,8 @@ div.uo-row:hover { background: none; }
     </section>
 
     <section class="card" aria-label="Agents" id="inspector">
-      <div class="agent-strip" id="agent-strip" role="toolbar" aria-label="Agents"></div>
+      <div class="ctx-pick agent-pick" id="agent-pick"></div>
       <div class="mind-bar" id="stance-line"></div>
-      <h2 class="open-name" id="open-name"></h2>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" aria-selected="true" data-pane="a-stance">Stance</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="a-mind">Day</button>
@@ -6319,59 +6271,33 @@ $("log-jump").onclick = () => { $("p-log").scrollTop = $("p-log").scrollHeight; 
 /* ---------------- roster + inspector ---------------- */
 
 function renderRoster() {
-  const strip = $("agent-strip"), left = strip.querySelector(".agent-track")?.scrollLeft;  // kept across a rebuild
-  let roster = data?.sim?.roster || [];
-  const preview = !roster.length;
-  if (preview) roster = rosterOrder().map((name) => ({name}));
-  paint(strip, `<div class="agent-track">${roster.map((a) => {
-    const st = preview ? null : agentStance(a.name), open = a.name === openAgent;
-    // The same hover as the stance score by the name; before a reading, just the name.
-    const tip = st ? stanceTipHtml(a.name, st) : `<b>${esc(a.name)}</b>`;
-    // No reading (or still loading): a dash and an empty mark in their place, so the chip doesn't change size.
-    const score = st ? `<span class="v">${st.score}</span>${st.score >= 100 ? "" : stanceArrow(a.name, false)}` : `<span class="v">–</span><svg class="stance-arrow" viewBox="-6 -6 12 12" aria-hidden="true"></svg>`;
-    return `<button class="chip-agent${open ? " lit" : ""}" type="button" data-chip="${esc(a.name)}" aria-pressed="${open}" aria-label="${esc(a.name)}" style="--who:${agentColor(a.name)}" ${preview ? "disabled" : `data-tip-html="${esc(tip)}"`}><img src="${sprite(a.name)}" alt="">${score}</button>`;
-  }).join("") || `<span class="empty">${noData("agents")}</span>`}</div>`);
-  paint($("open-name"), openAgent && !preview ? `<span style="color:${agentColor(openAgent)}">${esc(openAgent)}</span>` : "");
-  fitRoster(left);
+  const box = $("agent-pick"), trigger = () => box.querySelector("[data-ctx-pick]"), shown = trigger()?.getAttribute("aria-expanded") === "true", held = box.contains(document.activeElement);
+  const roster = (data?.sim?.roster || []).map((a) => a.name), names = roster.length ? roster : rosterOrder(), name = names.includes(openAgent) ? openAgent : names[0];
+  const option = (n) => {
+    const st = agentStance(n), tip = st ? stanceTipHtml(n, st) : `<b>${esc(n)}</b>`;
+    return `<button class="who-opt" type="button" role="option" data-agent-pick="${esc(n)}" aria-selected="${n === name}" aria-pressed="${n === name}" style="--who:${agentColor(n)}" data-tip-html="${esc(tip)}"><img src="${sprite(n)}" alt=""><span>${esc(n)}</span><small>${st ? `${st.score}${stanceArrow(n, false)}` : "–"}</small></button>`;
+  };
+  paint(box, name ? `<button type="button" data-ctx-pick aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(name)}, choose an agent" style="--who:${agentColor(name)}"${roster.length ? "" : " disabled"}><img src="${sprite(name)}" alt=""><span>${esc(name)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="convo-menu" role="listbox" aria-label="Agents" hidden>${names.map(option).join("")}</span>` : `<span class="empty">${noData("agents")}</span>`);
+  if (shown && trigger()) ctxPick(trigger());
+  if (held && !box.contains(document.activeElement)) trigger()?.focus();
 }
-// Too narrow for every chip: the row scrolls, faded at an edge with more past it. Where it was scrolled stays put;
-// a newly opened agent or a resize brings the open chip into view (the track alone, never the page).
-let rosterLit = null;
-function fitRoster(left) {
-  const track = $("agent-strip").querySelector(".agent-track"), lit = track?.querySelector(".lit");
-  if (!track) return;
-  if (left != null && openAgent === rosterLit) track.scrollLeft = left;
-  else if (lit) {
-    const c = lit.getBoundingClientRect(), t = track.getBoundingClientRect();
-    track.scrollLeft += c.left < t.left ? c.left - t.left : c.right > t.right ? c.right - t.right : 0;
-  }
-  rosterLit = openAgent;
-  rosterFade();
-}
-function rosterFade() {
-  const track = $("agent-strip").querySelector(".agent-track");
-  if (!track) return;
-  track.style.setProperty("--fade-l", track.scrollLeft > 1 ? "24px" : "0px");
-  track.style.setProperty("--fade-r", track.scrollWidth - track.clientWidth - track.scrollLeft > 1 ? "24px" : "0px");
-}
-$("agent-strip").addEventListener("scroll", rosterFade, {capture: true, passive: true});
-new ResizeObserver(() => fitRoster()).observe($("agent-strip"));
-
-// Chips: a click opens that agent.
-$("agent-strip").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-chip]");
-  if (!b) return;
-  if (b.dataset.chip === openAgent) return;
-  openAgentPanel(b.dataset.chip);
+$("agent-pick").addEventListener("click", (e) => {
+  const trigger = e.target.closest("[data-ctx-pick]"), name = e.target.closest("[data-agent-pick]")?.dataset.agentPick;
+  if (trigger) ctxPick(trigger.getAttribute("aria-expanded") === "true" ? null : trigger);
+  if (!name) return;
+  ctxPick();
+  $("agent-pick").querySelector("[data-ctx-pick]").focus();
+  if (name !== openAgent) openAgentPanel(name);
 });
-$("agent-strip").addEventListener("keydown", (e) => {
-  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-  const chips = [...$("agent-strip").querySelectorAll("[data-chip]")];
-  const i = chips.findIndex((c) => c.dataset.chip === openAgent), next = chips[i + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1)];
-  if (!next) return;
+$("agent-pick").addEventListener("keydown", (e) => {
+  const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key], options = [...$("agent-pick").querySelectorAll("[data-agent-pick]")];
+  if (e.key === "Escape") $("agent-pick").querySelector("[data-ctx-pick]").focus();
+  if (!step) return;
   e.preventDefault();
-  openAgentPanel(next.dataset.chip);
-  $("agent-strip").querySelector(`[data-chip="${CSS.escape(next.dataset.chip)}"]`)?.focus();
+  const next = options[options.findIndex((o) => o.dataset.agentPick === openAgent) + step];
+  if (!next) return;
+  openAgentPanel(next.dataset.agentPick);
+  $("agent-pick").querySelector('[aria-selected="true"]').scrollIntoView({block: "nearest"});
 });
 
 function refreshFocus() {
@@ -6470,7 +6396,7 @@ function stanceTipHtml(name, st) {
     ...(st.time ? [["Read", esc(dayTime(parseGameTime(st.time)))]] : [])]);
 }
 
-// The ▲▼● trend mark with its stance tooltip, as on the agent chips.
+// The ▲▼● trend mark with its stance tooltip.
 function stanceArrow(name, tip = true) {
   const st = agentStance(name);
   if (!st) return "";
@@ -7160,10 +7086,10 @@ function switchRun(name) {
   rp.run = null;
   setFocus({step: null});  // drop the last replay's time cursor
   convoBack = null;
-  stanceZoom = spendDash.zoom = spendDash.agent = null;
+  stanceZoom = null;
   pending.clear();
   if (ctx.page) ctxClose();
-  poll(); pollUsage();
+  poll();
 }
 
 function foldSide(folded) {
@@ -7332,7 +7258,7 @@ async function poll() {
     }
     ctxSync(); renderHeader(); renderSettings(); renderRoster(); renderAgent(); renderInterview();
     renderTitle();
-    renderConvos(); renderEvents(); renderMemory(); renderResults(); renderStance(); renderTrail(); renderNetwork(); actLoad(); renderMind(); if (!usage) renderUsage();
+    renderConvos(); renderEvents(); renderMemory(); renderResults(); renderStance(); renderTrail(); renderNetwork(); actLoad(); renderMind();
     if ($("whisper-dialog").open) updateWhisperForm();
     saveState();
   } catch (e) { /* frontend server restarting */ }
@@ -7649,14 +7575,13 @@ const mindPush = (x) => Math.abs(x.push) < .005 ? "None" : `${x.push < 0 ? "Agai
 const mindReach = (x) => { const n = x.swing * 50; return !x.swing ? "Nothing" : n < 1 ? "Under 1 point" : `${Math.round(n)} point${Math.round(n) === 1 ? "" : "s"}`; };
 const mindKind = (x) => x.id in MIND_PARTS && !["anchoring", "uptake", "trust"].includes(x.id) ? "unused" : x.swing ? "" : "none";
 const mindTone = (x) => Math.abs(x.push) < .005 ? "var(--muted)" : `var(--${x.push < 0 ? "down" : "up"})`;
-const MIND_ROWS = [["Traits,", "values"], ["Weights"], ["Care"], ["Reasons,", "effects"], ["Topics"], ["Stance"]], MIND_SHARE = [.24, .15, .11, .28, .12, .1];
+const MIND_SHARE = [.24, .15, .11, .28, .12, .1];
 const mindSpan = (sets) => Math.max(1, ...sets.flatMap((pushes) => [1, -1].map((side) => pushes.reduce((n, x) => n + Math.max(0, x * side), 0))));
 function mindPlaces(dots, size, span, x0, x1, H) {
-  const out = {}, bands = [], half = (x1 - x0) / 2, mid = x0 + half;
+  const out = {}, half = (x1 - x0) / 2, mid = x0 + half;
   let foot = H;
   MIND_SHARE.forEach((share, row) => {
     const tall = share * H, y = foot - tall / 2, put = [];
-    bands.push([foot - tall, foot]);
     foot -= tall;
     for (const x of dots.filter((d) => d.row === row).sort((a, b) => size(b) - size(a))) {
       const r = size(x), at = mid + Math.max(-1, Math.min(1, x.push / span)) * half, room = Math.max(0, tall / 2 - r - 1), tries = [];
@@ -7666,12 +7591,11 @@ function mindPlaces(dots, size, span, x0, x1, H) {
       out[x.id] = [spot[1], spot[2]];
     }
   });
-  return {at: out, bands, mid};
+  return out;
 }
 function mindMapHtml(base, a, W, H) {
-  const LEFT = 62, FOOT = 16, CORE = 15, dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing), size = (x) => x.id === "stance" ? CORE : x.swing ? Math.max(2, Math.min(W, H) * .045 * Math.sqrt(x.swing)) : 3;
-  const {at: spot, bands, mid} = mindPlaces(a.dots, size, mindSpan([...mind.d.agents, a].map((x) => x.points.map((y) => y.push))), LEFT + 12, W - 12, H - FOOT), row = Object.fromEntries(a.dots.map((x) => [x.id, x.row]));
-  const axes = `${bands.map(([top, foot], i) => `${i ? `<line class="mm-rule" x1="0" x2="${W}" y1="${foot.toFixed(1)}" y2="${foot.toFixed(1)}"/>` : ""}<text class="mm-axis" y="${((top + foot) / 2 + 4 - (MIND_ROWS[i].length - 1) * 7).toFixed(1)}">${MIND_ROWS[i].map((t, n) => `<tspan x="0" dy="${n * 14}">${t}</tspan>`).join("")}</text>`).join("")}<line class="mm-zero" x1="${mid}" x2="${mid}" y1="0" y2="${H - FOOT}"/><text class="mm-axis" x="${LEFT}" y="${H - 3}">Against</text><text class="mm-axis" x="${mid}" y="${H - 3}" text-anchor="middle">0</text><text class="mm-axis" x="${W}" y="${H - 3}" text-anchor="end">For</text>`;
+  const CORE = 15, dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing), size = (x) => x.id === "stance" ? CORE : x.swing ? Math.max(2, Math.min(W, H) * .045 * Math.sqrt(x.swing)) : 3;
+  const spot = mindPlaces(a.dots, size, mindSpan([...mind.d.agents, a].map((x) => x.points.map((y) => y.push))), 12, W - 12, H), row = Object.fromEntries(a.dots.map((x) => [x.id, x.row]));
   const focus = dots.some((x) => x.id === mind.at) ? mind.at : dots[0].id;
   const lines = a.feeds.filter(([from, to]) => row[from] !== row[to]).map(([from, to]) => { const on = mind.open && [from, to].includes(mind.open), [[x1, y1], [x2, y2]] = [spot[from], spot[to]]; return [on, `<line class="mm-link${["trust", "uptake"].includes(from) ? " heard" : ""}${on ? " on" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`]; }).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join("");
   const marks = dots.map((x) => {
@@ -7681,10 +7605,10 @@ function mindMapHtml(base, a, W, H) {
   const taken = a.dots.filter((x) => size(x) >= 3).map((x) => { const [cx, cy] = spot[x.id], r = size(x); return [cx - r, cy - r, cx + r, cy + r, r > 8 ? 2 : 1]; }), labels = [];
   const label = (x, must, spare = 0, most = 24) => {
     const full = `${x.who ? `${firstName(x.who)}: ` : ""}${mindName(x)}`, text = full.length > most ? `${full.slice(0, most - 1).trimEnd()}…` : full, w = labelWidth([text]) * 12 / 11, r = size(x) + 4, [cx, cy] = spot[x.id];
-    const tries = [[cx + r, cy], [cx - r - w, cy], [cx - w / 2, cy - r - 6], [cx - w / 2, cy + r + 6]].map(([left, mid]) => [Math.max(LEFT, Math.min(W - w, left)), mid]);
-    const hits = ([left, mid]) => mid < 6 || mid > H - FOOT - 6 ? 99 : taken.reduce((n, [x0, y0, x1, y1, cost]) => n + (left < x1 && left + w > x0 && mid - 7 < y1 && mid + 7 > y0 ? cost : 0), 0);
+    const tries = [[cx + r, cy], [cx - r - w, cy], [cx - w / 2, cy - r - 6], [cx - w / 2, cy + r + 6]].map(([left, mid]) => [Math.max(0, Math.min(W - w, left)), mid]);
+    const hits = ([left, mid]) => mid < 6 || mid > H - 6 ? 99 : taken.reduce((n, [x0, y0, x1, y1, cost]) => n + (left < x1 && left + w > x0 && mid - 7 < y1 && mid + 7 > y0 ? cost : 0), 0);
     const best = tries.reduce((p, q) => hits(q) < hits(p) ? q : p);
-    if (hits(best) > spare && most > 18 && full.length > 18) return label(x, must, spare, 18);
+    if (hits(best) && most > 18 && full.length > 18) return label(x, must, spare, 18);
     if (hits(best) > spare && !must) return;
     taken.push([best[0], best[1] - 7, best[0] + w, best[1] + 7, 9]);
     labels.push(`<text class="mm-label${must ? " on" : ""}" x="${best[0].toFixed(1)}" y="${(best[1] + 4).toFixed(1)}">${esc(text)}</text>`);
@@ -7693,15 +7617,16 @@ function mindMapHtml(base, a, W, H) {
   if (was) taken.push([sx + CORE, sy - 8, sx + CORE + 50, sy + 8, 9]);
   if (picked) label(picked, true);
   dots.slice(0, MIND_LABELS).filter((x) => x !== picked && x.swing).forEach((x, i) => label(x, false, i < 5 ? 1 : 0));
-  return `<svg class="mm" width="${W}" height="${H}" role="group" aria-label="${esc(`Every part of the mind of ${a.name}. Arrow keys go from the biggest to the smallest`)}">${axes}${lines}${marks}<g${mindTip(`Stance ${mindScore(a)}/100\n${band.label}`)}><circle class="mm-core" style="--c:${band.color}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${CORE}"/><text class="mm-now" fill="${band.color}" x="${sx.toFixed(1)}" y="${(sy + 5).toFixed(1)}">${mindScore(a)}</text></g>${labels.join("")}${was}</svg>`;
+  return `<svg class="mm" width="${W}" height="${H}" role="group" aria-label="${esc(`Every part of the mind of ${a.name}. Arrow keys go from the biggest to the smallest`)}">${lines}${marks}<g${mindTip(`Stance ${mindScore(a)}/100\n${band.label}`)}><circle class="mm-core" style="--c:${band.color}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${CORE}"/><text class="mm-now" fill="${band.color}" x="${sx.toFixed(1)}" y="${(sy + 5).toFixed(1)}">${mindScore(a)}</text></g>${labels.join("")}${was}</svg>`;
 }
 function mindFacts(base, a) {
-  const find = (x, id) => x.dots.find((y) => y.id === id), x = find(a, mind.open), key = (cls, tone, text) => `<div class="mm-key"><svg width="10" height="10" aria-hidden="true"><circle class="mm-mark ${cls}" style="--c:${tone}" cx="5" cy="5" r="${cls ? 3 : 4.5}"/></svg>${text}</div>`;
-  if (!x) return `${key("", "var(--up)", "Pushes toward for")}${key("", "var(--down)", "Pushes toward against")}${key("none", "", "No effect on the stance")}${key("unused", "", "Saved, never used")}<p style="margin-top:var(--space-2)">Left is against, right is for. Bigger dots can move the stance more. Pick one to try a change.</p>`;
+  const find = (x, id) => x.dots.find((y) => y.id === id), x = find(a, mind.open), key = (cls, tone, text) => `<div class="kn-top-row mm-key ${cls}" style="--c:${tone}"><i></i><span>${text}</span></div>`;
+  const head = (title) => `<div class="kn-tops-head">${title}${Object.keys(mind.set).length ? `<button type="button" class="w-link" data-mind-reset>Reset</button>` : ""}</div>`;
+  if (!x) return `${head("<span>Key</span>")}${key("", "var(--up)", "Pushes toward for")}${key("", "var(--down)", "Pushes toward against")}${key("none", "var(--muted)", "No effect on the stance")}${key("", "color-mix(in srgb, var(--faint) 45%, var(--panel))", "Saved, never used")}<p>Left is against, right is for. Bigger dots count more. Pick one to try a change.</p>`;
   const old = find(base, x.id), row = (label, show) => { const [now, was] = [show(x), show(old)]; return `<div class="mm-fact"><span>${label}</span><span>${now}${now === was ? "" : ` <span class="mm-was">was ${was.split(" ")[0] === now.split(" ")[0] ? was.split(" ").slice(1).join(" ") || was : was}</span>`}</span></div>`; };
   const next = a.feeds.filter(([from]) => from === x.id).map(([, to]) => to), own = next.filter((to) => to.startsWith("reason.")).length;
   const feeds = own ? [`${own} ${x.id === "anchoring" ? "reason" : "heard point"}${own === 1 ? "" : "s"}`] : next.map((to) => to === "stance" ? "Stance" : mindName(find(a, to)));
-  return `<h3>${esc(mindName(x))}</h3><p>${esc(mindAbout(x))}</p>${x.value == null ? "" : row(x.id.startsWith("effect") ? "Expected change" : "Value", (y) => y.value.toFixed(2).replace("-", "−"))}
+  return `${head(`<b>${esc(mindName(x))}</b>`)}<p>${esc(mindAbout(x))}</p>${x.value == null ? "" : row(x.id.startsWith("effect") ? "Expected change" : "Value", (y) => y.value.toFixed(2).replace("-", "−"))}
     ${mindKind(x) === "unused" ? "" : row(x.row < 3 ? "What it feeds" : "Pushes now", mindPush) + row("Can move stance", mindReach)}${feeds.length ? `<div class="mm-fact"><span>Feeds</span><span>${esc(feeds.join(", "))}</span></div>` : ""}`;
 }
 function mindSliders(base) {
@@ -7719,10 +7644,11 @@ function mindOpen(id) {
   if (id) mind.at = id;
   renderMind();
   $("mind-tune").innerHTML = id ? mindSliders(mindSaved()) : "";
-  $("mind-pop").scrollTop = 0;
+  $("mind-tune").scrollTop = 0;
+  markListEnd($("mind-tune"));
   if (id) ctxSlides($("mind-tune"), mind.set, mindSaved().controls);
 }
-const mindDot = (id) => [...$("mind-main").querySelectorAll("[data-mind-dot]")].find((g) => g.dataset.mindDot === id);
+const mindDot = (id) => [...$("mind-map").querySelectorAll("[data-mind-dot]")].find((g) => g.dataset.mindDot === id);
 function mindHex(values, axes, {color, r, weights}) {
   const left = 72, right = 102, reach = r * Math.cos(Math.PI / 6), W = Math.round(left + right + 16 + reach * 2), H = Math.round(r * 2 + 48), cx = left + 8 + reach, cy = H / 2;
   const at = (i, v) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * r * v, cy + Math.sin(a) * r * v]; };
@@ -7758,24 +7684,24 @@ function mindCareHtml(a, r, d) {
     <div class="mt-scroll"><div class="mt-values">${values.map(([k, v]) => `<div class="mt-row${d.quiet_values.includes(k) ? " dim" : ""}"><span>${esc(mindValue(k))}</span><span class="ctx-num">${v.toFixed(2)}</span></div>`).join("")}</div></div></div>`;
 }
 function renderMind() {
-  const box = $("p-mind"), main = $("mind-main"), who = `${mindSim()}|${openAgent}`;
+  const map = $("mind-map"), who = `${mindSim()}|${openAgent}`;
   if (mind.who !== who) { Object.assign(mind, {who, set: {}, now: null, open: null}); $("mind-tune").innerHTML = ""; }
-  if (box.hidden) return;
+  if ($("p-mind").hidden) return;
   mindLoad();
-  $("mind-pop").hidden = !mindSaved()?.dots?.length;
+  $("mind-side").hidden = !mindSaved()?.dots?.length;
   const d = mind.d;
-  if (!d) return paint(main, emptyMsg("Loading…"));
-  if (d.error) return paint(main, emptyMsg(esc(d.error)));
-  const base = mindSaved(), a = base && {...base, ...mind.now}, w = box.clientWidth - 32, h = box.clientHeight - 38;
+  if (!d || d.error) { paint($("mind-bar"), ""); return paint(map, emptyMsg(d ? esc(d.error) : "Loading…")); }
+  const base = mindSaved(), a = base && {...base, ...mind.now};
   const note = d.start ? "This run saved no minds, so this is the starting persona." : `Their mind at the end of the run, ${d.formula === "run" ? "in the formula that run used (the Agents page uses today's, so its total can differ)" : d.matches ? "worked out as the run did" : "in today's formula; the run recorded slightly different numbers"}. The score on the agent card's Stance tab is a judge's reading instead.`;
   const band = a && stanceBand(Math.round((a.stance + 1) * 50)), how = a && (d.start ? `Starting persona, ${band.label.toLowerCase()}\n${note}` : `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 on the stance chart's scale\nWorked out from their mind, not read by the judge, so it can sit in a different band from the chart. ${note}`);
-  const tried = mind.now ? `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 with your changes\nIt was ${Math.round((base.stance + 1) * 50)}/100. Nothing is saved.` : `${how} On the map, left is against, right is for, and bigger dots can move the stance more.`;
-  const id = a ? `<span class="kn-faces mt-who"><button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="true" style="--who:${agentColor(a.name)}" aria-label="${esc(a.name)}"${mindTip(a.name)}><img src="${sprite(a.name)}" alt=""></button></span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span style="color:${band.color}"${mindTip(tried)}>${esc(band.label)}</span>`}${info(tried)}${Object.keys(mind.set).length ? `<button type="button" class="w-link" data-mind-reset>Reset</button>` : ""}` : "";
+  const tried = mind.now ? `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 with your changes\nIt was ${Math.round((base.stance + 1) * 50)}/100. Nothing is saved.` : how;
+  const id = a ? `<span class="kn-faces mt-who"><button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="true" style="--who:${agentColor(a.name)}" aria-label="${esc(a.name)}"${mindTip(a.name)}><img src="${sprite(a.name)}" alt=""></button></span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span style="color:${band.color}"${mindTip(tried)}>${esc(band.label)}</span>`}${info(tried)}` : "";
   const ready = a?.dots?.length, held = document.activeElement?.closest?.("[data-mind-dot]")?.dataset.mindDot;
   const body = !a ? emptyMsg(`No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.`)
-    : ready ? mindMapHtml(base, a, w - 188 - 28, h - 12) : emptyMsg(a.dots ? "The map couldn't be worked out." : "Loading…");
-  paint(main, `<div class="convo-bar"><span class="mt-id">${id}</span></div>${body}`);
-  if (held && !main.contains(document.activeElement)) mindDot(held)?.focus();
+    : ready ? mindMapHtml(base, a, map.clientWidth - 8, map.clientHeight) : emptyMsg(a.dots ? "The map couldn't be worked out." : "Loading…");
+  paint($("mind-bar"), `<span class="mt-id">${id}</span>`);
+  paint(map, body);
+  if (held && !map.contains(document.activeElement)) mindDot(held)?.focus();
   if (ready) paint($("mind-facts"), mindFacts(base, a));
   if (a && !base.dots && !mind.busy) mindTry();
 }
@@ -7794,10 +7720,11 @@ $("p-mind").addEventListener("keydown", (e) => {
   if (!dot || !(step || ["Enter", " "].includes(e.key))) return;
   e.preventDefault();
   if (!step) { mindOpen(dot.dataset.mindDot); $("mind-tune").querySelector("input")?.focus(); return; }
-  const all = [...$("mind-main").querySelectorAll("[data-mind-dot]")];
+  const all = [...$("mind-map").querySelectorAll("[data-mind-dot]")];
   all[(all.indexOf(dot) + step + all.length) % all.length].focus();
 });
 new ResizeObserver(renderMind).observe($("p-mind"));
+$("mind-tune").addEventListener("scroll", (e) => markListEnd(e.target), {passive: true});
 $("p-mind").addEventListener("mousemove", chartTipMove);
 $("p-mind").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
 
@@ -7806,16 +7733,15 @@ $("p-mind").addEventListener("mouseleave", () => { $("chart-tip").hidden = true;
 const usd = (n) => n == null ? "n/a" : n >= 100 ? `$${n.toFixed(0)}` : n >= 1 ? `$${n.toFixed(2)}` : n >= 0.01 ? `$${n.toFixed(3)}` : n >= 0.0001 ? `$${n.toFixed(4)}` : n > 0 ? "under $0.0001" : "$0";
 const num = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n || 0));
 
-let usageFailsOpen = false;
 let usageMeasure = "tokens";   // local models are free: tokens and calls only, no cost
 function useTime(secs) {
   const m = Math.round(secs / 60);
   return secs < 60 ? `${Math.round(secs)}s` : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 }
 const MEASURES = {
-  tokens: {label: "Tokens", title: "Tokens", noun: "tokens", of: (g) => g.in + g.out, fmt: (n) => num(n), axis: (n) => axisNum(n)},
-  calls: {label: "Calls", title: "Calls", noun: "calls", of: (g) => g.calls, fmt: (n) => num(n), axis: (n) => axisNum(n)},
-  time: {label: "Time", title: "Model time", noun: "of model time", of: (g) => g.secs, fmt: (n) => useTime(n), axis: (n) => useTime(n)},
+  tokens: {label: "Tokens", title: "Tokens", fmt: (n) => num(n), axis: (n) => axisNum(n)},
+  calls: {label: "Calls", title: "Calls", fmt: (n) => num(n), axis: (n) => axisNum(n)},
+  time: {label: "Time", title: "Model time", fmt: (n) => useTime(n), axis: (n) => useTime(n)},
 };
 const COPY_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
 const CHECK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
@@ -7837,26 +7763,8 @@ function niceAxis(max, want = 3) {
 }
 const axisNum = (n) => n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k` : String(Math.round(n));
 
-let usage = null, spend = null;
-async function pollUsage() {
-  clearTimeout(pollUsage.t);
-  try {
-    usage = await (await fetch(`/dashboard/usage/${view ? `?sim=${encodeURIComponent(view)}` : ""}`)).json();
-    if (!use.raw) { const runs = await fetch("/dashboard/usage/runs/"); if (runs.ok) useLoad(await runs.text()); }
-    const sim = view || liveSim;
-    if (sim && (spend?.sim !== sim || !view)) spend = await fetch(`/dashboard/usage/run/${encodeURIComponent(sim)}/`).then((r) => r.ok ? r.json() : null);
-    renderUsage();
-  } catch (e) { /* server restarting */ }
-  pollUsage.t = setTimeout(pollUsage, 3000);
-}
-
-
-const ZERO = {calls: 0, chat: 0, embedding: 0, errors: 0, in: 0, cached: 0, out: 0, cost: 0, secs: 0};
-const emptyScope = () => ({totals: {...ZERO}, agents: [], sources: [], models: [], errors: []});
-
 const SPEND_COLORS = {talk: "#5aa2f5", choice: "#e3a93c", after: "#d08be8", night: "#8280f2", daily: "#3fb39f", judge: "#e8788d", embed: "#9a9fa8"};
 const spendAt = {tokens: 5, calls: 6, time: 7};
-const spendDash = {box: "us-chart", agent: null, zoom: null, geom: null, get now() { return spend?.sim === (view || liveSim) ? spend : null; }, get clock() { return data?.sim; }, get people() { return rosterOrder(); }};
 const spendPage = {box: "uo-run", agent: null, zoom: null, geom: null, now: null, errors: [], get clock() { return this.now?.clock; }, get people() { return this.now.people; }};
 const isUpkeep = (v, group) => v.now.groups.find((g) => g.key === group).upkeep;
 const SPEND_ICONS = {
@@ -7898,12 +7806,7 @@ function spendBar(v, cells, top) {
   const sums = spendSums(cells, 1);
   return `<span class="us-bar">${v.now.groups.filter((g) => sums.get(g.key)).map((g) => `<i style="--v:${sums.get(g.key) / top * 100}%;--c:${SPEND_COLORS[g.key]}"></i>`).join("")}</span>`;
 }
-function spendHtml(m, empty) {
-  const {now} = spendDash;
-  if (!now?.cells.length) return `<div class="us-chart">${emptyMsg(now ? "No API calls logged for this run." : empty)}</div>`;
-  return `<div class="us-main"><div class="us-chart" id="us-chart"></div><div class="us-rows">${spendRows(spendDash, m)}</div></div>`;
-}
-function drawSpend(v = spendDash) {
+function drawSpend(v) {
   const box = $(v.box), {now} = v, sim = v.clock, m = MEASURES[usageMeasure];
   if (!box || !now || !sim || !box.clientWidth) return;
   const W = box.clientWidth, H = box.clientHeight, L = 44, R = W - 8, T = 26, B = H - 24, an_hour = 3600 / (sim.sec_per_step || 10), dateAt = (step) => timeAtStep(step, sim);
@@ -7927,40 +7830,6 @@ function drawSpend(v = spendDash) {
   if (box.drawn !== html) { box.drawn = html; box.innerHTML = html; }
 }
 const spendMeasures = () => `<div class="seg" role="group" aria-label="Measure">${Object.entries(MEASURES).map(([k, x]) => `<button type="button" data-u-measure="${k}" aria-pressed="${k === usageMeasure}">${x.label}</button>`).join("")}</div>`;
-function renderUsage() {
-  let u = usage;
-  // Not fetched yet: the same cards at zero with "Loading…", so a refresh doesn't blank the tab.
-  const loading = !u, noCalls = loading ? "Loading…" : "No API calls yet.";
-  if (!u?.since) {
-    u = {...u, run: {...ZERO}, today: {...ZERO}, all: {...ZERO}, last5: {...ZERO, minutes: 5}, latency: {},
-      steps: null, game_hours: 0, unpriced: [], scope: emptyScope()};
-  }
-  const r5 = u.last5;
-  const perMin = (x) => x / (r5.minutes || 5);
-  const lat = u.latency;
-  const sc = u.scope, t = sc.totals;
-  if (!sc.errors.length) usageFailsOpen = false;
-  const m = MEASURES[usageMeasure];
-  // Per game hour counts the run's step calls only, for every measure.
-  const perGameHour = !u.game_hours || !u.steps ? null : m.of(u.steps) / u.game_hours;
-  const live = !view && data?.status === "running";
-  const when = (ts) => new Date(ts * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
-  paint($("usage-kpis"), `
-        <div class="k-main"><b>${loading ? "–" : m.fmt(spendDash.now ? spendTotal(spendDash.now.cells) : m.of(t))}</b><span>${m.noun}</span></div>
-        <div class="k-rate"><b>${perGameHour != null ? m.fmt(perGameHour) : "–"}</b><span>/ game hr</span></div>
-        ${live ? `<div class="u-live" data-tip-html="${esc(tipTable("Last 5 minutes", [["Tokens per real hour", num(perMin(r5.in + r5.out) * 60)], ...(lat.p95 != null ? [["Slowest 5%", `over ${lat.p95.toFixed(1)}s`]] : [])]))}"><b>${perMin(r5.calls).toFixed(1)}</b><span>calls/min${lat.avg != null ? ` · ${lat.avg.toFixed(1)}s avg` : ""}</span></div>` : ""}`);
-  paint($("p-usage"), `
-    <div class="u-grid">
-      <div class="u-tools">${usageFailsOpen ? "" : spendKey(spendDash)}${sc.errors.length ? `<button class="w-link u-fails-link" type="button" data-u-fails>${usageFailsOpen ? "Back to charts" : `${sc.errors.length} failed call${sc.errors.length === 1 ? "" : "s"}`}</button>` : ""}${usageFailsOpen ? "" : spendMeasures()}</div>
-      ${usageFailsOpen && sc.errors.length ? "" : spendHtml(m, noCalls)}
-      ${usageFailsOpen && sc.errors.length ? `<section class="u-card u-fails"><div class="u-errlog">${sc.errors.map((e, i) => `
-        <div class="result err" data-tip-html="${esc(tipTable(e.status ? `HTTP ${e.status}` : "Error", [["Model", esc(e.model || "?")], ["When", esc(when(e.ts))], ...(e.persona ? [["Agent", esc(e.persona)]] : [])]) + `<span class="tip-quote">${esc(e.error || "")}</span>`)}">
-          <span class="cmd">${e.status || "err"}</span><span class="msg">${esc(when(e.ts))}${e.persona ? ` ${esc(firstName(e.persona))}` : ""} · ${esc((e.error || "").replace(/^(\w+Error): /, ""))}</span>
-          <button class="u-copy" type="button" data-u-copy="${i}" aria-label="Copy this error" title="Copy">${COPY_ICON}</button></div>`).join("")}</div></section>` : ""}
-    </div>`);
-  drawSpend();
-}
-new ResizeObserver(() => drawSpend()).observe($("p-usage"));
 function spendGestures(el, v) {
   let over = false;
   const on = (e) => !!e.target.closest?.(`#${v.box}`), to = (zoom) => { v.zoom = zoom; $("chart-tip").hidden = true; drawSpend(v); };
@@ -7970,7 +7839,6 @@ function spendGestures(el, v) {
   chartPinch(el, () => over ? at() : null, to);
   el.addEventListener("dblclick", (e) => { if (v.zoom && on(e)) to(null); });
 }
-spendGestures($("p-usage"), spendDash);
 spendGestures($("ctx"), spendPage);
 
 // Every hover in the page is this one box. A plain title (an icon button's name) is moved into it on first hover,
@@ -8010,9 +7878,8 @@ for (const id of ["p-convos", "p-refl", "p-events", "p-log", "a-stance", "a-mind
   if (typeof MutationObserver !== "undefined") new MutationObserver(() => markListEnd(pane)).observe(pane, {childList: true, subtree: true});
   new ResizeObserver(() => markListEnd(pane)).observe(pane);
 }
-$("p-usage").addEventListener("mousemove", chartTipMove);
 // The rest of the page (header, map, menus, dialogs); the charts and panes below run their own hover.
-const TIP_AREAS = "#p-mind, #p-console, #p-refl, #p-events, #trail-chart, #social-card, #inspector, #p-usage, #usage-kpis, #topics-card, #trends-card, #stance";
+const TIP_AREAS = "#p-mind, #p-console, #p-refl, #p-events, #trail-chart, #social-card, #inspector, #topics-card, #trends-card, #stance";
 document.addEventListener("mousemove", (e) => { if (!e.target.closest?.(TIP_AREAS)) chartTipMove(e); });
 // The tab-row search opens from its button and closes again when left empty.
 function openSearch(line) {
@@ -8089,26 +7956,6 @@ window.addEventListener("keydown", (e) => {
   else if (ctx.page) ctxClose();
 });
 $("btn-usage").onclick = () => ctxOpen("usage");
-$("usage-kpis").addEventListener("mousemove", chartTipMove);
-$("usage-kpis").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
-$("p-usage").addEventListener("mouseleave", () => { $("chart-tip").hidden = true; });
-$("p-usage").addEventListener("click", (e) => {
-  const measure = e.target.closest("[data-u-measure]");
-  if (measure) { usageMeasure = measure.dataset.uMeasure; renderUsage(); }
-  const who = e.target.closest("[data-us-agent]")?.dataset.usAgent;
-  if (who != null) { spendDash.agent = spendDash.agent === who ? null : who; renderUsage(); }
-  if (e.target.closest("[data-u-fails]")) { usageFailsOpen = !usageFailsOpen; renderUsage(); }
-});
-$("p-usage").addEventListener("click", (e) => {
-  const copy = e.target.closest("[data-u-copy]");
-  const err = copy && usage?.scope?.errors[+copy.dataset.uCopy];
-  if (err) {
-    navigator.clipboard.writeText(errorText(err)).then(() => {
-      copy.innerHTML = CHECK_ICON;
-      setTimeout(() => { copy.innerHTML = COPY_ICON; }, 1200);
-    }, () => toast("Couldn't copy: the browser blocked the clipboard."));
-  }
-});
 
 // Read before the first fetches, so a link to a saved run asks for that run from the start.
 const restored = (() => {
@@ -8127,7 +7974,6 @@ for (const pane of restored.tabs) {
     if (el) el.hidden = t !== tab;
   }
 }
-pollUsage();
 
 /* ---------------- auto-save + spending cap ---------------- */
 
@@ -9598,7 +9444,7 @@ const LP_TALK = {agent: {...LP_MIND, "graph.jsonl": "r"}, all: {"news.jsonl": "r
 const LP_FOLDERS = {notes: "Their notes", agent: "Their data", persona: "Their memory", all: "Shared by everyone", town: "Town", run: "Run logs"};
 const LP_FILES = {"me.md": "who they are", "beliefs.md": "stance and reasons", "causes.md": "what leads to what", "changes.md": "how they changed, and why", "people/<name>.md": "trust, and notes on someone",
   "plans.md": "what they mean to do", "diary/<day>.md": "their own words", "identity.json": "who they are", "beliefs.jsonl": "reasons and how much each counts", "causal.jsonl": "what leads to what", "relations.json": "trust in people",
-  "graph.jsonl": "memories and topics", "desk.jsonl": "log of desk choices", "turns.jsonl": "log of each reply", "mind_log.jsonl": "log of every change", "graph_log.jsonl": "log of each night",
+  "graph.jsonl": "memories and trends", "desk.jsonl": "log of desk choices", "turns.jsonl": "log of each reply", "mind_log.jsonl": "log of every change", "graph_log.jsonl": "log of each night",
   "stances.jsonl": "log of stances", "news.jsonl": "news they read", "facts.txt": "what the town knows", "scratch.json": "status, plan and current activity", "associative_memory/nodes.json": "past chats and events", "conversations.jsonl": "every chat, word for word",
   "spatial_memory.json": "places they know", "rules.txt": "the town's rules", "opinions.jsonl": "every score the judge gave"};
 const LP_SELF = {agent: LP_MIND, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}};
@@ -9629,8 +9475,8 @@ const CTX_LOOPS = {
       "today's chats, their last thought, what is still open, news", "what matters most about today, in 3 to 5 sentences"],
     ["Goes over promises", "What was promised or left open, and what changed.", "ledger", {agent: {"identity.json": "r", "beliefs.jsonl": "r w?", "graph.jsonl": "r w?", "graph_log.jsonl": "w", "mind_log.jsonl": "w?"}, all: {"news.jsonl": "r", "stances.jsonl": "w?"}},
       "tonight's thought, today's chats, open items, their reasons", "what is settled, what is new, which reasons changed"],
-    ["Names new topics", "Only topics that are new or changed a lot.", "topics", {agent: {"graph.jsonl": "r w", "graph_log.jsonl": "w"}},
-      "up to 8 memories of the topic", "a name and a short summary; then unused links fade"],
+    ["Names new trends", "Only trends that are new or changed a lot.", "topics", {agent: {"graph.jsonl": "r w", "graph_log.jsonl": "w"}},
+      "up to 8 memories of the trend", "a name and a short summary; then unused links fade"],
     ["Rewrites status and plan", "Four questions, one after the other.", "day", {agent: {...LP_MIND, "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r w"}},
       "yesterday's memories and tonight's thoughts", "what to remember, how they feel, a new status, a plan"]]},
   morning: {steps: [
@@ -9855,7 +9701,7 @@ $("ctx").addEventListener("click", (e) => {
     use.down = use.sort === sort ? !use.down : !["name", "model"].includes(sort);
     use.sort = sort;
     useShow(`[data-uo-sort="${sort}"]`);
-  } else if (measure) { usageMeasure = measure; renderUsage(); useShow(`[data-u-measure="${measure}"]`); }
+  } else if (measure) { usageMeasure = measure; useShow(`[data-u-measure="${measure}"]`); }
   else if (who != null) { spendPage.agent = spendPage.agent === who ? null : who; useShow(`[data-us-agent="${CSS.escape(who)}"]`); }
   else if (open) { if (open === ctxSim()) ctxClose(); else switchRun(open); }
   else if (run) useGo("run", run);
@@ -10122,8 +9968,8 @@ function miRelations() {
 }
 const miKnowledge = () => `<h3>Knowledge</h3>${ctx.info.profile.knowledge.length ? `<ul>${ctx.info.profile.knowledge.map((k) => `<li><i>•</i>${esc(k.fact)} <small>from ${esc(k.source || "an unknown source")}</small></li>`).join("")}</ul>` : "<p><small>None saved.</small></p>"}`;
 
-const KG_ONE = {cluster: "Topic", person: "Person", reason: "Reason", stake: "Stake", cause: "Cause", memory: "Memory", summary: "Summary", seen: "Memory"};
-const KG_LINKS = {in: ["Topic", "Memories in it"], bears_on: ["Bears on", "Memories that bear on it"], touches: ["Touches", "At stake"], causes: ["Affects", "Affected by"], about: ["About", "About them"], from: ["Drawn from", "Used in"], similar: ["Similar", "Similar"], next: ["What came next", "What came before"]};
+const KG_ONE = {cluster: "Trend", person: "Person", reason: "Reason", stake: "Stake", cause: "Cause", memory: "Memory", summary: "Summary", seen: "Memory"};
+const KG_LINKS = {in: ["Trend", "Memories in it"], bears_on: ["Bears on", "Memories that bear on it"], touches: ["Touches", "At stake"], causes: ["Affects", "Affected by"], about: ["About", "About them"], from: ["Drawn from", "Used in"], similar: ["Similar", "Similar"], next: ["What came next", "What came before"]};
 const KG_WEIGHED = ["bears_on", "similar", "causes"];
 const KG_SOURCES = {saw: "saw it", told: "was told", inferred: "own thought"};
 const kgNode = (id) => ctx.kg.nodes[id];
@@ -10132,8 +9978,8 @@ const kgSubject = (id) => { const t = kgNode(id).topic; return t ? CTX_TOPICS[t]
 const KG_WHEN = ["When", (id) => kgNode(id).created || "", {w: 138, show: (v) => v && ctxWhen(v)}], KG_COUNT = ["Links", (id) => ctx.kg.count[id] || 0, {w: 56, num: true}], KG_SUBJECT = ["Subject", kgSubject, {w: 130, wide: true}];
 const KG_TABLES = {
   memory: ["memories", [["Memory", kgName], KG_WHEN, ["Source", (id) => KG_SOURCES[kgNode(id).source] || kgNode(id).source || "", {w: 104, wide: true}], ["Score", (id) => kgNode(id).importance ?? -1, {w: 56, num: true, wide: true, show: (v) => v < 0 ? "" : v}], KG_COUNT], 1],
-  cluster: ["topics", [["Topic", kgName], ["State", (id) => kgNode(id).retired ? "Retired" : "Current", {w: 92}], ["Memories", (id) => ctx.kg.held[id] || 0, {w: 84, num: true}]], 2],
-  summary: ["summaries", [["Summary", kgName], ["Topic", (id) => kgNode(kgNode(id).cluster)?.name || "", {w: 160, wide: true}], KG_WHEN], 2],
+  cluster: ["trends", [["Trend", kgName], ["State", (id) => kgNode(id).retired ? "Retired" : "Current", {w: 92}], ["Memories", (id) => ctx.kg.held[id] || 0, {w: 84, num: true}]], 2],
+  summary: ["summaries", [["Summary", kgName], ["Trend", (id) => kgNode(kgNode(id).cluster)?.name || "", {w: 160, wide: true}], KG_WHEN], 2],
   person: ["people", [["Person", kgName], KG_COUNT], 1],
   reason: ["reasons", [["Reason", kgName], ["Side", (id) => ctxCap(kgNode(id).side || ""), {w: 80}], KG_SUBJECT, KG_COUNT], 3],
   stake: ["stakes", [["Stake", kgName], KG_SUBJECT, KG_COUNT], 2],
@@ -10628,7 +10474,7 @@ new ResizeObserver(ctxFade).observe($("ctx"));
 for (const type of ["scroll", "transitionend"]) $("ctx").addEventListener(type, ctxFade, {capture: true, passive: true});
 
 function ctxPick(only = null) {
-  for (const b of $("ctx").querySelectorAll("[data-ctx-pick]")) {
+  for (const b of document.querySelectorAll("[data-ctx-pick]")) {
     b.setAttribute("aria-expanded", String(b === only));
     b.nextElementSibling.hidden = b !== only;
   }
@@ -10682,7 +10528,7 @@ function saveState() {
   try { localStorage.setItem("dash-run", view || ""); } catch (err) { /* private mode */ }
 }
 // The cards' frames before the first data, so a refresh shows the same layout loading rather than blanks.
-renderRoster(); renderAgent(); renderMemory(); renderConvos(); renderResults(); renderTrail(); renderUsage();
+renderRoster(); renderAgent(); renderMemory(); renderConvos(); renderResults(); renderTrail();
 poll();
 </script>
 </body>
