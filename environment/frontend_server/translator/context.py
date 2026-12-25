@@ -9,7 +9,6 @@ import os
 import re
 import sys
 import threading
-import zlib
 from pathlib import Path
 
 from django.http import JsonResponse
@@ -261,74 +260,6 @@ def context_minds(request, sim):
     "values": p.disposition.values, "weights": _numbers(p.weights), "topic_weights": p.weights.stakes_weight,
     "points": stance_points(p, formula), "care": _topic_care(p, formula), "pushes": pushes[formula][n], "stance": _stance(pushes[formula][n]),
     "word": word(_stance(pushes[formula][n])), "recorded": recorded.get(n)} for n, p in minds.items()]})
-
-
-MAP_MEMORIES = 400
-
-
-def _by_meaning(vecs, fit):
-  """Positions on the two principal axes of the first `fit` vectors (the reasons), the rest projected onto them, in -1..1."""
-  import numpy as np
-  base = vecs[:fit] if fit >= 3 else vecs
-  mean = base.mean(0)
-  axes = np.linalg.svd(base - mean, full_matrices=False)[2][:2]
-  xy = np.pad((vecs - mean) @ axes.T, ((0, 0), (0, 2 - len(axes))))
-  top = np.abs(xy[:fit] if fit >= 3 else xy).max(0)
-  return np.clip(xy / np.where(top > 0, top, 1), -1, 1).round(4).tolist()
-
-
-def _by_links(reasons, memories, links):
-  """Reasons on a ring; each memory at the weighted middle of the reasons it bears on, nudged so they don't stack."""
-  ring = lambda k: [math.cos(2 * math.pi * k / len(reasons) - math.pi / 2) * .85, math.sin(2 * math.pi * k / len(reasons) - math.pi / 2) * .85]
-  pos = {r: ring(k) for k, r in enumerate(reasons)}
-  for m in memories:
-    near = [(pos[r], w) for a, r, w in links if a == m]
-    angle, step = zlib.crc32(m.encode()) % 360 * math.pi / 180, .06 + zlib.crc32(m[::-1].encode()) % 100 / 1000
-    mid = [sum(p[i] * w for p, w in near) / sum(w for _, w in near) * .7 for i in (0, 1)] if near else [0.0, 0.0]
-    pos[m] = [mid[0] + math.cos(angle) * step, mid[1] + math.sin(angle) * step]
-  return {k: [round(v, 4) for v in xy] for k, xy in pos.items()}
-
-
-def context_mindmap(request, sim):
-  """One resident's reasons and the memories that bear on them, laid out by meaning (or by their links when unsaved)."""
-  meta, name = _meta(sim), request.GET.get("agent", "")
-  if not meta or name not in meta.get("persona_names", []):
-    return _error("That resident isn't in this run.")
-  folder = MIND_DIR / "personas" / name if request.GET.get("from") == "start" else Path(f"storage/{sim}/minds/{name}")
-  if not (folder / "identity.json").exists():
-    return _error("No mind saved for this resident.")
-  formula = request.GET.get("formula") if request.GET.get("formula") in FORMULAS else "today"
-  try:
-    points = stance_points(_mind("layers").Persona.load(str(folder)), formula)
-  except Unavailable as e:
-    return _error(str(e), 503)
-  reasons = {f"reason:{x['text'].strip().lower()}": x for x in points if x["part"] != "causes"}
-  rows = _read_jsonl(f"{folder}/graph.jsonl")
-  nodes = {r["node"]: r for r in rows if "node" in r}
-  memories = sorted((k for k, v in nodes.items() if v.get("kind") == "memory"), key=lambda k: -(nodes[k].get("importance") or 0))[:MAP_MEMORIES]
-  saved, vecs = {}, folder / "graph_vecs.npz"
-  if vecs.exists():
-    import numpy as np
-    with np.load(vecs) as z:
-      for key in (k for k in z.files if k.startswith("ids")):
-        saved.update(zip(z[key].tolist(), z["vecs" + key[3:]]))
-  meaning = len(reasons) > 1 and all(r in saved for r in reasons)
-  if meaning:
-    memories = [m for m in memories if m in saved]
-  keep = set(memories)
-  links = [(r["link"][0], r["link"][1], r["w"]) for r in rows
-           if "link" in r and r["link"][2] == "bears_on" and r["w"] > 0 and r["link"][0] in keep and r["link"][1] in reasons]
-  if meaning:
-    import numpy as np
-    order = [*reasons, *memories]
-    pos = dict(zip(order, _by_meaning(np.array([saved[k] for k in order], dtype=float), len(reasons))))
-  else:
-    pos = _by_links(list(reasons), memories, links)
-  show = ("text", "created", "source", "importance")
-  return JsonResponse({"by": "meaning" if meaning else "links",
-                       "reasons": [{"id": k, **x, "xy": pos[k]} for k, x in reasons.items()],
-                       "memories": [{"id": m, **{f: nodes[m].get(f) for f in show}, "xy": pos[m]} for m in memories],
-                       "links": [[a, b, round(w, 3)] for a, b, w in links]})
 
 
 def _linked(folder):

@@ -1,5 +1,4 @@
 import json
-import math
 import os
 import re
 import tempfile
@@ -74,27 +73,6 @@ class ContextTests(SimpleTestCase):
       p = self.layers.Persona.load(f"storage/run/minds/{name}")
       self.assertAlmostEqual(context._stance(context.topic_pushes(p)), self.governor.Governor(p).stance(), places=12)
       self.assertNotAlmostEqual(context._stance(context.topic_pushes(p, "run")), self.governor.Governor(p).stance(), places=3)
-
-  def test_the_map_lays_out_reasons_and_their_memories(self):
-    import numpy as np
-    folder = Path(f"storage/run/minds/{TOM}")
-    claims = [a.claim for a in self.layers.Persona.load(str(folder)).arguments]
-    ids = [f"reason:{c.strip().lower()}" for c in claims]
-    rows = [{"node": i, "kind": "reason", "text": c} for i, c in zip(ids, claims)]
-    rows += [{"node": "m1", "kind": "memory", "text": "the noise again", "importance": 7}, {"node": "m2", "kind": "memory", "text": "a quiet day", "importance": 2},
-             {"link": ["m1", ids[0], "bears_on"], "w": 0.8}, {"link": ["m2", ids[0], "similar"], "w": 0.9}]
-    (folder / "graph.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    d = self.get(context.context_mindmap, agent=TOM)[1]
-    self.assertEqual((d["by"], [m["id"] for m in d["memories"]], d["links"]), ("links", ["m1", "m2"], [["m1", ids[0], 0.8]]))
-    self.assertAlmostEqual(sum(r["push"] for r in d["reasons"]), sum(x["push"] for x in context.stance_points(self.layers.Persona.load(str(folder))) if x["part"] != "causes"))
-    near, lone = d["memories"][0]["xy"], d["memories"][1]["xy"]
-    self.assertLess(math.dist(near, d["reasons"][0]["xy"]), math.dist(lone, d["reasons"][0]["xy"]))
-    vecs = np.eye(len(ids) + 2, 8)
-    np.savez(folder / "graph_vecs.npz", ids768=np.array([*ids, "m1", "m2"]), vecs768=vecs)
-    d = self.get(context.context_mindmap, agent=TOM)[1]
-    self.assertEqual(d["by"], "meaning")
-    self.assertTrue(all(-1 <= v <= 1 for x in d["reasons"] + d["memories"] for v in x["xy"]))
-    self.assertEqual(self.get(context.context_mindmap, agent="Nobody")[0], 404)
 
   def test_minds_use_the_formula_that_gives_what_the_run_recorded(self):
     d = self.get(context.context_minds)[1]
