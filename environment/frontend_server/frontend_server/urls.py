@@ -48,6 +48,7 @@ urlpatterns = [
     url(r'^dashboard/context/(?P<sim>[\w-]+)/town/$', context.context_town, name='context_town'),
     url(r'^dashboard/context/(?P<sim>[\w-]+)/mind/$', context.context_mind, name='context_mind'),
     url(r'^dashboard/context/(?P<sim>[\w-]+)/minds/$', context.context_minds, name='context_minds'),
+    url(r'^dashboard/context/(?P<sim>[\w-]+)/mindmap/$', context.context_mindmap, name='context_mindmap'),
     url(r'^dashboard/loops/$', context.context_loops, name='context_loops'),
     url(r'^dashboard/context/(?P<sim>[\w-]+)/prompts/$', context.context_prompts, name='context_prompts'),
     url(r'^dashboard/command/$', dashboard.dashboard_command, name='dashboard_command'),

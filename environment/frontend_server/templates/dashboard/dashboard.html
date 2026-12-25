@@ -1965,6 +1965,20 @@ body { background: var(--panel); }
 .mt-trust button[aria-pressed="true"] { color: var(--who); }
 .mt-trust td { height: var(--h); padding: 0; border-radius: 6px; background: color-mix(in srgb, var(--c) var(--k), var(--hover)); color: var(--ink); text-align: center; font-variant-numeric: tabular-nums; }
 .mt-trust td.none { background: none; color: var(--faint); }
+.mt-map { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-3); padding: 0 var(--inner-x) var(--space-2); }
+.mt-map > svg { display: block; overflow: visible; }
+.mm-link { stroke: var(--muted); }
+.mm-link.on { stroke: var(--c); }
+.mm-mem { fill: var(--faint); opacity: .55; }
+.mm-mem.on { fill: var(--ink-head); opacity: 1; }
+.mm-reason { cursor: pointer; outline: none; }
+.mm-reason circle { fill: color-mix(in srgb, var(--c) 30%, transparent); stroke: var(--c); stroke-width: 1.5; transition: fill 120ms ease-out; }
+.mm-reason.on circle, .mm-reason:is(:hover, :focus-visible) circle { fill: color-mix(in srgb, var(--c) 70%, transparent); }
+.mm-label { fill: var(--muted); font-size: var(--fs-meta); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.mm-label.on { fill: var(--ink); }
+#p-mind .m-card.mt-note { display: block; padding: var(--space-2) var(--space-3); margin-bottom: 4px; }
+.mt-note .mind-why { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.mt-note small { color: var(--faint); font-size: var(--fs-meta); }
 .mh-ring { fill: none; stroke: var(--line); }
 .mh-spoke { stroke: var(--line); }
 .mh-label { fill: var(--muted); font-size: 12px; }
@@ -7577,8 +7591,8 @@ const MIND_CARE_AXES = MIND_TOPICS.map(([k, l]) => [k, l, "", MIND_TOPIC_NAMES[k
 const MIND_PARTS = [["reasons", "Starting reasons"], ["heard", "Heard in chats"], ["causes", "Expected effects"]];
 const MIND_WEIGHTS = [["anchoring", "Anchoring", "own reasons", .5, 3, "How much their starting reasons count"], ["uptake", "Uptake", "others' points", .1, .35, "How much points heard in chats count"],
   ["reactivity", "Reactivity", "mood only", .3, 1, "How easily they get worked up, when emotion is on. No effect on the stance itself"]];
-const MIND_VIEWS = [["stance", "Stance"], ["trust", "Trust"]];
-const mind = {sim: null, d: null, ask: 0, view: "stance"};
+const MIND_VIEWS = [["map", "Map"], ["stance", "Stance"], ["trust", "Trust"]];
+const mind = {sim: null, d: null, ask: 0, view: "map", maps: {}, pick: null};
 async function mindLoad() {
   const sim = view || liveSim, live = !view && (data?.status === "running" || data?.status === "idle"), key = `${sim}|${live ? data?.sim?.step : ""}`;
   if (!sim || mind.sim === key) return;
@@ -7640,6 +7654,42 @@ function mindStanceHtml(a, top) {
     <div class="mt-col">${mindHead("By topic", "<span>Against · for</span>")}${MIND_TOPICS.map(topic).join("")}<div class="mt-row total"><b>Total</b><span></span><span class="ctx-num"><b>${mindSigned(mindSum(a.points))}</b></span></div>
       ${head("causes")}<div class="mt-scroll">${part("causes").map((x) => row(`${x.effect > 0 ? "More" : "Less"} ${esc(x.text)}`, x.push, `${ctxCap(x.text)}\nThey expect ${x.effect > 0 ? "more" : "less"} of it. Topic: ${mindTopic(x.topic)}`)).join("")}</div></div></div>`;
 }
+function mindMapLoad(a, d) {
+  const sim = view || liveSim, key = `${mind.sim}|${a.name}|${d.start ? "start" : d.formula}`;
+  if (mind.maps[key]) return mind.maps[key];
+  mind.maps[key] = {loading: true};
+  const q = new URLSearchParams({agent: a.name, formula: d.formula || "today", ...(d.start ? {from: "start"} : {})});
+  fetch(`/dashboard/context/${encodeURIComponent(sim)}/mindmap/?${q}`).then((r) => r.json()).catch(() => ({error: "The dashboard server didn't answer."}))
+    .then((m) => { mind.maps[key] = m; renderMind(); });
+  return mind.maps[key];
+}
+function mindMapHtml(a, m, w, h) {
+  if (m.loading) return emptyMsg("Loading…");
+  if (m.error) return emptyMsg(esc(m.error));
+  const reasons = m.reasons.filter((r) => r.push), pick = reasons.find((r) => r.id === mind.pick) || [...reasons].sort((x, y) => Math.abs(y.push) - Math.abs(x.push))[0];
+  if (!pick) return emptyMsg("No reasons yet.");
+  const W = Math.max(220, Math.round(w * .6)), H = Math.max(160, h - 8), pad = 30, at = ([x, y]) => [pad + (x + 1) / 2 * (W - 2 * pad), pad + 12 + (1 - y) / 2 * (H - 2 * pad - 12)];
+  const top = Math.max(.01, ...reasons.map((r) => Math.abs(r.push))), size = (r) => 5 + 13 * Math.sqrt(Math.abs(r.push) / top), side = (r) => `var(--${r.push < 0 ? "down" : "up"})`;
+  const byId = Object.fromEntries([...m.reasons, ...m.memories].map((x) => [x.id, x])), mine = new Set(m.links.filter((l) => l[1] === pick.id).map((l) => l[0]));
+  const lines = m.links.filter((l) => byId[l[0]] && byId[l[1]]?.push).map(([a, b, wt]) => { const [x1, y1] = at(byId[a].xy), [x2, y2] = at(byId[b].xy);
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="mm-link${b === pick.id ? " on" : ""}" style="--c:${side(byId[b])};stroke-opacity:${(b === pick.id ? .35 + wt * .6 : wt * .35).toFixed(2)}"/>`; }).join("");
+  const dots = m.memories.map((x) => { const [cx, cy] = at(x.xy); return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.5" class="mm-mem${mine.has(x.id) ? " on" : ""}"${mindTip(`${x.created ? ctxWhen(x.created) : "Memory"}\n${String(x.text || "").slice(0, 220)}`)}/>`; }).join("");
+  const short = (r) => r.text.length > 28 ? `${r.text.slice(0, 27).trim()}…` : r.text, boxes = [], labelled = new Set();
+  const lx = (r) => { const half = short(r).length * 3.15 + 3; return Math.max(half, Math.min(W - half, at(r.xy)[0])); };
+  for (const r of [pick, ...[...reasons].sort((x, y) => Math.abs(y.push) - Math.abs(x.push)).filter((r) => r !== pick)]) {
+    const cx = lx(r), cy = at(r.xy)[1], wd = short(r).length * 6.3, box = [cx - wd / 2 - 3, cy - size(r) - 19, cx + wd / 2 + 3, cy - size(r) - 3];
+    if (boxes.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3])) continue;
+    boxes.push(box); labelled.add(r.id);
+  }
+  const marks = [...reasons].sort((x, y) => Math.abs(y.push) - Math.abs(x.push)).map((r) => { const [cx, cy] = at(r.xy), on = r === pick, lab = short(r);
+    return `<g class="mm-reason${on ? " on" : ""}" role="button" tabindex="0" data-mind-reason="${esc(r.id)}" aria-pressed="${on}" aria-label="${esc(`${r.text}, ${mindSigned(r.push)}`)}" style="--c:${side(r)}"${mindTip(`${ctxCap(r.text)}\n${mindSigned(r.push)} · ${mindTopic(r.topic)}${r.who ? ` · from ${firstName(r.who)}` : ""}`)}>
+      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${size(r).toFixed(1)}"/></g>`; }).join("") + [...reasons].filter((r) => labelled.has(r.id)).map((r) => { const cx = lx(r), cy = at(r.xy)[1]; return `<text x="${cx.toFixed(1)}" y="${(cy - size(r) - 6).toFixed(1)}" text-anchor="middle" class="mm-label${r === pick ? " on" : ""}">${esc(short(r))}</text>`; }).join("");
+  const behind = m.links.filter((l) => l[1] === pick.id && byId[l[0]]).sort((x, y) => y[2] - x[2]).map(([id, , wt]) => byId[id]);
+  const why = `<div class="m-card mt-point"><p class="mind-why">${namesHtml(ctxCap(pick.text))}</p><span class="ctx-num ${pick.push < 0 ? "pv-against" : "pv-for"}">${mindSigned(pick.push)}</span><small>${mindTopic(pick.topic)}${pick.who ? ` · from ${namesHtml(firstName(pick.who))}` : " · their own"} · strength ${pick.strength.toFixed(2)}</small></div>`;
+  return `<div class="mt-map"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group" aria-label="${esc(`Map of ${firstName(a.name)}'s reasons, ${m.by === "meaning" ? "placed by meaning" : "placed by their links"}`)}">${lines}${dots}${marks}</svg>
+    <div class="mt-col">${mindHead(pick.part === "heard" ? "Heard in a chat" : "Their reason", `<span class="convo-date">${m.by === "meaning" ? "By meaning" : "By links"}${info(m.by === "meaning" ? "Map\nCloser means closer in meaning. Each memory is a dot; lines join it to the reasons it bears on." : "Map\nThis run saved no meaning vectors, so reasons sit on a ring and each memory sits between the reasons it bears on.")}</span>`)}${why}
+      ${mindHead(`Memories behind it <span class="ctx-num">${behind.length}</span>`)}<div class="mt-scroll">${behind.map((x) => `<div class="m-card mt-note"${mindTip(String(x.text || ""))}><p class="mind-why">${namesHtml(String(x.text || ""))}</p><small>${x.created ? esc(ctxWhen(x.created)) : ""}${x.source ? ` · ${esc(x.source)}` : ""}</small></div>`).join("") || `<div class="m-card mt-note"><p class="mind-why">None linked yet.</p></div>`}</div></div></div>`;
+}
 function mindTrustHtml(agents, w, h) {
   const n = agents.length, wide = Math.min(80, Math.floor((w - 110) / n)), tall = Math.max(24, Math.min(40, Math.floor((h - 60) / n) - 2));
   const who = (a) => `<button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="${a.name === openAgent}" style="--who:${agentColor(a.name)}">${mindFace(a.name)}${esc(firstName(a.name))}</button>`;
@@ -7660,15 +7710,17 @@ function renderMind() {
   const id = mind.view === "trust" ? `<span class="convo-date">Row trusts column${d.start ? " · start" : ""}</span>${info(`Trust\n${d.start ? "This run saved no minds, so these are the starting personas. " : ""}Sets how much that person's next points count. Everyone starts at 0.50.`)}`
     : a ? `<span class="pill" style="--who:${agentColor(a.name)}"><img src="${sprite(a.name)}" alt="">${esc(firstName(a.name))}</span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span class="${a.stance < 0 ? "pv-against" : "pv-for"}"${mindTip(how)}>${esc(ctxCap(a.word))}</span>`}${info(how)}` : "";
   const body = mind.view === "trust" ? mindTrustHtml(d.agents, w, h) : !a ? emptyMsg(`No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.`)
-    : mindStanceHtml(a, top);
+    : mind.view === "map" ? mindMapHtml(a, mindMapLoad(a, d), w, h) : mindStanceHtml(a, top);
   paint(box, `<div class="convo-bar"><span class="mt-id">${id}</span><div class="convo-tools">${mindSeg("data-mind-view", MIND_VIEWS, mind.view)}</div></div>${body}`);
   for (const el of box.querySelectorAll(".mt-scroll")) markListEnd(el);
 }
 $("p-mind").addEventListener("click", (e) => {
-  const cell = e.target.closest("[data-mind-agent]"), pick = e.target.closest("[data-mind-view]");
+  const cell = e.target.closest("[data-mind-agent]"), pick = e.target.closest("[data-mind-view]"), reason = e.target.closest("[data-mind-reason]");
+  if (reason) { mind.pick = reason.dataset.mindReason; renderMind(); $("p-mind").querySelector(`[data-mind-reason="${CSS.escape(mind.pick)}"]`)?.focus(); }
   if (pick) { mind.view = pick.dataset.mindView; renderMind(); $("p-mind").querySelector(`[data-mind-view="${mind.view}"]`)?.focus(); }
   if (cell) { openAgentPanel(cell.dataset.mindAgent); $("p-mind").querySelector(`[data-mind-agent="${CSS.escape(cell.dataset.mindAgent)}"]`)?.focus(); }
 });
+$("p-mind").addEventListener("keydown", (e) => { const g = e.target.closest?.("[data-mind-reason]"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); g.dispatchEvent(new MouseEvent("click", {bubbles: true})); } });
 $("p-mind").addEventListener("scroll", (e) => { if (e.target.matches?.(".mt-scroll")) markListEnd(e.target); }, true);
 new ResizeObserver(renderMind).observe($("p-mind"));
 $("p-mind").addEventListener("mousemove", chartTipMove);
