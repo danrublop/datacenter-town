@@ -323,13 +323,22 @@ def _episodes(nodes):
 
 
 def _persona(sim, name):
-  """What is at stake for them, each with the side its linked reasons take (none if they take both or none)."""
-  ident = _read_json(f"storage/{sim}/minds/{name}/identity.json") or {}
-  side = {r.get("claim"): r.get("polarity") for r in _read_jsonl(f"storage/{sim}/minds/{name}/beliefs.jsonl")
+  """Their saved persona, or the starting one if the run kept none; a stake takes the side its linked reasons share."""
+  saved, first = f"storage/{sim}/minds/{name}", f"{BACKEND_DIR}/mind/personas/{name}"
+  folder = next((f for f in (saved, first) if os.path.exists(f"{f}/identity.json")), None)
+  if not folder:
+    return None
+  ident = _read_json(f"{folder}/identity.json") or {}
+  who, traits = ident.get("identity") or {}, ident.get("disposition") or {}
+  side = {r.get("claim"): r.get("polarity") for r in _read_jsonl(f"{folder}/beliefs.jsonl")
           if r.get("kind") == "argument" and r.get("source_role") == "seed"}
   sides = lambda k: {side[c] > 0 for c in k.get("reasons") or [] if side.get(c)}
-  return {"stakes": [{"text": k.get("text"), "side": None if len(sides(k)) != 1 else ("for" if sides(k).pop() else "against")}
-                     for k in (ident.get("identity") or {}).get("stakes") or []]} if ident else None
+  survey = traits.get("grounding") or {}
+  return {"start": folder == first, "words": who.get("self_description") or {}, "values": traits.get("values") or {},
+          "survey": {k: survey.get(k) for k in ("employment", "education", "party", "ideology", "household")},
+          "stakes": [{"text": k.get("text"), "topic": k.get("topic"),
+                      "side": None if len(sides(k)) != 1 else ("for" if sides(k).pop() else "against")}
+                     for k in who.get("stakes") or []]}
 
 
 def _saved_agent(sim, name):

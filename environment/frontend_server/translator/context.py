@@ -194,23 +194,30 @@ def _cares(p, formula):
   return None, out
 
 
-def topic_pushes(p, formula="today"):
-  """topic -> log-odds pushes from reasons, heard points and effects; a chat's push is shared by -ln(1 - strength * care)."""
-  causal, engine, layers = _mind("causal"), _mind("engine"), _mind("layers")
+def stance_points(p, formula="today"):
+  """Every reason, heard point and expected effect with its log-odds push; a chat's push is shared by -ln(1 - strength * care)."""
+  causal, engine = _mind("causal"), _mind("engine")
   care, outcomes = _cares(p, formula)
-  out = {t: {"reasons": 0.0, "heard": 0.0, "causes": 0.0} for t in layers.TOPICS}
+  out = []
   for g in _evidence_groups(p.arguments):
     points = [p.arguments[i] for i in g["members"]]
     term = sum(engine.evidence(points, p.weights, care))
-    if not g["heard"]:
-      out[points[0].topic]["reasons"] += term
-      continue
     parts = [-math.log(max(1e-12, 1 - a.strength * (1.0 if care is None else care.get(a.topic, 1.0)))) for a in points]
     for a, x in zip(points, parts):
-      out[a.topic]["heard"] += term * (x / sum(parts) if sum(parts) else 1 / len(points))
+      share = (x / sum(parts) if sum(parts) else 1 / len(points)) if g["heard"] else 1
+      out.append({"part": "heard" if g["heard"] else "reasons", "topic": a.topic, "text": a.claim, "push": term * share,
+                  "strength": a.strength, "who": a.source_person if g["heard"] else None, "trust": a.trust})
   for n, c in outcomes.items():
-    o = causal.OUTCOMES[n]
-    out[o.topic]["causes"] += round(o.valence * p.causal.effect(causal.ROOT, n) * c, 4)
+    o, effect = causal.OUTCOMES[n], p.causal.effect(causal.ROOT, n)
+    out.append({"part": "causes", "topic": o.topic, "text": n, "push": round(o.valence * effect * c, 4), "effect": effect})
+  return out
+
+
+def topic_pushes(p, formula="today"):
+  """topic -> log-odds pushes from reasons, heard points and effects."""
+  out = {t: {"reasons": 0.0, "heard": 0.0, "causes": 0.0} for t in _mind("layers").TOPICS}
+  for x in stance_points(p, formula):
+    out[x["topic"]][x["part"]] += x["push"]
   return out
 
 
@@ -247,9 +254,11 @@ def context_minds(request, sim):
   matches = lambda f: all(abs(_stance(pushes[f][n]) - s) < 2e-4 for n, s in recorded.items() if n in minds)
   formula = next((f for f in FORMULAS if recorded and matches(f)), "today")
   word = _mind("governor").stance_word
-  return JsonResponse({"formula": formula, "matches": not recorded or matches(formula), "agents": [{
-    "name": n, "big_five": p.disposition.big_five, "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items()},
-    "care": _topic_care(p, formula), "pushes": pushes[formula][n], "stance": _stance(pushes[formula][n]),
+  return JsonResponse({"formula": formula, "matches": not recorded or matches(formula),
+                       "quiet_values": sorted(_mind("causal").UNMAPPED_VALUES), "agents": [{
+    "name": n, "big_five": p.disposition.big_five, "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
+    "values": p.disposition.values, "weights": _numbers(p.weights), "topic_weights": p.weights.stakes_weight,
+    "points": stance_points(p, formula), "care": _topic_care(p, formula), "pushes": pushes[formula][n], "stance": _stance(pushes[formula][n]),
     "word": word(_stance(pushes[formula][n])), "recorded": recorded.get(n)} for n, p in minds.items()]})
 
 

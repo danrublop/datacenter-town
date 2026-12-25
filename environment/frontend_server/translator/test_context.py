@@ -78,6 +78,9 @@ class ContextTests(SimpleTestCase):
     d = self.get(context.context_minds)[1]
     self.assertEqual((d["formula"], d["matches"], [a["name"] for a in d["agents"]]), ("today", True, [TOM, MAYA]))
     tom = d["agents"][0]
+    self.assertEqual(list(tom["trust"]), [MAYA])
+    self.assertAlmostEqual(sum(x["push"] for x in tom["points"]), sum(sum(x.values()) for x in tom["pushes"].values()), places=12)
+    self.assertEqual([(x["who"], x["trust"]) for x in tom["points"] if x["part"] == "heard"], [(MAYA, .3)] * 2)
     self.assertEqual((tom["trust"][MAYA], set(tom["care"]), round(tom["stance"], 4)), (0.5, set(tom["pushes"]), tom["recorded"]))
     older = {n: round(context._stance(context.topic_pushes(self.layers.Persona.load(f"storage/run/minds/{n}"), "run")), 4) for n in (TOM, MAYA)}
     Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": "t", "stance": older}) + "\n")
