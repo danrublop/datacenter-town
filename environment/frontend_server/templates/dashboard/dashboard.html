@@ -1943,7 +1943,7 @@ body { background: var(--panel); }
 .mt-bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
 .mt-values { display: grid; grid-template-columns: minmax(0, 1fr); }
 .mt-values .mt-row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1); }
-.mt-key { display: flex; justify-content: center; align-items: center; gap: var(--space-1); color: var(--faint); font-size: var(--fs-meta); }
+.mt-key { display: flex; justify-content: center; align-items: center; gap: var(--space-1); height: 22px; color: var(--faint); font-size: var(--fs-meta); }
 .mt-key i { width: 14px; margin-left: var(--space-2); border-top: 1.5px solid var(--c); }
 .mt-key i.weight { border-top-style: dashed; }
 .mt-trust { flex: none; table-layout: fixed; border-spacing: 2px; margin: 0 auto var(--space-2); font-size: var(--fs-sub); }
@@ -7602,7 +7602,7 @@ const mindStart = (d) => d.start ? `<span class="convo-date">Starting persona</s
 const mindR = (w, h) => Math.round(Math.max(48, Math.min(170, (h - 56) / 2, (w * .62 - 190) / 2 / Math.cos(Math.PI / 6))));
 function mindSelfHtml(a, w, h, d) {
   const color = agentColor(a.name), self = mindSelf(a);
-  return `${mindHex(self, MIND_SELF_AXES, {color, r: mindR(w, h)})}<div class="mt-side">${mindHead("Personality", mindStart(d))}
+  return `<div class="mt-hex">${mindHex(self, MIND_SELF_AXES, {color, r: mindR(w, h - 22)})}<div class="mt-key" aria-hidden="true"></div></div><div class="mt-side">${mindHead("Personality", mindStart(d))}
     ${MIND_SELF_AXES.map(([k, l, tag, tip]) => `<div class="mt-row${tag === "wording" ? " dim" : ""}"${mindTip(`${l} ${self[k].toFixed(2)}\n${tip}`)}><span>${l} <small>${tag}</small></span><span class="mt-bar"><i style="--c:${color};left:0;width:${Math.max(0, Math.min(1, self[k])) * 100}%"></i></span><span class="ctx-num">${self[k].toFixed(2)}</span></div>`).join("")}
     ${mindHead("How they weigh things")}
     ${MIND_WEIGHTS.map(([k, l, what, lo, hi, tip]) => `<div class="mt-row${k === "reactivity" ? " dim" : ""}"${mindTip(`${l}\n${tip}`)}><span>${l} <small>${what}</small></span><span class="mt-bar"><i style="--c:${color};left:0;width:${Math.max(0, Math.min(1, (a.weights[k] - lo) / (hi - lo))) * 100}%"></i></span><span class="ctx-num">${a.weights[k].toFixed(2)}</span></div>`).join("")}
