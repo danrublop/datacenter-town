@@ -120,8 +120,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .side-actions { display: flex; flex-direction: column; gap: 2px; }
 .side-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: var(--fs-body); text-align: left; cursor: pointer; }
 .side-row:hover:not(:disabled), .side-row:focus-visible { background: var(--row-hover); }
-.side :is(.side-row, .run-opt-name) { color: var(--ink-2); }
-.side :is(.side-row:hover:not(:disabled), .run-opt:hover .run-opt-name) { color: var(--ink); }
+.side :is(.side-row, .run-opt-name) { color: var(--faint); }
+.side :is(.side-row:hover:not(:disabled), .run-opt:hover .run-opt-name) { color: var(--muted); }
+.side :is(.side-row[aria-current="page"], .run-opt[aria-selected="true"] .run-opt-name) { color: var(--ink-2); }
 .side .side-row[aria-current="page"] { background: var(--row-on); }
 .side-row:disabled { opacity: .45; cursor: default; }
 .side-row svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
