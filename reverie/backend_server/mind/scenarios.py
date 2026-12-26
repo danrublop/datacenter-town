@@ -19,6 +19,7 @@ from types import SimpleNamespace as NS
 
 from llm import chat_completion, get_embedding_vector
 from mind.governor import quoted
+from mind import v2
 from mind.recall import cosine
 from mind_bridge import DeskHook, MindBridge
 
@@ -46,8 +47,8 @@ PAST = [("past:0", "When the old mill opened in 2009 the trucks ran all night pa
         ("past:3", "Dad sold the farm the year the mill came, for less than it was worth", ("past:0",))]
 
 
-def ask_review(name, prompt):
-    return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=900, think=True, model=MODEL)
+def ask_review(name, prompt, think=True, max_tokens=900, format=None):
+    return ask(prompt, think, max_tokens, format)
 
 
 MODEL = os.environ.get("SCENARIO_MODEL")
@@ -56,15 +57,26 @@ if MODEL:
     run_env.STAGING_CHAT_MODEL = MODEL
 
 
-def ask(prompt, think=True, max_tokens=200):
+def ask(prompt, think=True, max_tokens=200, format=None):
     return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think,
-                           model=MODEL)
+                           model=MODEL, format=format)
+
+
+def ask_fast(prompt, max_tokens=700, **kw):
+    return ask(prompt, think=False, max_tokens=max_tokens, **kw)
+
+
+def turn_prompt(hook, me, chat):
+    """The prompt a turn starts from: the v2 one under MIND_PROMPTS=v2, else TURN_PROMPT."""
+    if v2.ON:
+        return hook.turn_prompt(me, MAYA, chat, {})
+    return TURN_PROMPT.format(me=TOM, other=MAYA, chat="\n".join(f"{a}: {u}" for a, u in chat))
 
 
 def run(out_path):
     folder = tempfile.mkdtemp()
     b = MindBridge([TOM, MAYA], folder, embed=get_embedding_vector)
-    hook = DeskHook(b, ask, get_embedding_vector, ask_fast=lambda p: ask(p, think=False, max_tokens=700))
+    hook = DeskHook(b, ask, get_embedding_vector, ask_fast=ask_fast)
     b.hook = hook
     results = []
 
@@ -88,7 +100,7 @@ def run(out_path):
 
     night = datetime(2023, 2, 14, 0, 0)
     chat = NS(node_id="c1", object=MAYA, created=day1, filling=TALK, description="conversing about the datacenter")
-    tom = NS(scratch=NS(name=TOM, curr_time=night, chat_thoughts=[]), a_mem=NS(seq_chat=[chat]))
+    tom = NS(scratch=NS(name=TOM, curr_time=night, chat_thoughts=[], act_description=""), a_mem=NS(seq_chat=[chat]))
     b.add_news(TOM, str(day1.replace(hour=8)), NEWS)
     before = [a.strength for a in b.govs[TOM].p.arguments]
     hook.nightly(tom)
@@ -118,12 +130,12 @@ def run(out_path):
         g.add_memory(f"seed:{i}", t, vec(t), night.replace(hour=1), 6, [MAYA], (), "inferred")
     for mid, t, src in PAST:
         g.add_memory(mid, t, vec(t), night.replace(year=2019), 8, (), src, "inferred")
-    b.nightly(TOM, lambda p: ask(p, think=False, max_tokens=700), night.replace(hour=2))
+    b.nightly(TOM, ask_fast, night.replace(hour=2))
     offered = 0
     for k, line in [(t * len(HEARD) + i, l) for t in range(TRIES) for i, l in enumerate(HEARD)]:
         tom.scratch.curr_time = night.replace(hour=10 + k // 60, minute=k % 60)
         cc = [[MAYA, line]]
-        prompt = TURN_PROMPT.format(me=TOM, other=MAYA, chat=f"{MAYA}: {line}")
+        prompt = turn_prompt(hook, tom, cc)
         final, _ = hook.turn(tom, MAYA, cc, prompt, max_inner=3)
         row = [json.loads(l) for l in open(os.path.join(b.folder, TOM, "turns.jsonl"))][-1]
         if not hook.said.get(TOM):
@@ -143,7 +155,7 @@ def run(out_path):
     said = [[MAYA, "The jobs matter, Tom."], [TOM, "My house is my retirement, and I won't gamble it."],
             [MAYA, "It's not a gamble, it's growth."]]
     tom.scratch.curr_time = night.replace(hour=11)
-    p, _ = hook.turn(tom, MAYA, said, TURN_PROMPT.format(me=TOM, other=MAYA, chat="\n".join(f"{a}: {u}" for a, u in said)), max_inner=3)
+    p, _ = hook.turn(tom, MAYA, said, turn_prompt(hook, tom, said), max_inner=3)
     row = [json.loads(l) for l in open(os.path.join(b.folder, TOM, "turns.jsonl"))][-1]
     out = (hook.said.pop(TOM, None) or {}).get("utterance")
     sim = out and cosine(vec(out), vec(said[1][1]))
@@ -169,7 +181,7 @@ def run(out_path):
     check("fixes", "the same point on two days is one reason, not two", took and len(claims) == len(set(c.lower() for c in claims))
           and len(took) <= 2, claims)
     hook2 = DeskHook(b, lambda p, **k: '{"settled": 3, "new": "a promise", "my_reasons": {"number": 1}}',
-                     get_embedding_vector, ask_fast=lambda p: '{"settled": 3, "new": [{"kind": ["promise"]}]}')
+                     get_embedding_vector, ask_fast=lambda p, **k: '{"settled": 3, "new": [{"kind": ["promise"]}]}')
     try:
         hook2.nightly(tom)
         check("fixes", "a malformed ledger doesn't stop the night", True, "night finished")
@@ -177,8 +189,8 @@ def run(out_path):
         check("fixes", "a malformed ledger doesn't stop the night", False, repr(e))
     hook3 = DeskHook(b, ask, get_embedding_vector, ask_fast=lambda p: "say: <what you'll say>")
     tom.scratch.curr_time = night.replace(hour=12)
-    hook3.turn(tom, MAYA, [[MAYA, "The datacenter would bring 40 permanent jobs, Tom."]],
-               TURN_PROMPT.format(me=TOM, other=MAYA, chat="..."), max_inner=3)
+    heard = [[MAYA, "The datacenter would bring 40 permanent jobs, Tom."]]
+    hook3.turn(tom, MAYA, heard, turn_prompt(hook3, tom, heard), max_inner=3)
     check("fixes", "a placeholder draft is not spoken", TOM not in hook3.said, hook3.said.get(TOM))
     from mind.layers import OTHER, Argument
     for k in range(40):
@@ -188,7 +200,13 @@ def run(out_path):
         b.add_news(TOM, str(datetime(2023, 3, 1)), f"You read in the local paper this morning: item {k} " + "words " * 40)
     from mind_bridge import CHARS_PER_TOKEN
     tok = lambda t: round(len(t) / CHARS_PER_TOKEN)
-    rev = b.review_prompt(TOM, [MAYA], "\n".join(f"{a}: {u}" for a, u in again), ())
+    if v2.ON:
+        sent = []
+        b.review_v2(TOM, [MAYA], again, {MAYA: [u for a, u in again if a == MAYA]}, (),
+                    lambda _name, p, **k: sent.append(p) or "", str(night), "size check")
+        rev = max(sent, key=len)
+    else:
+        rev = b.review_prompt(TOM, [MAYA], "\n".join(f"{a}: {u}" for a, u in again), ())
     check("fixes", "review prompt after 90 days fits 8k with its thinking (under 3,300 tokens)", tok(rev) < 3300,
           f"review {tok(rev)} tokens, mind note {tok(b.note(TOM))} tokens")
 

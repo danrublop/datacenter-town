@@ -6,11 +6,28 @@ ON = os.environ.get("MIND_PROMPTS", "v1").strip().lower() == "v2"
 MV = 2
 
 LEVELS = {"not at all": 0.0, "a little": 0.2, "somewhat": 0.5, "a lot": 0.8}
+LEVEL_MEANS = {"not at all": "you don't accept it, or it isn't relevant", "a little": "there may be something in it",
+               "somewhat": "you accept it, with doubts", "a lot": "you accept it and it matters to you"}
+SURE = {"doubtful": 0.0, "maybe": 0.2, "probably": 0.5, "certain": 0.8}
+SURE_MEANS = {"doubtful": "you don't believe one leads to the other", "maybe": "it could",
+              "probably": "more likely than not", "certain": "you have no real doubt"}
+OFF_TOPIC = "none"
+TOPIC_MEANS = {"water": "the aquifer, wells and how much water it uses", "bills": "electric bills and utility rates",
+               "jobs_tax": "jobs, local business, taxes and the town's money",
+               "noise_property": "noise, traffic and what homes are worth",
+               "developer": "whether the company and officials can be trusted, and whether the process is fair",
+               "environment": "air, emissions, land and wildlife",
+               OFF_TOPIC: "not about the datacenter, or nothing that says why it would be good or bad"}
 
 
-def level_word(x):
+def meanings(means):
+    """{word: meaning} as prompt lines."""
+    return "\n".join(f"- {w}: {m}" for w, m in means.items())
+
+
+def level_word(x, scale=LEVELS):
     """A 0..1 number -> the nearest word, how a current value is shown. A word answered back unchanged is no change."""
-    return min(LEVELS, key=lambda w: abs(LEVELS[w] - x))
+    return min(scale, key=lambda w: abs(scale[w] - x))
 
 
 SYSTEM_END = "\n<<<end of system>>>\n"

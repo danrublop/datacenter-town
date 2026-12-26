@@ -26,6 +26,7 @@ from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
+from mind import v2
 from mind.cold_poll import ask as poll_ask, mind_text
 from mind.governor import stance_word
 from mind.engine import STEP_NAMES
@@ -78,6 +79,12 @@ def iss(name, note):
     return "\n".join(lines)
 
 
+def resident(name):
+    """The stand-in persona a turn needs: a name, a clock and no past chats."""
+    return SimpleNamespace(scratch=SimpleNamespace(name=name, curr_time=datetime(2023, 2, 13, 9), act_description=""),
+                           a_mem=SimpleNamespace(seq_chat=[]))
+
+
 def turn_prompt(bridge, name, chat):
     convo = "\n".join(": ".join(u) for u in chat) or "[The conversation has not started yet -- start it!]"
     return generate_prompt([f"Here is Here is a brief description of {name}.\n{iss(name, bridge.note(name))}", name, "", "",
@@ -96,7 +103,8 @@ def conversation(hook, me, side, chat_fn, max_utts=10):
         convo = "\n".join(": ".join(u) for u in chat) or "(nothing yet: you open the conversation)"
         chat.append([PAT, chat_fn(PAT_PROMPT.format(case=CASE[side], name=name, convo=convo), False).strip().strip('"')])
         me.scratch.curr_time += timedelta(minutes=1)
-        prompt, think = hook.turn(me, PAT, chat, turn_prompt(bridge, name, chat))
+        prompt, think = hook.turn(me, PAT, chat, hook.turn_prompt(me, PAT, chat, {}) if v2.ON
+                                  else turn_prompt(bridge, name, chat))
         sizes.append(size(prompt))
         try:
             out, thought, _ = chat_turn(extract_first_json_dict(chat_fn(prompt, True if think is None else think)), name)
@@ -127,10 +135,14 @@ def review(bridge, name, chat, thoughts, ask, stamp, uptake=None):
     uptake: {PAT: DeskHook.uptake(...)} when emotion is on."""
     g = bridge.govs[name]
     g.now = stamp
-    prompt = bridge.review_prompt(name, [PAT], "\n".join(f"{a}: {b}" for a, b in chat), thoughts)
-    g._log("prompt", "L5", "review", None, size(prompt), [f"conversation@{stamp}"])
-    r = bridge.parse(ask(prompt))
-    g.self_review(r, bridge.nodes(), [f"conversation@{stamp}"], {PAT: [b for a, b in chat if a == PAT]}, uptake)
+    mem, heard = f"conversation@{stamp}", {PAT: [b for a, b in chat if a == PAT]}
+    if v2.ON:
+        r, _ = bridge.review_v2(name, [PAT], chat, heard, thoughts, lambda _name, p, **k: ask(p, **k), stamp, mem)
+    else:
+        prompt = bridge.review_prompt(name, [PAT], "\n".join(f"{a}: {b}" for a, b in chat), thoughts)
+        g._log("prompt", "L5", "review", None, size(prompt), [mem])
+        r = bridge.parse(ask(prompt))
+    g.self_review(r, bridge.nodes(), [mem], heard, uptake, bridge.embed, [] if v2.ON else None)
     return r
 
 
@@ -142,7 +154,8 @@ def run(out_path, n_convs, names=None, emotion_on=False):
     from llm.client import chat_completion, get_embedding_vector
     chat_fn = lambda p, think: chat_completion([{"role": "user", "content": p}], think=think,
                                                temperature=0.7 if think else 0.8, max_tokens=1024 if think else 150)
-    ask = lambda p: chat_completion([{"role": "user", "content": p}], temperature=0.7, max_tokens=900, think=True)
+    ask = lambda p, think=True, max_tokens=900, format=None: chat_completion(
+        [{"role": "user", "content": p}], temperature=0.7, max_tokens=max_tokens, think=think, format=format)
     ask_fast = lambda p: chat_completion([{"role": "user", "content": p}], temperature=0.7, max_tokens=200, think=False)
     poll = lambda p: chat_completion([{"role": "user", "content": p}], temperature=1.0, max_tokens=200, think=False)
     done = {r["name"] for r in map(json.loads, open(out_path))} if os.path.exists(out_path) else set()
@@ -156,7 +169,7 @@ def run(out_path, n_convs, names=None, emotion_on=False):
             continue
         g = bridge.govs[name]
         bridge.graphs[name].sync_mind(g, hook.embed)
-        me = SimpleNamespace(scratch=SimpleNamespace(name=name, curr_time=datetime(2023, 2, 13, 9)))
+        me = resident(name)
         start, start_reading = g.stance(), g.reading()
         side = -1 if start >= 0 else 1
         rows = []
@@ -165,7 +178,7 @@ def run(out_path, n_convs, names=None, emotion_on=False):
             chat, thoughts, left, sizes = conversation(hook, me, side, chat_fn)
             r = review(bridge, name, chat, thoughts, ask, f"day1 conv{i + 1}",
                        hook.uptakes(name, [PAT], me.scratch.curr_time) if emotion_on else None)
-            hook.after_review(name, [PAT], g, [f"conversation@day1 conv{i + 1}"])
+            hook.after_review(name, [PAT])
             remember(hook, me, chat, i + 1)
             me.scratch.curr_time += timedelta(hours=2)
             after = g.stance()
@@ -222,20 +235,20 @@ def demo():
     g = bridge.graphs["Tom Whitaker"]
     g.sync_mind(bridge.govs["Tom Whitaker"], embed)
     g.add_memory("m1", "The noise from the old mill kept us up", embed("noise noise"), importance=6)
-    me = SimpleNamespace(scratch=SimpleNamespace(name="Tom Whitaker", curr_time=datetime(2023, 2, 13, 9)))
+    me = resident("Tom Whitaker")
     replies = iter(['The noise will be fine, Tom.', '{"Tom Whitaker\'s private thought": "Not this again.", '
                     '"Tom Whitaker": "Not interested, Pat. I have to get to the market.", '
                     '"Does Tom Whitaker keep talking or leave?": "leave"}', '"Alright Tom, see you around."'])
     prompts = []
     chat, thoughts, left, sizes = conversation(hook, me, 1, lambda _p, _t: prompts.append(_p) or next(replies))
     assert left and chat[-1] == [PAT, "Alright Tom, see you around."], chat
-    assert thoughts == ["Not this again.", "Pat never lived by a site."]
+    assert thoughts == ["Not this again."] + ["Pat never lived by a site."] * (not v2.ON)
     assert "The noise from the old mill" in prompts[1] and sizes[0]["chars"] == len(prompts[1])
-    assert hook.valid_rate() == 1.0
+    assert hook.valid_rate() == (None if v2.ON else 1.0)
     remember(hook, me, chat, 1)
     assert "pat:1:0" in g.nodes and g.nodes["pat:1:0"]["text"] == "Pat Lee said: The noise will be fine, Tom."
     gov, before = bridge.govs["Tom Whitaker"], bridge.govs["Tom Whitaker"].stance()
-    r = review(bridge, "Tom Whitaker", chat, thoughts, lambda _p: '{"stance": "strongly against", "why": "same as ever"}', "t")
+    r = review(bridge, "Tom Whitaker", chat, thoughts, lambda _p, **_k: '{"stance": "strongly against", "why": "same as ever"}', "t")
     assert r["stance"] == "strongly against" and steps(gov.stance()) == steps(before)
     assert any(e["action"] == "prompt" for e in gov.log)
     assert not os.path.exists(os.path.join(HERE, "personas", "Tom Whitaker", "mind_log.jsonl"))

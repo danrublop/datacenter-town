@@ -29,7 +29,7 @@ from mind.engine import gamma
 from mind.desk import Desk, strip_thinking, talks_to
 from mind.folder import MindFolder, who_lines
 from mind.graph import REASON_AT, SOURCE, MemoryGraph, grounded
-from mind.governor import Governor, full_name, lines_of, quoted, stance_word
+from mind.governor import Governor, full_name, lines_of, quoted, side_of, stance_word, topics_in
 from mind.layers import SEED, SELF, TOPICS, Persona
 from mind.recall import QUERY, cosine, search
 from mind import emotion, turn, v2
@@ -82,19 +82,21 @@ POINTS_V2 = """## The conversation
 
 ## Your task
 Go through what {others} said. For each point they made, copy their words, then write the point in a few words, its
-topic, and whether it is for or against the datacenter. Then write each position you took yourself, in a few words."""
+topic, and whether it is for or against the datacenter. Then write each position you took yourself, in a few words.
+The topics:
+{topics}"""
 
 REVIEW_V2 = """## Where you begin
 {begin}
 
-## Your reasons now
+## Who you talked with
+{who}
+
+## Your reasons this talk or the news touches
 {reasons}
 
-## What you believe causes what
+## What you believe causes what, where this talk or the news touches it
 {causes}
-
-## How much you trust them
-{trust}
 {thoughts}
 ## The points {others} put to you
 {claims}
@@ -104,8 +106,15 @@ Think the talk over privately and honestly, as yourself; nobody else will see th
 For each point above, say in your own words why it does or doesn't count for you, then say how much it
 counts for you now.
 Then list only what changed: a reason that counts more or less for you now, a cause you now see differently, how much
-you trust {others}.
-Last, say where you feel you stand now, and why."""
+you trust {others}. For each, name the point or the news that changed it. A point can make one of your reasons count
+less as well as more. If nothing you heard or read changed it, leave it out; an empty list is fine.
+Last, say where you feel you stand now, and why.
+
+How much a point or a reason counts, and how much you trust someone:
+{levels}
+How sure you are that one thing leads to another:
+{sure}
+Where you stand: {steps}."""
 
 
 CHARS_PER_TOKEN = 4.37
@@ -162,7 +171,17 @@ def _text(most):
     return {"type": "string", "maxLength": most}
 
 
-LINE, POINT, WHY, THOUGHTS, LEVEL = _text(300), _text(160), _text(300), _text(600), _one_of(v2.LEVELS)
+LINE, POINT, WHY, THOUGHTS, LEVEL, SURE = _text(300), _text(160), _text(300), _text(600), _one_of(v2.LEVELS), _one_of(v2.SURE)
+
+
+def paper_label(row):
+    """How a review names a news item as what changed a belief."""
+    return f"the paper, {row['time'][:10]}: {row['text'].split(': ', 1)[-1]}"[:200]
+
+
+@functools.lru_cache(None)
+def _known_as(name):
+    return Persona.load(os.path.join(SEED_DIR, name)).identity.occupation if name in TOWN else None
 
 
 class MindBridge:
@@ -322,12 +341,16 @@ class MindBridge:
                 self.govs[name]._log("prompt", "L5", "near reasons", None, None, ok=False, reason=repr(e)[:200])
         return args, shown
 
-    def reason_labels(self, name, others, said, seed):
-        """MIND_PROMPTS=v2: {label: reason number} for the reasons a review or ledger shows, shuffled by seed. A label is
-        the reason's own words (and who it came from), never a number, so the answer names it by content."""
+    def who_is(self, name, other):
+        """Who `other` is, as the resident knows them: their role in its relations, else what the town knows them for."""
+        role = self.govs[name].p.relations.people.get(other, {}).get("role")
+        return (f"{other} {role}" if role else _known_as(other) or f"You don't know what {other} does").rstrip(".") + "."
+
+    def reason_labels(self, name, others, said, seed, topics):
+        """MIND_PROMPTS=v2: {label (the reason's own words): reason number} for the shown reasons on `topics`, shuffled by seed."""
         args, shown = self._shown(name, others, said)
         label = lambda a: a.claim.rstrip(".") + ("" if a.source_person in (None, name) else f" (from {a.source_person})")
-        return dict(v2.shuffled([(label(a), i) for i, a in args if i in shown], seed))
+        return dict(v2.shuffled([(label(a), i) for i, a in args if i in shown and a.topic in topics], seed))
 
     def reason_lines(self, name, labels):
         """MIND_PROMPTS=v2: reason_labels as prompt lines, each with its side and how much it counts, in words."""
@@ -364,7 +387,7 @@ class MindBridge:
                 heard_lines.setdefault(u[0], []).append(u[1])
         if not transcript:
             return {}
-        mem, stamp, nodes = f"conversation@{conv.get('time')}", conv.get("time") or str(now), self.nodes()
+        mem, stamp = f"conversation@{conv.get('time')}", conv.get("time") or str(now)
         prompts = {} if v2.ON else {
             n: self.review_prompt(n, [o for o in speakers if o != n], transcript, (thoughts or {}).get(n, ()))
             for n in speakers}
@@ -389,12 +412,17 @@ class MindBridge:
             if not reviews[name]:
                 g._log("review", "L3", "unreadable", None, (raw or "")[:800], [mem], ok=False,
                        reason="no JSON object in the answer")
-            g.self_review(reviews[name], nodes, [mem], heard_lines, uptake)
-            if hook:
-                hook.after_review(name, [o for o in speakers if o != name], g, [mem], now)
-            self.remember_told(name, reviews[name], heard_lines, now)
+            self.take_in(name, reviews[name], heard_lines, mem, now, uptake)
         self.log_stances(stamp, conv)
         return reviews
+
+    def take_in(self, name, review, heard_lines, mem, now, uptake=None):
+        """Apply a resident's review of a talk to its mind and remember what it was told."""
+        grounds = [paper_label(r) for r in self.news_of(name)[-NEWS_SHOWN:]] if v2.ON else None
+        fresh = self.govs[name].self_review(review, self.nodes(), [mem], heard_lines, uptake, self.embed, grounds)
+        if getattr(self, "hook", None):
+            self.hook.after_review(name, [o for o in heard_lines if o != name])
+        self.remember_told(name, review, heard_lines, now, fresh)
 
     def ego(self, name, utterances):
         """MIND_PROMPTS=v2: a transcript with the resident's own lines as "Me:" (never the other in the user role)."""
@@ -405,9 +433,10 @@ class MindBridge:
         resident's own model: the points the others made, each quoted (thinking off); then its judgement of each point
         and of what changed, in words (thinking on). Points and reasons are shuffled with a logged seed."""
         g, sys, seed = self.govs[name], self.system(name), f"{name}|{stamp}|review"
-        found = POINTS_V2.format(transcript=self.ego(name, utterances), others=" and ".join(others))
+        found = POINTS_V2.format(transcript=self.ego(name, utterances), others=" and ".join(others),
+                                 topics=v2.meanings(v2.TOPIC_MEANS))
         a = self.parse(ask(name, sys + found, think=False, max_tokens=1000, format=_schema({
-            "points": _list(_schema({"speaker": _one_of(others), "line": LINE, "point": POINT, "topic": _one_of(TOPICS),
+            "points": _list(_schema({"speaker": _one_of(others), "line": LINE, "point": POINT, "topic": _one_of(v2.TOPIC_MEANS),
                                      "side": _one_of(("for", "against"))}), 6),
             "i_said": _list(POINT, 3)})))
         points, seen = [], set()
@@ -421,29 +450,38 @@ class MindBridge:
                 dropped(x, "same point again" if claim else "no point")
             elif not quoted(x.get("line"), lines_of(heard_lines, who, name)):
                 dropped(x, "not something they said")
+            elif x.get("topic") == v2.OFF_TOPIC:
+                dropped(x, "not about the datacenter")
             else:
                 seen.add(claim.lower())
                 points.append(dict(x, speaker=who, point=claim))
         points = v2.shuffled(points, seed)
-        p, nodes = g.p, self.nodes()
-        labels = self.reason_labels(name, others, " ".join(u for w, ls in heard_lines.items() if w != name for u in ls), seed)
+        p, news = g.p, [paper_label(r) for r in self.news_of(name)[-NEWS_SHOWN:]]
+        new = [x["point"] for x in points if g.held(x["point"], x["line"], side_of(x.get("side")), (mem,), self.embed) is None] + news
+        topics = {x.get("topic") for x in points}.union(*map(topics_in, news))
+        labels = self.reason_labels(name, others, " ".join(u for w, ls in heard_lines.items() if w != name for u in ls), seed, topics)
+        ends = [o for o, about in OUTCOMES.items() if about.topic in topics]
+        links = list({(l.src, l.dst): l for o in ends for path in p.causal.paths(ROOT, o) for l in path}.values())
+        nodes = sorted({ROOT, *ends, *(n for l in links for n in (l.src, l.dst))})
         trust = lambda o: p.relations.people.get(o, {}).get("trust", 0.5)
         prompt = sys + REVIEW_V2.format(
             begin=self.begin(name), others=" and ".join(others),
             reasons=self.reason_lines(name, labels),
             causes="\n".join(f"- more {l.src} means {'more' if l.sign > 0 else 'less'} {l.dst}; how sure you are: "
-                             f"{v2.level_word(l.confidence)}" for l in p.causal.links.values()) or "(none)",
-            trust="\n".join(f"- {o}: {v2.level_word(trust(o))}" for o in others),
+                             f"{v2.level_word(l.confidence, v2.SURE)}" for l in links) or "(none)",
+            who="\n".join(f"- {self.who_is(name, o)} How much you trust {o}: {v2.level_word(trust(o))}" for o in others),
+            levels=v2.meanings(v2.LEVEL_MEANS), sure=v2.meanings(v2.SURE_MEANS), steps=", ".join(STEP_NAMES),
             thoughts="\n## What you thought during the talk\n" + "".join(f"- {t}\n" for t in thoughts) if thoughts else "",
             claims="\n".join(f"- {x['point']} ({x.get('side')} the datacenter; {x['speaker']} said: \"{x['line']}\")"
                              for x in points) or "(none)")
         schema = _schema({
             "thoughts": THOUGHTS,
             "heard": _schema({x["point"]: _schema({"why": WHY, "counts": LEVEL}) for x in points}),
-            "my_reasons": _list(_schema({"reason": _one_of(labels), "why": WHY, "counts": LEVEL}), 3),
-            "causes": _list(_schema({"from": _one_of(nodes), "to": _one_of(nodes), "effect": _one_of(("more", "less")),
-                                     "why": WHY, "sure": LEVEL}), 2),
-            "trust": _list(_schema({"name": _one_of(others), "why": WHY, "trust": LEVEL}), len(others)),
+            "my_reasons": _list(_schema({"because": _one_of(new), "reason": _one_of(labels), "why": WHY, "counts": LEVEL}), 3),
+            "causes": _list(_schema({"because": _one_of(new), "from": _one_of(nodes), "to": _one_of(nodes),
+                                     "effect": _one_of(("more", "less")), "why": WHY, "sure": SURE}), 2),
+            "trust": _list(_schema({"because": _one_of([x["point"] for x in points] + news), "name": _one_of(others),
+                                    "why": WHY, "trust": LEVEL}), len(others)),
             "stance": _one_of(STEP_NAMES), "why": WHY})
         g._log("prompt", "L5", "review", None, {"points": size(sys + found), **size(prompt), "seed": seed}, [mem])
         raw = ask(name, prompt, think=True, max_tokens=700, format=schema)
@@ -470,22 +508,22 @@ class MindBridge:
                 heard.append({"speaker": x["speaker"], "claim": x["point"], "topic": x.get("topic"),
                               "side": x.get("side"), "line": x.get("line"), "convinced": L[h["counts"]],
                               "why": h.get("why", "")})
-        mine = [{"number": labels[m["reason"]], "counts": L[m["counts"]], "why": m.get("why", "")}
+        mine = [{"number": labels[m["reason"]], "counts": L[m["counts"]], "why": m.get("why", ""), "because": m.get("because")}
                 for m in listed("my_reasons") if m.get("reason") in labels and m.get("counts") in L
                 and m["counts"] != word(p.arguments[labels[m["reason"]] - 1].strength)]
-        trust = [{"name": t["name"], "trust": L[t["trust"]], "why": t.get("why", "")} for t in listed("trust")
+        trust = [{"name": t["name"], "trust": L[t["trust"]], "why": t.get("why", ""), "because": t.get("because")} for t in listed("trust")
                  if t.get("trust") in L and t["trust"] != word(p.relations.people.get(t.get("name"), {}).get("trust", 0.5))]
         causes = []
         for c in listed("causes"):
             old = p.causal.links.get((c.get("from"), c.get("to")))
-            if c.get("sure") in L and not (old and old.sign == {"more": 1, "less": -1}.get(c.get("effect"))
-                                           and word(old.confidence) == c["sure"]):
-                causes.append(dict(c, sure=L[c["sure"]]))
+            if c.get("sure") in v2.SURE and not (old and old.sign == {"more": 1, "less": -1}.get(c.get("effect"))
+                                           and word(old.confidence, v2.SURE) == c["sure"]):
+                causes.append(dict(c, sure=v2.SURE[c["sure"]]))
         return {"thoughts": r.get("thoughts"), "heard": heard, "my_reasons": mine, "causes": causes,
                 "trust": trust, "i_said": [x for x in (i_said or []) if isinstance(x, str)], "stance": r.get("stance"),
                 "why": r.get("why", "")}
 
-    def remember_told(self, name, review, heard_lines, now):
+    def remember_told(self, name, review, heard_lines, now, fresh=()):
         """What the others said, as the resident heard it, taken in or dismissed: one "told" memory per point its
         review quotes from them (only lines they really said), so recall has what was said, not just that they talked."""
         g = self.graphs.get(name)
@@ -503,7 +541,10 @@ class MindBridge:
             except (TypeError, ValueError):
                 took = 0.0
             text = f'{who} told me {claim}: "{line}"' + (" I didn't buy it." if took == 0 else "")
-            g.add_memory(f"told:{now}:{who}:{i}", text, self.embed(text), now, 6, [who], (), "told")
+            mid = f"told:{now}:{who}:{i}"
+            g.add_memory(mid, text, self.embed(text), now, 6, [who], (), "told")
+            if h.get("claim") in fresh:
+                g.nodes[mid].update(new_point=h["claim"], topic=fresh[h["claim"]])
         others = [o for o in heard_lines if o != name]
         for i, x in enumerate(review.get("i_said") or []):
             if isinstance(x, str) and x.strip() and others:
@@ -685,8 +726,7 @@ If you leave, say how you take your leave, the way you really would."""
         self.shown = {}
         self.said = {}
         self.score, self.felt, self.angry_at = functools.lru_cache(4096)(score or emotion.stand_in_score), {}, {}
-        self.uncivil, self.heard_by, self.anxious = set(), set(), set()
-        self.dropped = {}
+        self.heard_by, self.anxious = set(), set()
         bridge.hook = self
         self.load_state()
 
@@ -937,9 +977,7 @@ If you leave, say how you take your leave, the way you really would."""
         up = emotion.uptake(b["state"], aimed)
         if up != 1.0:
             self.angry_at[(name, other)] = (level, now, self.felt[name][2])
-        if aimed:
-            self.uncivil.add((name, other))
-        elif stake and emotion.addressed(heard, name):
+        if stake and not aimed and emotion.addressed(heard, name):
             self.heard_by.add((name, other))
         if stake and topic and label == "fear" and b["state"] != "calm":
             self.anxious.add((name, topic))
@@ -966,21 +1004,9 @@ If you leave, say how you take your leave, the way you really would."""
                     if people.get(o, {}).get("trust", 0.5) > 0.5})
         return {k: round(min(hi, max(lo, v)), 3) for k, v in out.items()}
 
-    def after_review(self, name, others, gov, causes, now=None):
-        """After the resident's own review of a talk, once per talk: trust down emotion.TRUST_NUDGE toward anyone
-        who insulted or dismissed it (at most once per speaker a game day), up toward anyone who spoke civilly to
-        one of its stakes."""
-        day = str(now)[:10]
-        for o in others:
-            if (name, o) in self.uncivil and self.dropped.get((name, o)) != day:
-                self.dropped[(name, o)] = day
-                gov.adjust_trust(o, -1, emotion.TRUST_NUDGE, causes=causes,
-                                 reason="angry or dismissive at me this talk (Mutz & Reeves 2005)")
-            if (name, o) in self.heard_by:
-                self.heard_by.discard((name, o))
-                gov.adjust_trust(o, 1, emotion.TRUST_NUDGE, causes=causes,
-                                 reason="spoke to what's at stake for me this talk (Kalla & Broockman 2020)")
-        self.uncivil -= {(name, o) for o in others}
+    def after_review(self, name, others):
+        """What a talk stirred up about how to weigh its points ends with its review."""
+        self.heard_by -= {(name, o) for o in others}
         self.anxious = {x for x in self.anxious if x[0] != name}
 
     def turn_memories(self, persona, retrieved, other=None, curr_chat=None):
@@ -1286,15 +1312,19 @@ Use an empty list for anything that didn't happen."""
 {talks}
 {news}## Still open between you and {other}
 {open}
-## Your reasons now
+## What {other} said today that was new to you
+{points}
+## Your reasons these points or the paper touch
 {reasons}
 
 ## Your task
 Settled: the open items above that today's talks dealt with (kept, broken, answered or dropped).
 New: what was promised, conceded or asked today that isn't open above. Copy the line it was said in first, then say
 who and what in a few words. A concession is someone saying the other had a point, or moving from their own position.
-Reasons: only a reason that tonight's thinking, what {other} said today or the paper changed for you. Copy the words
-that changed it, say why, then how much it counts for you now. Most nights no reason changes."""
+Telling someone what the paper says is not a concession.
+Reasons: only a reason that one of the new points or the paper changed for you. Name the point or the paper, say why,
+then how much the reason counts for you now. Most nights no reason changes.
+{levels}"""
     LEDGER_WORDS = {"promise": "promised", "concession": "gave ground", "question": "still has to answer"}
     LEDGER_SHOWN = 5
     LEDGER_DAYS = 3
@@ -1330,16 +1360,20 @@ that changed it, say why, then how much it counts for you now. Most nights no re
         kw, seed, args = {}, f"{name}|{day}|ledger:{other}", self.bridge.govs[name].p.arguments
         if v2.ON:
             opened = dict(v2.shuffled([(f"{n['text']} ({(n.get('created') or '')[:10]})", k) for k, n in enumerate(before)], seed))
-            labels = self.bridge.reason_labels(name, [other], said, seed)
+            points = {n["new_point"]: n["topic"] for i, n in g.nodes.items() if n.get("new_point")
+                      and i.startswith("told:") and f":{other}:" in i and (n.get("created") or "")[:10] == str(day)}
+            named = [*points, *map(paper_label, self.bridge.news_of(name, str(day - timedelta(days=1))))]
+            labels = self.bridge.reason_labels(name, [other], said, seed, {*points.values()}.union(*map(topics_in, read)))
             prompt = self.bridge.system(name) + self.LEDGER_V2.format(
                 other=other, reflection=reflection, talks=talks, news=news,
-                open="".join(f"- {t}\n" for t in opened) or "(Nothing.)\n",
+                open="".join(f"- {t}\n" for t in opened) or "(Nothing.)\n", levels=v2.meanings(v2.LEVEL_MEANS),
+                points="".join(f"- {t}\n" for t in points) or "(Nothing.)\n",
                 reasons=self.bridge.reason_lines(name, labels))
             kw = {"max_tokens": 1000, "format": _schema({
                 "settled": _list(_one_of(opened), len(opened)),
                 "new": _list(_schema({"line": LINE, "kind": _one_of(self.LEDGER_WORDS), "by": _one_of(("me", other)),
                                       "text": POINT}), 3),
-                "my_reasons": _list(_schema({"because": LINE, "reason": _one_of(labels), "why": WHY, "counts": LEVEL}), 2)})}
+                "my_reasons": _list(_schema({"because": _one_of(named), "reason": _one_of(labels), "why": WHY, "counts": LEVEL}), 2)})}
         else:
             prompt = self.LEDGER_PROMPT.format(name=name, other=other, reflection=reflection, talks=talks, news=news,
                                                open=self.open_lines(g, other),
@@ -1388,12 +1422,12 @@ that changed it, say why, then how much it counts for you now. Most nights no re
         gov, moved = self.bridge.govs[name], []
         grounds = re.split(r"(?<=[.!?])\s+", reflection) + theirs + read
         for m in [x for x in listed("my_reasons") if isinstance(x, dict)]:
-            if not quoted(m.get("because"), grounds):
-                continue
             if v2.ON:
                 i, w = labels.get(m.get("reason")), m.get("counts")
                 if i and w in v2.LEVELS and w != v2.level_word(args[i - 1].strength):
-                    moved.append({"number": i, "counts": v2.LEVELS[w], "why": m.get("because", "")})
+                    moved.append({"number": i, "counts": v2.LEVELS[w], "why": m.get("why", ""), "because": m.get("because")})
+                continue
+            if not quoted(m.get("because"), grounds):
                 continue
             step = {"stronger": self.NIGHT_STEP, "weaker": -self.NIGHT_STEP}.get(str(m.get("change")).lower())
             try:
@@ -1405,7 +1439,7 @@ that changed it, say why, then how much it counts for you now. Most nights no re
                               "why": m.get("because", "")})
         if moved:
             gov.now = str(now)
-            gov.self_review({"my_reasons": moved}, self.bridge.nodes(), [rid])
+            gov.self_review({"my_reasons": moved}, self.bridge.nodes(), [rid], grounds=named if v2.ON else None)
             self.bridge.log_stances(str(now))
         self._graph_log(name, {"t": str(now), "action": "ledger", "on": other, "settled": settled, "lapsed": lapsed,
                                "new": added, **({"seed": seed} if v2.ON else {}),

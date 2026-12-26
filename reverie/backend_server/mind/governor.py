@@ -21,7 +21,8 @@ from dataclasses import replace
 
 from .causal import Link, causal_log_odds, topic_care
 from .engine import public_stance, reading, stance
-from .layers import OTHER, SEED, TOPICS, Argument, Fact
+from .layers import OTHER, SEED, SELF, TOPICS, Argument, Fact
+from .recall import cosine
 from .v2 import MV, ON as V2
 
 MAX_TRUST_STEP = 0.1
@@ -38,10 +39,15 @@ TOPIC_WORDS = {"water": ("water", "aquifer", "well", "drought", "cooling"),
                "environment": ("environment", "emission", "land", "wildlife", "pollut", "green")}
 
 
+def topics_in(text):
+    """The topics a text's words touch."""
+    t = str(text or "").lower()
+    return [k for k, words in TOPIC_WORDS.items() if any(w in t for w in words)]
+
+
 def guess_topic(claim):
     """Topic for a point a resident named without one, from its words; None if unclear."""
-    t = str(claim or "").lower()
-    hits = [k for k, words in TOPIC_WORDS.items() if any(w in t for w in words)]
+    hits = topics_in(claim)
     return hits[0] if len(hits) == 1 else None
 
 
@@ -51,6 +57,7 @@ class Rejected(Exception):
 
 MAX_HEARD = 12
 SAME_CLAIM = 0.75
+SAME_MEANING = 0.8
 
 
 def _clamp(x, lo=0.0, hi=1.0):
@@ -107,7 +114,7 @@ def side_of(side):
 
 
 def _step(old, new):
-    """One review moves a reason or a trust at most MAX_REVIEW_STEP toward what the resident asked for."""
+    """One review moves a reason, a cause or a trust at most MAX_REVIEW_STEP toward what the resident asked for."""
     return round(old + max(-MAX_REVIEW_STEP, min(MAX_REVIEW_STEP, new - old)), 4)
 
 
@@ -205,7 +212,18 @@ class Governor:
                 return i
         raise ValueError("no such reason")
 
-    def self_review(self, review, nodes, memory_ids=(), heard_lines=None, uptake=None):
+    def held(self, claim, line, polarity, memory_ids=(), embed=None):
+        """The place of a reason already held on the same side that says the same, by meaning (`embed`) or spelling, or None."""
+        text, vec = str(claim)[:200].lower(), embed and line and embed(line)
+        for i, a in enumerate(self.p.arguments):
+            if a.source_role == SELF or a.polarity != polarity:
+                continue
+            if difflib.SequenceMatcher(None, a.claim.lower(), text, autojunk=False).ratio() >= SAME_CLAIM:
+                return i
+            if vec and a.memory_ids != tuple(memory_ids) and cosine(vec, embed(a.line or a.claim)) >= SAME_MEANING:
+                return i
+
+    def self_review(self, review, nodes, memory_ids=(), heard_lines=None, uptake=None, embed=None, grounds=None):
         """Apply a resident's private review of a conversation (its own model wrote it):
           heard:      [{speaker, claim, topic, side for/against, convinced 0..1, why}]  convinced 0 = dismissed
           my_reasons: [{number, counts 0..1, why}]   reasons as numbered in its prompt (1-based)
@@ -232,6 +250,14 @@ class Governor:
         items_ = items
         items = lambda k: [x for x in items_(k) if real(x)]
         me = self.p.identity.name
+        fresh, moved = {}, set()
+        told = {str(h.get("claim")) for h in items("heard")}
+        because = lambda x: f" [because: {x['because']}]" if x.get("because") else ""
+        def uncaused(x, among, action, layer, target):
+            if grounds is None or x.get("because") in among or x.get("because") in grounds:
+                return False
+            self._log(action, layer, target, None, None, mem, ok=False, reason=f"no cause named: {why(x)}")
+            return True
         if r.get("thoughts"):
             self._log("think", "L5", "thoughts", None, str(r["thoughts"])[:600], mem)
         for t in items("trust"):
@@ -245,10 +271,11 @@ class Governor:
                 continue
             entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
             asked, val = val, _step(entry["trust"], val)
-            if entry["trust"] == val:
+            if entry["trust"] == val or name in moved or uncaused(t, told, "trust", "L2", name):
                 continue
+            moved.add(name)
             old, entry["trust"] = entry["trust"], val
-            self._log("trust", "L2", name, old, val, mem, reason=why(t) + _held(asked, val))
+            self._log("trust", "L2", name, old, val, mem, reason=why(t) + because(t) + _held(asked, val))
         for h in items("heard")[:MAX_HEARD]:
             try:
                 side = h.get("side", h.get("polarity"))
@@ -269,16 +296,19 @@ class Governor:
                 continue
             up = uptake or {}
             trust, mult = self.p.relations.people.get(who, {}).get("trust", 0.5), up.get((who, topic), up.get(who, 1.0))
-            twin = next((i for i, a in enumerate(self.p.arguments) if a.source_role == OTHER and a.source_person == who
-                         and a.topic == topic and a.polarity == pol
-                         and difflib.SequenceMatcher(None, a.claim.lower(), str(claim)[:200].lower()).ratio() >= SAME_CLAIM), None)
+            twin = self.held(claim, h.get("line"), pol, mem, embed)
             if twin is not None:
                 old = self.p.arguments[twin]
+                if old.source_role != OTHER or old.source_person != who:
+                    self._log("heard", "L3", topic, None, None, mem, ok=False, reason=f"already held: {old.claim[:80]}")
+                    continue
                 self.p.arguments[twin] = replace(old, strength=round(conv * mult, 4), t=self.now, trust=trust)
-                self._log("heard", "L3", topic, old.strength, round(conv * mult, 4), mem, reason="heard again: " + why(h))
+                self._log("heard", "L3", old.topic, old.strength, round(conv * mult, 4), mem, reason="heard again: " + why(h))
                 continue
             self.p.arguments.append(Argument(topic, str(claim)[:200], pol, round(conv * mult, 4), OTHER,
-                                             source_person=who or None, memory_ids=mem, t=self.now, trust=trust))
+                                             source_person=who or None, memory_ids=mem, t=self.now, trust=trust,
+                                             line=str(h["line"])[:300] if h.get("line") else None))
+            fresh[str(claim)] = topic
             self._log("heard", "L3", topic, None, round(conv * mult, 4), mem,
                       reason=why(h) + (f" [x{mult}: how it feels toward {who}]" if mult != 1.0 else ""))
         for m in items("my_reasons"):
@@ -291,10 +321,12 @@ class Governor:
                 self._log("reweigh", "L3", str(m)[:80], None, None, mem, ok=False, reason="no such reason")
                 continue
             new = _step(old.strength, round(counts, 4))
-            if new == old.strength:
+            if new == old.strength or i in moved or uncaused(m, fresh, "reweigh", "L3", old.claim[:80]):
                 continue
+            moved.add(i)
             self.p.arguments[i] = replace(old, strength=new)
-            self._log("reweigh", "L3", old.claim[:80], old.strength, new, mem, reason=why(m) + _held(round(counts, 4), new))
+            self._log("reweigh", "L3", old.claim[:80], old.strength, new, mem,
+                      reason=why(m) + because(m) + _held(round(counts, 4), new))
         for c in items("causes"):
             try:
                 eff = str(c.get("effect", c.get("sign"))).lower()
@@ -303,16 +335,21 @@ class Governor:
                 src, dst, sure = c["from"], c["to"], _clamp(float(c.get("sure", 0.5)))
                 assert src in nodes and dst in nodes and sign in (1, -1)
                 old = self.p.causal.links.get((src, dst))
-                if old and old.sign == sign and old.confidence == round(sure, 4):
+                was, asked = old.sign * old.confidence if old else 0.0, sign * round(sure, 4)
+                now = _step(was, asked) if was * _step(was, asked) >= 0 else 0.0
+                if now == was or (src, dst) in moved or uncaused(c, fresh, "cause", "L4", f"{src} -> {dst}"):
                     continue
-                new = Link(src, dst, sign, old.strength if old else 0.5, round(sure, 4), "self", mem)
+                new = Link(src, dst, (1 if now > 0 else -1) if now else old.sign, old.strength if old else 0.5, abs(now),
+                           "self", mem)
                 self.p.causal.add(new)
             except (KeyError, TypeError, ValueError, AssertionError) as e:
                 self._log("cause", "L4", str(c)[:80], None, None, mem, ok=False,
                           reason=str(e) if isinstance(e, ValueError) else "unknown nodes or malformed")
                 continue
+            moved.add((src, dst))
             show = lambda l: None if l is None else [l.sign, l.confidence]
-            self._log("cause", "L4", f"{src} -> {dst}", show(old), show(new), mem, reason=why(c))
+            self._log("cause", "L4", f"{src} -> {dst}", show(old), show(new), mem,
+                      reason=why(c) + because(c) + _held(asked, now))
         said = [str(x)[:160] for x in (r.get("i_said") or []) if isinstance(x, str) and x.strip()]
         if said:
             self.p.stance_history.append({"kind": "said", "said": said, "t": self.now, "causes": list(mem)})
@@ -324,6 +361,7 @@ class Governor:
         after = round(self.stance(), 4)
         if after != before:
             self._log("stance", "L3", "datacenter", before, after, mem, reason=why(r))
+        return fresh
 
     def note(self, memory_id, importance):
         """Importance (1-10 scale) capped by reactivity."""

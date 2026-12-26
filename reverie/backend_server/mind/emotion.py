@@ -49,7 +49,6 @@ STIRRED_AT, HEATED_AT = 0.3, 0.65
 SKIP_AT_HEATED, SKIP_AT_MAX = 0.3, 0.8
 SADNESS_WEIGHT = 0.5
 ANGER_UPTAKE = 0.75
-TRUST_NUDGE = 0.05
 ANXIOUS_UPTAKE = 1.15
 HEARD_UPTAKE = 1.1
 UPTAKE_RANGE = (0.75, 1.2)
@@ -59,7 +58,9 @@ DISMISSIVE = re.compile(r"\b(whatever|who cares|don't care|get over it|you peopl
                         r"all you want|should(?:'ve| have) stayed|can't stomach|clueless|fool\w*|selfish|pathetic|"
                         r"hypocrit\w*)\b", re.I)
 CLAUSE = re.compile(r"[.!?;:\u2014]+|--|,\s*(?:but|and|so)\b|\s(?:but|and)\s", re.I)
-FILLER = re.compile(r"\byou know\b|\byou see\b", re.I)
+GENERIC_YOU = re.compile(r"(?<!do )(?<!did )(?<!don't )\byou (?:know|see)\b|"
+                         r"\byou (?:can't|cannot|can never|can|could|never|just|'d|would) (?:just )?"
+                         r"(?:trust|know|tell|say|believe|imagine|count on|rely on)\b", re.I)
 PROCESS = re.compile(r"\b(rigged|behind closed doors|done deal|rubber[- ]stamp\w*|railroad\w*|rushed|"
                      r"no (?:one|body) (?:is |was )?listen\w*|nobody listen\w*|not listening|never asked us|"
                      r"without (?:any |proper |real )?(?:public |community )?(?:input|notice|say|hearing)|"
@@ -77,15 +78,16 @@ def room_temperature(scores):
 
 
 def addressed(line, me):
-    """The line speaks to the resident: says "you" or its first name."""
-    return bool(re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line or "", re.I))
+    """The line speaks to the resident: says "you" (not "you know" or a "you" that means anyone) or its first name."""
+    line = GENERIC_YOU.sub("", (line or "").replace("\u2019", "'"))
+    return bool(re.search(rf"\b(you|your|{re.escape(me.split()[0])})\b", line, re.I))
 
 
 def aimed(line, me):
     """An insult or dismissal aimed at the resident: "you" (or its name) and a DISMISSIVE phrase in the same clause.
     An angry label plus "you" anywhere was 32 of 37 lines in a 3-day run, so a trust drop would have fired in most
     talks; anger at the developer or officials is not aimed either."""
-    return any(addressed(c, me) and DISMISSIVE.search(c) for c in CLAUSE.split(FILLER.sub("", (line or "").replace("\u2019", "'"))))
+    return any(addressed(c, me) and DISMISSIVE.search(c) for c in CLAUSE.split((line or "").replace("\u2019", "'")))
 
 
 def provocation(line, me, score):

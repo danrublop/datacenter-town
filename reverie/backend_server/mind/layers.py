@@ -69,6 +69,7 @@ class Argument:
     memory_ids: tuple = ()
     t: str = None
     trust: float = None
+    line: str = None
 
 
 @dataclass

@@ -74,7 +74,7 @@ def test_their_own_decisions_are_applied():
   assert len(took) == 1 and took[0].strength == 0.4 and took[0].source_person == "Tom Whitaker"
   assert took[0].memory_ids == (MEM,)
   link = maya.p.causal.links[("noise", "property values")]
-  assert link.confidence == 0.6 and link.source == "self"
+  assert link.confidence == 0.5 and link.source == "self"
   assert ("sound barriers", "noise") not in maya.p.causal.links
   assert "the noise would wreck property values" not in b.note("Tom Whitaker")
 
@@ -148,7 +148,7 @@ def test_save_and_resume():
   assert len(open(os.path.join(b.folder, "stances.jsonl")).read().splitlines()) == 1
   again = MindBridge(NAMES, sim)
   assert again.govs["Tom Whitaker"].stance() == b.govs["Tom Whitaker"].stance()
-  assert again.govs["Maya Okonkwo"].p.causal.links[("noise", "property values")].confidence == 0.6
+  assert again.govs["Maya Okonkwo"].p.causal.links[("noise", "property values")].confidence == 0.5
 
 
 class _Node:
@@ -898,10 +898,7 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
   trust0 = tom_gov.p.relations.people.get("Maya Okonkwo", {}).get("trust", 0.5)
   b.after_conversation(conv, tom.scratch.curr_time, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
   assert tom_gov.p.arguments[-1].strength == 0.3
-  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == round(trust0 - 0.05, 4)
-  logged = [e for e in tom_gov.log if e["action"] == "adjust_trust"] or [
-    json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "mind_log.jsonl")) if '"adjust_trust"' in l]
-  assert len(logged) == 1 and "Mutz" in logged[0]["reason"]
+  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == trust0
   hook.emotion_on = False
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Bye."]]), tom.scratch.curr_time,
                        lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
@@ -910,7 +907,7 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "Liar, Tom!"]], TURN_PROMPT)
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Liar, Tom!"]]),
                        tom.scratch.curr_time, lambda name, p: "{}")
-  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == round(trust0 - 0.05, 4)
+  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == trust0
 
 
 def test_fear_and_being_heard_weigh_more():
@@ -929,7 +926,7 @@ def test_fear_and_being_heard_weigh_more():
                       "convinced": 0.5, "line": "What if your house house floods?"}]}
   b.after_conversation(conv, now, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
   assert tom_gov.p.arguments[-1].strength == 0.6
-  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == 0.75
+  assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == 0.7
   assert hook.uptakes("Tom Whitaker", ["Maya Okonkwo"], now) == {"Maya Okonkwo": 1.0}
 
 
