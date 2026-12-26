@@ -35,6 +35,7 @@ import numpy as np
 from datetime import datetime, timedelta
 
 from .recall import base_level, cosine
+from .v2 import PAPER
 
 K_SIMILAR = 3
 SIMILAR_AT = 0.81
@@ -338,7 +339,7 @@ class MemoryGraph:
             if rid not in self.nodes:
                 self.add(rid, "reason", a.claim, embed(a.claim), side="for" if a.polarity > 0 else "against",
                          topic=a.topic)
-                if a.source_person and a.source_person != gov.p.identity.name:
+                if a.source_person and a.source_person not in (gov.p.identity.name, PAPER):
                     self.link(rid, self.add(f"person:{a.source_person}", "person", a.source_person), "about")
         for l in gov.p.causal.links.values():
             src, dst = (self.add(f"cause:{x}", "cause", x) for x in (l.src, l.dst))

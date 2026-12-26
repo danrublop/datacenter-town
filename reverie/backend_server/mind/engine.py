@@ -8,8 +8,9 @@ note in the same report). The model never writes a stance number.
 
 What one speaker said in one conversation is one piece of evidence: the points the resident took in
 from them on one side (same source_person, memory_ids and polarity) combine by noisy-OR of their
-strengths, s = trust * (1 - prod(1 - s_i)), where trust is the resident's own trust in that speaker
-from the same review (Argument.trust; None, as in older saves, counts as 1). Every point stays an
+strengths, s = trust_weight(trust) * (1 - prod(1 - s_i)), where trust is the resident's own trust in that
+speaker after that talk (Argument.trust; None, as in older saves, weighs 1). A mind saved without seeded priors
+(v1 and older runs) keeps the weight it ran on: the trust itself. Every point stays an
 Argument of its own, for display and for reweighing.
 """
 import math
@@ -17,6 +18,25 @@ import math
 from .layers import OTHER, SEED, SELF, TOPICS, Weights
 
 SELF_GAMMA = 0.0
+TRUST_SLOPE = 0.73
+ANCHORING = 2.1
+UPTAKE, UPTAKE_SPREAD, UPTAKE_RANGE = 0.24, 0.35, (0.08, 0.7)
+SURVEY = {"O": (0.6875, 0.1737), "A": (0.7255, 0.172), "N": (0.4287, 0.2505), "trust_game": (48.474, 31.368)}
+
+
+def z(key, x):
+    """x as a standard score against the 2,058 Twin-2K-500 respondents (SURVEY: mean, SD from their wave scores)."""
+    mean, sd = SURVEY[key]
+    return 0.0 if x is None else (x - mean) / sd
+
+
+def logistic(x):
+    return 1.0 / (1.0 + math.exp(-x))
+
+
+def trust_weight(trust):
+    """How much a speaker's points count for their trust: 0.78, 1 and 1.22 at trust 0.2, 0.5 and 0.8."""
+    return 1.0 if trust is None else 1 + TRUST_SLOPE * (trust - 0.5)
 
 
 def gamma(arg, w):
@@ -39,7 +59,8 @@ def evidence(args, w, care=None):
         else:
             out.append(a.polarity * math.log1p(a.strength * c(a) * gamma(a, w)))
     for (_, _, pol), xs in groups.items():
-        s = (1 if xs[0].trust is None else xs[0].trust) * (1 - math.prod(1 - a.strength * c(a) for a in xs))
+        t = xs[0].trust
+        s = (trust_weight(t) if w.prior or t is None else t) * (1 - math.prod(1 - a.strength * c(a) for a in xs))
         out.append(pol * math.log1p(s * w.uptake))
     return out
 
@@ -54,28 +75,25 @@ def stance(args, w, topic=None, extra=0.0, care=None):
     return 2.0 / (1.0 + math.exp(-(log_odds(args, w, topic, care) + extra))) - 1.0
 
 
-def public_stance(private, room_avg, conformity):
-    """What the resident says in public: private shrunk toward the room by `conformity`."""
-    return private + conformity * (room_avg - private)
-
-
-def starting_weights(big_five, stakes, messenger_trust, drift_cap=0.02):
-    """UNCALIBRATED FIRST GUESS (B3): Big Five + stakes -> weights.
-
-    To be fitted on DEBATE group-discussion data; not a finding.
-    big_five: O, C, E, A, N in [0, 1]. stakes: topic -> 0..1.
-    """
-    o, a, n = big_five["O"], big_five["A"], big_five["N"]
-    top_stake = max(stakes.values(), default=0.0)
+def starting_weights(big_five, stakes, messenger_trust, drift_cap=0.02, prior=None):
+    """A persona's weights. prior {persona_strength, draw_seed, draw}: v2's seeded priors; None: the first guess, which v1 and older runs keep."""
+    o, n = big_five["O"], big_five["N"]
+    if prior:
+        strength, (low, high) = prior["persona_strength"], UPTAKE_RANGE
+        anchoring = ANCHORING
+        uptake = max(low, min(high, UPTAKE * math.exp(strength * 0.05 * z("O", o) + UPTAKE_SPREAD * prior["draw"])))
+        reactivity = max(0.3, min(1.0, 0.65 + strength * 0.12 * z("N", n)))
+    else:
+        anchoring = 0.5 + 1.5 * (1 - o) + max(stakes.values(), default=0.0)
+        uptake, reactivity = 0.1 + 0.25 * o, 0.3 + 0.7 * n
     return Weights(
-        anchoring=round(0.5 + 1.5 * (1 - o) + 1.0 * top_stake, 3),
-        uptake=round(0.1 + 0.25 * o, 3),
-        confidence_gate=round(0.8 * (1 - o), 3),
-        conformity=round(0.6 * a, 3),
-        reactivity=round(0.3 + 0.7 * n, 3),
+        anchoring=round(anchoring, 3),
+        uptake=round(uptake, 3),
+        reactivity=round(reactivity, 3),
         drift_cap=drift_cap,
         messenger_trust=dict(messenger_trust),
         stakes_weight={t: stakes.get(t, 0.0) for t in TOPICS},
+        prior=prior,
     )
 
 

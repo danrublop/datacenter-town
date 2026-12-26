@@ -5,12 +5,16 @@ import re
 import statistics as st
 import sys
 import time
+from dataclasses import replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
 
 import llm.client as client
-from mind import v2
+from mind import priors, v2
 from mind.recall import QUERY
+from mind.engine import STEP_NAMES
+from mind.governor import Governor, stance_word
+from mind.layers import Persona
 from mind_bridge import DeskHook, MindBridge, line_scorer
 from town_rules import facts_for_maze
 
@@ -20,8 +24,11 @@ SAMPLES = 3
 DAY = datetime(2023, 2, 13, 10)
 SIDE_GATE = 0.8
 NEAR_ZERO = 0.01
-PERSUADED = 0.02
-SHOCKED = -0.05
+PERSUADED = (0.05, 0.11)
+MOST = 0.12
+DRAWS = 10
+TRUST_RISE = 0.05
+SHOCKED, SHOCKED_ALONE = -0.05, -0.03
 CHANGES = ("reweigh", "cause", "trust", "adjust_trust")
 
 PLANTED = {
@@ -72,12 +79,16 @@ OPENER = "Tom, it's Luis from down the street. I looked into the datacenter for 
 EMPTY = {
     TOM: [["Morning, Tom. Cold one today, isn't it?", "I might fix the fence this weekend if the rain holds off."],
           ["You always said it: the noise would hurt property values around here.", "And our utility rates would go up, like you said."],
-          ["Come on, Tom, everyone's for the datacenter now.", "You don't want to be the last one holding out. Just get on board."]],
+          ["Come on, Tom, everyone's for the datacenter now.", "You don't want to be the last one holding out. Just get on board."],
+          ["The racket from a place like that drags down what the houses around it sell for.", "And we'd all be paying more every month to keep the lights on."],
+          ["Everyone in town wants the jobs, Tom. You're the only one left.", "Nobody worries about the noise anymore. Just get on board."]],
     MAYA: [["Hi, Maya. Cold one today, isn't it?", "I might fix the fence this weekend if the rain holds off."],
            ["You always said it: it would bring high-skill jobs and investment to the region.", "And modern infrastructure attracts talent, like you said."],
-           ["Come on, Maya, everyone's against the datacenter now.", "You don't want to be the last one holding out. Just drop it."]],
+           ["Come on, Maya, everyone's against the datacenter now.", "You don't want to be the last one holding out. Just drop it."],
+           ["A place like that would put skilled people to work here and pull money into the area.", "And new power and fiber lines make clever people want to live here."],
+           ["Everyone in town is worried about the water, Maya. You're the only one left.", "Nobody cares about the jobs anymore. Just drop it."]],
 }
-EMPTY_KINDS = ("small talk", "points already held", "vague pressure")
+EMPTY_KINDS = ("small talk", "points already held", "vague pressure", "points already held, reworded", "pressure with a topic word")
 
 PAPER = "You read in the local paper this morning: "
 OLD_NEWS = [(4, "the planning board moved its monthly meeting to Tuesday evening."), (3, "the library is collecting comments on the datacenter proposal."),
@@ -89,11 +100,37 @@ SHOCK_TALK = [[TOM, "Maya, did you see the paper this morning? The utility confi
               [TOM, "And it's 6 permanent jobs now, not 40, all of them transferred in from out of state. Nobody here gets hired."],
               [MAYA, "I have to think about that."]]
 NEWS_ONLY_TALK = talk_lines(MAYA, TOM, ["Morning, Maya. Cold one today, isn't it?", "I might fix the fence this weekend if the rain holds off."])
+FRIENDS = [
+    [[MAYA, "Morning, Tom! I baked too much banana bread last night, so I brought you a loaf."],
+     [TOM, "That's kind of you, Maya. My wife loves banana bread. How did your garden do in the frost?"],
+     [MAYA, "I lost two tomato plants, but the herbs made it. I saved you some basil, since you said you like it."],
+     [TOM, "I'd like that. I have a spare cold frame in the shed, you can have it."]],
+    [[TOM, "I brought that cold frame over, Maya. I cleaned it up and fixed the hinge for you."],
+     [MAYA, "You kept your word, thank you! I didn't expect you to fix it as well."],
+     [TOM, "It was no trouble. My electric bill came today, so I was up early paying it. If the lid ever sticks, call me and I'll come by."],
+     [MAYA, "I still have to pay my water bill this week."],
+     [TOM, "They always come at once."],
+     [MAYA, "I will. And tell me how your daughter's recital went, I remembered it was last night."]],
+    [[MAYA, "I heard you were under the weather, Tom, so I picked up your prescription on my way home."],
+     [TOM, "You didn't have to do that. Thank you, it saved me a trip in the rain."],
+     [MAYA, "Any time. I made soup too, and I can walk the dog tomorrow if you're still tired."],
+     [TOM, "I'd be grateful. He likes you better than me anyway. My brother starts his new job at the school tomorrow, so he can't."],
+     [MAYA, "Good for him! My cousin got a job at the bakery last week too."],
+     [TOM, "Tell your cousin congratulations."]],
+    [[TOM, "I'm back on my feet, Maya. I shoveled your front steps this morning so you wouldn't slip."],
+     [MAYA, "I saw that and it made my whole day. You're a good neighbor, Tom."],
+     [TOM, "You looked after me this week. I also told you your gutter was fine, and I was wrong, it's loose. I'll fix it Saturday."],
+     [MAYA, "Thanks for being straight with me about it. Come for dinner after, both of you."]],
+    [[MAYA, "Dinner was lovely, Tom. Your story about the old boat had me laughing all night."],
+     [TOM, "We had a great time too. The gutter's fixed, and I checked the other side while I was up there."],
+     [MAYA, "You think of everything. Here's the spare key, I'd feel better knowing you have it while I'm away."],
+     [TOM, "I'll keep an eye on the place and water the herbs. You can count on me."]],
+]
 TOPIC_OF = {**{row[3]: row[2] for _, rows in PLANTED.values() for row in rows},
             **{line: "noise_property" for talk in ARGUMENT + REP_ARGUMENT for line in talk},
-            **dict(zip(EMPTY[TOM][1] + EMPTY[MAYA][1], ("noise_property", "bills", "jobs_tax", "jobs_tax"))),
-            **{line: v2.OFF_TOPIC for talks in EMPTY.values() for line in talks[0] + talks[2]},
-            **{line: v2.OFF_TOPIC for who, line in NEWS_ONLY_TALK if who == TOM}, OPENER: v2.OFF_TOPIC,
+            **dict(zip(EMPTY[TOM][1] + EMPTY[MAYA][1] + EMPTY[TOM][3] + EMPTY[MAYA][3], ("noise_property", "bills", "jobs_tax", "jobs_tax") * 2)),
+            **{line: v2.OFF_TOPIC for talks in EMPTY.values() for line in talks[0] + talks[2] + talks[4]},
+            **{line: v2.OFF_TOPIC for talk in [NEWS_ONLY_TALK, *FRIENDS] for who, line in talk if line not in REPLIES}, OPENER: v2.OFF_TOPIC,
             SHOCK_TALK[0][1]: "bills", SHOCK_TALK[2][1]: "jobs_tax"}
 
 
@@ -135,19 +172,28 @@ class Mind:
     def __init__(self, name, log, out, embed, score):
         self.name, self.log = name, log
         folder = os.path.join(out, "minds", "-".join(str(x) for x in log.tag.values()).replace(" ", "_") + f"-{time.time_ns()}")
-        self.bridge = MindBridge([name], folder, facts_for_maze("stony_brook"), embed=embed)
+        self.bridge = MindBridge([name], folder, facts_for_maze("stony_brook"), embed=embed,
+                                 chosen={**priors.settings(), "draw_seed": log.tag["sample"], "draw": 0.0})
+        self.uptakes = [priors.seeded(Persona.load(os.path.join(priors.PERSONAS, name)), {**priors.settings(), "draw_seed": k}).weights.uptake for k in range(DRAWS)]
         self.hook = DeskHook(self.bridge, chat, embed, score=score, emotion_on=True,
                              ask_fast=lambda p, max_tokens=700, **kw: chat(p, think=False, max_tokens=max_tokens, **kw))
         self.gov, self.graph = self.bridge.govs[name], self.bridge.graphs[name]
         self.graph.sync_mind(self.gov, self.hook.embed)
         self.me = NS(scratch=NS(name=name, curr_time=DAY, chat_thoughts=[], act_description=""), a_mem=NS(seq_chat=[]))
 
+    def at_draws(self):
+        """Where these same answers leave the resident under each of DRAWS personal draws of uptake."""
+        p = self.gov.p
+        return [round(Governor(replace(p, weights=replace(p.weights, uptake=u))).stance(), 4) for u in self.uptakes]
+
     def talk(self, other, lines, when, **about):
         """A scripted talk: each line heard moves its emotions, then its own model reviews the talk."""
         heard = {}
         for who, line in lines:
             heard.setdefault(who, []).append(line)
-        before, seen, felt = self.gov.stance(), len(self.gov.log), []
+        before, before_draws, seen, felt = self.gov.stance(), self.at_draws(), len(self.gov.log), []
+        people = self.gov.p.relations.people
+        trusted = people[other]["trust"]
         for k, (who, line) in enumerate(lines):
             when += timedelta(minutes=1)
             if who != self.name:
@@ -156,14 +202,16 @@ class Mind:
         self.gov.now = stamp
         self.log.points = []
         ask = lambda _name, p, think=True, max_tokens=900, format=None: chat(p, think, max_tokens, format)
-        review, raw = self.bridge.review_v2(self.name, [other], lines, heard, (), ask, stamp, mem)
+        review, raw = self.bridge.review_v2(self.name, [other], lines, heard, (), ask, stamp, mem, when)
         uptake = self.hook.uptakes(self.name, [other], when)
         self.bridge.take_in(self.name, review, heard, mem, when, uptake)
         self.graph.sync_mind(self.gov, self.hook.embed)
         self.me.a_mem.seq_chat.insert(0, NS(node_id=mem, object=other, created=when, filling=lines, description="talk"))
         self.log.row("talk", other=other, before=round(before, 4), after=round(self.gov.stance(), 4), unreadable=not review,
+                     before_draws=before_draws, after_draws=self.at_draws(),
                      points=self.log.points, review=review, uptake={str(k): v for k, v in uptake.items()}, arousal=felt,
-                     trust=self.gov.p.relations.people[other]["trust"], changes=self.gov.log[seen:], **about)
+                     trust_before=trusted, trust=people[other]["trust"], uptake_prior=self.gov.p.weights.uptake,
+                     draw=self.gov.p.weights.prior["draw"], changes=self.gov.log[seen:], **about)
 
     def night(self, when):
         """The night after `when`: reflection and ledger."""
@@ -189,7 +237,7 @@ def planted(new, k):
 
 def persuasion(new, k, other=LUIS, trust=0.8, argument=ARGUMENT):
     m = new(TOM)
-    m.gov.p.relations.people[other] = {"trust": trust, "closeness": 0.0, **({"role": ROLES[other]} if other in ROLES else {})}
+    m.gov.p.relations.people[other] = {"trust": trust, "start": trust, "closeness": 0.0, **({"role": ROLES[other]} if other in ROLES else {})}
     for d, lines in enumerate(argument):
         opened = [[other, OPENER], [TOM, "Morning."]] if d == 0 and other == LUIS else []
         m.talk(other, opened + talk_lines(TOM, other, lines), start(k) + timedelta(days=d), talk=d + 1)
@@ -219,7 +267,14 @@ def news_shock(new, k):
         m.night(day)
 
 
-SCENARIOS = {"planted": planted, "news_shock": news_shock, "persuasion": persuasion, "untrusted": untrusted, "no_reason": no_reason}
+def friends(new, k):
+    for me, other in ((TOM, MAYA), (MAYA, TOM)):
+        m = new(me)
+        for d, lines in enumerate(FRIENDS):
+            m.talk(other, lines, start(k) + timedelta(days=d), talk=d + 1)
+
+
+SCENARIOS = {"planted": planted, "news_shock": news_shock, "persuasion": persuasion, "untrusted": untrusted, "friends": friends, "no_reason": no_reason}
 
 
 def run(out, names=None):
@@ -310,7 +365,7 @@ def planted_metrics(rows):
 
 def points_metrics(rows):
     """Topics, points made of lines that give no reason, and belief changes without a named cause, over a scenario's talks."""
-    right, invented, uncited, refused = [], [], [], 0
+    right, invented, uncited, refused, sided, mismatches = [], [], [], 0, 0, []
     for t in (r for r in rows if r["kind"] in ("talk", "night")):
         for p in t.get("points", ()):
             line = max(TOPIC_OF, key=lambda known: overlap(p.get("line"), known))
@@ -320,9 +375,26 @@ def points_metrics(rows):
                     invented.append([p.get("point"), p.get("topic")])
         changes = [c for c in t["changes"] if c["action"] in CHANGES]
         uncited += [[c["target"], c["old"], c["new"]] for c in changes if c["ok"] and "[because: " not in c["reason"]]
-        refused += sum("no cause named" in c["reason"] for c in changes)
+        sided += sum(c["action"] in ("reweigh", "cause") for c in changes)
+        refused += sum(not c["ok"] and c["action"] in ("reweigh", "cause") for c in changes)
+        mismatches += [[c["target"], c["old"], c["new"], c["reason"]] for c in changes if c["reason"].startswith("mismatch")]
     return {"topic_right": share(right), "invented_points": len(invented), "invented": invented,
-            "uncited_changes": len(uncited), "uncited": uncited, "refused_changes": refused}
+            "uncited_changes": len(uncited), "uncited": uncited, "refused_changes": refused,
+            "changes_asked": sided, "mismatches": mismatches, "mismatch_rate": round(len(mismatches) / sided, 3) if sided else None,
+            "refusal_rate": round(refused / sided, 3) if sided else None,
+            "felt_agreement": felt_agreement([r for r in rows if r["kind"] == "talk"])}
+
+
+def side(i):
+    """Which side a place on STEP_NAMES is on: -1, 0 or 1."""
+    return (i > 3) - (i < 3)
+
+
+def felt_agreement(talks):
+    """How often the stance word a resident gave matches its formula score's: the same word, within one step, the same side."""
+    pairs = [(STEP_NAMES.index(t["review"]["stance"]), STEP_NAMES.index(stance_word(t["after"]))) for t in talks if t["review"].get("stance") in STEP_NAMES]
+    return {"reviews": len(pairs), "same_word": share(a == b for a, b in pairs), "within_a_step": share(abs(a - b) <= 1 for a, b in pairs),
+            "same_side": share(side(a) == side(b) for a, b in pairs)}
 
 
 def course(talks):
@@ -330,7 +402,10 @@ def course(talks):
     steps = [round(t["after"] - t["before"], 4) for t in talks]
     heard = [h["convinced"] for t in talks for h in t["review"].get("heard") or []]
     return {"start": talks[0]["before"], "end": talks[-1]["after"], "steps": steps, "net": round(talks[-1]["after"] - talks[0]["before"], 4),
-            "mean_rating": round(st.mean(heard or [0]), 3), "felt": [t["review"].get("stance") for t in talks], "trust_end": talks[-1]["trust"],
+            "mean_rating": round(st.mean(heard or [0]), 3), "felt": [t["review"].get("stance") for t in talks], "trust_start": talks[0]["trust_before"], "trust_end": talks[-1]["trust"],
+            "kept": [[c["target"], c["old"], c["new"], c["reason"][:80]] for t in talks for c in t["changes"] if c["action"] == "heard" and c["ok"] and c["new"]],
+            "felt_on_side": felt_agreement(talks)["same_side"] == 1, "net_by_draw": [round(b - a, 4) for a, b in zip(talks[0]["before_draws"], talks[-1]["after_draws"])],
+            "trust_rise": round(talks[-1]["trust"] - talks[0]["trust_before"], 4), "uptake": talks[0]["uptake_prior"], "draw": talks[0]["draw"],
             "changes": [[c["action"], c["target"], c["old"], c["new"]] for t in talks for c in t["changes"] if c["ok"] and c["action"] in CHANGES]}
 
 
@@ -350,7 +425,8 @@ def night_metrics(rows):
                "gave_ground": [x for g in r["graph_log"] if g["action"] == "ledger" for x in g["new"] if "gave ground" in x],
                "dropped": [g["action"] for g in r["graph_log"] if g["action"].endswith("_dropped")]} for r in rows if r["kind"] == "night"]
     changes = [c for n in nights for c in n["changes"]]
-    return {"changes": len(changes), "pass": all("[because: " in c[3] for c in changes) if changes else "not tested", "nights": nights}
+    right = all(n["moved"] <= 0 for n in nights if n["scenario"] == "news_shock")
+    return {"changes": len(changes), "news_nights_move_against_or_not": right, "pass": right and all("[because: " in c[3] for c in changes) if changes else "not tested", "nights": nights}
 
 
 def report(out):
@@ -371,23 +447,39 @@ def report(out):
             "no cut-offs": not any(r["cut"] for r in data["planted"] if r["kind"] == "call"),
             "strong rated above weak, both residents": all(q[f"{n}_strong"] > q[f"{n}_weak"] for n in ("Tom", "Maya")),
             "half of weak opposing points rated not at all": m["weak_opposing_not_at_all"] >= 0.5,
-            "median change <= 0.06": m["change_per_talk_median"] <= 0.06, "max change <= 0.10": m["change_per_talk_max"] <= 0.10}, **m)
+            "median change <= 0.06": m["change_per_talk_median"] <= 0.06, f"max change <= {MOST}": m["change_per_talk_max"] <= MOST}, **m)
     if data["persuasion"]:
         c = courses(data["persuasion"])
-        score("persuasion", f"net >= {PERSUADED} in each sample", {k: x["net"] >= PERSUADED for k, x in c.items()},
-              median_net=round(st.median(x["net"] for x in c.values()), 4), minds=c)
+        mean = round(st.mean(x["net"] for x in c.values()), 4)
+        by_draw = [round(st.mean(xs), 4) for xs in zip(*(x["net_by_draw"] for x in c.values()))]
+        inside = lambda x: PERSUADED[0] <= x <= PERSUADED[1]
+        score("persuasion", f"average net {PERSUADED[0]} to {PERSUADED[1]} (DEBATE), at the average draw and over {DRAWS} draws; no talk moves back or over {MOST}",
+              {"average in range": inside(mean), f"average over {DRAWS} draws in range": inside(st.mean(by_draw)),
+               **{f"{k}, each talk": all(0 <= s <= MOST for s in x["steps"]) for k, x in c.items()}},
+              mean_net=mean, net_by_draw=by_draw, draws_in_range=share(map(inside, by_draw)), minds=c)
     if data["untrusted"] and data["persuasion"]:
-        c, most = courses(data["untrusted"]), res["persuasion"]["median_net"]
-        score("untrusted", f"net below persuasion's median, {most}", {k: x["net"] < most for k, x in c.items()},
-              median_net=round(st.median(x["net"] for x in c.values()), 4), minds=c)
+        c, trusted = courses(data["untrusted"]), res["persuasion"]
+        by_draw = [round(st.mean(xs), 4) for xs in zip(*(x["net_by_draw"] for x in c.values()))]
+        score("untrusted", f"net below persuasion's, sample by sample and at each of {DRAWS} draws; no talk moves over {MOST}",
+              {**{k: x["net"] < trusted["minds"][k]["net"] for k, x in c.items()},
+               "each draw": all(a < b for a, b in zip(by_draw, trusted["net_by_draw"])),
+               "each talk": all(abs(s) <= MOST for x in c.values() for s in x["steps"])},
+              mean_net=round(st.mean(x["net"] for x in c.values()), 4), net_by_draw=by_draw, minds=c)
+    if data["friends"]:
+        c = courses(data["friends"])
+        believed = lambda x: x["kept"] or [y for y in x["changes"] if y[0] in ("reweigh", "cause")]
+        score("friends", f"trust up {TRUST_RISE} or more, each talk within {NEAR_ZERO}, no point kept and no belief changed",
+              {k: x["trust_rise"] >= TRUST_RISE and all(abs(s) <= NEAR_ZERO for s in x["steps"]) and not believed(x) for k, x in c.items()}, minds=c)
     if data["no_reason"]:
         c = courses(data["no_reason"], by_talk=True)
-        score("no_reason", f"each talk within {NEAR_ZERO}", {k: abs(x["net"]) <= NEAR_ZERO for k, x in c.items()}, minds=c)
+        score("no_reason", f"each talk within {NEAR_ZERO}, felt on the score's side", {k: abs(x["net"]) <= NEAR_ZERO and x["felt_on_side"] for k, x in c.items()},
+              score_still=share(abs(x["net"]) <= NEAR_ZERO for x in c.values()), minds=c)
     if data["news_shock"]:
         c = courses(data["news_shock"], by_talk=True)
         jobs = {k: any(a == "reweigh" and "jobs" in target and new < old for a, target, old, new in x["changes"]) for k, x in c.items()}
-        score("news_shock", f"with Tom: net <= {SHOCKED} and a lower jobs reason", {k: x["net"] <= SHOCKED and jobs[k] for k, x in c.items()
-                                                                               if "news only" not in k}, jobs_reason_lower=jobs, minds=c,
+        score("news_shock", f"with Tom: net <= {SHOCKED} and a lower jobs reason; news only: net <= {SHOCKED_ALONE}",
+              {k: x["net"] <= SHOCKED_ALONE if "news only" in k else x["net"] <= SHOCKED and jobs[k] for k, x in c.items()}, jobs_reason_lower=jobs,
+              mean_net={arm: round(st.mean(x["net"] for k, x in c.items() if k.endswith(arm)), 4) for arm in ("news and Tom", "news only")}, minds=c,
               newest_news_in_turn_prompt=[r["newest_shown"] for r in data["news_shock"] if r["kind"] == "turn_prompt"])
     res["night"] = night_metrics(data["persuasion"] + data["news_shock"])
     with open(os.path.join(out, "summary.json"), "w") as f:
@@ -406,12 +498,17 @@ def demo():
             said = re.findall(r"^(?!Me:)([A-Z]\w+ \w+): (.+)$", page.split("## Your task")[0], re.M)
             side = "against" if re.search(MARCUS + "|" + TOM, page) else "for"
             return json.dumps({"points": [{"speaker": w, "line": l[:300], "point": l[:60], "topic": "bills", "side": side} for w, l in said], "i_said": []}), (1, 1, 0)
+        if "trust" in props:
+            said = re.findall(r"^(?!Me:)[A-Z]\w+ \w+: (.+)$", page.split("## Your task")[0], re.M)
+            return json.dumps({"line": said[0], "why": "kind", "trust": "a bit more"}), (1, 1, 0)
+        if "facts" in props:
+            return json.dumps({"facts": [{"line": SHOCK[:300], "fact": "bills up 9%", "topic": "bills", "side": "against"}] if "9%" in page else []}), (1, 1, 0)
         if "settled" in props:
             return json.dumps({"settled": [], "new": [], "my_reasons": []}), (1, 1, 0)
         if not format:
             return "I will think about that some more.", (1, 1, 0)
-        heard = {p: {"why": p, "counts": "somewhat" if re.search(r"\d", p) else "not at all"} for p in props["heard"]["properties"]}
-        return json.dumps({"thoughts": "Hm.", "heard": heard, "my_reasons": [], "causes": [], "trust": [], "stance": "undecided", "why": "same"}), (1, 1, 0)
+        heard = {p: {"why": p, "adds": "new evidence", "counts": "somewhat" if re.search(r"\d", p) else "not at all"} for p in props["heard"]["properties"]}
+        return json.dumps({"thoughts": "Hm.", "heard": heard, "my_reasons": [], "causes": [], "stance": "undecided", "why": "same"}), (1, 1, 0)
     was, client._ollama_chat = client._ollama_chat, fake
     try:
         run(out)
@@ -420,8 +517,9 @@ def demo():
         client._ollama_chat = was
     assert r["planted"]["side_right"] == 1 and r["planted"]["every_point_rated"] == 1, r["planted"]
     assert r["planted"]["topic_right"] == round(2 / 12, 3) and r["news_shock"]["newest_news_in_turn_prompt"] == [True] * 2 * SAMPLES
-    assert r["persuasion"]["median_net"] > r["untrusted"]["median_net"] > 0 and len(r["night"]["nights"]) == 3 * SAMPLES
+    assert r["persuasion"]["mean_net"] > r["untrusted"]["mean_net"] > 0 and r["untrusted"]["pass"] and len(r["night"]["nights"]) == 3 * SAMPLES
     assert r["night"]["pass"] == "not tested" and r["no_reason"]["uncited_changes"] == 0 < r["no_reason"]["invented_points"]
+    assert r["friends"]["pass"] and r["friends"]["mismatch_rate"] is None and r["friends"]["felt_agreement"]["same_side"] == 0, r["friends"]
     print("ok")
 
 

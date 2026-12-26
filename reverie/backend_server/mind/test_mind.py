@@ -8,7 +8,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mind.engine import public_stance, stance, starting_weights  # noqa: E402
+from mind.engine import stance, starting_weights  # noqa: E402
 from mind.governor import MAX_TRUST_STEP, Governor, Rejected  # noqa: E402
 from mind.causal import ROOT, CausalGraph, Link, causal_log_odds  # noqa: E402
 from mind.layers import OTHER, SEED, SELF, Argument, Disposition, Identity, Persona, Relations  # noqa: E402
@@ -76,9 +76,19 @@ def test_stance_signs_and_bounds():
     assert stance([Argument("water", "c", +1, 1.0, SELF)], w) == 0.0
 
 
+def test_trust_weighs_a_point_softly():
+    from mind.engine import evidence
+    w = make().weights
+    push = lambda trust: evidence([Argument("water", "c", +1, 0.5, OTHER, "Ann", trust=trust)], w)[0]
+    assert push(0.5) < push(None) and 3.5 < push(0.8) / push(0.2) < 4
+    w.prior = {"persona_strength": 1, "draw_seed": 0, "draw": 0.0}
+    assert abs(push(0.5) - push(None)) < 1e-12 and push(0.2) > 0
+    assert 1.4 < push(0.8) / push(0.2) < 1.6
+
+
 def test_uptake_vs_anchoring():
-    open_p = make(seeds=((-1, 0.6),), anchoring=0.8, uptake=2.5, confidence_gate=0.0)
-    anchored = make(seeds=((-1, 0.6),), anchoring=3.0, uptake=0.6, confidence_gate=0.0)
+    open_p = make(seeds=((-1, 0.6),), anchoring=0.8, uptake=2.5)
+    anchored = make(seeds=((-1, 0.6),), anchoring=3.0, uptake=0.6)
     moves = []
     for p in (open_p, anchored):
         g = Governor(p)
@@ -86,17 +96,6 @@ def test_uptake_vs_anchoring():
         g.hear(heard(+1, 1.0))
         moves.append(g.stance() - before)
     assert moves[0] > moves[1] > 0
-
-
-def test_confidence_gate_drops_far_arguments():
-    p = make(seeds=((-1, 1.0), (-1, 1.0)), confidence_gate=0.8)
-    g = Governor(p)
-    assert g.stance() < -0.6
-    assert g.hear(heard(+1, mem="far")) is None
-    assert len(p.arguments) == 2 and g.log[-1]["ok"] is False and g.log[-1]["causes"] == ["far"]
-    assert g.hear(heard(-1, mem="near")) is not None
-    p2 = make(seeds=((-1, 1.0), (-1, 1.0)), confidence_gate=0.0)
-    assert Governor(p2).hear(heard(+1)) is not None
 
 
 def test_messenger_trust_and_stakes_scale_strength():
@@ -134,17 +133,6 @@ def test_l1_drift_is_capped():
         assert False
     except Rejected:
         pass
-
-
-def test_public_vs_private_stance():
-    assert public_stance(-0.6, 0.4, 0.0) == -0.6
-    assert abs(public_stance(-0.6, 0.4, 0.5) - (-0.1)) < 1e-9
-    p = make(conformity=0.5)
-    g = Governor(p)
-    private = g.stance()
-    public = g.commit(room_avg=0.8, statement="I could live with it", causes=["m5"])
-    assert public > private and g.stance() == private
-    assert p.stance_history[-1]["private"] != p.stance_history[-1]["public"]
 
 
 def test_note_goal_and_logs_record_causes():

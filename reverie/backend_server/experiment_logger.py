@@ -22,7 +22,7 @@ import uuid
 from datetime import datetime, timezone
 
 import run_env
-from mind import v2
+from mind import priors, v2
 
 
 class ExperimentLogger:
@@ -276,6 +276,7 @@ class ExperimentLogger:
       "chat_model": run_env.chat_model(chat_model),
       "run_env": run_env.RUN_ENV,
       "mind_prompts": "v2" if v2.ON else "v1",
+      "priors": priors.settings(self.sim_folder) if v2.ON else None,
       "embedding_provider": embedding_provider,
       "embedding_model": embedding_model,
       "code": _git_state(),

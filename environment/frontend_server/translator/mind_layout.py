@@ -2,7 +2,7 @@
 import functools
 import math
 
-UNUSED = ("worldview", "messenger_trust", "conformity", "confidence_gate")
+UNUSED = ("worldview", "messenger_trust")
 STEPS = 400
 APART = 0.058
 ROOM = {"stance": 2.2, "topic": 1.4}
@@ -18,7 +18,7 @@ def feeds(causal, behind):
   """[from, to]: what feeds what in the calculation, for the parts every resident has. behind: outcome -> the values that count for it."""
   topics = dict.fromkeys(o.topic for o in causal.OUTCOMES.values())
   values = dict.fromkeys((f"values.{v}", f"care.{causal.OUTCOMES[n].topic}") for n, shares in behind.items() for v in shares)
-  return [["big_five.O", "anchoring"], ["big_five.O", "uptake"], ["big_five.O", "confidence_gate"], ["big_five.A", "conformity"],
+  return [["big_five.O", "anchoring"], ["big_five.O", "uptake"],
           *(e for t in topics for e in ([f"stakes.{t}", f"care.{t}"], [f"stakes.{t}", "anchoring"], [f"topic.{t}", "stance"])), *map(list, values),
           *(e for n in behind for e in ([f"care.{causal.OUTCOMES[n].topic}", f"effect.{n}"], [f"effect.{n}", f"topic.{causal.OUTCOMES[n].topic}"]))]
 
@@ -26,7 +26,7 @@ def feeds(causal, behind):
 def _graph(causal):
   """Every shared part, and the links with their lengths. Parts that feed nothing hang together off to the side."""
   ends = [(a, b, 1.0) for a, b in feeds(causal, {n: o.values for n, o in causal.OUTCOMES.items()})]
-  aside = [*(f"big_five.{k}" for k in "CEAN"), *UNUSED[:3]]
+  aside = [*(f"big_five.{k}" for k in "CEAN"), *UNUSED]
   quiet = [f"values.{v}" for v in sorted(causal.UNMAPPED_VALUES)]
   ends += [("trust", "uptake", 0.7), ("(aside)", "stance", 2.4), ("(quiet)", "stance", 2.0),
            *((k, "(aside)", 0.4) for k in aside), *((k, "(quiet)", 0.4) for k in quiet)]

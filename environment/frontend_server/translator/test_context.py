@@ -344,6 +344,27 @@ class ContextTests(SimpleTestCase):
     self.assertEqual(self.mind(changes={"big_five.N": .9})[1]["now"]["stance"], d["now"]["stance"])
     self.assertEqual(self.mind(changes={"big_five.O": .6})[1]["now"]["weights"]["uptake"], .25)
 
+  def test_a_run_without_priors_keeps_the_trust_rule_it_ran_on(self):
+    now = self.mind()[1]["now"]
+    p = self.layers.Persona.load(f"storage/run/minds/{TOM}")
+    points = 1 - (1 - .4 * now["care"]["water"]) * (1 - .6 * now["care"]["bills"])
+    self.assertAlmostEqual(now["evidence"][-1]["push"], math.log1p(.3 * points * p.weights.uptake), places=12)
+
+  def test_a_run_with_seeded_priors_is_rebuilt_and_explained(self):
+    folder, first = f"storage/run/minds/{TOM}", str(context.MIND_DIR / "personas" / TOM)
+    seeded = lambda: context._mind("priors").seeded(self.layers.Persona.load(first), {"persona_strength": 1, "draw_seed": 4})
+    g = self.governor.Governor(seeded(), "February 13, 2023, 10:00:00")
+    g.step_trust(MAYA, {"trust": "a bit more", "line": "brought some soup", "why": "w"}, ["I brought some soup"])
+    g.self_review(self.REVIEWS[0][1] | {"trust": []}, {"datacenter", "emissions"}, ["talk0"])
+    g.p.save(folder)
+    g.flush_log(f"{folder}/mind_log.jsonl")
+    start, end = self.tom_at("start")[1], self.get(context.context_minds)[1]["agents"][0]
+    trust = seeded().relations.people[MAYA]["trust"]
+    self.assertEqual((start["at"], start["trust"][MAYA], end["trust"][MAYA]), ("start", trust, round(trust + .015, 4)))
+    d = self.mind()[1]
+    self.assertEqual((d["older_weights"], d["prior"]["draw_seed"]), ([], 4))
+    self.assertNotIn(["big_five.O", "anchoring"], self.mind(changes={}, formula="today")[1]["feeds"])
+
   def test_inputs_are_checked_and_held_in_range(self):
     self.assertEqual(self.mind(changes={"big_five.O": 7})[1]["changes"], {"big_five.O": 1.0})
     for bad in ({"big_five.X": .5}, {"reason.99": .5}, {"big_five.O": "1"}, {"big_five.O": True}, {"big_five.O": float("nan")},

@@ -5,7 +5,7 @@ runtime; that is the governor's job (governor.py).
 """
 import json
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 
 from .causal import CausalGraph
 
@@ -43,12 +43,11 @@ class Disposition:
 class Weights:
     anchoring: float
     uptake: float
-    confidence_gate: float
-    conformity: float
     reactivity: float
     drift_cap: float
     messenger_trust: dict
     stakes_weight: dict
+    prior: dict = None
 
 
 @dataclass
@@ -147,6 +146,6 @@ class Persona:
                  for r in _jsonl_read(os.path.join(d, "knowledge.jsonl"))]
         cpath = os.path.join(d, "causal.jsonl")
         causal = CausalGraph.from_rows(_jsonl_read(cpath)) if os.path.exists(cpath) else CausalGraph()
-        return cls(Identity(**i), Disposition(**ident["disposition"]), Weights(**ident["weights"]),
+        return cls(Identity(**i), Disposition(**ident["disposition"]), Weights(**{f.name: ident["weights"][f.name] for f in fields(Weights) if f.name in ident["weights"]}),
                    Relations(rel["people"], rel["messengers"]), args, history, facts,
                    State(**ident["state"]), ident.get("_note", ""), causal)

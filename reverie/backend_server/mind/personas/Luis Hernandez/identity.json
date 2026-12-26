@@ -118,8 +118,6 @@
   "weights": {
     "anchoring": 2.362,
     "uptake": 0.206,
-    "confidence_gate": 0.46,
-    "conformity": 0.367,
     "reactivity": 0.803,
     "drift_cap": 0.02,
     "messenger_trust": {
@@ -138,7 +136,8 @@
       "noise_property": 0.3,
       "developer": 0.6,
       "environment": 0.2
-    }
+    },
+    "prior": null
   },
   "state": {
     "mood": "neutral",

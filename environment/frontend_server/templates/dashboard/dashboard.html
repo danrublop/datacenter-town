@@ -4384,7 +4384,7 @@ function whisperStory(w, mentions, conversations) {
 }
 
 
-const firstName = (name) => String(name).split(" ")[0];
+const firstName = (name) => String(name).startsWith("the ") ? name : String(name).split(" ")[0];
 // A screen-reader label from the parts that exist.
 const ariaParts = (...parts) => parts.filter(Boolean).map((p) => String(p).replace(/[.;,\s]+$/, "")).join(". ") + ".";
 
@@ -7525,18 +7525,17 @@ $("r-go").onclick = async () => {
 /* ---------------- mind ---------------- */
 
 const MIND_SELF_AXES = [...BIG_FIVE, ["T", "Trust"]].map(([k, l]) => [k, l, ...{
-  O: ["stance", "Sets anchoring and uptake"], C: ["wording", "Only changes wording"], E: ["wording", "Only changes wording"], A: ["wording", "Only changes wording"],
+  O: ["stance", "Shifts uptake, and in older runs anchoring"], C: ["wording", "Only changes wording"], E: ["wording", "Only changes wording"], A: ["wording", "Only changes wording"],
   N: ["mood", "How easily they get worked up, when emotion is on"], T: ["chats", "Average trust in the others here. Sets how much their next points count"]}[k]]);
 const MIND_TOPICS = [["water", "Water"], ["bills", "Bills"], ["jobs_tax", "Jobs"], ["noise_property", "Noise"], ["developer", "Developer"], ["environment", "Environment"]];
 const MIND_TOPIC_NAMES = {jobs_tax: "Jobs and taxes", noise_property: "Noise and property"};
 const mindTopic = (k) => MIND_TOPICS.find(([t]) => t === k)?.[1] || ctxCap(k || "");
 const mindValue = (k) => k === "green" ? "Environment" : ctxCap(k);
 const MIND_CARE_AXES = MIND_TOPICS.map(([k, l]) => [k, l, "", MIND_TOPIC_NAMES[k] || l]);
-const MIND_WEIGHTS = [["anchoring", "Anchoring", "own reasons", .5, 3, "How much their starting reasons count"], ["uptake", "Uptake", "others' points", .1, .35, "How much points heard in chats count"],
+const MIND_WEIGHTS = [["anchoring", "Anchoring", "own reasons", .5, 3, "How much their starting reasons count"], ["uptake", "Uptake", "others' points", .08, .7, "How much points heard in chats count"],
   ["reactivity", "Reactivity", "mood only", .3, 1, "How easily they get worked up, when emotion is on. No effect on the stance itself"]];
-const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons count. Set by openness and their top topic weight."], uptake: ["Uptake", "How much points heard in chats count. Set by openness."],
-  trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."], worldview: ["Worldview", "Saved, but nothing uses it."], messenger_trust: ["Messenger trust", "Saved, but nothing uses it."],
-  conformity: ["Conformity", "Set by agreeableness, but nothing uses it."], confidence_gate: ["Confidence gate", "Set by openness, but nothing uses it."]};
+const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons count. In older runs, set by openness and their top topic weight."], uptake: ["Uptake", "How much points heard in chats count. Set by openness and, in newer runs, a personal draw."],
+  trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."], worldview: ["Worldview", "Saved, but nothing uses it."], messenger_trust: ["Messenger trust", "Saved, but nothing uses it."]};
 const MIND_LABELS = 9;
 const MIND_KEY_H = 24;
 const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", care: "Care", weight: "Weights", big_five: "Traits", values: "Values", unused: "Unused"};
@@ -7605,9 +7604,9 @@ function mindAbout(x) {
   const [kind, name] = x.id.split(".");
   if (kind === "topic") return "Everything below it on this topic, added up.";
   if (kind === "care") return "How much they care about it. Half topic weight, half the values behind it.";
-  if (kind === "stakes") return "How much this topic matters to them. Half of care. Their highest one also raises anchoring.";
+  if (kind === "stakes") return "How much this topic matters to them. Half of care. In older runs their highest one also raises anchoring.";
   if (kind === "values") return mind.d.quiet_values.includes(name) ? "Hardly counts. It only shifts the rank of their other values." : "Counts by its rank among their values. Half of care.";
-  if (kind === "big_five") return {O: "Sets anchoring and uptake.", N: "Only changes how easily they get worked up, when emotion is on."}[name] || "Only changes wording.";
+  if (kind === "big_five") return {O: "Shifts uptake, and in older runs anchoring.", N: "Only changes how easily they get worked up, when emotion is on."}[name] || "Only changes wording.";
   if (kind === "effect") return x.value ? "What they expect the datacenter to do." : "They expect no change here.";
   return MIND_PARTS[kind]?.[1] || (x.who ? `Heard from ${firstName(x.who)}.` : "A reason they started with.");
 }
@@ -9494,7 +9493,6 @@ const ctxTabs = (page) => CTX_TABS[page?.startsWith("agent:") ? "agents" : page]
 const ctxTabOf = (page, tab) => tab in ctxTabs(page) ? tab : Object.keys(ctxTabs(page))[0];
 const CTX_TOPICS = {water: "Water", bills: "Bills", jobs_tax: "Jobs and taxes", noise_property: "Noise and property", developer: "The developer", environment: "Environment"};
 const CTX_WEIGHTS = {anchoring: ["Anchoring", "how much their starting reasons count"], uptake: ["Uptake", "how much points they hear count"],
-  confidence_gate: ["Confidence gate", "how far a point may be from their view"], conformity: ["Conformity", "how far they lean to the room in public"],
   reactivity: ["Reactivity", "how easily they get worked up"], drift_cap: ["Drift cap", "how far traits may drift in a week"]};
 const LP_NOTES = {"me.md": "w r?", "beliefs.md": "w r?", "causes.md": "w r?", "changes.md": "w r?", "people/<name>.md": "w r?", "plans.md": "r w?", "diary/<day>.md": "r? w?"};
 const LP_MIND = {"identity.json": "r", "beliefs.jsonl": "r", "causal.jsonl": "r"};
@@ -9524,6 +9522,8 @@ const CTX_LOOPS = {
       "who they are, and the chat", "the other's points, each quoted, and their own positions"],
     ["Reviews the chat in private", "What the chat changed for them.", "review", {agent: {...LP_MIND, "relations.json": "r", "graph.jsonl": "r", "mind_log.jsonl": "w"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}},
       "who they are, their reasons, causes and trust, the chat", "which points count and how much, what changed, how they stand"],
+    ["Says how far they trust the other now", "One question after any chat, on any subject.", "review_trust", {agent: {"identity.json": "r", "relations.json": "r w", "mind_log.jsonl": "w"}, town: {"facts.txt": "r"}},
+      "who they are, their trust so far, the chat", "much less to much more trust, with the other's own words that changed it"],
     ["Notes what to plan", "Once the chat's time is up in the town.", "planning_thought_on_convo", {persona: {"associative_memory/nodes.json": "w"}},
       "the whole chat", "what to remember for their planning, in one sentence"],
     ["Notes what stood out", "One more memory of the chat.", "memo_on_convo", {persona: {"associative_memory/nodes.json": "w"}},
@@ -10301,18 +10301,18 @@ function ctxPaint() {
     const a = d.arguments[e.members[0]], part = {heard: e.heard, was: base.evidence[i].push, push: e.push};
     if (!e.heard) return {...part, label: a.claim, how: agTimes([["strength", at(`reason.${e.members[0]}`)], ["care", care(a)], a.source_role === "seed" ? ["anchoring", w.anchoring] : a.source_role === "self" ? ["own words", 0] : ["uptake", w.uptake]])};
     const points = 1 - e.members.reduce((left, m) => left * (1 - at(`reason.${m}`) * care(d.arguments[m])), 1);
-    return {...part, label: e.members.length > 1 ? `${a.source_person.split(" ")[0]}: ${e.members.length} points` : a.claim, how: `${a.source_person}, ${ctxWhen(a.t)}, ` + agTimes([["trust", at(`trust.${e.members[0]}`)], ["points", points], ["uptake", w.uptake]])};
+    return {...part, label: e.members.length > 1 ? `${firstName(a.source_person)}: ${e.members.length} points` : a.claim, how: `${a.source_person}, ${ctxWhen(a.t)}, ` + agTimes([d.prior ? ["trust weight", 1 + .73 * (at(`trust.${e.members[0]}`) - .5)] : ["trust", at(`trust.${e.members[0]}`)], ["points", points], ["uptake", w.uptake]])};
   });
   const own = rows.filter((r) => !r.heard), heard = rows.filter((r) => r.heard), before = Object.fromEntries(base.outcomes.map((o) => [o.name, o.push]));
   const effects = now.outcomes.map((o) => ({label: `${o.effect > 0 ? "More" : "Less"} ${o.name}`, was: before[o.name] ?? 0, push: o.push, how: agTimes([["change", Math.abs(o.effect)], ["care", o.care]])})).sort((a, b) => Math.abs(b.push) - Math.abs(a.push));
   const sum = (label, list) => ({label, was: list.reduce((a, r) => a + r.was, 0), push: agSum(list)});
-  const groups = [["own", sum("Their reasons", own), own, "each is ln(1 + strength x care x anchoring)"], ["heard", sum("What others said", heard), heard, "each chat is ln(1 + trust x points x uptake)"],
+  const groups = [["own", sum("Their reasons", own), own, "each is ln(1 + strength x care x anchoring)"], ["heard", sum("What others said", heard), heard, `each chat is ln(1 + ${d.prior ? "trust weight" : "trust"} x points x uptake)`],
     ["expected", {label: "Effects they expect", was: base.expected, push: now.expected}, effects, "each is change x care"]].filter(([, , list]) => list.length);
   const top = Math.max(0.01, ...groups.flatMap(([, all, list]) => [all, ...list]).flatMap((r) => [Math.abs(r.was), Math.abs(r.push)]));
   const open = ctx.open ||= {}, same = base.stance === now.stance, box = $("pv-pushes"), focused = box.contains(document.activeElement) && document.activeElement.dataset.agOpen;
   const total = agSum(now.evidence) + now.expected, totalWas = agSum(base.evidence) + base.expected;
   const openness = at("big_five.O"), stake = Math.max(0, ...miKeys("stakes").map(at));
-  const made = {anchoring: [.5 + 1.5 * (1 - openness) + stake, `0.5 + 1.5 x (1 − openness ${openness.toFixed(2)}) + highest stake ${stake.toFixed(2)}`], uptake: [.1 + .25 * openness, `0.1 + 0.25 x openness ${openness.toFixed(2)}`]};
+  const made = d.prior ? {anchoring: [w.anchoring, "the same for everyone"], uptake: [w.uptake, `openness and a personal draw of ${d.prior.draw.toFixed(2)}`]} : {anchoring: [.5 + 1.5 * (1 - openness) + stake, `0.5 + 1.5 x (1 − openness ${openness.toFixed(2)}) + highest stake ${stake.toFixed(2)}`], uptake: [.1 + .25 * openness, `0.1 + 0.25 x openness ${openness.toFixed(2)}`]};
   const weight = ([k, v]) => agRow(CTX_WEIGHTS[k]?.[0] || ctxCap(k), v, base.weights[k], {sign: false, how: [CTX_WEIGHTS[k]?.[1], made[k] && (Math.abs(made[k][0] - v) < .001 ? made[k][1] : "saved by an older formula")].filter(Boolean).join(", ")});
   const all = Object.entries(w), moving = all.filter(([k]) => d.moves[`weights.${k}`]), quiet = all.filter(([k]) => !d.moves[`weights.${k}`]);
   $("ctx-result").innerHTML = `<div class="ctx-stance"><b>${ctxSigned(now.stance)}</b><span>${esc(ctxCap(now.word))}</span>${same ? "" : `<span class="ctx-was">was ${ctxSigned(base.stance)}, ${esc(base.word)}</span>`}</div>
@@ -10350,7 +10350,7 @@ function dtSteps(tab = ctx.tab) {
   return [...steps, ...lo.sent.kinds.filter((k) => !known.has(k.kind)).map((k) => [esc(k.label), "Only this run's own examples exist. There is no general wording for it.", k.kind, {}, "", ""])];
 }
 const dtStep = (i) => dtSteps()[i - 1];
-const dtTag = (kind) => kind === "review_points" ? "v2 only" : "";
+const dtTag = (kind) => ["review_points", "review_trust"].includes(kind) ? "v2 only" : "";
 let dtWords = null, dtAsking = false;
 async function dtLoad() {
   if (dtWords || dtAsking) return;

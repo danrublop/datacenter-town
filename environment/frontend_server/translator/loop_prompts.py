@@ -162,8 +162,8 @@ def day():
   return dict(zip(("1. What to remember", "2. How they feel", "3. New status", "4. Plan for the day"), asked, strict=True))
 
 
-def points():
-  return blank("who they are, in their own words") + lift("mind/v2.py", "SYSTEM_END").SYSTEM_END + constant(BRIDGE, "POINTS_V2")
+def with_identity(template):
+  return blank("who they are, in their own words") + lift("mind/v2.py", "SYSTEM_END").SYSTEM_END + constant(BRIDGE, template)
 
 
 def helper(name):
@@ -200,7 +200,7 @@ CHAT = blank("the chat")
 PROMPTS = {
   "meet": partial(desk, "meet"), "turn": turn, "look": look, "closing": partial(turn, True),
   "summarize_conversation": lambda: sent("run_gpt_prompt_summarize_conversation", resident(NAME), [[NAME, blank("what they said")], [OTHER, blank("what they said")]]),
-  "review_points": points, "review": partial(constant, BRIDGE, "SELF_REVIEW"),
+  "review_points": partial(with_identity, "POINTS_V2"), "review": partial(constant, BRIDGE, "SELF_REVIEW"), "review_trust": partial(with_identity, "TRUST_V2"),
   "planning_thought_on_convo": lambda: sent("run_gpt_prompt_planning_thought_on_convo", resident(NAME), CHAT),
   "memo_on_convo": lambda: sent("run_gpt_prompt_memo_on_convo", resident(NAME), CHAT),
   "reflect": partial(constant, BRIDGE, "REFLECT_PROMPT"), "ledger": partial(constant, BRIDGE, "LEDGER_PROMPT"),

@@ -2,13 +2,14 @@
 Run: python test_mind_v2.py   (this file sets the switch before importing the sim; test_mind_bridge.py runs v1)"""
 import os
 os.environ["MIND_PROMPTS"] = "v2"
-import json, tempfile
+import json, math, tempfile
 from datetime import datetime
 from types import SimpleNamespace as NS
 
 from mind import emotion, v2
-from mind.layers import TOPICS
-from mind_bridge import MindBridge, DeskHook
+from mind.governor import Governor
+from mind.layers import TOPICS, Persona
+from mind_bridge import TOWN, MindBridge, DeskHook
 from mind.desk import COMMANDS
 
 NAMES = ["Tom Whitaker", "Maya Okonkwo"]
@@ -33,18 +34,14 @@ def test_word_levels_round_trip():
   assert v2.LEVELS == {"not at all": 0.0, "a little": 0.2, "somewhat": 0.5, "a lot": 0.8}
   assert v2.level_word(0.0) == "not at all" and v2.level_word(0.95) == "a lot" and v2.level_word(0.5) == "somewhat"
   b = bridge()
-  p = b.govs["Tom Whitaker"].p
   labels = b.reason_labels("Tom Whitaker", ["Maya Okonkwo"], "", "Tom Whitaker|t|review", TOPICS)
   label, number = next(iter(labels.items()))
-  a = p.arguments[number - 1]
-  r = {"thoughts": "hm", "heard": {}, "causes": [], "trust": [], "stance": "against", "why": "",
-       "my_reasons": [{"reason": label, "why": "said so", "counts": "a lot", "because": "p"}]}
-  out = b.from_words("Tom Whitaker", r, [], labels)
-  assert out["my_reasons"] == [{"number": number, "counts": 0.8, "why": "said so", "because": "p"}]
-  r["my_reasons"][0]["counts"] = v2.level_word(a.strength)
-  assert b.from_words("Tom Whitaker", r, [], labels)["my_reasons"] == []
-  r["my_reasons"][0]["counts"] = "lots"
-  assert b.from_words("Tom Whitaker", r, [], labels)["my_reasons"] == []
+  r = {"thoughts": "hm", "heard": {}, "causes": [], "stance": "against", "why": "",
+       "my_reasons": [{"reason": label, "why": "said so", "counts": "more", "because": "p"}]}
+  assert b.from_words(r, [], labels, {})["my_reasons"] == [{"number": number, "step": "more", "why": "said so", "because": "p"}]
+  for word in ("same", "lots"):
+    r["my_reasons"][0]["counts"] = word
+    assert b.from_words(r, [], labels, {})["my_reasons"] == []
 
 
 def test_v2_review_asks_in_words_and_stamps_mv():
@@ -59,13 +56,13 @@ def test_v2_review_asks_in_words_and_stamps_mv():
       return json.dumps({"points": [{"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs",
                                      "point": "brings permanent jobs", "topic": "jobs_tax", "side": "for"}],
                          "i_said": ["the noise"]})
-    return json.dumps({"thoughts": "jobs are real", "my_reasons": [], "causes": [], "trust": [],
+    return json.dumps({"thoughts": "jobs are real", "my_reasons": [], "causes": [],
                        "heard": {"brings permanent jobs": {"why": "numbers add up", "counts": "somewhat"}},
                        "stance": "against", "why": ""})
 
   out = b.after_conversation(CONV, None, ask)
-  assert [c[0] for c in calls] == ["Tom Whitaker", "Tom Whitaker", "Maya Okonkwo", "Maya Okonkwo"]
-  assert [c[2] for c in calls] == [False, True, False, True]
+  assert [c[0] for c in calls] == ["Tom Whitaker"] * 3 + ["Maya Okonkwo"] * 3
+  assert [c[2] for c in calls] == [False, True, False] * 2
   assert calls[1][3]["properties"]["heard"]["properties"]["brings permanent jobs"]["properties"]["counts"]["enum"] == list(v2.LEVELS)
   tom_review = out["Tom Whitaker"]
   assert tom_review["heard"][0]["claim"] == "brings permanent jobs" and tom_review["heard"][0]["convinced"] == 0.5
@@ -198,18 +195,20 @@ def test_v2_reflect_and_ledger_prompts_build_and_parse():
   assert reflect.startswith("You are Tom Whitaker.") and v2.SYSTEM_END in reflect and 'Me: "Then show us the math."' in reflect
   assert ledger[1]["max_tokens"] == 1000 and v2.SYSTEM_END in ledger[0]
   props = ledger[1]["format"]["properties"]
-  assert props["my_reasons"]["items"]["properties"]["counts"]["enum"] == list(v2.LEVELS)
+  assert props["my_reasons"]["items"]["properties"]["counts"]["enum"] == ["less", "same", "more"]
   logs = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
   ledger_row = next(r for r in reversed(logs) if r["action"] == "ledger")
   assert ledger_row["mv"] == 2 and ledger_row["seed"] == "Tom Whitaker|2023-02-13|ledger:Maya Okonkwo"
   assert next(r for r in reversed(logs) if r["action"] == "reflect")["mv"] == 2
 
 
-def _review_ask(points, judged, calls):
+def _review_ask(points, judged, calls, facts=()):
   def ask(name, prompt, think=True, max_tokens=900, format=None):
     calls.append({"name": name, "prompt": prompt, "think": think, "max_tokens": max_tokens, "format": format})
     if format and "points" in format["properties"]:
       return json.dumps({"points": points, "i_said": []})
+    if format and "facts" in format["properties"]:
+      return json.dumps({"facts": list(facts)})
     return judged(prompt, think, format)
   return ask
 
@@ -245,7 +244,7 @@ def test_b2_memories_cut_for_space_stay_reachable():
 
 def test_b3_points_step_has_room():
   b, calls = bridge(), []
-  ask = _review_ask([], lambda *a: json.dumps({"thoughts": "", "heard": {}, "my_reasons": [], "causes": [], "trust": [],
+  ask = _review_ask([], lambda *a: json.dumps({"thoughts": "", "heard": {}, "my_reasons": [], "causes": [],
                                                 "stance": "against", "why": ""}), calls)
   b.after_conversation(CONV, None, ask)
   assert calls[0]["max_tokens"] >= 1000
@@ -271,10 +270,10 @@ def test_b5_text_is_capped_and_a_failed_judgement_retries_without_thinking():
     if think:
       return "x" * 5000
     return json.dumps({"thoughts": "fine", "heard": {"brings permanent jobs": {"why": "ok", "counts": "somewhat"}},
-                       "my_reasons": [], "causes": [], "trust": [], "stance": "against", "why": ""})
+                       "my_reasons": [], "causes": [], "stance": "against", "why": ""})
   out = b.after_conversation(CONV, None, _review_ask([point], judged, calls))
   tom = [c for c in calls if c["name"] == "Tom Whitaker"]
-  assert [c["think"] for c in tom] == [False, True, False]
+  assert [c["think"] for c in tom] == [False, True, False, False]
   assert out["Tom Whitaker"]["heard"][0]["convinced"] == 0.5
   def strings(x):
     if isinstance(x, dict):
@@ -292,7 +291,7 @@ def test_b6_every_point_gets_a_slot_and_drops_are_logged():
           "topic": "jobs_tax", "side": "for"},
          {"speaker": "Maya Okonkwo", "line": "The aquifer is huge and nobody will notice", "point": "water is plentiful",
           "topic": "water", "side": "for"}]
-  ask = _review_ask(pts, lambda *a: json.dumps({"thoughts": "", "heard": {}, "my_reasons": [], "causes": [], "trust": [],
+  ask = _review_ask(pts, lambda *a: json.dumps({"thoughts": "", "heard": {}, "my_reasons": [], "causes": [],
                                                 "stance": "against", "why": ""}), calls)
   tom = b.govs["Tom Whitaker"]
   n0 = len(tom.log)
@@ -304,18 +303,19 @@ def test_b6_every_point_gets_a_slot_and_drops_are_logged():
   assert "not something they said" in reasons and "no rating" in reasons
 
 
-BLANK = {"thoughts": "", "heard": {}, "my_reasons": [], "causes": [], "trust": [], "stance": "against", "why": ""}
+BLANK = {"thoughts": "", "heard": {}, "my_reasons": [], "causes": [], "stance": "against", "why": ""}
 NOISE = "Industrial noise would hurt nearby property values."
 JOBS = {"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs", "point": "brings permanent jobs",
         "topic": "jobs_tax", "side": "for"}
+RISE = {"line": "home electric bills would rise 9% because of the datacenter.", "fact": "home bills up 9%", "topic": "bills", "side": "against"}
 
 
-def _talk(b, line, points, judged, name="Tom Whitaker", at="2023-02-13 09:00:00"):
+def _talk(b, line, points, judged, name="Tom Whitaker", at="2023-02-13 09:00:00", facts=()):
   """One talk where Maya says `line` to Tom; judged is Tom's own answer. (Tom's governor, his new log rows, his calls)."""
   calls, gov = [], b.govs[name]
   n0 = len(gov.log)
   conv = {"time": at, "speakers": NAMES, "utterances": [["Maya Okonkwo", line], ["Tom Whitaker", "Hm."]]}
-  ask = _review_ask(points, lambda *a: json.dumps({**BLANK, **judged}), calls)
+  ask = _review_ask(points, lambda *a: json.dumps({**BLANK, **judged}), calls, facts)
   b.after_conversation(conv, datetime.fromisoformat(at), lambda who, p, **k: ask(who, p, **k) if who == name else "{}")
   return gov, gov.log[n0:], calls
 
@@ -324,17 +324,20 @@ def _rated(point, counts="a lot"):
   return {point: {"why": "ok", "counts": counts}}
 
 
+def _pull(gov, who="Maya Okonkwo"):
+  return 1 + 0.73 * (gov.p.relations.people[who]["trust"] - 0.5)
+
+
 def test_fix1_no_change_without_a_named_cause():
-  change = lambda because: {"my_reasons": [{"because": because, "reason": "It might lower property taxes", "why": "w", "counts": "a lot"}],
-                            "causes": [{"because": because, "from": "datacenter", "to": "tax revenue", "effect": "more", "why": "w", "sure": "certain"}],
-                            "trust": [{"because": because, "name": "Maya Okonkwo", "why": "w", "trust": "a lot"}]}
+  change = lambda because: {"my_reasons": [{"because": because, "reason": "It might lower property taxes", "why": "w", "counts": "more"}],
+                            "causes": [{"because": because, "belief": "more datacenter raises tax revenue", "why": "w", "sure": "more sure"}]}
   for because, moves in (("the weather", False), ("brings permanent jobs", True)):
     gov, log, calls = _talk(bridge(), "It'll bring real permanent jobs.", [JOBS], {"heard": _rated(JOBS["point"]), **change(because)})
-    rows = {r["action"]: r for r in log if r["action"] in ("reweigh", "cause", "trust")}
-    assert set(rows) == {"reweigh", "cause", "trust"} and all(r["ok"] is moves for r in rows.values()), rows
+    rows = {r["action"]: r for r in log if r["action"] in ("reweigh", "cause")}
+    assert set(rows) == {"reweigh", "cause"} and all(r["ok"] is moves for r in rows.values()), rows
     assert moves or all("no cause named" in r["reason"] for r in rows.values())
   props = calls[1]["format"]["properties"]
-  assert all(props[k]["items"]["properties"]["because"]["enum"] == [JOBS["point"]] for k in ("my_reasons", "causes", "trust"))
+  assert all(props[k]["items"]["properties"]["because"]["enum"] == [JOBS["point"]] for k in ("my_reasons", "causes"))
 
 
 def test_fix1_only_what_the_talk_touched_is_asked_and_news_is_a_cause():
@@ -342,21 +345,20 @@ def test_fix1_only_what_the_talk_touched_is_asked_and_news_is_a_cause():
   _, _, calls = _talk(b, "It'll bring real permanent jobs.", [JOBS], {})
   props = calls[1]["format"]["properties"]
   assert props["my_reasons"]["items"]["properties"]["reason"]["enum"] == ["It might lower property taxes"]
-  assert "noise" not in props["causes"]["items"]["properties"]["to"]["enum"]
+  assert not any("noise" in x for x in props["causes"]["items"]["properties"]["belief"]["enum"])
   assert NOISE[:-1] not in calls[1]["prompt"].split("## Your reasons this talk")[1].split("## What you believe")[0]
   _, _, calls = _talk(b, "Cold one today.", [], {}, at="2023-02-13 10:00:00")
   assert calls[1]["format"]["properties"]["my_reasons"]["maxItems"] == 0
-  b.news = [{"name": "Tom Whitaker", "time": "2023-02-13T08:00:00", "text": "You read in the local paper: electric bills rise 9%."}]
-  paper = "the paper, 2023-02-13: electric bills rise 9%."
-  gov, log, _ = _talk(b, "Cold one today, Tom.", [], {"my_reasons": [
-    {"because": paper, "reason": "Utility rates would go up", "why": "it is in print", "counts": "a lot"}]}, at="2023-02-13 11:00:00")
-  assert [r["new"] for r in log if r["action"] == "reweigh"] == [0.6] and paper in next(r for r in log if r["action"] == "reweigh")["reason"]
+  b.news = [{"name": "Tom Whitaker", "time": "2023-02-13T08:00:00", "text": "You read in the local paper: " + RISE["line"]}]
+  gov, log, _ = _talk(b, "Cold one today, Tom.", [], {"heard": _rated(RISE["fact"]), "my_reasons": [
+    {"because": RISE["fact"], "reason": "Utility rates would go up", "why": "it is in print", "counts": "more"}]}, at="2023-02-13 11:00:00", facts=[RISE])
+  assert [round(r["new"] - r["old"], 4) for r in log if r["action"] == "reweigh"] == [0.1] and RISE["fact"] in next(r for r in log if r["action"] == "reweigh")["reason"]
 
 
 def test_fix1_the_same_reason_twice_in_one_review_moves_once():
-  twice = {"because": JOBS["point"], "reason": "It might lower property taxes", "why": "w", "counts": "a lot"}
+  twice = {"because": JOBS["point"], "reason": "It might lower property taxes", "why": "w", "counts": "more"}
   gov, _, _ = _talk(bridge(), "It'll bring real permanent jobs.", [JOBS], {"heard": _rated(JOBS["point"]), "my_reasons": [twice, twice]})
-  assert gov.p.arguments[2].strength == 0.3
+  assert gov.p.arguments[2].strength == round(bridge().govs["Tom Whitaker"].p.arguments[2].strength + 0.1 * _pull(gov), 4)
 
 
 def test_fix2_a_cause_moves_a_tenth_and_never_flips():
@@ -394,8 +396,14 @@ def test_fix4_a_repeat_counts_once():
   cap = {"speaker": "Maya Okonkwo", "line": "The agreement has a decibel cap and a fine", "point": "sound is limited", "topic": "noise_property", "side": "for"}
   _talk(b, cap["line"], [cap], {"heard": _rated(cap["point"], "a little")}, at="2023-02-13 10:00:00")
   again = dict(cap, line="That agreement: a decibel cap, a fine", point="penalties for breaking the rules", topic="developer")
-  _talk(b, again["line"], [again], {"heard": _rated(again["point"], "somewhat")}, at="2023-02-14 10:00:00")
-  assert len(tom.p.arguments) == n + 1 and tom.p.arguments[-1].strength == 0.5
+  after = {}
+  for day, (adds, counts) in enumerate((("nothing new", "a lot"), ("nothing new", "not at all"), ("new evidence", "somewhat"), ("now doubted", "not at all")), 14):
+    b.seen.clear()
+    _, log, calls = _talk(b, again["line"], [again], {"heard": {again["point"]: {"why": "ok", "adds": adds, "counts": counts}}}, at=f"2023-02-{day} 10:00:00")
+    assert len(tom.p.arguments) == n + 1 and "before, and it counts " in calls[1]["prompt"]
+    after[adds, counts] = tom.p.arguments[-1].strength
+  assert after["nothing new", "a lot"] == after["nothing new", "not at all"] == 0.2
+  assert after["new evidence", "somewhat"] == round(1 - 0.8 * (1 - 0.5 * 0.5), 4) and after["now doubted", "not at all"] == round(after["new evidence", "somewhat"] - 0.1, 4)
 
 
 def test_fix5_the_prompts_explain_topics_levels_and_sureness():
@@ -403,21 +411,24 @@ def test_fix5_the_prompts_explain_topics_levels_and_sureness():
   points, judge = calls[0]["prompt"].split("## Your task")[1], calls[1]["prompt"].split("## Your task")[1]
   assert all(f"- {t}: " in points for t in (*TOPICS, "none"))
   assert all(f"- {w}: " in judge for w in v2.LEVELS) and "isn't relevant" in judge and "strongly against, against, leaning against" in judge
-  sure = calls[1]["format"]["properties"]["causes"]["items"]["properties"]["sure"]["enum"]
-  assert not set(sure) & set(v2.LEVELS) and all(f"- {w}: " in judge for w in sure)
+  props = calls[1]["format"]["properties"]
+  assert props["my_reasons"]["items"]["properties"]["counts"]["enum"] == ["less", "same", "more"]
+  assert props["causes"]["items"]["properties"]["sure"]["enum"] == ["less sure", "same", "more sure"]
 
 
 def test_fix6_the_review_knows_who_they_are():
   b = bridge()
   b.govs["Tom Whitaker"].p.relations.people["Maya Okonkwo"] = {"trust": 0.2, "closeness": 0.0, "role": "works for the developer"}
   _, _, calls = _talk(b, "It'll bring real permanent jobs.", [JOBS], {})
-  assert "- Maya Okonkwo works for the developer. How much you trust Maya Okonkwo: a little" in calls[1]["prompt"]
+  assert "- Maya Okonkwo works for the developer.\n" in calls[1]["prompt"] and "How much you trust" not in calls[1]["prompt"]
+  assert "whoever had said it" in calls[1]["prompt"] and "trusted Maya Okonkwo before this talk: a little" in calls[2]["prompt"]
   assert "Luis Hernandez is a union electrician" in b.who_is("Tom Whitaker", "Luis Hernandez")
 
 
-def test_fix7_only_the_review_changes_trust():
+def test_fix7_only_the_resident_changes_trust():
   b = bridge()
   tom = b.govs["Tom Whitaker"]
+  start = tom.p.relations.people["Maya Okonkwo"]["trust"]
   hook = DeskHook(b, lambda p: "", lambda t: [1.0 * ("house" in t.lower()), 0.01], score=lambda l: {"arousal": 0.5, "valence": -0.5, "label": "anger"}, emotion_on=True)
   g = b.graphs["Tom Whitaker"]
   g.sync_mind(tom, hook.embed)
@@ -425,7 +436,7 @@ def test_fix7_only_the_review_changes_trust():
     now = datetime.fromisoformat(at)
     hook._feel("Tom Whitaker", "Maya Okonkwo", [["Maya Okonkwo", line]], line, hook.embed(line), now, g)
     _talk(b, line, [], {}, at=at)
-    assert tom.p.relations.people["Maya Okonkwo"]["trust"] == 0.5, line
+    assert tom.p.relations.people["Maya Okonkwo"]["trust"] == start, line
     assert not hook.heard_by
   spoken = lambda line: emotion.addressed(line, "Tom Whitaker")
   assert not any(map(spoken, ("Those jobs never last, you know how it is.", "You can't trust that company.", "You never know with them.")))
@@ -438,7 +449,7 @@ def test_fix8_nights_name_a_point_or_the_paper():
     def ask(p, asked=asked, because=because, **kw):
       asked.append((p, kw))
       return json.dumps({"settled": [], "new": [], "my_reasons": [{"because": because, "reason": "Utility rates would go up", "why": "w",
-                                                                   "counts": "a lot"}]}) if kw.get("format") else "I keep thinking about the bills."
+                                                                   "counts": "more"}]}) if kw.get("format") else "I keep thinking about the bills."
     hook = DeskHook(b, ask, lambda t: [t.count("Maya"), 0.01], ask_fast=ask)
     g, mid = b.graphs["Tom Whitaker"], "told:2023-02-13 11:00:00:Maya Okonkwo:0"
     g.add_memory(mid, "Maya Okonkwo told me no numbers", [0, 1], datetime(2023, 2, 13, 11), 6)
@@ -447,8 +458,209 @@ def test_fix8_nights_name_a_point_or_the_paper():
     hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
     tom = b.govs["Tom Whitaker"]
     rows = [r for r in tom.log if r["action"] == "reweigh"]
-    assert [r["ok"] for r in rows] == [moves] and tom.p.arguments[1].strength == (0.6 if moves else 0.5), rows
+    assert [r["ok"] for r in rows] == [moves] and round(tom.p.arguments[1].strength - bridge().govs["Tom Whitaker"].p.arguments[1].strength, 4) == (round(0.1 * _pull(tom), 4) if moves else 0), rows
     assert "what the paper says is not a concession" in asked[1][0]
+
+
+WARM = "I brought you soup, Tom, I heard you were sick."
+
+
+def _trusting(b, word, line=WARM, said=WARM, at="2023-02-13 09:00:00", points=(), judged=None):
+  """One talk where Maya says `said` and Tom answers the trust question with `word`, quoting `line`. (trust before, after, Tom's new log rows, his calls)."""
+  gov, calls = b.govs["Tom Whitaker"], []
+  before, n0 = gov.p.relations.people["Maya Okonkwo"]["trust"], len(gov.log)
+  def ask(name, prompt, think=True, max_tokens=900, format=None):
+    props = format["properties"]
+    if name != "Tom Whitaker":
+      return "{}"
+    calls.append((prompt, props))
+    if "points" in props:
+      return json.dumps({"points": list(points), "i_said": []})
+    return json.dumps({"line": line, "why": "w", "trust": word} if "trust" in props else {**BLANK, **(judged or {})})
+  b.after_conversation({"time": at, "speakers": NAMES, "utterances": [["Maya Okonkwo", said], ["Tom Whitaker", "Hm."]]}, datetime.fromisoformat(at), ask)
+  return before, gov.p.relations.people["Maya Okonkwo"]["trust"], gov.log[n0:], calls
+
+
+def test_any_chat_moves_trust_by_small_quoted_steps():
+  for word, step in (("much less", -0.06), ("a bit less", -0.03), ("the same", 0), ("a bit more", 0.015), ("much more", 0.03)):
+    before, after, log, calls = _trusting(bridge(), word)
+    assert round(after - before, 4) == step, (word, before, after)
+    assert [r["ok"] for r in log if r["action"] == "trust"] == ([True] if step else [])
+  asked = [p for p, props in calls if "trust" in props]
+  assert len(asked) == 1 and WARM in asked[0] and "Any subject counts" in asked[0]
+  assert all("trust" not in props for _, props in calls if "heard" in props)
+
+
+def test_trust_needs_their_own_words_not_the_news():
+  b = bridge()
+  b.news = [{"name": "Tom Whitaker", "time": "2023-02-13T08:00:00", "text": "You read in the local paper: electric bills rise nine percent."}]
+  for line in ("electric bills rise nine percent", "the paper, 2023-02-13: electric bills rise nine percent.", "Hm.", ""):
+    before, after, log, _ = _trusting(b, "much more", line=line)
+    assert after == before and [r["ok"] for r in log if r["action"] == "trust"] == [False], line
+    b.seen.clear()
+
+
+def test_trust_stays_within_its_limits():
+  b = bridge()
+  entry = b.govs["Tom Whitaker"].p.relations.people["Maya Okonkwo"]
+  for at, word, end in ((0.94, "much more", 0.95), (0.07, "much less", 0.05)):
+    entry["trust"] = at
+    b.seen.clear()
+    assert _trusting(b, word)[1] == end
+
+
+def test_trust_drifts_halfway_back_in_thirty_days():
+  b = bridge()
+  entry = b.govs["Tom Whitaker"].p.relations.people["Maya Okonkwo"]
+  start = entry["start"]
+  _trusting(b, "the same")
+  entry["trust"] = round(start + 0.2, 4)
+  b.seen.clear()
+  _, after, log, _ = _trusting(b, "the same", at="2023-03-15 09:00:00")
+  assert after == round(start + 0.1, 4) and any(r["action"] == "trust" and "30 days" in r["reason"] for r in log)
+
+
+def test_agreeing_builds_trust_but_not_the_stance():
+  b = bridge()
+  stance, said = b.govs["Tom Whitaker"].stance(), "You are right, industrial noise would hurt nearby property values."
+  point = {"speaker": "Maya Okonkwo", "line": said, "point": NOISE[:-1], "topic": "noise_property", "side": "against"}
+  before, after, _, _ = _trusting(b, "a bit more", line=said, said=said, points=[point], judged={"heard": _rated(NOISE[:-1])})
+  assert after > before and b.govs["Tom Whitaker"].stance() == stance
+
+
+def test_starting_trust_comes_from_how_alike_they_are():
+  from mind import priors
+  tom, denise, aisha = (priors._resident(n) for n in ("Tom Whitaker", "Denise Brooks", "Aisha Rahman"))
+  assert abs(priors.similarity(tom, tom) - 1) < 1e-9 and priors.similarity(tom, denise) > priors.similarity(tom, aisha)
+  people = bridge().govs["Tom Whitaker"].p.relations.people
+  assert people["Denise Brooks"]["trust"] == priors.starting_trust(tom, denise) > people["Aisha Rahman"]["trust"]
+  assert all(0.2 <= e["trust"] <= 0.8 and e["start"] == e["trust"] for e in people.values())
+  assert priors.starting_trust(tom, denise, 0) == 0.5
+  p = Persona.load(os.path.join(priors.PERSONAS, "Tom Whitaker"))
+  p.relations.people["Aisha Rahman"] = {"trust": 0.75, "closeness": 0.0, "tie": "neighbours for years"}
+  assert priors.seeded(p, {"persona_strength": 1, "draw_seed": 0}).relations.people["Aisha Rahman"]["trust"] == 0.75
+
+
+def test_priors_are_seeded_logged_and_leave_the_start_alone():
+  from mind import priors
+  make = lambda strength, seed: MindBridge(TOWN, tempfile.mkdtemp(), chosen={"persona_strength": strength, "draw_seed": seed})
+  uptakes = lambda b: {n: g.p.weights.uptake for n, g in b.govs.items()}
+  one = make(1, 7)
+  assert uptakes(one) == uptakes(make(1, 7)) != uptakes(make(1, 8))
+  assert all(abs(g.stance() - Governor(Persona.load(os.path.join(priors.PERSONAS, n))).stance()) < 2e-4 for n, g in one.govs.items())
+  assert len({g.p.weights.anchoring for g in one.govs.values()}) == 1
+  none = make(0, 7).govs["Tom Whitaker"].p.weights
+  assert abs(none.uptake - 0.24 * math.exp(0.35 * none.prior["draw"])) < 1e-3 and none.reactivity == 0.65
+  gap = lambda k: abs(math.log(make(k, 7).govs["Tom Whitaker"].p.weights.uptake / none.uptake))
+  assert 2.7 < gap(3) / gap(1) < 3.3
+  assert one.govs["Tom Whitaker"].p.weights.prior["draw_seed"] == 7 and not {"conformity", "confidence_gate"} & set(vars(none))
+
+
+def test_the_run_keeps_and_records_its_priors():
+  from experiment_logger import ExperimentLogger
+  sim = tempfile.mkdtemp()
+  first = MindBridge(NAMES, sim, chosen={"persona_strength": 3, "draw_seed": 11})
+  first.govs["Tom Whitaker"].p.relations.people["Maya Okonkwo"]["trust"] = 0.66
+  first.save()
+  again = MindBridge(NAMES, sim)
+  assert again.govs["Tom Whitaker"].p == first.govs["Tom Whitaker"].p
+  ExperimentLogger(sim, "s", "f", NAMES).write_manifest()
+  assert json.load(open(os.path.join(sim, "experiment", "run_manifest.json")))["priors"] == {"persona_strength": 3, "draw_seed": 11}
+
+
+def test_a_change_against_its_reasons_side_is_refused():
+  change = lambda reason, word: {"heard": _rated(JOBS["point"]), "my_reasons": [{"because": JOBS["point"], "reason": reason, "why": "w", "counts": word}],
+                                 "causes": [{"because": JOBS["point"], "belief": "more datacenter raises tax revenue", "why": "w", "sure": f"{word} sure"}]}
+  for word, ok in (("less", False), ("more", True)):
+    gov, log, _ = _talk(bridge(), "It'll bring real permanent jobs.", [JOBS], change("It might lower property taxes", word))
+    rows, seed = {r["action"]: r for r in log if r["action"] in ("reweigh", "cause")}, bridge().govs["Tom Whitaker"].p
+    assert set(rows) == {"reweigh", "cause"} and all(r["ok"] is ok and r["reason"].startswith("mismatch") is not ok for r in rows.values()), rows
+    assert (gov.p.arguments[2].strength == seed.arguments[2].strength) is not ok and (gov.p.causal == seed.causal) is not ok
+  b = bridge()
+  b.news = [{"name": "Tom Whitaker", "time": "2023-02-13T08:00:00", "text": "You read in the local paper: " + RISE["line"]}]
+  gov, log, _ = _talk(b, "Cold one today, Tom.", [], {"heard": _rated(RISE["fact"]), "my_reasons": [
+    {"because": RISE["fact"], "reason": "Utility rates would go up", "why": "w", "counts": "less"}]}, facts=[RISE])
+  assert [(r["ok"], r["reason"][:8]) for r in log if r["action"] == "reweigh"] == [(False, "mismatch")]
+
+
+def test_trust_in_the_speaker_scales_reason_and_effect_steps():
+  moved = {}
+  for trust in (0.2, 0.8):
+    b = bridge()
+    tom = b.govs["Tom Whitaker"]
+    tom.p.relations.people["Maya Okonkwo"] = {"trust": trust, "start": trust, "closeness": 0.0}
+    was, link = tom.p.arguments[2].strength, tom.p.causal.links["datacenter", "tax revenue"].confidence
+    _talk(b, "It'll bring real permanent jobs.", [JOBS], {"heard": _rated(JOBS["point"]),
+      "my_reasons": [{"because": JOBS["point"], "reason": "It might lower property taxes", "why": "w", "counts": "more"}],
+      "causes": [{"because": JOBS["point"], "belief": "more datacenter raises tax revenue", "why": "w", "sure": "more sure"}]})
+    moved[trust] = [round(tom.p.arguments[2].strength - was, 4), round(tom.p.causal.links["datacenter", "tax revenue"].confidence - link, 4)]
+  assert moved == {0.2: [0.0781] * 2, 0.8: [0.1219] * 2}
+
+
+def test_effects_are_worded_as_raises_or_lowers_and_only_known_ones_are_offered():
+  noise = dict(JOBS, line="The noise is capped at 45 decibels", point="noise is capped", topic="noise_property")
+  gov, log, calls = _talk(bridge(), noise["line"], [noise], {"heard": _rated(noise["point"]), "causes": [
+    {"because": noise["point"], "belief": "more noise lowers property values", "why": "w", "sure": "less sure"},
+    {"because": noise["point"], "belief": "more datacenter raises property values", "why": "w", "sure": "more sure"}]})
+  offered = calls[1]["format"]["properties"]["causes"]["items"]["properties"]["belief"]["enum"]
+  assert "more noise lowers property values" in offered and "- more noise lowers property values; how sure you are: " in calls[1]["prompt"]
+  assert ("datacenter", "property values") not in gov.p.causal.links and [r["target"] for r in log if r["action"] == "cause"] == ["noise -> property values"]
+
+
+def test_everyday_mentions_and_points_on_no_side_are_dropped():
+  herbs = dict(JOBS, line="I'll water the herbs while you are away", point="watering herbs", topic="water", side="neither")
+  gov, log, calls = _talk(bridge(), herbs["line"], [herbs], {"heard": _rated(herbs["point"])})
+  assert "neither" in calls[0]["format"]["properties"]["points"]["items"]["properties"]["side"]["enum"]
+  assert "watering herbs" in calls[0]["prompt"] and "someone's own bill" in calls[0]["prompt"]
+  assert not any(a.claim == herbs["point"] for a in gov.p.arguments) and any("takes no side" in r["reason"] and not r["ok"] for r in log)
+
+
+def test_the_review_shows_the_talk_and_every_reason_when_none_is_touched():
+  _, _, calls = _talk(bridge(), "Cold one today, Tom.", [], {})
+  page = calls[1]["prompt"]
+  assert "Maya Okonkwo: Cold one today, Tom.\nMe: Hm." in page.split("## The conversation")[1].split("## Your reasons")[0]
+  shown = page.split("## Your reasons this talk")[1].split("## What you believe")[0]
+  assert "(none yet)" not in shown and "None of them." in shown and NOISE[:-1] in shown and "Utility rates would go up" in shown
+
+
+def test_news_is_rated_as_a_point_and_a_person_repeating_it_adds_nothing():
+  b = bridge()
+  tom = b.govs["Tom Whitaker"]
+  n = len(tom.p.arguments)
+  b.news = [{"name": "Tom Whitaker", "time": "2023-02-13T08:00:00", "text": "You read in the local paper: " + RISE["line"]}]
+  said = {"speaker": "Maya Okonkwo", "line": "Did you see? Our bills go up 9%", "point": "bills will climb", "topic": "bills", "side": "against"}
+  _, log, calls = _talk(b, said["line"], [said], {"heard": {**_rated(RISE["fact"]), **_rated(said["point"])}}, facts=[RISE])
+  assert [(a.source_person, a.claim, a.strength) for a in tom.p.arguments[n:]] == [(v2.PAPER, RISE["fact"], 0.8)]
+  b.graphs["Tom Whitaker"].sync_mind(tom, lambda t: [1.0])
+  assert f"person:{v2.PAPER}" not in b.graphs["Tom Whitaker"].nodes
+  assert any("already in the paper" in r["reason"] for r in log) and f"{v2.PAPER} said" in calls[2]["prompt"]
+  b.seen.clear()
+  _, log, calls = _talk(b, said["line"], [said], {"heard": _rated(said["point"])}, at="2023-02-13 15:00:00", facts=[RISE])
+  assert len(tom.p.arguments) == n + 1 and not any("facts" in c["format"]["properties"] for c in calls)
+  assert calls[1]["format"]["properties"]["heard"]["properties"] == {}
+
+
+def test_a_night_uses_only_that_days_news():
+  b, asked = bridge(), []
+  b.news = [{"name": "Tom Whitaker", "time": f"2023-02-{d} 08:00:00", "text": f"You read in the local paper: {text}"}
+            for d, text in ((12, "the clerk posted a sign-up sheet."), (13, RISE["line"]))]
+  def ask(p, **kw):
+    asked.append((p, kw))
+    props = (kw.get("format") or {}).get("properties", {})
+    return json.dumps({"facts": [RISE]} if "facts" in props else {"settled": [], "new": [], "my_reasons": []}) if props else "I keep thinking about the bills."
+  hook = DeskHook(b, ask, lambda t: [t.count("Maya"), 0.01], ask_fast=ask)
+  chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[["Maya Okonkwo", "Morning."]])
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  page, kw = next((p, kw) for p, kw in asked if "settled" in (kw.get("format") or {}).get("properties", {}))
+  assert "sign-up sheet" not in page and RISE["fact"] in page
+  assert kw["format"]["properties"]["my_reasons"]["items"]["properties"]["because"]["enum"] == [RISE["fact"]]
+
+
+def test_felt_stance_is_stored_beside_the_score():
+  b = bridge()
+  _talk(b, "It'll bring real permanent jobs.", [JOBS], {"heard": _rated(JOBS["point"]), "stance": "leaning against"})
+  row = json.loads(open(os.path.join(b.folder, "stances.jsonl")).readlines()[-1])
+  assert row["felt"] == {"Tom Whitaker": "leaning against", "Maya Okonkwo": None} and row["stance"]["Tom Whitaker"] < -0.5
 
 
 def test_b7_a_failed_v2_turn_stops_instead_of_falling_back():

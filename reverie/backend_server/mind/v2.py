@@ -9,15 +9,19 @@ LEVELS = {"not at all": 0.0, "a little": 0.2, "somewhat": 0.5, "a lot": 0.8}
 LEVEL_MEANS = {"not at all": "you don't accept it, or it isn't relevant", "a little": "there may be something in it",
                "somewhat": "you accept it, with doubts", "a lot": "you accept it and it matters to you"}
 SURE = {"doubtful": 0.0, "maybe": 0.2, "probably": 0.5, "certain": 0.8}
-SURE_MEANS = {"doubtful": "you don't believe one leads to the other", "maybe": "it could",
-              "probably": "more likely than not", "certain": "you have no real doubt"}
+CHANGE = ("less", "same", "more")
+SURER = {"less sure": "less", "same": "same", "more sure": "more"}
+AGAIN = {"nothing new": "they only said it again, even in other words", "new evidence": "they brought proof or detail you didn't have",
+         "now doubted": "something you can name made you believe it less"}
+PAPER = "the local paper"
 OFF_TOPIC = "none"
 TOPIC_MEANS = {"water": "the aquifer, wells and how much water it uses", "bills": "electric bills and utility rates",
                "jobs_tax": "jobs, local business, taxes and the town's money",
                "noise_property": "noise, traffic and what homes are worth",
                "developer": "whether the company and officials can be trusted, and whether the process is fair",
                "environment": "air, emissions, land and wildlife",
-               OFF_TOPIC: "not about the datacenter, or nothing that says why it would be good or bad"}
+               OFF_TOPIC: "everyday life, such as watering herbs, someone's own bill or someone's own job, unless they tie it to the "
+                          "datacenter; or nothing that says why the datacenter would be good or bad"}
 
 
 def meanings(means):

@@ -8,7 +8,7 @@ values stay fixed, topics and causes must be ones the mind knows, numbers stay i
 range, and every change is logged with its cause.
 
 Older rule-based inputs (hear, learn_link) are kept for seeding and tests.
-Mind actions: note, reconsider, seek_info, set_goal, adjust_trust, commit.
+Mind actions: note, reconsider, seek_info, set_goal, adjust_trust.
 Plus the perception inputs hear (an argument the judge extracted), learn
 (a fact) and learn_link (evidence about a cause and effect), the nightly L1 drift, and write() for direct field edits (L0 and L1
 refused, L5 allowed). Every call appends one entry to self.log saying what
@@ -18,15 +18,21 @@ import difflib
 import json
 import re
 from dataclasses import replace
+from datetime import datetime
 
 from .causal import Link, causal_log_odds, topic_care
-from .engine import public_stance, reading, stance
+from .engine import reading, stance, trust_weight
 from .layers import OTHER, SEED, SELF, TOPICS, Argument, Fact
 from .recall import cosine
 from .v2 import MV, ON as V2
 
 MAX_TRUST_STEP = 0.1
 MAX_REVIEW_STEP = 0.1
+REPEAT_PUSH = 0.5
+TRUST_STEPS = {"much less": -0.06, "a bit less": -0.03, "the same": 0.0, "a bit more": 0.015, "much more": 0.03}
+TRUST_RANGE = (0.05, 0.95)
+TRUST_HALF_LIFE_DAYS = 30
+TRUST_NOISE = 0.001
 GOAL_BASIS_MIN = 0.5
 FLIP_AT = 0.15
 
@@ -113,9 +119,10 @@ def side_of(side):
 
 
 
-def _step(old, new):
-    """One review moves a reason, a cause or a trust at most MAX_REVIEW_STEP toward what the resident asked for."""
-    return round(old + max(-MAX_REVIEW_STEP, min(MAX_REVIEW_STEP, new - old)), 4)
+def _step(old, new, weight=1.0):
+    """One review moves a reason, a cause or a trust at most MAX_REVIEW_STEP (x the speaker's trust weight) toward what the resident asked for."""
+    most = MAX_REVIEW_STEP * weight
+    return round(old + max(-most, min(most, new - old)), 4)
 
 
 def _held(asked, got):
@@ -151,7 +158,7 @@ class Governor:
         return {**out, "felt": felt[-1] if felt else None}
 
     def hear(self, arg):
-        """Take an argument the judge extracted (layers.Argument). Returns the stored record or None if gated."""
+        """Take an argument the judge extracted (layers.Argument). Returns the stored record."""
         if arg.source_role == SEED:
             self._reject("hear", "L3", arg.topic, "seed arguments are fixed at build time", arg.memory_ids)
         w, before = self.p.weights, self.stance()
@@ -161,10 +168,6 @@ class Governor:
             if trust is None:
                 trust = self.p.relations.messengers.get(arg.source_type, 0.5)
             strength = _clamp(arg.strength * trust * w.stakes_weight.get(arg.topic, 0.0))
-            if abs(arg.polarity - before) > 2.0 - w.confidence_gate:
-                self._log("hear", "L3", arg.topic, round(before, 4), round(before, 4), arg.memory_ids,
-                          ok=False, reason="confidence_gate: argument too far from current view")
-                return None
         rec = replace(arg, strength=round(strength, 4), t=arg.t or self.now)
         self.p.arguments.append(rec)
         self._log("hear", "L3", arg.topic, round(before, 4), round(self.stance(), 4), arg.memory_ids,
@@ -250,13 +253,21 @@ class Governor:
         items_ = items
         items = lambda k: [x for x in items_(k) if real(x)]
         me = self.p.identity.name
-        fresh, moved = {}, set()
-        told = {str(h.get("claim")) for h in items("heard")}
+        fresh, moved, sides = {}, set(), dict(grounds or {})
         because = lambda x: f" [because: {x['because']}]" if x.get("because") else ""
-        def uncaused(x, among, action, layer, target):
-            if grounds is None or x.get("because") in among or x.get("because") in grounds:
+        def uncaused(x, action, layer, target):
+            if grounds is None or x.get("because") in sides:
                 return False
             self._log(action, layer, target, None, None, mem, ok=False, reason=f"no cause named: {why(x)}")
+            return True
+        pull = lambda x: trust_weight(sides[x["because"]][1]) if x.get("because") in sides else 1.0
+        asks = lambda x, *names: {"more": 1.0, "less": 0.0}[x["step"]] if "step" in x else next((x[k] for k in names if k in x), None)
+        def mismatched(x, action, layer, target, was, old, new):
+            side = sides.get(x.get("because"), (0, None))[0]
+            if side * (self.stance() - was) >= 0:
+                return False
+            self._log(action, layer, target, old, new, mem, ok=False,
+                      reason=f"mismatch: {x['because']} is {'for' if side > 0 else 'against'} the datacenter, and this would move the stance the other way: {why(x)}")
             return True
         if r.get("thoughts"):
             self._log("think", "L5", "thoughts", None, str(r["thoughts"])[:600], mem)
@@ -271,7 +282,7 @@ class Governor:
                 continue
             entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
             asked, val = val, _step(entry["trust"], val)
-            if entry["trust"] == val or name in moved or uncaused(t, told, "trust", "L2", name):
+            if entry["trust"] == val or name in moved or uncaused(t, "trust", "L2", name):
                 continue
             moved.add(name)
             old, entry["trust"] = entry["trust"], val
@@ -287,7 +298,7 @@ class Governor:
             except (KeyError, TypeError, ValueError, AssertionError):
                 self._log("heard", "L3", str(h)[:80], None, None, mem, ok=False, reason="malformed")
                 continue
-            if conv == 0:
+            if conv == 0 and h.get("adds") != "now doubted":
                 self._log("heard", "L3", topic, None, 0, mem, reason=f"dismissed: {why(h)}")
                 continue
             who = full_name(heard_lines, h.get("speaker"), me)
@@ -302,54 +313,72 @@ class Governor:
                 if old.source_role != OTHER or old.source_person != who:
                     self._log("heard", "L3", topic, None, None, mem, ok=False, reason=f"already held: {old.claim[:80]}")
                     continue
-                self.p.arguments[twin] = replace(old, strength=round(conv * mult, 4), t=self.now, trust=trust)
-                self._log("heard", "L3", old.topic, old.strength, round(conv * mult, 4), mem, reason="heard again: " + why(h))
+                new, adds = round(conv * mult, 4), h.get("adds")
+                if grounds is not None:
+                    new = (round(1 - (1 - old.strength) * (1 - REPEAT_PUSH * new), 4) if adds == "new evidence" else
+                           _step(old.strength, min(old.strength, new)) if adds == "now doubted" else old.strength)
+                    if new == old.strength or ("heard", twin) in moved:
+                        self._log("heard", "L3", old.topic, None, None, mem, ok=False, reason=f"heard before, nothing new: {why(h)}")
+                        continue
+                    moved.add(("heard", twin))
+                self.p.arguments[twin] = replace(old, strength=new, t=self.now, trust=trust)
+                self._log("heard", "L3", old.topic, old.strength, new, mem, reason=f"heard again{f', {adds}' if adds else ''}: " + why(h))
                 continue
             self.p.arguments.append(Argument(topic, str(claim)[:200], pol, round(conv * mult, 4), OTHER,
                                              source_person=who or None, memory_ids=mem, t=self.now, trust=trust,
                                              line=str(h["line"])[:300] if h.get("line") else None))
-            fresh[str(claim)] = topic
+            fresh[str(claim)], sides[str(claim)] = topic, (pol, trust)
             self._log("heard", "L3", topic, None, round(conv * mult, 4), mem,
                       reason=why(h) + (f" [x{mult}: how it feels toward {who}]" if mult != 1.0 else ""))
         for m in items("my_reasons"):
             try:
                 i = int(m["number"]) - 1 if "number" in m else self._reason_index(m.get("reason"))
-                counts = _clamp(float(m["counts"] if "counts" in m else m.get("count", m.get("weight"))))
+                counts = _clamp(float(asks(m, "counts", "count", "weight")))
                 old = self.p.arguments[i]
                 assert i >= 0
             except (KeyError, TypeError, ValueError, IndexError, AssertionError):
                 self._log("reweigh", "L3", str(m)[:80], None, None, mem, ok=False, reason="no such reason")
                 continue
-            new = _step(old.strength, round(counts, 4))
-            if new == old.strength or i in moved or uncaused(m, fresh, "reweigh", "L3", old.claim[:80]):
+            new = _step(old.strength, round(counts, 4), pull(m))
+            if new == old.strength or i in moved or uncaused(m, "reweigh", "L3", old.claim[:80]):
+                continue
+            was = self.stance()
+            self.p.arguments[i] = replace(old, strength=new)
+            if mismatched(m, "reweigh", "L3", old.claim[:80], was, old.strength, new):
+                self.p.arguments[i] = old
                 continue
             moved.add(i)
-            self.p.arguments[i] = replace(old, strength=new)
             self._log("reweigh", "L3", old.claim[:80], old.strength, new, mem,
-                      reason=why(m) + because(m) + _held(round(counts, 4), new))
+                      reason=why(m) + because(m) + ("" if "step" in m else _held(round(counts, 4), new)))
         for c in items("causes"):
             try:
-                eff = str(c.get("effect", c.get("sign"))).lower()
+                src, dst = c["from"], c["to"]
+                old = self.p.causal.links[src, dst] if "step" in c else self.p.causal.links.get((src, dst))
+                eff = str(old.sign if "step" in c else c.get("effect", c.get("sign"))).lower()
                 sign = {"more": 1, "less": -1}.get(eff, None)
                 sign = sign if sign is not None else int(eff)
-                src, dst, sure = c["from"], c["to"], _clamp(float(c.get("sure", 0.5)))
+                sure = _clamp(float(asks(c) if "step" in c else c.get("sure", 0.5)))
                 assert src in nodes and dst in nodes and sign in (1, -1)
-                old = self.p.causal.links.get((src, dst))
-                was, asked = old.sign * old.confidence if old else 0.0, sign * round(sure, 4)
-                now = _step(was, asked) if was * _step(was, asked) >= 0 else 0.0
-                if now == was or (src, dst) in moved or uncaused(c, fresh, "cause", "L4", f"{src} -> {dst}"):
+                held, asked = old.sign * old.confidence if old else 0.0, sign * round(sure, 4)
+                now = _step(held, asked, pull(c))
+                now = now if held * now >= 0 else 0.0
+                if now == held or (src, dst) in moved or uncaused(c, "cause", "L4", f"{src} -> {dst}"):
                     continue
                 new = Link(src, dst, (1 if now > 0 else -1) if now else old.sign, old.strength if old else 0.5, abs(now),
                            "self", mem)
+                was = self.stance()
                 self.p.causal.add(new)
             except (KeyError, TypeError, ValueError, AssertionError) as e:
                 self._log("cause", "L4", str(c)[:80], None, None, mem, ok=False,
                           reason=str(e) if isinstance(e, ValueError) else "unknown nodes or malformed")
                 continue
-            moved.add((src, dst))
             show = lambda l: None if l is None else [l.sign, l.confidence]
+            if mismatched(c, "cause", "L4", f"{src} -> {dst}", was, show(old), show(new)):
+                self.p.causal.links[src, dst] = old
+                continue
+            moved.add((src, dst))
             self._log("cause", "L4", f"{src} -> {dst}", show(old), show(new), mem,
-                      reason=why(c) + because(c) + _held(asked, now))
+                      reason=why(c) + because(c) + ("" if "step" in c else _held(asked, now)))
         said = [str(x)[:160] for x in (r.get("i_said") or []) if isinstance(x, str) and x.strip()]
         if said:
             self.p.stance_history.append({"kind": "said", "said": said, "t": self.now, "causes": list(mem)})
@@ -410,15 +439,36 @@ class Governor:
         self._log("adjust_trust", "L2", f"{kind}:{target}", old, new, causes, reason=reason)
         return new
 
-    def commit(self, room_avg, statement="", causes=()):
-        """State a public position. Private stays the true one; both are recorded."""
-        private = self.stance()
-        public = public_stance(private, room_avg, self.p.weights.conformity)
-        self.p.stance_history.append({"kind": "public", "topic": None, "private": round(private, 4),
-                                      "public": round(public, 4), "room_avg": room_avg,
-                                      "statement": statement, "t": self.now, "causes": list(causes)})
-        self._log("commit", "L3", "public_stance", round(private, 4), round(public, 4), causes)
-        return public
+    def drift_apart(self, name, now):
+        """When they meet again: trust has moved back toward where it started, for the time since they last talked."""
+        entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
+        met, entry["met"] = entry.get("met"), str(now)
+        if not met:
+            return
+        days = max(0.0, (now - datetime.fromisoformat(met)).total_seconds() / 86400)
+        old, start = entry["trust"], entry.get("start", 0.5)
+        new = round(start + (old - start) * 0.5 ** (days / TRUST_HALF_LIFE_DAYS), 4)
+        if abs(new - old) >= TRUST_NOISE:
+            entry["trust"] = new
+            self._log("trust", "L2", name, old, new, reason=f"[because: {days:.0f} days since they last talked]")
+
+    def step_trust(self, name, answer, said, causes=()):
+        """Apply a resident's own answer {line, why, trust} on how a talk changed its trust in `name`; it must quote `said`, that person's lines."""
+        word, line = answer.get("trust"), answer.get("line")
+        if not isinstance(word, str) or word not in TRUST_STEPS:
+            self._log("trust", "L2", name, None, None, causes, ok=False, reason="no usable answer")
+            return
+        entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
+        old, step = entry["trust"], TRUST_STEPS[word]
+        if not step:
+            return
+        if not quoted(line, said):
+            self._log("trust", "L2", name, None, None, causes, ok=False, reason=f"{word}, but not something they said: {str(line)[:200]}")
+            return
+        new = round(_clamp(old + step, *TRUST_RANGE), 4)
+        if new != old:
+            entry["trust"] = new
+            self._log("trust", "L2", name, old, new, causes, reason=f"{word}: {str(answer.get('why', ''))[:300]} [because: {line}]")
 
     def nightly_drift(self, week, changes, causes=()):
         """changes: {"big_five.O": 0.71, "values.environment": 0.6, "institutional_trust": 0.4}.

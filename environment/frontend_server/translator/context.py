@@ -120,7 +120,7 @@ def changed_persona(p, changes):
   if not changes:
     return p
   derive = _mind("engine").starting_weights
-  weights = lambda: vars(derive(p.disposition.big_five, p.weights.stakes_weight, p.weights.messenger_trust, p.weights.drift_cap))
+  weights = lambda: vars(derive(p.disposition.big_five, p.weights.stakes_weight, p.weights.messenger_trust, p.weights.drift_cap, p.weights.prior))
   before = weights()
   members = {g["members"][0]: g["members"] for g in _evidence_groups(p.arguments)}
   links = list(p.causal.links.values())
@@ -285,7 +285,7 @@ def mind_dots(p, formula):
     return sum(engine.evidence(q.arguments, q.weights, care)) + sum(round(causal.OUTCOMES[n].valence * effects[n] * x, 4) for n, x in outcomes.items())
 
   sweep = lambda keys, c=cares: [total(changed_persona(p, dict.fromkeys(keys, x)), c) for x in SWEEP] if keys else [now]
-  dots, spread = {}, [derive({"O": o, "A": 0, "N": 0}, {"any": s}, {}) for o in (0, 1) for s in (0, 1)]
+  dots, spread = {}, [derive({"O": o, "N": 0}, {"any": s}, {}, prior=p.weights.prior) for o in (0, 1) for s in (0, 1)]
 
   topics = dict.fromkeys(_mind("layers").TOPICS, 0.0)
   for x in points:
@@ -334,12 +334,12 @@ def mind_dots(p, formula):
     else:
       add(x["keys"][0], x["strength"], sweep(x["keys"][:1]), x["push"], x["keys"], topic=x["topic"], text=x["text"], who=x["who"])
   saved = p.relations.messengers.values()
-  for name, value in zip(UNUSED, (None, sum(saved) / len(saved) if saved else None, p.weights.conformity, p.weights.confidence_gate)):
+  for name, value in zip(UNUSED, (None, sum(saved) / len(saved) if saved else None)):
     add(name, value)
   add("stance", math.tanh(now / 2), push=now)
   own = {k: x for k, x in dots.items() if k.startswith("reason.")}
   at = places(causal, {k: own[k]["topic"] for k in sorted(own, key=lambda k: int(k[7:]))})
-  links = feeds(causal, _behind(formula))
+  links = [e for e in feeds(causal, _behind(formula)) if not (p.weights.prior and e[1] == "anchoring")]
   for k, x in own.items():
     links += [[a, k] for a in (("uptake", "trust") if x["who"] else ("anchoring",))] + ([] if cares[0] is None else [[f"care.{x['topic']}", k]]) + [[k, f"topic.{x['topic']}"]]
   return {"dots": [{**x, "at": at[k]} for k, x in dots.items()], "feeds": [e for e in links if e[0] in dots and e[1] in dots]}
@@ -415,7 +415,8 @@ def _run_minds(sim, folders, start, stamp):
     for n, folder in folders:
       first, rows = MIND_DIR / "personas" / n, _read_jsonl(f"{folder}/mind_log.jsonl")
       if rows and (first / "identity.json").exists():
-        steps[n] = mind_steps(load(str(first)), minds[n], rows)
+        seed, prior = load(str(first)), minds[n].weights.prior
+        steps[n] = mind_steps(_mind("priors").seeded(seed, prior) if prior else seed, minds[n], rows)
   last = {n: s for _, stances in recorded for n, s in stances.items() if n in minds}
   matches = lambda f: all(abs(_stance(topic_pushes(minds[n], f)) - s) < 2e-4 for n, s in last.items())
   formula = next((f for f in FORMULAS if last and matches(f)), "today")
@@ -502,11 +503,12 @@ def context_mind(request, sim):
     before = _written(p)
     reply["written"] = {path: text for path, text in _written(changed).items() if text != before[path]}
   else:
-    derived = _numbers(_mind("engine").starting_weights(p.disposition.big_five, p.weights.stakes_weight, {}, p.weights.drift_cap))
+    derived = _numbers(_mind("engine").starting_weights(p.disposition.big_five, p.weights.stakes_weight, {}, p.weights.drift_cap, p.weights.prior))
     mapped = {v for o in _mind("causal").OUTCOMES.values() for v in o.values}
     reply.update(files=notes.files(), written=_written(p, _read_jsonl(f"{folder}/mind_log.jsonl")),
                  moves=moves_stance(p), profile=_profile(p, folder), rank_only=sorted(set(p.disposition.values) - mapped),
                  older_weights=[k for k, v in _numbers(p.weights).items() if v != derived[k]],
+                 prior=p.weights.prior,
                  recorded={"stance": recorded[-1][0], "time": recorded[-1][1]} if recorded else None,
                  arguments=[{k: getattr(a, k) for k in ("claim", "topic", "polarity", "source_role", "source_person", "t", "trust")}
                             for a in p.arguments])
@@ -516,7 +518,7 @@ def context_mind(request, sim):
 KINDS = {
   "meet": "Meeting someone: talk or not", "look": "Looking in memory before answering", "turn": "Saying the next line",
   "closing": "Last line as the other leaves", "review_points": "After a chat: listing their points",
-  "review": "After a chat: private review", "reflect": "Night: thinking someone over", "ledger": "Night: promises and reasons",
+  "review": "After a chat: private review", "review_trust": "After a chat: trust in the other", "reflect": "Night: thinking someone over", "ledger": "Night: promises and reasons",
   "topics": "Night: naming memory trends", "day": "Night: new status and plan", "morning": "Morning: planning the day",
   "free": "Free time: where to go", "summarize_conversation": "Summing up the chat",
   "planning_thought_on_convo": "What to plan after a chat", "memo_on_convo": "What stood out in a chat",
@@ -527,7 +529,7 @@ KINDS = {
   "act_obj_event_triple": "Turning an object into a memory entry", "task_decomp": "Splitting a task into steps",
   "wake_up_hour": "Morning: picking a wake-up time", "daily_plan": "Morning: planning the first day",
   "generate_hourly_schedule": "Morning: filling in the hours", "datacenter_stance": "Stance check by a judge"}
-OWN = list(KINDS)[:12]
+OWN = list(KINDS)[:13]
 OPERATION = re.compile(r"^run_gpt_(?:prompt_|generate_)?")
 EVENT = re.compile(r"^You see: .*\n(.*)", re.M)
 NIGHT = (("ledger", "onight you thought this over about "), ("topics", "These memories of yours seem to go together:"),
@@ -539,7 +541,7 @@ def prompt_kind(source, operation, text):
   if name == "iterative_chat_utt":
     return "look" if source == "desk" else "closing" if " is leaving now: this is " in text else "turn"
   if name == "mind_review":
-    return "review_points" if "## Your task\nGo through what " in text else "review"
+    return "review_points" if "## Your task\nGo through what " in text else "review_trust" if "## Your task\nAfter this talk, do you trust " in text else "review"
   if name == "desk":
     if "Choose what to do next." in text:
       event = (EVENT.search(text) or ["", ""])[1]
