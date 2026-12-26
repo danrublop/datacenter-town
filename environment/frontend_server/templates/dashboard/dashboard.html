@@ -20,8 +20,9 @@
   --panel: #ffffff;
   --hover: color-mix(in srgb, var(--paper) 55%, var(--panel));
   --row-hover: color-mix(in srgb, var(--ink) 3%, var(--panel));
-  --row-on: color-mix(in srgb, var(--ink) 7%, var(--panel));
+  --row-on: var(--paper);
   --ink: #1f2328;
+  --ink-2: #3f454c;
   --muted: #5f6670;
   --faint: #8b929b;
   --line: #dcdfe3;
@@ -78,14 +79,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #141517; --panel: #1c1d20; --ink: #e6e7ea; --muted: #a0a4ab;
+    --paper: #141517; --panel: #1c1d20; --ink: #e6e7ea; --ink-2: #c3c6cb; --muted: #a0a4ab;
     --faint: #6f747c; --line: #2c2e33; --moss: #e6e7ea; --moss-soft: #2c2e33; --up: #3ecf7a; --down: #ff5c5c;
     --amber: #e3a93c; --amber-soft: #3a2f16; --brick: #e27a66;
     --brick-soft: #3d221d; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --paper: #141517; --panel: #1c1d20; --ink: #e6e7ea; --muted: #a0a4ab;
+  --paper: #141517; --panel: #1c1d20; --ink: #e6e7ea; --ink-2: #c3c6cb; --muted: #a0a4ab;
   --faint: #6f747c; --line: #2c2e33; --moss: #e6e7ea; --moss-soft: #2c2e33; --up: #3ecf7a; --down: #ff5c5c;
   --amber: #e3a93c; --amber-soft: #3a2f16; --brick: #e27a66;
   --brick-soft: #3d221d; color-scheme: dark;
@@ -119,6 +120,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .side-actions { display: flex; flex-direction: column; gap: 2px; }
 .side-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: var(--fs-body); text-align: left; cursor: pointer; }
 .side-row:hover:not(:disabled), .side-row:focus-visible { background: var(--row-hover); }
+.side :is(.side-row, .run-opt-name) { color: var(--ink-2); }
+.side :is(.side-row:hover:not(:disabled), .run-opt:hover .run-opt-name) { color: var(--ink); }
 .side .side-row[aria-current="page"] { background: var(--row-on); }
 .side-row:disabled { opacity: .45; cursor: default; }
 .side-row svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -144,7 +147,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .run-row { position: relative; }
 .run-more { position: absolute; top: 3px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
 .run-more svg { width: 16px; height: 16px; fill: currentColor; }
-.run-more:hover, .run-more[aria-expanded="true"] { background: var(--row-on); color: var(--ink); }
+.run-more:hover, .run-more[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 10%, var(--panel)); color: var(--ink); }
 .run-row:is(:hover, :focus-within) .run-more, .run-more[aria-expanded="true"] { opacity: 1; }
 .run-row:is(:hover, :focus-within, :has(.run-more[aria-expanded="true"])) .run-opt { padding-right: 32px; }
 .run-row:hover .run-opt[aria-selected="false"] { background: var(--row-hover); }
@@ -234,7 +237,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: var(--fs-head); font-weight: var(--w-medium); white-space: nowrap; transition: color 120ms ease-out, background-color 120ms ease-out;
 }
 .tab:hover { color: var(--muted); }
-.tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: var(--ink); background: var(--paper); border-radius: 8px; }
+.tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: var(--ink-2); background: var(--row-on); border-radius: 8px; }
 :is(#activity, #console-card) > .tabs { position: relative; }
 /* Starts one card inset after the last tab and shrinks to the space the tabs leave, so the row never overflows the card. */
 .tabs-search { flex: 0 1 280px; min-width: 0; margin: 0 auto 0 var(--space-3); display: flex; padding: 0; overflow: hidden; }
@@ -827,7 +830,7 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 }
 :is(.run-opt, .who-opt, .log-menu label, .s-opt) { border-radius: var(--radius-inner); }
 :is(.run-opt, .who-opt, .log-menu label, .s-opt):hover { background: var(--row-hover); }
-.run-opt[aria-selected="true"], .who-opt[aria-pressed="true"], .s-opt[aria-selected="true"] { background: var(--row-on); color: var(--ink); }
+.run-opt[aria-selected="true"], .side .run-opt[aria-selected="true"], .who-opt[aria-pressed="true"], .s-opt[aria-selected="true"] { background: var(--row-on); color: var(--ink); }
 .status[data-s="saved"]::before { background: var(--amber); }
 .viewing {
   display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap;
@@ -1722,6 +1725,7 @@ body { background: var(--panel); }
    line, then the tab. It's drawn behind the three grid rows; the pane keeps its old inset (card's 12px + 4px). */
 #inspector::before { content: ""; grid-column: 1 / -1; grid-row: 2 / 4; margin: 0 var(--space-3); border-radius: 8px; background: var(--paper); }
 #inspector > :is(.mind-bar, .pane) { --panel: var(--paper); }
+:is(#activity, #console-card, #inspector) > :is(.mind-bar, .pane, #console-foot) { --row-on: color-mix(in srgb, var(--ink) 7%, var(--lift)); }
 /* The tabs' content 24px in from the card's sides, 8px further in than the agent row above it, as the Memory map's
    When and Topics sit under its header row; 8px at its foot. */
 #inspector > .pane:is(#a-stance, #a-mind, #a-profile) { margin-inline: var(--space-3); padding-inline: var(--space-4); padding-bottom: var(--space-2); }
