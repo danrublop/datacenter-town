@@ -189,7 +189,7 @@ def test_v2_reflect_and_ledger_prompts_build_and_parse():
   g.nodes["told:2023-02-13 11:00:00:Maya Okonkwo:0"].update(new_point="no cost numbers yet", topic="bills")
   chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11),
             filling=[["Maya Okonkwo", "Numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
-  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
   assert len(asked) == 2
   reflect, ledger = asked[0][0], asked[1]
   assert reflect.startswith("You are Tom Whitaker.") and v2.SYSTEM_END in reflect and 'Me: "Then show us the math."' in reflect
@@ -455,7 +455,7 @@ def test_fix8_nights_name_a_point_or_the_paper():
     g.add_memory(mid, "Maya Okonkwo told me no numbers", [0, 1], datetime(2023, 2, 13, 11), 6)
     g.nodes[mid].update(new_point="no cost numbers yet", topic="bills")
     chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[["Maya Okonkwo", "No numbers yet."]])
-    hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+    hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
     tom = b.govs["Tom Whitaker"]
     rows = [r for r in tom.log if r["action"] == "reweigh"]
     assert [r["ok"] for r in rows] == [moves] and round(tom.p.arguments[1].strength - bridge().govs["Tom Whitaker"].p.arguments[1].strength, 4) == (round(0.1 * _pull(tom), 4) if moves else 0), rows
@@ -650,10 +650,121 @@ def test_a_night_uses_only_that_days_news():
     return json.dumps({"facts": [RISE]} if "facts" in props else {"settled": [], "new": [], "my_reasons": []}) if props else "I keep thinking about the bills."
   hook = DeskHook(b, ask, lambda t: [t.count("Maya"), 0.01], ask_fast=ask)
   chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[["Maya Okonkwo", "Morning."]])
-  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
   page, kw = next((p, kw) for p, kw in asked if "settled" in (kw.get("format") or {}).get("properties", {}))
   assert "sign-up sheet" not in page and RISE["fact"] in page
   assert kw["format"]["properties"]["my_reasons"]["items"]["properties"]["because"]["enum"] == [RISE["fact"]]
+
+
+RATE = "Home electric bills would rise 6% once the datacenter is running."
+SIX = {"line": RATE, "fact": "home bills up 6%", "topic": "bills", "side": "against"}
+OK_CHANGE = {"why": "w", "side": "against", "new": "yes", "fits": "yes"}
+
+
+def _think(answer, verdict=None, kind="free", script=("reflect: those bills would hit us", "continue"), chats=(), notes="", b=None):
+  """Tom, having read about a 6% rise, goes through one desk moment and gives `answer` if his thought is reviewed. (his governor, new log rows, review prompts, what the judge was asked)."""
+  b, asked, judged, lines = b or bridge(), [], [], iter(script)
+  b.news = [{"name": "Tom Whitaker", "time": "2023-02-13T08:00:00", "text": "You read in the local paper: " + RATE}]
+  b.judge = None if verdict is None else (lambda name, prompt, schema: (judged.append(prompt) or {k: {**OK_CHANGE, **verdict} for k in schema["properties"]}, 1.0))
+  def ask(prompt, format=None, **kw):
+    if not format:
+      return next(lines)
+    if "facts" in format["properties"]:
+      return json.dumps({"facts": [SIX]})
+    asked.append((prompt, format["properties"]))
+    return json.dumps({"my_reasons": [], "causes": [], "trust": [], **answer})
+  hook = DeskHook(b, ask, lambda t: [t.count("bill"), 0.01], ask_fast=ask)
+  tom, gov = _persona("Tom Whitaker"), b.govs["Tom Whitaker"]
+  tom.a_mem.seq_chat = list(chats)
+  if notes:
+    hook._folder("Tom Whitaker").write("people/Maya Okonkwo.md", notes)
+  n0 = len(gov.log)
+  hook._moment(kind, tom, hook._situation(tom, "You have some free time."), 2)
+  return gov, gov.log[n0:], asked, judged
+
+
+def _up(because, counts="more", reason="Utility rates would go up"):
+  return {"my_reasons": [{"because": because, "reason": reason, "why": "it is in print", "counts": counts}]}
+
+
+def test_a_chosen_reflection_may_move_a_reason_one_step_because_of_the_news():
+  for kind in ("free", "morning"):
+    gov, log, asked, judged = _think(_up(SIX["fact"]), {}, kind)
+    row = next(r for r in log if r["action"] == "reweigh")
+    assert row["ok"] and round(row["new"] - row["old"], 4) == 0.1 and f"[because: {SIX['fact']}]" in row["reason"], row
+    assert "those bills would hit us" in asked[0][0] and RATE in judged[0] and len(asked) == len(judged) == 1
+    done = next(r for r in log if r["action"] == "reflect_review")
+    assert done["target"] == "those bills would hit us" and [c["ok"] for c in done["new"]["changes"]] == [True] and any(r["action"] == "stance" for r in log)
+
+
+def test_only_a_chosen_reflection_in_free_time_or_the_morning_is_reviewed():
+  for kind, script in (("free", ("continue",)), ("free", ("plan: walk home", "continue")), ("meet", ("reflect: hm, the bills", "continue"))):
+    _, log, asked, _ = _think(_up(SIX["fact"]), {}, kind, script)
+    assert not asked and not any(r["action"] == "reflect_review" for r in log), (kind, script)
+
+
+def test_a_reflections_change_is_refused_and_logged_unless_new_fitting_and_caused():
+  start = bridge().govs["Tom Whitaker"].p.arguments[1].strength
+  for answer, verdict, why in ((_up("I just feel it more"), {}, "no cause named"), (_up(SIX["fact"]), {"new": "no"}, "judge: "), (_up(SIX["fact"]), {"fits": "no"}, "judge: "),
+                               (_up(SIX["fact"]), {"side": "neither"}, "judge: "), (_up(SIX["fact"], "less"), {}, "mismatch: ")):
+    gov, log, _, _ = _think(answer, verdict)
+    row = next(r for r in log if r["action"] == "reweigh")
+    assert not row["ok"] and row["reason"].startswith(why) and gov.p.arguments[1].strength == start, row
+    assert [c["ok"] for c in next(r for r in log if r["action"] == "reflect_review")["new"]["changes"]] == [False]
+
+
+def test_without_a_judge_a_reflection_goes_by_the_facts_own_side():
+  for counts, ok in (("more", True), ("less", False)):
+    assert [r["ok"] for r in _think(_up(SIX["fact"], counts))[1] if r["action"] == "reweigh"] == [ok]
+
+
+def test_one_cause_moves_a_reflection_only_once():
+  b = bridge()
+  gov, _, _, _ = _think(_up(SIX["fact"]), {}, b=b)
+  once = gov.p.arguments[1].strength
+  b.save()
+  _, log, asked, _ = _think(_up(SIX["fact"]), {}, b=b)
+  assert gov.p.arguments[1].strength == once and not asked
+  assert next(r for r in log if r["action"] == "reflect_review")["reason"] == "nothing new heard, read or noted to change it"
+
+
+def test_a_note_counts_only_when_it_quotes_someone_and_trust_moves_only_on_their_words():
+  said = "The company already broke its promise in Riverton"
+  chats = [NS(object="Maya Okonkwo", embedding_key="", filling=[["Maya Okonkwo", said + "."], ["Tom Whitaker", "The racket will ruin us all."]])]
+  for note, counts in ((f'She said "{said}"', True), ("She admits the company breaks promises", False), ('I said "The racket will ruin us all"', False)):
+    trust = {"trust": [{"because": note, "why": "she was open", "trust": "a bit more"}]}
+    gov, log, asked, _ = _think(trust, {}, chats=chats, notes=note)
+    assert (note in asked[0][1]["trust"].get("items", {"properties": {"because": {"enum": []}}})["properties"]["because"]["enum"]) is counts, note
+    assert [(r["ok"], round(r["new"] - r["old"], 4)) for r in log if r["action"] == "trust"] == ([(True, 0.015)] if counts else []), log
+
+
+def test_the_trust_history_in_a_persons_file_is_not_the_residents_own_note():
+  b, said = bridge(), "The company already broke its promise in Riverton"
+  gov = b.govs["Tom Whitaker"]
+  gov._log("trust", "L2", "Maya Okonkwo", 0.5, 0.515, reason=f"a bit more: w [because: {said}]")
+  chats = [NS(object="Maya Okonkwo", embedding_key="", filling=[["Maya Okonkwo", said + "."]])]
+  _, _, asked, _ = _think({}, {}, chats=chats, b=b)
+  assert said not in asked[0][0] and asked[0][1]["my_reasons"]["items"]["properties"]["because"]["enum"] == [SIX["fact"]]
+
+
+def test_a_night_reflection_is_saved_once_as_a_memory_of_its_chats():
+  import datetime as dt
+  from persona.memory_structures.associative_memory import AssociativeMemory
+  empty, out = tempfile.mkdtemp(), tempfile.mkdtemp()
+  for f, x in (("embeddings", {}), ("nodes", {}), ("kw_strength", {"kw_strength_event": {}, "kw_strength_thought": {}})):
+    json.dump(x, open(os.path.join(empty, f + ".json"), "w"))
+  a_mem, b = AssociativeMemory(empty), bridge()
+  chat = a_mem.add_chat(dt.datetime(2023, 2, 13, 11), None, "Tom Whitaker", "chat with", "Maya Okonkwo", "a talk", set(), 5, ("a talk", [0, 1]), [["Maya Okonkwo", "Morning."]])
+  ask = lambda p, **kw: json.dumps({"settled": [], "new": [], "my_reasons": []}) if kw.get("format") else "I keep thinking about the bills."
+  hook = DeskHook(b, ask, lambda t: [t.count("bills"), 0.01], ask_fast=ask)
+  tom = NS(scratch=NS(name="Tom Whitaker", curr_time=dt.datetime(2023, 2, 14)), a_mem=a_mem)
+  hook.nightly(tom)
+  a_mem.save(out)
+  node = json.load(open(os.path.join(out, "nodes.json")))["node_2"]
+  assert (node["type"], node["created"], node["object"], node["description"], node["filling"]) == (
+    "thought", "2023-02-14 00:00:00", "Maya Okonkwo", "I keep thinking about the bills.", [chat.node_id])
+  b.ingest({"Tom Whitaker": tom}, hook.embed)
+  assert [i for i, n in b.graphs["Tom Whitaker"].nodes.items() if n["kind"] == "memory" and "bills" in n["text"]] == ["reflection:Maya Okonkwo:2023-02-13"]
 
 
 FITS = {"why": "w", "about_datacenter": "yes", "side": "for", "topic": "jobs_tax", "new": "yes"}
@@ -750,7 +861,7 @@ def _night(talk, line, by, changed):
     return json.dumps({"settled": [], "new": [{"line": line, "kind": "concession", "by": by, "text": "the noise is real"}], "my_reasons": []}) if props else "I keep thinking about it."
   hook = DeskHook(b, ask, lambda t: [t.count("Maya"), 0.01], ask_fast=ask)
   chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=talk)
-  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
   rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
   return next(r for r in rows if r["action"] == "ledger"), asked
 

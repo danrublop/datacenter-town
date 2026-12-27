@@ -319,7 +319,9 @@ class ContextTests(SimpleTestCase):
   def test_trust_today_is_not_the_trust_that_counted(self):
     path = f"people/{MAYA}.md"
     before, after = self.mind()[1], self.mind(changes={"trust.3": 1})[1]
-    self.assertIn("How much I trust them: 0.50", before["written"][path])
+    self.assertIn("How much I trust them: 0.50 (somewhat)", before["written"][path])
+    page = Path(context.__file__).parent.parent.joinpath("templates/dashboard/dashboard.html").read_text()
+    self.assertIn(r"/^How much I trust them: [\d.]+/.test", page)
     self.assertEqual(before["controls"]["trust.3"], .3)
     self.assertNotIn(path, after["written"])
     self.assertNotEqual(before["now"]["stance"], after["now"]["stance"])

@@ -6,7 +6,7 @@ Questions (exact wording from the questionnaires):
 
 Conditions:
   none      no persona: "an ordinary American adult" (the model's default)
-  identity  the resident's me.md only: who they are, no datacenter beliefs
+  identity  the resident's me.md without its stakes: who they are, no datacenter beliefs
   mind      me.md + the inner-life note the sim's prompts carry (MindBridge.note: its own words, stance, main
             reasons, personal stakes, what it expects, the town's facts): how the resident starts a run
 No condition has a conversation, so the emotion switch (DeskHook emotion_on) has nothing to act on here.
@@ -55,6 +55,11 @@ def mind_text(bridge, name):
     return render(bridge.govs[name])["me.md"] + "\n" + bridge.note(name)
 
 
+def identity_text(gov):
+    """What the "identity" condition shows: me.md without its stakes, which take a side on the datacenter."""
+    return re.sub(r"## What's at stake for me\n.*?\n\n", "", render(gov)["me.md"], flags=re.S)
+
+
 def residents():
     from mind_bridge import MindBridge
     from town_rules import facts_for_maze
@@ -62,7 +67,7 @@ def residents():
     bridge = MindBridge(names, tempfile.mkdtemp(), facts_for_maze("stony_brook"))
     for name in names:
         gov = bridge.govs[name]
-        yield name, gov.stance(), render(gov)["me.md"], mind_text(bridge, name)
+        yield name, gov.stance(), identity_text(gov), mind_text(bridge, name)
 
 
 def ask(chat, who, q, flip):

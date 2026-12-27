@@ -191,7 +191,7 @@ class Mind:
                              ask_fast=lambda p, max_tokens=700, **kw: chat(p, think=False, max_tokens=max_tokens, **kw))
         self.gov, self.graph = self.bridge.govs[name], self.bridge.graphs[name]
         self.graph.sync_mind(self.gov, self.hook.embed)
-        self.me = NS(scratch=NS(name=name, curr_time=DAY, chat_thoughts=[], act_description=""), a_mem=NS(seq_chat=[]))
+        self.me = NS(scratch=NS(name=name, curr_time=DAY, chat_thoughts=[], act_description=""), a_mem=NS(seq_chat=[], add_thought=lambda *_: NS(node_id=f"night{time.time_ns()}")))
 
     def at_draws(self):
         """Where these same answers leave the resident under each of DRAWS personal draws of uptake."""

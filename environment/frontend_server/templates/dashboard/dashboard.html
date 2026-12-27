@@ -10141,7 +10141,7 @@ function miDoc() {
   const after = path !== "me.md" ? {} : {[blocks.length - 2]: miTraits(), [blocks.length - 1]: miValues()};
   const list = (i) => blocks[i]?.tag === "li";
   const html = blocks.map((b, i) => {
-    const mine = b.text === "My notes" && data != null ? `<small class="mi-from">their own words</small>` : "", today = path.startsWith("people/") && data != null && /^How much I trust them: [\d.]+$/.test(b.text) ? ` <small>· today, no effect on stance</small>` : "";
+    const mine = b.text === "My notes" && data != null ? `<small class="mi-from">their own words</small>` : "", today = path.startsWith("people/") && data != null && /^How much I trust them: [\d.]+/.test(b.text) ? ` <small>· today, no effect on stance</small>` : "";
     return `${list(i) && !list(i - 1) ? "<ul>" : ""}<${b.tag}>${b.mark ? `<i>${b.mark}</i>` : ""}${slots[i] ? miLine(b, slots[i]) : `<span data-mi-text="${i}">${miLine(b)}</span>${mine}${today}`}</${b.tag}>${list(i) && !list(i + 1) ? "</ul>" : ""}${after[i] || ""}`;
   });
   const trust = path.startsWith("people/") ? miSection("Trust when each point was heard", "Saved with the points, not in this file. This is the trust that moves the stance.", miTrust(miKeys("trust").filter((k) => miHome(k) === path))) : "";

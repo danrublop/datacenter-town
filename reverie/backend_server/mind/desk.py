@@ -91,7 +91,7 @@ class Desk:
         if done:
             lines += ["What you have done so far, just now:"]
             for cmd, result in done:
-                lines += [f"> {cmd}", result.strip()[:1200], ""]
+                lines += [f"> {cmd}", result.strip()[:2500], ""]
         if s.get("people") or "datacenter" in cue.lower():
             lines += ["(Before you talk or decide anything that matters, you can look at your notes on someone, "
                       "your beliefs, how you've changed, or your diary.)", ""]

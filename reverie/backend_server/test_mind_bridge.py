@@ -709,7 +709,7 @@ def test_nightly_hook_logs():
   chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[
     ["Maya Okonkwo", "You're right, numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
   old = NS(node_id="c0", object="Maya Okonkwo", created=datetime(2023, 2, 12, 11), filling=[["Tom Whitaker", "No."]])
-  tom = NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat, old]))
+  tom = NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat, old], add_thought=lambda *_: NS(node_id="n1")))
   b.graphs["Tom Whitaker"].add_memory("c1", "talking with Maya about the numbers", [1, 0, 0.5])
   first = b.govs["Tom Whitaker"].p.arguments[0].strength
   hook.nightly(tom)
@@ -1031,7 +1031,7 @@ def _v1_prompts():
   hook3 = DeskHook(b3, ask, lambda t: [1, 0, 0], ask_fast=lambda p: ask(p) if '"settled"' in p else "Name: x\nSummary: y")
   chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11),
             filling=[["Maya Okonkwo", "Numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
-  hook3.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  hook3.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
   out["reflect"], out["ledger"] = asked3[0], asked3[1]
   seen, saved = [], rgp.ChatGPT_safe_generate_response_OLD
   rgp.ChatGPT_safe_generate_response_OLD = lambda prompt, *a, **k: seen.append(prompt) or {"utterance": "Hi.", "end": False}
@@ -1075,7 +1075,7 @@ def test_b8_ledger_counts_only_the_other_persons_words():
     ["Maya Okonkwo", "You're right, numbers aren't published yet."], ["Tom Whitaker", "Then show us the math."]])
   args = b.govs["Tom Whitaker"].p.arguments
   first, second = args[0].strength, args[1].strength
-  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
   args = b.govs["Tom Whitaker"].p.arguments
   assert args[0].strength == round(first - 0.1, 4), "Maya's words should ground a change"
   assert args[1].strength == second, "Tom's own words must not ground a change"

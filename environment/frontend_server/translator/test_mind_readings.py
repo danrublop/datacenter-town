@@ -113,6 +113,16 @@ class MindReadingTests(SimpleTestCase):
     self.assertEqual([(r["evidence"], r["cos"]) for r in dashboard.agent_memory("run", TOM)["readings"]],
                      [(["node_2"], {"node_2": None})] * 2)
 
+  def test_a_nights_change_cites_its_saved_reflection_not_the_chats(self):
+    self.write("personas/Tom/bootstrap_memory/associative_memory/nodes.json",
+               {"node_1": {"type": "chat", "created": "2023-02-13 09:10:10", "object": MAYA},
+                "node_2": {"type": "chat", "created": "2023-02-13 09:10:10", "object": "Al"},
+                "node_3": {"type": "thought", "predicate": "reflected on", "created": "2023-02-14 00:00:00", "object": MAYA, "filling": ["node_1"]}})
+    self.write("minds/Tom/mind_log.jsonl", {"t": "2023-02-14 00:00:00", "causes": ["reflection:Maya:2023-02-13"]},
+               {"t": "2023-02-14 00:00:00", "causes": ["reflection:Al:2023-02-13"]})
+    self.write("minds/stances.jsonl", {"time": "2023-02-14 00:00:00", "stance": {TOM: -.4}})
+    self.assertEqual([r["evidence"] for r in dashboard._mind_rows("run")], [["node_2", "node_3"]])
+
   def test_the_network_stops_at_the_step_and_follows_new_stances(self):
     self.minds()
     at = lambda step: [n["score"] for n in social.network_summary("run", [TOM, MAYA], step, dashboard._mind_rows("run"))["nodes"]]

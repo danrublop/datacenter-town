@@ -213,6 +213,7 @@ def causal_prior(name):
     return g
 
 
+TOWN = "Stony Brook"
 TWIN = os.path.join(HERE, "twin_picks.json")
 PLACES = os.path.join(HERE, "..", "..", "..", "environment", "frontend_server", "static_dirs", "assets",
                       "stony_brook", "places.json")
@@ -224,7 +225,7 @@ def home_of(name):
         return None
     for place, p in json.load(open(PLACES)).items():
         if p.get("kind") == "home" and p.get("owner") == name:
-            return f"Stony Brook:{place}"
+            return f"{TOWN}:{place}"
     return None
 TWIN_NOTE = ("Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description "
              "come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, "
@@ -235,6 +236,7 @@ TWIN_NOTE = ("Big Five, value ratings (24 Agentic and Communal Values items + gr
 def build(name):
     with open(os.path.join(V1, name, "bootstrap_memory", "scratch.json")) as f:
         s = json.load(f)
+    s["learned"] = s["learned"].replace("the Ville", TOWN)
     bf, values, (hier, indiv), inst, stakes, messengers, seeds = GUESSES[name]
     big_five = dict(zip("OCEAN", bf))
     twin = json.load(open(TWIN)).get(name) if os.path.exists(TWIN) else None
@@ -254,7 +256,7 @@ def build(name):
     relations = Relations({n: {"trust": 0.5, "closeness": 0.0} for n in others}, dict(messengers))
     args = [Argument(topic, c, pol, st, SEED, source_person=name, memory_ids=("scratch.currently",))
             for topic, pol, st, c in seeds]
-    knowledge = [Fact("A datacenter has been proposed for the Ville.", "scratch.json currently", None, 1.0,
+    knowledge = [Fact(f"A datacenter has been proposed for {TOWN}.", "scratch.json currently", None, 1.0,
                       ("scratch.currently",))]
     return Persona(identity, Disposition(big_five, values, {"hierarchy": hier, "individualism": indiv}, inst,
                                          grounding=grounding),

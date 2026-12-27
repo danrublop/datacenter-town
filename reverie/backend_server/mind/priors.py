@@ -36,15 +36,21 @@ def trust_propensity(p):
             + 0.10 * z("trust_game", d.grounding.get("trust_game_sent")) + 0.10 * (p.identity.age - 45) / 15)
 
 
-def similarity(p, q):
-    """-1..1: how alike two people are in what they value, their politics and their age."""
+def likeness(p, q):
+    """(what they value, their politics, their age): how alike two people are in each, -1..1."""
     a, b = p.disposition, q.disposition
     keys = [k for k in a.values if a.values[k] is not None and b.values.get(k) is not None]
     left, right = ([d.values[k] for k in keys] for d in (a, b))
     values = statistics.correlation(left, right) if len(set(left)) > 1 and len(set(right)) > 1 else 0.0
     sides = [IDEOLOGY.get(d.grounding.get("ideology"), 3) for d in (a, b)]
     age = max(-1.0, 1 - abs(p.identity.age - q.identity.age) / AGE_SPAN)
-    return 0.5 * values + 0.35 * (1 - abs(sides[0] - sides[1]) / 2) + 0.15 * age
+    return values, 1 - abs(sides[0] - sides[1]) / 2, age
+
+
+def similarity(p, q):
+    """-1..1: how alike two people are overall."""
+    values, politics, age = likeness(p, q)
+    return 0.5 * values + 0.35 * politics + 0.15 * age
 
 
 def starting_trust(p, q, strength=1):

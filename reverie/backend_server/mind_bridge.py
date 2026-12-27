@@ -27,10 +27,10 @@ from datetime import datetime, timedelta
 from mind.causal import OUTCOMES, ROOT, expected_impact
 from mind.engine import gamma
 from mind.desk import Desk, strip_thinking, talks_to
-from mind.folder import MindFolder, who_lines
+from mind.folder import MINE, NOTES, MindFolder, who_is, who_lines
 from mind.graph import REASON_AT, SOURCE, MemoryGraph, grounded
-from mind.governor import SAME_MEANING, TRUST_STEPS, Governor, full_name, lines_of, quoted, side_of, stance_word
-from mind.layers import SEED, SELF, TOPICS, Persona
+from mind.governor import SAME_MEANING, TRUST_STEPS, Governor, full_name, lines_of, quoted, side_of, stance_word, topics_in
+from mind.layers import OTHER, SEED, SELF, TOPICS, Persona
 from mind.recall import QUERY, cosine, search
 from mind import emotion, priors, turn, v2
 from mind.engine import STEP_NAMES
@@ -86,6 +86,14 @@ topic, and whether it is for or against the datacenter. Then write each position
 The topics:
 {topics}"""
 
+JUDGE_SIDE = """- side: what the words, if true, say about the datacenter. "for" if they are a reason to want it or they make a worry about
+  it smaller (a limit, a guarantee, someone else paying). "against" if they are a reason not to want it or they make a
+  benefit of it smaller. "neither" if they give no reason either way. Who said it, and what {name} thinks, do not matter.
+"""
+JUDGE_NEW = """- new: yes if the words give a reason, fact, figure or commitment that the reasons {name} already holds do not say. No if
+  they only say one of those reasons again in other words, or only push (everyone wants it, don't be the last one,
+  trust me), or give no reason."""
+
 JUDGE_V2 = """A company has proposed building a large datacenter in a town. {name} just had this talk:
 
 ## The talk
@@ -102,14 +110,24 @@ JUDGE_V2 = """A company has proposed building a large datacenter in a town. {nam
 Label each point, with why in under 15 words.
 - about_datacenter: yes if the quoted words are about the proposed datacenter, the company behind it, or what it would do
   to the town, including what happened in another town with one. No for greetings, small talk and everyday life (someone's own bill, job, garden, home).
-- side: what the words, if true, say about the datacenter. "for" if they are a reason to want it or they make a worry about
-  it smaller (a limit, a guarantee, someone else paying). "against" if they are a reason not to want it or they make a
-  benefit of it smaller. "neither" if they give no reason either way. Who said it, and what {name} thinks, do not matter.
-- topic: the one it is mostly about:
+""" + JUDGE_SIDE + """- topic: the one it is mostly about:
 {topics}
-- new: yes if the words give a reason, fact, figure or commitment that the reasons {name} already holds do not say. No if
-  they only say one of those reasons again in other words, or only push (everyone wants it, don't be the last one,
-  trust me), or give no reason."""
+""" + JUDGE_NEW
+
+JUDGE_THOUGHT_V2 = """A company has proposed building a large datacenter in a town. {name} was alone, thinking this over: "{thought}"
+
+## The reasons {name} already holds
+{reasons}
+
+## The changes
+{name} now wants to make these changes, each because of the quoted words.
+{changes}
+
+## Your task
+Label each change, with why in under 15 words.
+""" + JUDGE_SIDE + JUDGE_NEW + """
+- fits: yes if the words are a good reason for this very change, in this direction. No if they have nothing to do with it, or
+  would change it the other way."""
 
 REVIEW_V2 = """## Where you begin
 {begin}
@@ -155,6 +173,31 @@ did. Any subject counts, and so does how they treated you: being open, kind or f
 word, or being rude, evasive or dishonest, or breaking it. If nothing in the talk changed it, say the same.
 Copy {other}'s own words first, never yours, then say why, then answer."""
 
+THINK_V2 = """## Where you begin
+{begin}
+
+## What you are thinking over
+{thought}
+
+## What you heard, read or noted
+{items}
+
+## Your reasons these touch
+{reasons}
+
+## What you believe causes what, where these touch it
+{causes}
+
+## How much you trust them
+{trust}
+
+## Your task
+You are alone, thinking this over privately and honestly; nobody else will see it. Did any of the things you heard, read or
+noted change something for you? For each reason, belief or person it did, copy that thing, say why, then answer: does the
+reason count less or more for you than before? Are you less or more sure that the one thing raises or lowers the other? Do
+you trust the person who said it less or more? Having the same thought again changes nothing. If nothing changed, leave it
+out; empty lists are fine."""
+
 NEWS_FACTS = """A news item in a town where a datacenter is proposed:
 {news}
 
@@ -173,6 +216,7 @@ CORE_REASONS = 5
 NEAR_REASONS = 8
 PARTNER_REASONS = 8
 NEWS_SHOWN = 5
+THINK_SHOWN = 8
 
 
 def size(text):
@@ -229,11 +273,6 @@ def figures(text):
 def link_words(link):
     """A cause as a sentence: "more noise lowers property values"."""
     return f"more {link.src} {'raises' if link.sign > 0 else 'lowers'} {link.dst}"
-
-
-@functools.lru_cache(None)
-def _known_as(name):
-    return Persona.load(os.path.join(SEED_DIR, name)).identity.occupation if name in TOWN else None
 
 
 class MindBridge:
@@ -396,9 +435,7 @@ class MindBridge:
         return args, shown
 
     def who_is(self, name, other):
-        """Who `other` is, as the resident knows them: their role in its relations, else what the town knows them for."""
-        role = self.govs[name].p.relations.people.get(other, {}).get("role")
-        return (f"{other} {role}" if role else _known_as(other) or f"You don't know what {other} does").rstrip(".") + "."
+        return who_is(self.govs[name].p, other)
 
     def reason_labels(self, name, others, said, seed, topics):
         """MIND_PROMPTS=v2: {label (the reason's own words): reason number} for the shown reasons on `topics`, shuffled by seed."""
@@ -591,6 +628,98 @@ class MindBridge:
                 x.update(side=a["side"], topic=a["topic"])
             aside.append(None if kept else f"judge: {a['why']}")
         return aside
+
+    def past(self, name):
+        """The rows of the resident's mind log the run has saved."""
+        path = os.path.join(self.folder, name, "mind_log.jsonl")
+        return [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+
+    def citable(self, name, notes, said, ask):
+        """MIND_PROMPTS=v2: what a change made alone may cite: points heard, facts read and own notes quoting either, none that already caused a change."""
+        news = self.news_of(name)[-NEWS_SHOWN:]
+        items = [{"speaker": a.source_person, "point": a.claim, "line": a.line, "topic": a.topic, "side": "for" if a.polarity > 0 else "against",
+                  "causes": list(a.memory_ids)} for a in self.govs[name].p.arguments if a.source_role == OTHER and a.line]
+        items += [f for r in news for f in self.news_facts(name, r, ask) if not self.from_paper(name, f)]
+        for note in notes:
+            for line in re.findall(r'["\u201c]([^"\u201d]+)["\u201d]', note):
+                who = next((w for w, lines in {**said, v2.PAPER: [r["text"] for r in news]}.items() if quoted(line, lines)), None)
+                if who and not any(quoted(line, [x["line"]]) for x in items):
+                    items.append({"speaker": who, "point": note[:200], "line": line, "topic": (topics_in(line) or [None])[0], "side": None})
+        spent = " ".join(r["reason"] for r in self.past(name) + self.govs[name].log if r["ok"] and r["action"] in ("reweigh", "cause", "trust"))
+        return [x for x in items if not any(f"[because: {x[k]}]" in spent for k in ("point", "line"))][-THINK_SHOWN:]
+
+    def reflect_review(self, name, thought, notes, said, ask, now, mem):
+        """MIND_PROMPTS=v2: a thought the resident chose to think over may move a reason, an expected effect or trust one step, only because of something citable."""
+        g, seed = self.govs[name], f"{name}|{now}|think"
+        g.now = str(now)
+        items = {x["point"]: x for x in v2.shuffled(self.citable(name, notes, said, ask), seed)}
+        n0, asked = len(g.log), []
+        if items:
+            topics, people = {x["topic"] for x in items.values()}, sorted({x["speaker"] for x in items.values()} - {v2.PAPER})
+            labels = self.reason_labels(name, [], thought, seed, topics)
+            links = {link_words(l): l for o, about in OUTCOMES.items() if about.topic in topics for path in g.p.causal.paths(ROOT, o) for l in path}
+            trusted = lambda o: g.p.relations.people.get(o, {}).get("trust", 0.5)
+            prompt = self.system(name) + THINK_V2.format(
+                begin=self.begin(name), thought=thought, reasons=self.reason_lines(name, labels, [], thought, seed),
+                items="\n".join(f"- {x['point']}" + ("" if x["line"] in x["point"] else f" ({x['speaker']} said: \"{x['line']}\")") for x in items.values()),
+                causes="\n".join(f"- {words}; how sure you are: {v2.level_word(l.confidence, v2.SURE)}" for words, l in links.items()) or "(none)",
+                trust="\n".join(f"- {o}: {v2.level_word(trusted(o))}" for o in people) or "(nobody)")
+            because = _one_of(items)
+            r = self.parse(ask(name, prompt, think=False, max_tokens=900, format=_schema({
+                "my_reasons": _list(_schema({"because": because, "reason": _one_of(labels), "why": WHY, "counts": CHANGE}), 2),
+                "causes": _list(_schema({"because": because, "belief": _one_of(links), "why": WHY, "sure": _one_of(v2.SURER)}), 2),
+                "trust": _list(_schema({"because": _one_of([k for k, x in items.items() if x["speaker"] != v2.PAPER]), "why": WHY,
+                                        "trust": _one_of(TRUST_STEPS)}), 1)})))
+            words = self.from_words(r, [], labels, links)
+            asked = [("reweigh", "L3", g.p.arguments[m["number"] - 1].claim[:80], m["step"], m) for m in words["my_reasons"]]
+            asked += [("cause", "L4", f"{c['from']} -> {c['to']}", c["step"], c) for c in words["causes"]]
+            asked += [("trust", "L2", items[t["because"]]["speaker"], t["trust"], t) for t in r.get("trust") or []
+                      if t.get("because") in items and items[t["because"]]["speaker"] != v2.PAPER and TRUST_STEPS.get(t.get("trust"))]
+            for action, layer, what, _, m in asked:
+                if m["because"] not in items:
+                    g._log(action, layer, what, None, None, [mem], ok=False, reason=f"no cause named: {m['why']}")
+            asked = [x for x in asked if x[-1]["because"] in items]
+            g._log("prompt", "L5", "reflect_review", None, {**size(prompt), "seed": seed}, [mem])
+            kept, sides = self.judge_changes(name, thought, asked, items, mem), {}
+            for k, (action, _, who, _, m) in enumerate(asked):
+                x = items[m["because"]]
+                if k in kept and action == "trust":
+                    g.step_trust(who, {**m, "line": x["line"]}, [x["line"]], [mem])
+                elif k in kept:
+                    sides[m["because"]] = (kept[k], None if x["speaker"] == v2.PAPER else min(0.5, trusted(x["speaker"])))
+            changes = lambda kind: [m for k, (action, *_, m) in enumerate(asked) if action == kind and k in kept]
+            g.self_review({"my_reasons": changes("reweigh"), "causes": changes("cause")}, self.nodes(),
+                          list(dict.fromkeys([mem, *(c for k, (*_, m) in enumerate(asked) if k in kept for c in items[m["because"]].get("causes", ()))])), grounds=sides)
+        rows = [e for e in g.log[n0:] if e["action"] in ("reweigh", "cause", "trust")]
+        g._log("reflect_review", "L5", thought[:300], None, {"items": list(items), "changes": [{k: e[k] for k in ("action", "target", "old", "new", "ok", "reason")} for e in rows]},
+               [mem], reason="" if items else "nothing new heard, read or noted to change it")
+        if any(e["action"] == "stance" for e in g.log[n0:]):
+            self.log_stances(str(now))
+
+    def judge_changes(self, name, thought, asked, items, mem):
+        """MIND_PROMPTS=v2: {number of each change the judge lets through: the side of the words it cites}; the rest are logged as refused."""
+        g, yes_no = self.govs[name], _one_of(("yes", "no"))
+        labels = None
+        if asked and self.judge:
+            verb = {"reweigh": "The reason \"{}\" counts {} for {}", "cause": "\"{}\": {} sure of it than before, for {}", "trust": "Trust in {}: {}, for {}"}
+            lines = [f"c{k}. {verb[action].format(what, step, name)}, because {items[m['because']]['speaker']} said: \"{items[m['because']]['line']}\""
+                     for k, (action, _, what, step, m) in enumerate(asked)]
+            cited = {m["because"] for *_, m in asked}
+            prompt = JUDGE_THOUGHT_V2.format(name=name, thought=thought, changes="\n".join(lines), reasons="\n".join(
+                f"- {a.claim} ({'for' if a.polarity > 0 else 'against'} the datacenter)" for a in g.p.arguments
+                if a.source_role != SELF and a.strength > 0 and a.claim not in cited) or "(none)")
+            one = _schema({"why": {"type": "string"}, "side": _one_of(("for", "against", "neither")), "new": yes_no, "fits": yes_no})
+            labels, secs = self.judge(name, prompt, _schema({f"c{k}": one for k in range(len(asked))}))
+            g._log("judge", "L5", "reflection", None, {"prompt": size(prompt), "secs": secs, "labels": labels}, [mem], ok=bool(labels),
+                   reason="" if labels else "the judge gave no answer; the resident's own labels stand")
+        kept = {}
+        for k, (action, layer, what, _, m) in enumerate(asked):
+            a = labels[f"c{k}"] if labels else {"why": "no side given", "side": items[m["because"]]["side"], "new": "yes", "fits": "yes"}
+            if (a["new"], a["fits"]) == ("yes", "yes") and (side_of(a["side"]) or action == "trust"):
+                kept[k] = side_of(a["side"])
+            else:
+                g._log(action, layer, what, None, None, [mem], ok=False, reason=f"judge: {a['why']}: {m['because']}")
+        return kept
 
     def news_facts(self, name, row, ask):
         """MIND_PROMPTS=v2: the facts for or against the datacenter in a news item, asked once per item with no persona in the prompt."""
@@ -885,10 +1014,7 @@ If you leave, say how you take your leave, the way you really would."""
             self._desk(name, persona).folder.sync()
 
     def _folder(self, name):
-        g, d = self.bridge.govs[name], os.path.join(self.bridge.folder, name)
-        past = os.path.join(d, "mind_log.jsonl")
-        rows = [json.loads(l) for l in open(past)] if os.path.exists(past) else []
-        return MindFolder(os.path.join(d, "notes"), g, rows)
+        return MindFolder(os.path.join(self.bridge.folder, name, "notes"), self.bridge.govs[name], self.bridge.past(name))
 
     def _desk(self, name, persona):
         return Desk(self._folder(name), memories_of(persona), self.embed, graph=self.bridge.graphs.get(name))
@@ -954,6 +1080,11 @@ If you leave, say how you take your leave, the way you really would."""
                     "write": row["arg"].split(":", 1)[-1]}.get(row["verb"], "").strip()
             if g is not None and text and not row.get("rejected") and not str(row.get("result", "")).startswith("Couldn't"):
                 g.add_memory(f"note:{s['now']}:{k}", text, self.embed(text), s["now"], 5, [], (), "inferred")
+            if v2.ON and kind in ("free", "morning") and row["verb"] == "reflect" and text and not row.get("rejected"):
+                try:
+                    self.think_over(persona, text, s["now"], f"note:{s['now']}:{k}")
+                except Exception:
+                    get_logger("mind").exception("reflect review failed for %s; the day goes on", name)
         verb, arg = out["action"]
         if verb == "go":
             persona.scratch.desk_go = next((p for p in s["places"] if p.lower() == arg.strip(" .").lower()), None)
@@ -962,6 +1093,22 @@ If you leave, say how you take your leave, the way you really would."""
             f.write(json.dumps({"t": str(s["now"]), "kind": kind, "event": s["event"], "action": out["action"],
                                 "trace": out["trace"], **({"mv": v2.MV} if v2.ON else {})}, default=str) + "\n")
         return out
+
+    def quiet(self, _name, prompt, think=False, **kw):
+        """The resident's own model with thinking off, asked the way the bridge's reviews ask."""
+        return (self.ask_fast or self.ask)(prompt, **kw)
+
+    def think_over(self, persona, thought, now, mem):
+        """MIND_PROMPTS=v2: a thought it chose to think over gets a short review (MindBridge.reflect_review), with its own notes and what people told it."""
+        name, said = persona.scratch.name, {}
+        for c in reversed(persona.a_mem.seq_chat):
+            for who, line in c.filling or ():
+                if who != name:
+                    said.setdefault(who, []).append(line)
+        folder = self._folder(name)
+        own = [folder.read(f).partition(NOTES)[2] if f.startswith("people/") else folder.read(f) for f in folder.files() if f.startswith(MINE)]
+        notes = [l[2:] for text in own for l in text.splitlines() if l.startswith("- ")]
+        self.bridge.reflect_review(name, thought, notes, said, self.quiet, now, mem)
 
     def turn_prompt(self, persona, other, curr_chat, retrieved, leaving=False):
         """MIND_PROMPTS=v2: the turn prompt for one resident: the stable system identity (bridge.system), then
@@ -1394,6 +1541,8 @@ Write it the way you would think it, with I and me. Three to five short sentence
             thoughts.append(f"Last night I thought over my talks with {other}: {text}")
             if rid in g.nodes:
                 g.nodes[rid].update(reflects_on=other, id=rid)
+            node = persona.a_mem.add_thought(now, None, name, "reflected on", other, text, {name, other}, 8, (text, self.embed(text)), [c.node_id for c in nodes])
+            g.add(node.node_id, "seen", text, None, created=str(now), same_as=rid)
             self._graph_log(name, {"t": str(now), "action": "reflect", "on": other, "id": rid, "text": text,
                                    "evidence": told})
             try:
@@ -1503,7 +1652,7 @@ Say why in a few words, then answer yes or no."""
         rows = self.bridge.news_of(name, str(day if v2.ON else day - timedelta(days=1)))
         read, facts = [r["text"].split(": ", 1)[-1] for r in rows], []
         if v2.ON:
-            facts = [f for r in rows for f in self.bridge.news_facts(name, r, lambda _name, p, think, **kw: (self.ask_fast or self.ask)(p, **kw))]
+            facts = [f for r in rows for f in self.bridge.news_facts(name, r, self.quiet)]
             read = [f"{f['point']} (\"{f['line']}\")" for f in facts] or read
         news = "What you read in the local paper today:\n" + "".join(f"- {t}\n" for t in read) + "\n" if read else ""
         kw, seed, args = {}, f"{name}|{day}|ledger:{other}", self.bridge.govs[name].p.arguments

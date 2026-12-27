@@ -215,17 +215,21 @@ def _judge_rows(sim):
 
 
 def _mind_causes(sim, name, talks):
-  """(change time, chat id, chat time) for each saved chat behind a change; a night's reflection, kept outside nodes.json, stands as its chats."""
+  """(change time, memory id, its time) for each saved chat or night reflection behind a change; a reflection an older run didn't save stands as its chats."""
   changed = {}
   for r in _read_jsonl(f"storage/{sim}/minds/{name}/mind_log.jsonl"):
     for cause in r.get("causes") or []:
       changed.setdefault(cause, set()).add(r.get("t"))
-  out = []
-  for node_id, n in _saved_nodes(sim, name).items() if changed else ():
+  out, nodes = [], _saved_nodes(sim, name) if changed else {}
+  nights = {f"reflection:{n['object']}:{_when(n['created']).date() - datetime.timedelta(days=1)}": i
+            for i, n in nodes.items() if n.get("predicate") == "reflected on"}
+  out += [(at, i, nodes[i]["created"]) for cause, i in nights.items() for t in changed.get(cause, ()) if (at := _when(t))]
+  for node_id, n in nodes.items():
     if n.get("type") != "chat":
       continue
     created, other = _when(n["created"]), n.get("object")
-    causes = [f"reflection:{other}:{created.date()}",
+    night = f"reflection:{other}:{created.date()}"
+    causes = [*([night] if night not in nights else []),
               *(f"conversation@{c['time']}" for start, end, c in talks if start <= created <= end and {name, other} <= set(c["speakers"]))]
     out += [(at, node_id, n["created"]) for t in set().union(*(changed.get(c, ()) for c in causes)) if (at := _when(t))]
   return sorted(out, key=lambda c: c[2])

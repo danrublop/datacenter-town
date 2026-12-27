@@ -55,6 +55,50 @@ def test_me_md_speaks_plainly():
     assert personality_words({"O": 0.5}) == "Your temperament is fairly middle-of-the-road."
 
 
+def test_me_md_tells_the_whole_identity_in_the_first_person():
+    from mind import seed_personas
+    from mind.cold_poll import identity_text
+    gov = tom().gov
+    me = render(gov)["me.md"]
+    assert me.splitlines()[2] == ("I am 52 and live in the Whitaker house in Stony Brook. I am a long-term homeowner who watches property values, "
+                                  "noise, and utility rates closely. I have lived in Stony Brook for decades.")
+    assert "- The house is most of what I have saved; I am counting on selling it to retire in ten years or so. (noise, traffic and what homes are worth; against the datacenter)" in me
+    assert me.count("; for the datacenter)") == 1 and all(st["text"] in me for st in gov.p.identity.stakes)
+    assert "stubborn, protective, straightforward" in me and "I go to bed around 10pm, wake up around 6am, and spend mornings" in me
+    assert "Full-time employment; Some college, no degree; Republican; Conservative; a household of 3" in me
+    assert "My family" not in me and "What shaped me" not in me
+    assert me.index("## My temperament") > me.index("## My life") > me.index("## What's at stake for me")
+    assert "at stake" not in identity_text(gov) and "## My life" in identity_text(gov)
+    for name in os.listdir(SEEDS):
+        assert "the Ville" not in "".join(open(os.path.join(SEEDS, name, f)).read() for f in os.listdir(os.path.join(SEEDS, name))), name
+        saved, built = Persona.load(os.path.join(SEEDS, name)), seed_personas.build(name)
+        assert (saved.identity.background, saved.knowledge) == (built.identity.background, built.knowledge)
+        assert not re.search(r"\b(He|She|him|her)\b", render(Governor(saved))["me.md"].split("**In my own")[0]), name
+
+
+def test_a_persons_file_says_who_they_are_where_trust_began_and_what_moved_it():
+    from mind import priors
+    gov = Governor(priors.seeded(Persona.load(os.path.join(SEEDS, "Tom Whitaker")), {"persona_strength": 1, "draw_seed": 0}))
+    page = lambda rows=(): render(gov, rows)["people/Maya Okonkwo.md"]
+    rel = gov.p.relations.people["Maya Okonkwo"]
+    assert "Who they are to me: Maya Okonkwo is an AI founder" in page() and "(not yet)" in page() and "last talked" not in page()
+    assert f"It started at {rel['start']:.2f}, from how alike we are: we value some of the same things, our politics are close" in page()
+    gov.now = "2023-02-13 09:00:00"
+    gov.drift_apart("Maya Okonkwo", NOW)
+    gov.step_trust("Maya Okonkwo", {"trust": "a bit more", "why": "that was kind", "line": "I brought you soup"}, ["I brought you soup"])
+    gov.step_trust("Maya Okonkwo", {"trust": "much more", "why": "w", "line": "made up words"}, ["I brought you soup"])
+    gov.now = "2023-03-15 09:00:00"
+    gov.drift_apart("Maya Okonkwo", NOW + timedelta(days=30))
+    text = page()
+    assert f"- 2023-02-13 09:00:00: a bit more ({rel['start']:.3g} to {rel['start'] + 0.015:.3g}), because they said \"I brought you soup\" (that was kind)" in text
+    assert text.count("drifts back") == 1 and "made up" not in text and "We last talked on 2023-03-15 12:00:00." in text
+    log, gov.log = gov.log, []
+    assert page(log) == text
+    rel.update(tie="neighbours for years", start=0.75)
+    assert "Our tie: neighbours for years." in page() and "It started at 0.75 because of our tie (neighbours for years)" in page() and "AI founder" not in page()
+    assert "It started at 0.50, the same as for anyone." in render(tom().gov)["people/Maya Okonkwo.md"]
+
+
 def test_fixed_files_are_read_only_and_notes_survive_sync():
     f = tom()
     f.sync()
@@ -201,7 +245,21 @@ def test_write_cannot_escape_through_dotdot():
     assert not os.path.exists(os.path.join(os.path.dirname(f.path), "escape.md"))
 
 
+def test_me_md_values_match_the_prompts():
+    from mind.folder import who_lines, top_values
+    root = os.path.join(os.path.dirname(__file__), "personas")
+    for name in sorted(os.listdir(root)):
+        if not os.path.exists(os.path.join(root, name, "identity.json")):
+            continue
+        p = Persona.load(os.path.join(root, name))
+        me = render(Governor(p))["me.md"]
+        line = f"What you care about most: {', '.join(top_values(p.disposition.values))}."
+        assert line in me and "matters least" not in me, name
+        assert who_lines(p.disposition)[0].split(": ", 1)[1] == line.split(": ", 1)[1], name
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests: t()
     print(f"{len(tests)} passed")
+

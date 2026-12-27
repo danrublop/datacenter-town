@@ -5,7 +5,7 @@
       beliefs.md       where I stand on the datacenter, my numbered reasons        (from the mind)
       causes.md        what I think leads to what                                   (from the mind)
       changes.md       every change I made to my beliefs or trust, and why          (from the mind)
-      people/<n>.md    trust in that person, then my own notes                      (top from the mind,
+      people/<n>.md    who they are, my trust in them and why, then my own notes    (top from the mind,
                                                                                      notes mine)
       plans.md         what I mean to do                                            (mine)
       diary/<day>.md   what happened, in my words                                   (mine)
@@ -17,6 +17,12 @@ stays measurable. Notes, plans and the diary are the resident's own text.
 """
 import os
 import re
+
+from . import v2
+from .causal import OUTCOMES, ROOT
+from .governor import TRUST_STEPS
+from .layers import SEED
+from .priors import _resident, likeness, trust_propensity
 
 MINE = ("plans.md", "diary/", "people/")
 NOTES = "## My notes"
@@ -95,18 +101,102 @@ def _lean(s):
     return f"{'strongly ' if abs(s) > 0.6 else 'somewhat ' if abs(s) > 0.25 else ''}{'for' if s > 0 else 'against'} it"
 
 
+VERBS = {"is": "am", "has": "have", "goes": "go"}
+ALSO = re.compile(r"(, |\band )((?:and )?(?:often )?)(argues|cares|eats|keeps|reviews|spends|wakes|works)\b")
+TRUST_MOVE = re.compile(rf"(?:({'|'.join(TRUST_STEPS)}): )?(.*?)\s*(?:\[because: (.*?)\])?(?: \[asked .*\])?", re.S)
+APART = re.compile(r"\d+ days since they last talked")
+
+
+def first_person(text, name):
+    """A persona sentence about `name`, as they would say it: "Ann is a baker. She sings." -> "I am a baker. I sing."."""
+    out = []
+    for s in re.split(r"(?<=[.!?])\s+", text.strip()):
+        head, who, rest = s.partition(" who ")
+        said = re.match(rf"(?:{re.escape(name)}|He|She) (often )?(\w+)", head)
+        if said:
+            verb = VERBS.get(said[2], said[2].removesuffix("s"))
+            head = f"I {said[1] or ''}{verb}" + ALSO.sub(lambda m: m[1] + m[2] + m[3][:-1], head[said.end():])
+        out.append(re.sub(r"\b(him|her)\b", "me", head + who + rest))
+    return " ".join(out)
+
+
+def stake_side(st, p):
+    """Which way a personal stake pulls: the side of the reasons it gave rise to, else of what they expect the datacenter to do to it."""
+    sides = {a.polarity for a in p.arguments if a.source_role == SEED and a.claim in st.get("reasons", ())} or {
+        1 if push > 0 else -1 for n in st.get("causes", ()) if n in OUTCOMES and (push := OUTCOMES[n].valence * p.causal.effect(ROOT, n))}
+    return "pulls me both ways" if len(sides) != 1 else "for the datacenter" if sides == {1} else "against the datacenter"
+
+
+def me_lines(p):
+    """me.md: the whole fixed identity, in the resident's own voice."""
+    i, g = p.identity, p.disposition.grounding
+    about = i.background if i.occupation in i.background else f"{i.occupation}. {i.background}"
+    town, _, house = (i.home or "").partition(":")
+    lines = [f"# {i.name}", "", f"I am {i.age}{f' and live in the {house} in {town}' if house else ''}. {first_person(about, i.name)}", ""]
+    for key, label in (("actual", "In my own words"), ("aspire", "Who I want to be"), ("ought", "Who I feel I should be")):
+        if (i.self_description or {}).get(key):
+            lines.append(f"**{label}:** {i.self_description[key]}")
+    if i.stakes:
+        lines += ["", "## What's at stake for me"] + [
+            f"- {st['text']} ({v2.TOPIC_MEANS[st['topic']]}; {stake_side(st, p)})" for st in i.stakes]
+    survey = [str(g[k]) for k in ("employment", "education", "party", "ideology") if g.get(k)]
+    if g.get("household"):
+        survey.append(f"a household of {g['household']}")
+    more = [("What I'm like", ", ".join(i.traits)), ("My usual day", first_person(i.routine, i.name)), ("My family", i.family),
+            ("What shaped me", " ".join(i.formative_experiences)), ("From my survey answers", "; ".join(survey))]
+    lines += ["", "## My life"] * any(text for _, text in more) + [f"**{label}:** {text}" for label, text in more if text]
+    return lines + ["", "## My temperament", personality_words(p.disposition.big_five), "", f"What you care about most: {', '.join(top_values(p.disposition.values))}."]
+
+
+def who_is(p, other):
+    """Who `other` is, as the resident knows them: their role in its relations, else what the town knows them for."""
+    role, known = p.relations.people.get(other, {}).get("role"), _resident(other)
+    return (f"{other} {role}" if role else known.identity.occupation if known else f"You don't know what {other} does").rstrip(".") + "."
+
+
+def trust_start(p, other, rel, start):
+    """Where trust in `other` started, and which rule set it: a known tie, how alike they are, or the same start for everyone."""
+    q, seeded = _resident(other), "start" in rel and (p.weights.prior or {}).get("persona_strength")
+    if rel.get("tie"):
+        return f"It started at {start:.2f} because of our tie ({rel['tie']}), whatever we do or don't have in common."
+    if not q or not seeded:
+        return f"It started at {start:.2f}, the same as for anyone."
+    values, politics, age = likeness(p, q)
+    level = lambda x, high, mid, low: high if x > 1 / 3 else low if x < -1 / 3 else mid
+    ease = level(trust_propensity(p) * 3, "more easily than most", "about as easily as most", "less easily than most")
+    return (f"It started at {start:.2f}, from how alike we are: we value {level(values, 'much the same things', 'some of the same things', 'different things')}, "
+            f"our politics are {level(politics, 'close', 'some way apart', 'far apart')}, and we are {level(age, 'close in age', 'some years apart', 'far apart in age')}. "
+            f"I trust people {ease}.")
+
+
+def person_lines(p, other, rel, rows):
+    """people/<other>.md: who they are, the trust in them, where it started and why, and each thing that moved it."""
+    trust, moves, drift = rel.get("trust", 0.5), [], []
+    for e in rows:
+        if e["action"] != "trust" or e["target"] != other or not e.get("ok", True) or e["new"] is None:
+            continue
+        step, why, because = TRUST_MOVE.fullmatch(e.get("reason", "")).groups()
+        if APART.fullmatch(because or ""):
+            drift.append(e)
+            continue
+        cause = f'they said "{" ".join(because.split())}"' + (f" ({why})" if why else "") if because else why
+        moves.append(f"- {e.get('t') or ''}: {step or ('more' if e['new'] > e['old'] else 'less')} ({e['old']:.3g} to {e['new']:.3g})"
+                     + (f", because {' '.join(cause.split())}" if cause else ""))
+    if drift:
+        moves.append(f"- Between talks it drifts back toward where it started: {sum(e['new'] - e['old'] for e in drift):+.3f} so far, "
+                     f"last on {drift[-1].get('t') or ''}")
+    first = next((e["old"] for e in rows if e["action"] == "trust" and e["target"] == other and e.get("ok", True) and e["old"] is not None), trust)
+    tie = f"Our tie: {rel['tie'].rstrip('.')}." if rel.get("tie") else ""
+    who = tie if tie and not rel.get("role") else f"{who_is(p, other)} {tie}".strip()
+    return [f"# {other}", "", f"Who they are to me: {who}", "", f"How much I trust them: {trust:.2f} ({v2.level_word(trust)})",
+            trust_start(p, other, rel, rel.get("start", first)), *([f"We last talked on {rel['met']}."] if rel.get("met") else []),
+            "", "## How it has moved", *(moves or ["(not yet)"])]
+
+
 def render(gov, log_rows=()):
     """{relative path: text} for the files rendered from the mind. log_rows: past governor log
     entries (mind_log.jsonl) so changes.md covers the whole run, then gov.log is added."""
-    p, name = gov.p, gov.p.identity.name
-    words = p.identity.self_description or {}
-    me = [f"# {name}", "",
-          f"{p.identity.age}, {p.identity.occupation}. {p.identity.background}", ""]
-    for key, label in (("actual", "In my own words"), ("aspire", "Who I want to be"), ("ought", "Who I feel I should be")):
-        if words.get(key):
-            me.append(f"**{label}:** {words[key]}")
-    me += ["", "## My temperament", personality_words(p.disposition.big_five), "",
-           values_words(p.disposition.values)]
+    p, name, rows = gov.p, gov.p.identity.name, list(log_rows) + list(gov.log)
 
     beliefs = ["# Where I stand on the datacenter", "", f"I am {_lean(gov.stance())}.", "",
                "## My reasons (how much each counts for me, 0 to 1)"]
@@ -122,7 +212,7 @@ def render(gov, log_rows=()):
         for l in p.causal.links.values()]
 
     changes = ["# How I've changed", ""]
-    for e in list(log_rows) + list(gov.log):
+    for e in rows:
         if not e.get("ok", True) or e["action"] not in ("stance", "heard", "reweigh", "cause", "trust"):
             continue
         what = {"stance": lambda: f"I moved {'toward' if e['new'] > e['old'] else 'away from'} the datacenter (now {_lean(e['new'])})",
@@ -135,9 +225,9 @@ def render(gov, log_rows=()):
     if len(changes) == 2:
         changes.append("(nothing yet)")
 
-    files = {"me.md": me, "beliefs.md": beliefs, "causes.md": causes, "changes.md": changes}
+    files = {"me.md": me_lines(p), "beliefs.md": beliefs, "causes.md": causes, "changes.md": changes}
     for other, rel in p.relations.people.items():
-        files[f"people/{other}.md"] = [f"# {other}", "", f"How much I trust them: {rel.get('trust', 0.5):.2f}"]
+        files[f"people/{other}.md"] = person_lines(p, other, rel, rows)
     return {k: "\n".join(v) + "\n" for k, v in files.items()}
 
 

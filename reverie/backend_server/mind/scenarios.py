@@ -100,7 +100,7 @@ def run(out_path):
 
     night = datetime(2023, 2, 14, 0, 0)
     chat = NS(node_id="c1", object=MAYA, created=day1, filling=TALK, description="conversing about the datacenter")
-    tom = NS(scratch=NS(name=TOM, curr_time=night, chat_thoughts=[], act_description=""), a_mem=NS(seq_chat=[chat]))
+    tom = NS(scratch=NS(name=TOM, curr_time=night, chat_thoughts=[], act_description=""), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1")))
     b.add_news(TOM, str(day1.replace(hour=8)), NEWS)
     before = [a.strength for a in b.govs[TOM].p.arguments]
     hook.nightly(tom)
