@@ -377,9 +377,15 @@ def mind_steps(start, end, rows):
     return None
 
 
-def _first_mind(name, prior):
-  seed = _mind("layers").Persona.load(str(MIND_DIR / "personas" / name))
-  return _mind("priors").seeded(seed, prior) if prior else seed
+def _starts(sim):
+  """The persona files the run started from: its own copy, or the repo's for a run from before copies."""
+  kept = Path(f"storage/{sim}/start_minds")
+  return kept.resolve() if kept.is_dir() else MIND_DIR / "personas"
+
+
+def _first_mind(sim, name, prior):
+  seed = _mind("layers").Persona.load(str(_starts(sim) / name))
+  return _mind("priors").seeded(seed, prior, str(_starts(sim))) if prior else seed
 
 
 @functools.lru_cache(maxsize=8)
@@ -390,9 +396,9 @@ def _run_minds(sim, folders, start, stamp):
   if not start:
     recorded = [(_when(r.get("time")), r.get("stance") or {}) for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl")]
     for n, folder in folders:
-      first, rows = MIND_DIR / "personas" / n, _read_jsonl(f"{folder}/mind_log.jsonl")
+      first, rows = _starts(sim) / n, _read_jsonl(f"{folder}/mind_log.jsonl")
       if rows and (first / "identity.json").exists():
-        steps[n] = mind_steps(_first_mind(n, minds[n].weights.prior), minds[n], rows)
+        steps[n] = mind_steps(_first_mind(sim, n, minds[n].weights.prior), minds[n], rows)
   last = {n: s for _, stances in recorded for n, s in stances.items() if n in minds}
   matches = lambda f: all(abs(_stance(topic_pushes(minds[n], f)) - s) < 2e-4 for n, s in last.items())
   formula = next((f for f in FORMULAS if last and matches(f)), "today")
@@ -440,7 +446,7 @@ def _asked_time(request):
 
 
 def _saved_minds(sim, names, start):
-  folders = tuple((n, str(MIND_DIR / "personas" / n if start else Path(f"storage/{sim}/minds/{n}"))) for n in names)
+  folders = tuple((n, str(_starts(sim) / n if start else Path(f"storage/{sim}/minds/{n}"))) for n in names)
   folders = tuple((n, f) for n, f in folders if os.path.exists(f"{f}/identity.json"))
   files = [f"storage/{sim}/minds/stances.jsonl", *(f"{folder}/{f}" for _, folder in folders for f in MIND_FILES)]
   return folders, tuple((os.stat(f).st_mtime_ns, os.stat(f).st_size) if os.path.exists(f) else None for f in files)
@@ -452,7 +458,7 @@ def _change_pushes(sim, folders, stamp, name):
   if not steps.get(name):
     return {}
   score = lambda p: 50 * _stance(topic_pushes(p, formula))
-  first = _first_mind(name, minds[name].weights.prior)
+  first = _first_mind(sim, name, minds[name].weights.prior)
   before, out = score(first), {}
   for place, _, p in _replay(first, minds[name], _read_jsonl(f"{dict(folders)[name]}/mind_log.jsonl")):
     now = score(p)
@@ -500,7 +506,7 @@ def context_mind(request, sim):
   if not meta or name not in meta.get("persona_names", []):
     return _error("That resident isn't in this run.")
   start = request.GET.get("from") == "start"
-  saved, first = Path(f"storage/{sim}/minds/{name}"), MIND_DIR / "personas" / name
+  saved, first = Path(f"storage/{sim}/minds/{name}"), _starts(sim) / name
   has = {"run": (saved / "identity.json").exists(), "start": (first / "identity.json").exists()}
   if not has["start" if start else "run"]:
     return _error("There is no starting persona for this resident." if start else "This run saved no minds, so there is nothing of theirs to show.", has=has)

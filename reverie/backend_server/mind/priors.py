@@ -84,12 +84,12 @@ def partner_weight(p, other, met):
 
 
 @functools.lru_cache(None)
-def _resident(name):
-    path = os.path.join(PERSONAS, name)
+def _resident(name, folder=PERSONAS):
+    path = os.path.join(folder, name)
     return Persona.load(path) if os.path.exists(os.path.join(path, "identity.json")) else None
 
 
-def seeded(p, chosen):
+def seeded(p, chosen, folder=PERSONAS):
     """A seed persona with its starting uptake, reactivity and trust; its starting stance stays where it was."""
     w, name = p.weights, p.identity.name
     prior = {"draw": round(random.Random(f"{chosen['draw_seed']}|{name}").gauss(0, 1), 4), **chosen}
@@ -97,7 +97,7 @@ def seeded(p, chosen):
     p.arguments = [replace(a, strength=round(a.strength * w.anchoring / ANCHORING, 4)) if a.source_role == SEED else a
                    for a in p.arguments]
     for other, entry in p.relations.people.items():
-        q = _resident(other)
+        q = _resident(other, folder)
         if q and "tie" not in entry:
             entry["trust"] = starting_trust(p, q, chosen["persona_strength"])
         entry["start"] = entry["trust"]

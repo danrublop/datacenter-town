@@ -91,6 +91,21 @@ def test_save_and_resume():
   assert (took.claim, took.strength, took.source_person, took.memory_ids) == ("noise hurts property values", 0.5, "Tom Whitaker", (MEM,))
 
 
+def test_a_run_keeps_the_persona_files_it_started_from():
+  b = bridge()
+  sim = os.path.dirname(b.folder)
+  tom = os.path.join(sim, "start_minds", "Tom Whitaker", "identity.json")
+  with open(tom) as f:
+    saved = json.load(f)
+  saved["identity"]["occupation"] = "beekeeper"
+  with open(tom, "w") as f:
+    json.dump(saved, f)
+  assert MindBridge(NAMES, sim).govs["Tom Whitaker"].p.identity.occupation == "beekeeper"
+  old = tempfile.mkdtemp()
+  os.mkdir(os.path.join(old, "minds"))
+  assert "Tom Whitaker" in MindBridge(NAMES, old).govs and not os.path.exists(os.path.join(old, "start_minds"))
+
+
 class _Node:
   def __init__(self, i, text, hours):
     from datetime import datetime, timedelta

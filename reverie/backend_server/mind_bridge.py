@@ -6,6 +6,7 @@ import json
 import os
 import pickle
 import re
+import shutil
 import textwrap
 from collections import Counter
 from datetime import datetime, timedelta
@@ -231,13 +232,13 @@ class MindBridge:
         self.embed = functools.lru_cache(4096)(embed) if embed else None
         self.folder = os.path.join(sim_folder, "minds")
         self.govs, self.facts_in, self.put = {}, {}, set()
-        chosen = chosen or priors.settings(sim_folder)
+        chosen, seeds = chosen or priors.settings(sim_folder), self.keep_personas(sim_folder)
         for name in names:
-            saved, seed = os.path.join(self.folder, name), os.path.join(SEED_DIR, name)
+            saved, seed = os.path.join(self.folder, name), os.path.join(seeds, name)
             src = saved if os.path.exists(os.path.join(saved, "identity.json")) else seed
             if os.path.exists(os.path.join(src, "identity.json")):
                 p = Persona.load(src)
-                self.govs[name] = Governor(priors.seeded(p, chosen) if chosen and src == seed else p)
+                self.govs[name] = Governor(priors.seeded(p, chosen, seeds) if chosen and src == seed else p)
         self.graphs = {n: MemoryGraph.load(os.path.join(self.folder, n, "graph.jsonl")) for n in self.govs}
         self.seen = set()
         self.marks = {}
@@ -250,6 +251,14 @@ class MindBridge:
                 self.graphs[n].used = {tuple(k) for k in keys}
         path = os.path.join(self.folder, "news.jsonl")
         self.news = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+
+    def keep_personas(self, sim_folder):
+        """Where the run's starting persona files are: a copy a new run takes for itself, or the repo's for a run from before copies."""
+        kept = os.path.join(sim_folder, "start_minds")
+        if not os.path.isdir(kept) and not os.path.isdir(self.folder):
+            shutil.copytree(SEED_DIR, kept + ".tmp", dirs_exist_ok=True)
+            os.rename(kept + ".tmp", kept)
+        return kept if os.path.isdir(kept) else SEED_DIR
 
     def add_news(self, name, time, text):
         """A news item the resident just read (a DEV_NEWS whisper): from now on part of what it knows (note)."""

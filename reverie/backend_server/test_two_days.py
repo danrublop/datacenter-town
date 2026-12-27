@@ -1,5 +1,6 @@
 """python test_two_days.py: two whole days of the real loop with every model faked."""
 import json
+import os
 import re
 import shutil
 
@@ -73,6 +74,7 @@ def test_two_days_with_a_save_and_resume_between():
     assert "heard" in log and "judge" in log
   manifest = json.loads(open(town.path("second", "experiment", "run_manifest.json")).read())
   assert manifest["settings"]["mind"]["emotion"] is False and manifest["start_step"] == day
+  assert all(os.path.exists(town.path(run, "start_minds", name, "identity.json")) for run in ("run", "second") for name in rs.personas)
 
 
 def test_each_morning_has_its_own_plan():

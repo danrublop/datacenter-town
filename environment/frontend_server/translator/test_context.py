@@ -404,6 +404,20 @@ class ContextTests(SimpleTestCase):
     self.assertNotIn("anchoring", self.dots())
     self.assertNotIn("anchoring", {end for link in self.mind(formula="today")[1]["feeds"] for end in link})
 
+  def test_a_run_is_rebuilt_from_its_own_persona_files(self):
+    prior, kept = {"persona_strength": 1, "draw_seed": 4}, Path("storage/run/start_minds")
+    for name, sent in ((TOM, .15), (MAYA, .9)):
+      p = self.layers.Persona.load(str(context.MIND_DIR / "personas" / name))
+      p.arguments[0].strength, p.disposition.big_five["A"] = sent, sent
+      p.save(str(kept / name))
+    g = self.governor.Governor(context._mind("priors").seeded(self.layers.Persona.load(str(kept / TOM)), prior, str(kept.resolve())), "February 13, 2023, 10:00:00")
+    first = (g.stance(), dict(g.p.relations.people[MAYA]))
+    g.self_review(self.REVIEWS[0][1], ["talk0"], {MAYA: ["the jobs are real"]})
+    self.write_run(g)
+    start = self.tom_at("start")[1]
+    self.assertEqual((start["at"], round(start["stance"], 12), start["trust"][MAYA]), ("start", round(first[0], 12), first[1]["trust"]))
+    self.assertEqual(self.mind(**{"from": "start"})[1]["controls"]["reason.0"], .15)
+
   def test_inputs_are_checked_and_held_in_range(self):
     self.assertEqual(self.mind(changes={"big_five.O": 7})[1]["changes"], {"big_five.O": 1.0})
     for bad in ({"big_five.X": .5}, {"reason.99": .5}, {"big_five.O": "1"}, {"big_five.O": True}, {"big_five.O": float("nan")},
