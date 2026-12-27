@@ -55,8 +55,13 @@ jobs:
       - name: Dashboard memory category rules
         run: python scripts/ci/check_memory_categories.py
 
-      - name: Resident minds and planned whispers
+      - name: Every backend and mind test, two faked days, failed calls and planned whispers
         run: python scripts/ci/check_minds.py
+
+      - name: Cognitive trace and report
+        run: |
+          python scripts/ci/test_cognitive_trace.py
+          python scripts/ci/test_cognition_report.py
 
       - name: Django checks and tests
         working-directory: environment/frontend_server

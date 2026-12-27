@@ -1,7 +1,9 @@
 """python test_two_days.py: two whole days of the real loop with every model faked."""
+import json
 import re
+import shutil
 
-from fake_town import Town, resident
+from fake_town import Town, fits, resident
 
 DAYS = 2
 STEP = 600
@@ -13,6 +15,64 @@ def dated(prompt, format=None):
   if format is None and "in broad-strokes" in prompt and day and "status above" not in prompt:
     return f" wake up at 7:00 am, 2) look back on {day[1]} at 9:00 am, 3) rest at 9:00 pm"
   return resident(prompt, format)
+
+
+SAID, POINT = "the trucks scare the birds", "the birds leave when trucks come"
+
+
+def lived_in(prompt, format=None):
+  """A resident who hears a point in each talk, takes it in, and keeps a promise in mind at night."""
+  asked = format["properties"] if format else {}
+  if "points" in asked:
+    speaker = asked["points"]["items"]["properties"]["speaker"]["enum"][0]
+    return json.dumps({"points": [{"speaker": speaker, "line": SAID, "point": POINT, "topic": "environment", "side": "against"}], "i_said": []})
+  if "heard" in asked:
+    answer = fits(format)
+    for point in answer["heard"].values():
+      point["counts"] = "a lot"
+    return json.dumps(answer)
+  if "settled" in asked:
+    return json.dumps({"settled": [], "my_reasons": [], "new": [{"line": SAID, "kind": "promise", "by": "me", "text": "to ask about the trucks"}]})
+  return dated(prompt, format).replace("the noise worries me", SAID)
+
+
+def test_two_days_with_a_save_and_resume_between():
+  judged = []
+
+  def judge(prompt, schema):
+    judged.append(prompt)
+    labels = fits(schema)
+    for label in labels.values():
+      label.update(about_datacenter="yes", side="against", topic="environment", new="yes")
+    return labels
+  town, day = Town(lived_in, judge, sec_per_step=60), 1440
+  with town.models():
+    rs = town.start()
+    rs.start_server(day)
+    rs.save()
+    one = {name: (g.stance(), len(g.p.arguments)) for name, g in rs.minds().govs.items()}
+    rs = town.start("run", "second")
+    assert {name: (g.stance(), len(g.p.arguments)) for name, g in rs.minds().govs.items()} == one
+    shutil.copyfile(town.path("base", "environment", "0.json"), town.path("second", "environment", f"{day}.json"))
+    rs.start_server(DAYS * day - rs.step)
+    rs.save()
+    assert rs.failed is None and rs.step == DAYS * day
+
+  talks = [r["time"][:17] for r in town.rows("second", "experiment", "conversations.jsonl")]
+  assert {"February 13, 2023", "February 14, 2023"} <= set(talks), talks
+  assert len(judged) >= 2 and len(town.rows("second", "minds", "stances.jsonl")) >= len(talks)
+  for name in rs.personas:
+    night = [r["action"] for r in town.rows("second", "minds", name, "graph_log.jsonl")]
+    assert {"reflect", "ledger", "fade"} <= set(night) and not {"reflect_dropped", "ledger_dropped"} & set(night), night
+    ledger = next(r for r in town.rows("second", "minds", name, "graph_log.jsonl") if r["action"] == "ledger")
+    assert ledger["new"] == ["I promised: to ask about the trucks"], ledger
+    heard = [a for a in rs.minds().govs[name].p.arguments if a.claim == POINT]
+    assert len(heard) == 1, heard
+    assert heard[0].source_person in rs.personas and heard[0].polarity == -1
+    log = [r["action"] for r in town.rows("second", "minds", name, "mind_log.jsonl")]
+    assert "heard" in log and "judge" in log
+  manifest = json.loads(open(town.path("second", "experiment", "run_manifest.json")).read())
+  assert manifest["settings"]["mind"]["emotion"] is False and manifest["start_step"] == day
 
 
 def test_each_morning_has_its_own_plan():

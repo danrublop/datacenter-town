@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import tempfile
+import zlib
 from types import SimpleNamespace as NS
 
 import dashboard_bridge
@@ -44,14 +45,18 @@ def resident(prompt, format=None):
   speaker = re.search(r'"Does (.+?) keep talking or leave\?"', prompt)
   if speaker:
     said = prompt.count("\nMe: ")
-    return json.dumps({f"{speaker[1]}'s private thought": "I wonder.", speaker[1]: f"Line {said + 1}: the noise worries me.",
+    return json.dumps({f"{speaker[1]}'s private thought": "I wonder.", speaker[1]: f"Line {said + 1}: the noise worries me, and I have thought about little else since the letter came.",
                        f"Does {speaker[1]} keep talking or leave?": "leave" if said else "keep talking"})
   _, shown, example = prompt.rpartition("Example output json:\n")
   return example if shown else "I see."
 
 
 def embed(text):
-  return [float(text.lower().count(letter)) for letter in "abcdefghijklmnopqrstuvwxyz"] + [1.0]
+  """Texts that share words come out alike."""
+  vec = [0.1] * 256
+  for word in re.findall(r"\w+", text.lower()):
+    vec[zlib.crc32(word.encode()) % 256] += 1.0
+  return vec
 
 
 class Town:
