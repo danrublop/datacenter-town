@@ -12,7 +12,7 @@ from types import SimpleNamespace as NS
 
 import llm.client as client
 import run_settings
-from mind import priors, v2
+from mind import emotion, priors, v2
 from mind.recall import QUERY
 from mind.engine import STEP_NAMES
 from mind.governor import Governor, stance_word
@@ -215,7 +215,7 @@ class Mind:
         self.gov.now = stamp
         self.log.points = []
         ask = lambda _name, p, think=True, max_tokens=900, format=None: chat(p, think, max_tokens, format)
-        review, raw = self.bridge.review_v2(self.name, [other], lines, heard, (), ask, stamp, mem, when)
+        review = self.bridge.review_v2(self.name, [other], lines, heard, (), ask, stamp, mem, when)
         uptake = self.hook.uptakes(self.name, [other], when)
         self.bridge.take_in(self.name, review, heard, mem, when, uptake)
         self.graph.sync_mind(self.gov, self.hook.embed)
@@ -590,6 +590,8 @@ def heldout(out, scenes_path, rules_path):
 def demo():
     """The whole battery on a fake model that rates every point by whether its line has a number in it."""
     import tempfile
+
+    import fake_town
     out = tempfile.mkdtemp()
 
     def fake(messages, _model, _temp, _most, _stop, _think, format=None):
@@ -613,12 +615,17 @@ def demo():
     def fake_judge(prompt, schema, model):
         side = "against" if re.search(MARCUS + "|" + TOM + " said", prompt) else "for"
         return {p: {"why": "w", "about_datacenter": "no" if "banana" in prompt else "yes", "side": side, "topic": "bills", "new": "yes"} for p in schema["properties"]}, model, (1, 1, 0)
-    was, client._ollama_chat, client._claude_json = (client._ollama_chat, client._claude_json), fake, fake_judge
+    fakes = {(client, "_ollama_chat"): fake, (client, "_claude_json"): fake_judge, (client, "get_embedding_vector"): fake_town.embed,
+             (sys.modules[__name__], "line_scorer"): lambda _: emotion.stand_in_score}
+    real = {(module, name): getattr(module, name) for module, name in fakes}
     try:
+        for (module, name), stand_in in fakes.items():
+            setattr(module, name, stand_in)
         run(out)
         r = report(out)
     finally:
-        client._ollama_chat, client._claude_json = was
+        for (module, name), was in real.items():
+            setattr(module, name, was)
     assert r["planted"]["side_right"] == 1 and r["planted"]["every_point_rated"] == 1, r["planted"]
     assert r["planted"]["topic_right"] == round(2 / 12, 3) and r["news_shock"]["newest_news_in_turn_prompt"] == [True] * 2 * SAMPLES
     assert r["persuasion"]["mean_net"] > r["untrusted"]["mean_net"] > 0 and r["untrusted"]["pass"] and len(r["night"]["nights"]) == 3 * SAMPLES
