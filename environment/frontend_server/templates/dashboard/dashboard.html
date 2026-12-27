@@ -408,10 +408,9 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .stance-ends { display: flex; justify-content: space-between; margin-top: var(--space-1); font-size: var(--fs-axis); color: var(--faint); }
 @media (prefers-reduced-motion: reduce) { .stance-track > b { transition: none; } }
 .stance-rest { display: flex; flex-direction: column; }
-#a-stance > .stance-rest > .push { flex: 1 0 30px; max-height: 44px; padding-inline: var(--inner-x); color: var(--faint); font-size: var(--fs-axis); line-height: 14px; }
-.push > .stance-track { margin-top: var(--space-1); border-radius: 3px; background: var(--line); }
-.push > .stance-track > span { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--c); }
-.push > .stance-track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+#a-stance .m-card.changes { padding-block: 0; }
+.changes > .mind-why { padding-block: 6px; color: var(--ink-2); }
+.changes small { display: block; color: var(--faint); font-size: var(--fs-meta); }
 .stance-sum { position: relative; }
 .stance-sum > .side-row { gap: var(--space-1); color: var(--muted); font-size: var(--fs-sub); }
 .stance-sum > .side-row svg { width: 14px; height: 14px; }
@@ -1932,7 +1931,7 @@ body { background: var(--panel); }
 .mm-i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .mm-fact > * { padding-block: 7px; line-height: 18px; }
 .mm-fact > :first-child { flex: none; }
-.mm-fact { justify-content: space-between; }
+.mm-fact { align-items: flex-start; justify-content: space-between; }
 .mm-fact > :last-child { color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
 .pv-for { color: var(--up); }
 .pv-against { color: var(--down); }
@@ -3790,7 +3789,6 @@ function emptyMsg(text) { return `<div class="empty-msg"><span>${text}</span></d
 // Each card's ⓘ: how it was worked out and what to be careful about, in one place so the wording is easy to keep.
 const INFO = {
   "trail-card": "Where each whisper went\nWhether a chat passed it on is a model's reading of that chat; it can be wrong.",
-  pushes: (d, at) => `What pushes them\nOne bar per topic: left pushes them against the datacenter, right for it. Longer pushes harder, on one scale for everyone here and the whole run.\n${d?.start ? "This run saved no minds, so this is the starting persona." : `Worked out from their mind ${at === "start" ? "as the run began" : at ? "at the time of this reading" : view ? "at the end of the run" : "so far"}, not read by the judge.`} Hover a bar for what is behind it.`,
   topics: "Trends\nMemories that say similar things are grouped by clustering their embeddings; ones that fit no group stay grey.\nEach is named by a model, or by its top words.",
   "trends-card": "Trends over time\nEach line is a trend's share of memories per stretch of time, smoothed over 3 stretches.\nA dashed line is an idea on in the Lens: the share of each stretch's memories within its closest %, the cutoff named beside it. Move the Closest dial to change it.\nPinch to zoom (it sets When), double-click for the whole run.",
   "topics-card": "Share of memories by trend\nEach bar is the % of that agent's grouped memories in one trend. Trends under 5 memories have no bar, so bars don't add to 100%.\nFollows the Memory map's filters. Click a bar to steer the Lens by that trend; Shift-click to add more.",
@@ -6558,21 +6556,11 @@ function stanceScaleHtml(st) {
 }
 // The reading the Stance tab shows: null for the latest, else the step of one stepped back to with its arrows (per agent).
 let stanceAt = null, stanceAtAgent = null, summaryOpen = false;
-const MIND_PUSHES = [["reasons", "Their own reasons"], ["heard", "Heard in chats"], ["causes", "Expected effects"]];
-function pushesHtml(at) {
-  const d = mindThen(at), a = d?.agents?.find((x) => x.name === openAgent), net = (x, k) => MIND_PUSHES.reduce((n, [part]) => n + x.pushes[k][part], 0);
-  const top = d?.top || 1;
-  const side = (v) => v < 0 ? "Against" : "For";
-  const rows = MIND_TOPICS.map(([k, l]) => {
-    const v = a ? net(a, k) : 0, all = a ? MIND_PUSHES.reduce((n, [part]) => n + Math.abs(a.pushes[k][part]), 0) : 0, long = Math.abs(v) / top * 50, name = MIND_TOPIC_NAMES[k] || l;
-    const split = !all ? [] : MIND_PUSHES.map(([part, label]) => { const x = a.pushes[k][part], share = Math.round(100 * Math.abs(x) / all); return [label, x, x && `${share || "<1"}%`]; });
-    const tip = tipTable(name, split.map(([label, x, share]) => [label, x ? `<span class="pv-${side(x).toLowerCase()}">${side(x)}</span> ${esc(share)}` : "None"]), split.length ? "Share of all the push on this topic" : "Nothing pushes them on this");
-    const said = `${name}: ${v ? side(v).toLowerCase() : "no push"}. ${split.map(([label, x, share]) => `${label}: ${x ? `${side(x).toLowerCase()} ${share}` : "none"}`).join(", ")}`;
-    const bar = (x) => `<span class="stance-track">${x}</span>`;
-    return `<div class="push" data-push="${k}"${a ? ` role="img" aria-label="${esc(said)}" data-tip-html="${esc(tip)}"` : ""}><span>${l}</span>${bar(`<span style="--c:var(--${v < 0 ? "down" : "up"});left:${(v < 0 ? 50 - long : 50).toFixed(2)}%;width:${long.toFixed(2)}%"></span>`)}</div>`;
-  }).join("");
-  const note = !d ? "Loading…" : !a ? "No mind saved" : d.start || a.at === "start" ? "Starting persona" : a.at ? dayTime(parseGameTime(a.at)) : view ? "End of run" : "";
-  return `${mindHead(`What pushes them${info(INFO.pushes(d, a?.at))}`, `<span class="when">${note}</span>`)}${rows}`;
+function changesHtml(a, st) {
+  if (!a.changes) return "";
+  const rows = st && a.changes[st.step] || [];
+  return `${mindHead("What changed")}<div class="m-card changes">${rows.map((c) => `<p class="mind-why">${esc(c.what)}<small>${esc(c.why)}</small></p>`).join("")
+    || `<p class="mind-why none">${st ? "Nothing changed since the last reading." : "Nothing has changed yet."}</p>`}</div>`;
 }
 function stanceHtml(a) {
   const at = cardStep(), rows = agentReadings(a.name);
@@ -6601,7 +6589,7 @@ function stanceHtml(a) {
     : `<span class="mind-pos none">No reading yet</span>`;
   const stance = `<div class="convo-day mind-head">${pos}${steps}</div>`
     + (st?.step != null ? `<button class="mind-scale-open" type="button"${opens}>${stanceScaleHtml(st)}</button>` : stanceScaleHtml(st));  // always there, so the sections under it never move
-  return `${stance}<div class="stance-rest">${pushesHtml(st ? st.time : at != null && "start")}</div>${summary}`;
+  return `${stance}<div class="stance-rest">${changesHtml(a, st)}</div>${summary}`;
 }
 function summaryShow(open) {
   summaryOpen = open;
@@ -7477,14 +7465,13 @@ const MIND_SELF_AXES = [...BIG_FIVE, ["T", "Trust"]].map(([k, l]) => [k, l, ...{
   O: ["stance", "Shifts uptake, and in older runs anchoring"], C: ["wording", "Only changes wording"], E: ["wording", "Only changes wording"], A: ["wording", "Only changes wording"],
   N: ["mood", "How easily they get worked up, when emotion is on"], T: ["chats", "Average trust in the others here. Sets how much their next points count"]}[k]]);
 const MIND_TOPICS = [["water", "Water"], ["bills", "Bills"], ["jobs_tax", "Jobs"], ["noise_property", "Noise"], ["developer", "Developer"], ["environment", "Environment"]];
-const MIND_TOPIC_NAMES = {jobs_tax: "Jobs and taxes", noise_property: "Noise and property"};
 const mindTopic = (k) => MIND_TOPICS.find(([t]) => t === k)?.[1] || ctxCap(k || "");
 const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons count. Set by openness and the topic they care about most."], uptake: ["Uptake", "How much points heard in chats count. Set by openness and, in newer runs, a personal draw."],
   trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."]};
 const MIND_LABELS = 9;
 const MIND_KEY_H = 24;
-const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", stakes: "Care", weight: "Weights", big_five: "Traits"};
-const mind = {sim: null, d: null, past: new Map(), shown: null, when: 1000, base: null, ask: 0, who: null, open: null};
+const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", stakes: "Stakes", weight: "Weights", big_five: "Traits"};
+const mind = {sim: null, d: null, past: new Map(), when: 1000, base: null, ask: 0, who: null, open: null};
 const mindSim = () => view || liveSim;
 const mindSaved = () => mind.d?.agents?.find((x) => x.name === openAgent);
 const mindGet = (sim, q) => fetch(`/dashboard/context/${encodeURIComponent(sim)}/minds/${q}`).then((r) => r.json()).catch(() => ({error: "The dashboard server didn't answer."}));
@@ -7498,12 +7485,10 @@ function mindPast(at) {
       if (d.error) { mind.past.delete(at); if (at === mindAt()) toast(d.error); return; }
       mind.past.set(at, d);
       renderMind();
-      renderAgent();
     });
   }
   return mind.past.get(at);
 }
-const mindThen = (at) => at ? mind.shown = mindPast(at) || mind.shown : mind.d;
 function mindWhen() {
   const from = timeAtStep(0), to = parseGameTime(data?.sim?.curr_time);
   return new Date(+from + mind.when / 1000 * (to - from));
@@ -7519,7 +7504,7 @@ async function mindLoad() {
   const sim = mindSim(), live = !view && (data?.status === "running" || data?.status === "idle"), key = `${sim}|${live ? data?.sim?.step : ""}`;
   if (!sim || mind.sim === key) return;
   const ask = ++mind.ask;
-  if (mind.sim?.split("|")[0] !== sim) Object.assign(mind, {d: null, shown: null, base: null, when: 1000});
+  if (mind.sim?.split("|")[0] !== sim) Object.assign(mind, {d: null, base: null, when: 1000});
   mind.sim = key;
   mind.past.clear();
   let d = await mindGet(sim, "");
@@ -7538,10 +7523,11 @@ async function mindParts() {
   renderMind();
 }
 const mindScore = (x) => Math.round((x.stance + 1) * 50);
+const mindOldCare = () => mind.d.formula === "run";
 function mindName(x) {
   const [kind, name] = x.id.split(".");
   if (kind === "topic") return mindTopic(name);
-  if (kind === "stakes") return `Care: ${mindTopic(name)}`;
+  if (kind === "stakes") return `${mindOldCare() ? "Care" : "Stake"}: ${mindTopic(name)}`;
   if (kind === "big_five") return BIG_FIVE.find(([k]) => k === name)[1];
   if (kind === "effect") return x.value ? `${(/level|bills|values/.test(name) ? ["Lower", "Higher"] : ["Less", "More"])[+(x.value > 0)]} ${name}` : ctxCap(name);
   return MIND_PARTS[kind]?.[0] || ctxCap(x.text);
@@ -7549,7 +7535,7 @@ function mindName(x) {
 function mindAbout(x) {
   const [kind, name] = x.id.split(".");
   if (kind === "topic") return "Everything below it on this topic, added up.";
-  if (kind === "stakes") return `How much they care about this topic.${mind.d.formula === "run" ? " In this run their survey values count for half of it." : ""}`;
+  if (kind === "stakes") return mindOldCare() ? "How much they care about this topic. In this run their survey values count for half of it." : "What they have at stake on this topic. The more it weighs, the more its reasons and effects count.";
   if (kind === "big_five") return "Shifts uptake, and in older runs anchoring.";
   if (kind === "effect") return x.value ? "What they expect the datacenter to do." : "They expect no change here.";
   return MIND_PARTS[kind]?.[1] || (x.who ? `Heard from ${firstName(x.who)}.` : "A reason they started with.");
@@ -7607,12 +7593,14 @@ function mindRowHtml(x, a) {
 function mindListHtml(a) {
   const dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing);
   return Object.entries(MIND_GROUPS).map(([kind, name]) => [name, dots.filter((x) => mindGroup(x) === kind)]).filter(([, rows]) => rows.length)
-    .map(([name, rows]) => `<div class="kn-tops-head">${name}</div>${rows.map((x) => mindRowHtml(x, a)).join("")}`).join("");
+    .map(([name, rows]) => `<div class="kn-tops-head">${name === "Stakes" && mindOldCare() ? "Care" : name}</div>${rows.map((x) => mindRowHtml(x, a)).join("")}`).join("");
 }
 function mindFacts(x, a) {
   const next = a.feeds.filter(([from]) => from === x.id).map(([, to]) => a.dots.find((y) => y.id === to)), points = next.filter((y) => y.id.startsWith("reason."));
   const feeds = [...next.filter((y) => !points.includes(y)).map((y) => y.id === "stance" ? "Stance" : mindName(y)), ...(points.length ? [`${points.length} ${points.every((y) => y.who) ? "heard point" : "reason"}${points.length === 1 ? "" : "s"}`] : [])];
-  return [x.value != null && [x.id.startsWith("effect") ? "Expected change" : "Value", x.value.toFixed(2).replace("-", "−")],
+  const [kind, topic] = x.id.split("."), sim = data?.sim?.agent, stake = kind === "stakes" && !mindOldCare(), own = stake && sim?.name === a.name ? (sim.persona?.stakes || []).filter((k) => k.topic === topic) : null;
+  return [...(own?.length ? own.flatMap((k) => [["In words", k.text], ["Side", ctxCap(k.side || "mixed")]]) : own ? [["In words", "None given"]] : []),
+    x.value != null && [stake ? "Weight" : kind === "effect" ? "Expected change" : "Value", x.value.toFixed(2).replace("-", "−")],
     [x.topic || !feeds.length ? "Pushes now" : "They push now", mindPush(x, a.dots.find((y) => y.id === "stance").push), "How far the stance would move back without this push, out of 100"],
     feeds.length && ["Feeds", feeds.join(", ")],
     ...(x.id.startsWith("reason.") ? [["Said by", firstName(x.who || a.name)], [x.who ? "Last heard" : "When", x.t ? dayTime(parseGameTime(x.t)) : x.who ? "Not recorded" : "Before the run"]] : []),

@@ -88,7 +88,7 @@ class ContextTests(SimpleTestCase):
     tom = d["agents"][0]
     self.assertEqual(list(tom["trust"]), [MAYA])
     points = context.stance_points(self.saved())
-    self.assertAlmostEqual(sum(x["push"] for x in points), sum(sum(x.values()) for x in tom["pushes"].values()), places=12)
+    self.assertAlmostEqual(math.tanh(sum(x["push"] for x in points) / 2), tom["stance"], places=12)
     self.assertEqual([(x["who"], x["trust"]) for x in points if x["part"] == "heard"], [(MAYA, .3)] * 2)
     self.assertEqual((tom["trust"][MAYA], round(tom["stance"], 4)), (0.5, tom["recorded"]))
     older = {n: round(context._stance(context.topic_pushes(self.layers.Persona.load(f"storage/run/minds/{n}"), "run")), 4) for n in (TOM, MAYA)}
@@ -106,7 +106,7 @@ class ContextTests(SimpleTestCase):
     nodes, after = {o for link in g.p.causal.links for o in link} | {"emissions"}, []
     for i, (g.now, review) in enumerate(reviews):
       g.self_review(review, nodes, [f"talk{i}"])
-      after.append(context.topic_pushes(g.p))
+      after.append(context._stance(context.topic_pushes(g.p)))
     g.p.save(folder)
     g.flush_log(f"{folder}/mind_log.jsonl")
     Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": g.now, "stance": {TOM: round(g.stance(), 4)}}) + "\n")
@@ -126,15 +126,12 @@ class ContextTests(SimpleTestCase):
     after = self.log_a_run(self.REVIEWS)
     end = self.get(context.context_minds)[1]
     first = self.get(context.context_minds, **{"from": "start"})[1]["agents"][0]
-    self.assertEqual((end["agents"][0]["at"], end["agents"][0]["pushes"]), (None, after[-1]))
-    self.assertEqual([self.tom_at(x)[1]["pushes"] for x in ("start", "February 13, 2023, 09:59:59")], [first["pushes"]] * 2)
+    self.assertEqual((end["agents"][0]["at"], end["agents"][0]["stance"]), (None, after[-1]))
+    self.assertEqual([self.tom_at(x)[1]["stance"] for x in ("start", "February 13, 2023, 09:59:59")], [first["stance"]] * 2)
     self.assertEqual(self.tom_at("start")[1]["at"], "start")
-    for (when, _), pushes in zip(self.REVIEWS, after):
-      d, tom = self.tom_at(when)
-      self.assertEqual((tom["pushes"], d["top"]), (pushes, end["top"]))
-    self.assertEqual(len({json.dumps(x) for x in [first["pushes"], *after]}), 4)
+    self.assertEqual([self.tom_at(when)[1]["stance"] for when, _ in self.REVIEWS], after)
+    self.assertEqual(len({first["stance"], *after}), 4)
     self.assertEqual(self.tom_at("February 13, 2023, 10:00:00")[1]["at"], "February 13, 2023, 10:00:00")
-    self.assertGreaterEqual(end["top"], max(abs(sum(x.values())) for pushes in after for x in pushes.values()))
     self.assertEqual(self.get(context.context_minds, at="noon")[0], 400)
 
   def test_the_map_at_an_earlier_time_keeps_its_places_and_scale(self):
@@ -145,7 +142,7 @@ class ContextTests(SimpleTestCase):
     self.assertEqual(maps[-2]["dots"], maps[-1]["dots"])
     self.assertLess(len(maps[0]["dots"]), len(maps[-1]["dots"]))
     for when, d in zip(("start", *(when for when, _ in self.REVIEWS)), maps):
-      self.assertEqual(d["pushes"], self.tom_at(when)[1]["pushes"])
+      self.assertEqual(d["stance"], self.tom_at(when)[1]["stance"])
       self.assertEqual(d["peaks"], maps[-1]["peaks"])
       peaks = {x["id"]: x for x in d["peaks"]}
       for x in d["dots"]:
@@ -158,7 +155,7 @@ class ContextTests(SimpleTestCase):
     log = Path(f"storage/run/minds/{TOM}/mind_log.jsonl")
     log.write_text("".join(x + "\n" for x in log.read_text().splitlines() if '"reweigh"' not in x))
     d, tom = self.tom_at("February 13, 2023, 10:00:00")
-    self.assertEqual((tom["at"], tom["pushes"]), (None, self.get(context.context_minds)[1]["agents"][0]["pushes"]))
+    self.assertEqual((tom["at"], tom["stance"]), (None, self.get(context.context_minds)[1]["agents"][0]["stance"]))
     self.assertIsNone(d["agents"][1]["at"])
 
   def test_the_saved_mind_settles_which_of_two_same_points_was_reweighed(self):
@@ -166,9 +163,9 @@ class ContextTests(SimpleTestCase):
     n = len(self.layers.Persona.load(str(context.MIND_DIR / "personas" / TOM)).arguments)
     after = self.log_a_run([("February 13, 2023, 10:00:00", {"heard": [say("bills"), say("water")]}),
                             ("February 13, 2023, 11:00:00", {"my_reasons": [{"number": n + 2, "counts": .2, "why": "w"}]})])
-    for when, pushes in zip(("February 13, 2023, 10:00:00", "February 13, 2023, 11:00:00"), after):
+    for when, stance in zip(("February 13, 2023, 10:00:00", "February 13, 2023, 11:00:00"), after):
       _, tom = self.tom_at(when)
-      self.assertEqual((tom["at"], tom["pushes"]), (when, pushes))
+      self.assertEqual((tom["at"], tom["stance"]), (when, stance))
 
   @unittest.skipUnless(THREE_DAYS.exists(), "the 3-day run is only on some machines")
   def test_replaying_the_three_day_run_gives_its_saved_minds(self):
@@ -194,10 +191,7 @@ class ContextTests(SimpleTestCase):
       page = self.mind(name)[1]["now"]
       for formula in context.FORMULAS:
         flow, points = self.mind(name, formula=formula)[1], context.stance_points(self.saved(name), formula)
-        by_topic = {t: sum(x["push"] for x in points if x["topic"] == t) for t in flow["pushes"]}
-        for t, parts in flow["pushes"].items():
-          self.assertAlmostEqual(by_topic[t], sum(parts.values()), places=12)
-        self.assertAlmostEqual(math.tanh(sum(by_topic.values()) / 2), flow["stance"], places=12)
+        self.assertAlmostEqual(math.tanh(sum(x["push"] for x in points) / 2), flow["stance"], places=12)
         if formula == "today":
           self.assertAlmostEqual(flow["stance"], page["stance"], places=12)
     start = next(a for a in self.get(context.context_minds)[1]["agents"] if a["name"] == TOM)

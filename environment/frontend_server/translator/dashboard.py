@@ -31,6 +31,7 @@ from urllib.parse import urlparse
 from translator.views import _pid_alive as _alive
 from translator.social_network import BANDS, network_summary, broadcast_summary, opinions_name
 from translator.activity_timeline import activity_timeline
+from translator.mind_changes import belief_changes
 
 
 def dashboard_post(view):
@@ -235,11 +236,11 @@ def _mind_causes(sim, name, talks):
   return sorted(out, key=lambda c: c[2])
 
 
-def _mind_rows(sim):
-  """The minds' own stances as readings, stepped from the nearest logged time; a chat's sit on the first step after it ends, where the page looks."""
+def _mind_readings(sim):
+  """([(the time a stance was logged, the last one before it, its reading)], the run's chats), stepped from the nearest logged time; a chat's sit on the first step after it ends, where the page looks."""
   entries = _read_jsonl(f"storage/{sim}/minds/stances.jsonl")
   if not entries:
-    return []
+    return [], []
   meta = _read_json(f"storage/{sim}/reverie/meta.json", {})
   chats, sps = _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"), meta.get("sec_per_step", 10)
   known = [(meta.get("curr_time"), meta.get("step")), *((c.get("time"), c.get("step")) for c in chats)]
@@ -260,15 +261,35 @@ def _mind_rows(sim):
              "scale": 100, "score": score, "category": next(b[0] for b in BANDS if b[1] <= score <= b[2]),
              "scoring_version": "rubric_v1", "rationale": f"Felt {felt}." if felt else ""}
       kept[name, row["step"]] = (logged, row)
-  causes = {name: _mind_causes(sim, name, talks) for name in {name for name, _ in kept}}
   out, since = [], {}
   for logged, row in sorted(kept.values(), key=lambda k: k[1]["step"]):
-    name = row["name"]
-    memories = {node_id: created for at, node_id, created in causes[name] if since.get(name, datetime.datetime.min) < at <= logged}
-    since[name] = logged
+    out.append((logged, since.get(row["name"], datetime.datetime.min), row))
+    since[row["name"]] = logged
+  return out, talks
+
+
+def _mind_rows(sim):
+  """The minds' own stances as readings, each with the memories behind what changed since the one before."""
+  readings, talks = _mind_readings(sim)
+  causes = {name: _mind_causes(sim, name, talks) for name in {row["name"] for *_, row in readings}}
+  out = []
+  for logged, since, row in readings:
+    memories = {node_id: created for at, node_id, created in causes[row["name"]] if since < at <= logged}
     out.append({**row, "evidence": list(memories),
                 "selection": {"memories": [{"id": i, "created": t, "cos": None} for i, t in memories.items()]}})
   return out
+
+
+def _mind_changes(sim, name):
+  """{reading step: what changed in their mind since the reading before}; None if the run kept no log of it."""
+  mine = [r for r in _mind_readings(sim)[0] if r[2]["name"] == name]
+  log = _read_jsonl(f"storage/{sim}/minds/{name}/mind_log.jsonl")
+  if not mine or not log:
+    return None
+  args = [r for r in _read_jsonl(f"storage/{sim}/minds/{name}/beliefs.jsonl") if r.get("kind") == "argument"]
+  news = [r["text"] for r in _read_jsonl(f"storage/{sim}/minds/news.jsonl") if r.get("name") == name]
+  changes = [(_when(c.pop("t")), c) for c in belief_changes(name, log, args, news, _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"))]
+  return {row["step"]: [c for at, c in changes if at and since < at <= logged] for logged, since, row in mine}
 
 
 def _stance_rows(sim):
@@ -498,6 +519,7 @@ def dashboard_run(request, sim):
   opinions = _inherited(minds or _judge_rows(sim), start)
   if view["agent"]:
     view["agent"]["history"] = _view_history(sim, agent)
+    view["agent"]["changes"] = _mind_changes(sim, agent)
     view["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
   whispers = _whispers(sim)
   whisper_id = request.GET.get("whisper")
@@ -1765,6 +1787,7 @@ def dashboard_state(request):
     opinions = _inherited(minds or _judge_rows(sim), start)
     if state["agent"]:
       state["agent"]["history"] = _view_history(sim, agent)
+      state["agent"]["changes"] = _mind_changes(sim, agent)
       state["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
       state["agent"]["persona"] = _persona(sim, agent)
     data["opinions"] = _opinions(opinions)

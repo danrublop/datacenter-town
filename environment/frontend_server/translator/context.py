@@ -251,10 +251,9 @@ def _stance(pushes):
 
 def mind_sum(p, formula):
   """One mind and how it adds up to a stance, in one formula."""
-  pushes = topic_pushes(p, formula)
-  stance = _stance(pushes)
+  stance = _stance(topic_pushes(p, formula))
   return {"big_five": p.disposition.big_five, "weights": _numbers(p.weights),
-          "pushes": pushes, "stance": stance, "word": _mind("governor").stance_word(stance)}
+          "stance": stance, "word": _mind("governor").stance_word(stance)}
 
 
 SWEEP = (0.0, 0.25, 0.5, 0.75, 1.0)
@@ -367,13 +366,9 @@ def mind_steps(start, end, rows):
   return steps if _same_mind(p, end) else None
 
 
-def _top_push(p, formula):
-  return max(abs(sum(x.values())) for x in topic_pushes(p, formula).values())
-
-
 @functools.lru_cache(maxsize=8)
 def _run_minds(sim, folders, start, stamp):
-  """(minds, their steps, the stances the run recorded, its formula, whether that matches, the largest topic push of the whole run)."""
+  """(minds, their steps, the stances the run recorded, its formula, whether that matches)."""
   load = _mind("layers").Persona.load
   minds, steps, recorded = {n: load(folder) for n, folder in folders}, {}, []
   if not start:
@@ -386,13 +381,12 @@ def _run_minds(sim, folders, start, stamp):
   last = {n: s for _, stances in recorded for n, s in stances.items() if n in minds}
   matches = lambda f: all(abs(_stance(topic_pushes(minds[n], f)) - s) < 2e-4 for n, s in last.items())
   formula = next((f for f in FORMULAS if last and matches(f)), "today")
-  top = max(_top_push(q, formula) for n, p in minds.items() for q in [p, *(q for _, q in steps.get(n) or ())])
-  return minds, steps, recorded, formula, not last or matches(formula), top
+  return minds, steps, recorded, formula, not last or matches(formula)
 
 
 @functools.lru_cache(maxsize=256)
 def _minds_reply(sim, folders, start, stamp, names, at):
-  minds, steps, recorded, formula, matches, top = _run_minds(sim, folders, start, stamp)
+  minds, steps, recorded, formula, matches = _run_minds(sim, folders, start, stamp)
   known = {n: s for t, stances in recorded if not at or t and t <= at for n, s in stances.items()}
   agents = []
   for n, p in minds.items():
@@ -403,7 +397,7 @@ def _minds_reply(sim, folders, start, stamp, names, at):
                    "times": [t.strftime(GAME_TIME) for t, _ in steps[n][1:]] if steps.get(n) else None,
                    "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
                    "recorded": known.get(n), **mind_sum(p, formula)})
-  return {"formula": formula, "matches": matches, "top": top, "agents": agents}
+  return {"formula": formula, "matches": matches, "agents": agents}
 
 
 @functools.lru_cache(maxsize=64)
