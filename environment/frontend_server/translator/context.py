@@ -324,13 +324,13 @@ def _same_mind(p, q):
   return (p.arguments, p.causal, p.weights, p.disposition, trust(p)) == (q.arguments, q.causal, q.weights, q.disposition, trust(q))
 
 
-def mind_steps(start, end, rows):
-  """[(time, mind)] from the starting mind through every logged change, a tie settled by the saved mind; None if the log doesn't rebuild it."""
+def _replay(start, end, rows):
+  """(place in the log, time, the mind right after) for every logged change, a tie settled by the saved mind; ValueError if the log doesn't rebuild it."""
   causal, other, seeds = _mind("causal"), _mind("layers").OTHER, len(start.arguments)
-  p, steps = _fork(start), [(datetime.min, start)]
+  p = _fork(start)
   p.relations = copy.deepcopy(start.relations)
   heard = iter(end.arguments[seeds:])
-  for row in rows:
+  for place, row in enumerate(rows):
     action, target, old, new, now = (row.get(k) for k in ("action", "target", "old", "new", "t"))
     if not row.get("ok") or action not in ("trust", "heard", "reweigh", "cause") or action == "heard" and new == 0 and old is None:
       continue
@@ -343,7 +343,7 @@ def mind_steps(start, end, rows):
     elif action == "heard" and old is None:
       a = next(heard, None)
       if a is None:
-        return None
+        raise ValueError("The log doesn't rebuild this mind.")
       p.arguments.append(replace(a, strength=new, t=now, trust=p.relations.people.get(a.source_person, {}).get("trust", 0.5)))
     else:
       hits = [i for i, a in enumerate(p.arguments) if a.strength == old and
@@ -351,19 +351,31 @@ def mind_steps(start, end, rows):
       if len(hits) > 1:
         hits = [i for i in hits if end.arguments[i].strength == new]
       if len(hits) != 1:
-        return None
+        raise ValueError("The log doesn't rebuild this mind.")
       a = p.arguments[hits[0]]
       p.arguments[hits[0]] = replace(a, strength=new) if action == "reweigh" else replace(
         a, strength=new, t=now, trust=p.relations.people.get(a.source_person, {}).get("trust", 0.5))
     when = _when(now)
     if when is None:
-      return None
-    if steps[-1][0] == when:
-      steps.pop()
+      raise ValueError("The log doesn't rebuild this mind.")
     q = _fork(p)
     q.relations = copy.deepcopy(p.relations)
-    steps.append((when, q))
-  return steps if _same_mind(p, end) else None
+    yield place, when, q
+  if not _same_mind(p, end):
+    raise ValueError("The log doesn't rebuild this mind.")
+
+
+def mind_steps(start, end, rows):
+  """[(time, mind)] from the starting mind through every logged change; None if the log doesn't rebuild it."""
+  try:
+    return list({datetime.min: start, **{when: p for _, when, p in _replay(start, end, rows)}}.items())
+  except ValueError:
+    return None
+
+
+def _first_mind(name, prior):
+  seed = _mind("layers").Persona.load(str(MIND_DIR / "personas" / name))
+  return _mind("priors").seeded(seed, prior) if prior else seed
 
 
 @functools.lru_cache(maxsize=8)
@@ -376,8 +388,7 @@ def _run_minds(sim, folders, start, stamp):
     for n, folder in folders:
       first, rows = MIND_DIR / "personas" / n, _read_jsonl(f"{folder}/mind_log.jsonl")
       if rows and (first / "identity.json").exists():
-        seed, prior = load(str(first)), minds[n].weights.prior
-        steps[n] = mind_steps(_mind("priors").seeded(seed, prior) if prior else seed, minds[n], rows)
+        steps[n] = mind_steps(_first_mind(n, minds[n].weights.prior), minds[n], rows)
   last = {n: s for _, stances in recorded for n, s in stances.items() if n in minds}
   matches = lambda f: all(abs(_stance(topic_pushes(minds[n], f)) - s) < 2e-4 for n, s in last.items())
   formula = next((f for f in FORMULAS if last and matches(f)), "today")
@@ -429,6 +440,29 @@ def _saved_minds(sim, names, start):
   folders = tuple((n, f) for n, f in folders if os.path.exists(f"{f}/identity.json"))
   files = [f"storage/{sim}/minds/stances.jsonl", *(f"{folder}/{f}" for _, folder in folders for f in MIND_FILES)]
   return folders, tuple((os.stat(f).st_mtime_ns, os.stat(f).st_size) if os.path.exists(f) else None for f in files)
+
+
+@functools.lru_cache(maxsize=64)
+def _change_pushes(sim, folders, stamp, name):
+  minds, steps, _, formula, _ = _run_minds(sim, folders, False, stamp)
+  if not steps.get(name):
+    return {}
+  score = lambda p: 50 * _stance(topic_pushes(p, formula))
+  first = _first_mind(name, minds[name].weights.prior)
+  before, out = score(first), {}
+  for place, _, p in _replay(first, minds[name], _read_jsonl(f"{dict(folders)[name]}/mind_log.jsonl")):
+    now = score(p)
+    out[place], before = round(now - before, 4), now
+  return out
+
+
+def change_pushes(sim, names, name):
+  """{place in their log: points out of 100 that change moved the stance}; empty if the run's files can't rebuild it."""
+  try:
+    folders, stamp = _saved_minds(sim, tuple(names), False)
+    return _change_pushes(sim, folders, stamp, name)
+  except (Unavailable, OSError, ValueError):
+    return {}
 
 
 def context_minds(request, sim):

@@ -409,8 +409,21 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 @media (prefers-reduced-motion: reduce) { .stance-track > b { transition: none; } }
 .stance-rest { display: flex; flex-direction: column; }
 #a-stance .m-card.changes { padding-block: 0; }
-.changes > .mind-why { padding-block: 6px; color: var(--ink-2); }
-.changes small { display: block; color: var(--faint); font-size: var(--fs-meta); }
+.changes > .mind-why { padding-bottom: 6px; }
+.changes { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sub); }
+.changes > :is(.side-row, .side-drop, .change-under) { width: auto; margin-inline: calc(-1 * var(--space-2)); }
+#a-stance .changes > .side-row { flex: none; color: var(--ink-2); }
+.changes > .side-row > :is(img, svg:first-child) { flex: none; width: 18px; height: 18px; color: var(--faint); }
+.changes > .side-row:not(:first-of-type), .changes > .kn-tops-head { margin-top: var(--space-2); }
+.change-under { display: flex; flex-direction: column; gap: 2px; }
+.change-under[hidden] { display: none; }
+.change-under > .side-row { padding-left: 34px; min-height: 28px; }
+.change-what { flex: 1; min-width: 0; display: flex; gap: var(--space-1); white-space: nowrap; }
+.change-what > span { overflow: hidden; text-overflow: ellipsis; }
+.change-what > small { flex: none; font-size: var(--fs-meta); }
+.changes .side-row > b { flex: none; }
+#a-stance .changes .side-sub .side-row { display: block; min-height: 0; padding: 5px var(--space-2) 5px 34px; line-height: 1.45; }
+#a-stance .changes .side-drop.closed .side-row { padding-block: 0; }
 .stance-sum { position: relative; }
 .stance-sum > .side-row { gap: var(--space-1); color: var(--muted); font-size: var(--fs-sub); }
 .stance-sum > .side-row svg { width: 14px; height: 14px; }
@@ -1237,6 +1250,7 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 .kn-tops-acts { display: flex; align-items: center; gap: var(--space-2); }
 .kn-faces { width: calc(236px - var(--space-3)); margin-left: var(--space-2); display: flex; justify-content: space-between; }  /* spread across the Lens column, as wide as the When row under it */
 .kn-faces button { display: grid; place-items: center; border: 0; padding: 0; background: none; cursor: pointer; }
+.changes > .side-row > img { box-sizing: border-box; border: 1.5px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; }
 .kn-faces img { width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--who); border-radius: var(--radius-sm); background: var(--paper); image-rendering: pixelated; object-fit: contain; transition: opacity 120ms ease-out; }
 .kn-faces button[aria-pressed="false"] img { opacity: .3; }  /* hidden: faded, still in their colour */
 .kn-faces button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: var(--radius-sm); }
@@ -1915,19 +1929,20 @@ body { background: var(--panel); }
 .mm-core { fill: var(--panel); stroke: var(--c); stroke-width: 2; }
 #mind-side .kn-tops-head { min-height: 26px; }
 #mind-side .kn-tops-acts > span { padding-right: var(--space-2); }
-#mind-list { gap: 2px; interpolate-size: allow-keywords; }
+#mind-list { gap: 2px; }
+:is(#mind-list, .changes) { interpolate-size: allow-keywords; }
 #mind-list > * { flex: none; }
 #mind-list :is(.side-row, .side-drop) { scroll-margin-block: var(--space-5) var(--space-4); }
-#mind-list .side-row { gap: var(--space-2); font: inherit; color: var(--faint); }
-#mind-list .side-row:hover { color: var(--muted); }
-#mind-list .side-row[aria-expanded="true"] { background: var(--row-on); color: var(--ink-2); }
-#mind-list .side-row b { font-weight: inherit; font-variant-numeric: tabular-nums; }
-#mind-list .side-row svg { width: 12px; height: 12px; stroke-width: 2; transition: transform 220ms ease-in-out; }
-#mind-list .side-row[aria-expanded="true"] svg { transform: rotate(180deg); }
-#mind-list .side-sub::after { left: 11px; }
-#mind-list .side-drop:not(.closed) .side-row { height: auto; }
-#mind-list .side-sub .side-row { padding-left: 24px; background: none; color: var(--faint); cursor: default; }
-@media (prefers-reduced-motion: reduce) { #mind-list .side-row svg { transition: none; } }
+:is(#mind-list, .changes) .side-row { gap: var(--space-2); font: inherit; color: var(--faint); }
+:is(#mind-list, .changes) .side-row:hover { color: var(--muted); }
+:is(#mind-list, .changes) .side-row[aria-expanded="true"] { background: var(--row-on); color: var(--ink-2); }
+:is(#mind-list, .changes) .side-row b { font-weight: inherit; font-variant-numeric: tabular-nums; }
+:is(#mind-list, .changes) .side-row > svg:last-child { width: 12px; height: 12px; stroke-width: 2; transition: transform 220ms ease-in-out; }
+:is(#mind-list, .changes) .side-row[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+:is(#mind-list, .changes) .side-sub::after { left: 11px; }
+:is(#mind-list, .changes) .side-drop:not(.closed) .side-row { height: auto; }
+:is(#mind-list, .changes) .side-sub .side-row { padding-left: 24px; background: none; color: var(--faint); cursor: default; }
+@media (prefers-reduced-motion: reduce) { :is(#mind-list, .changes) .side-row > svg:last-child { transition: none; } }
 .mm-i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .mm-fact > * { padding-block: 7px; line-height: 18px; }
 .mm-fact > :first-child { flex: none; }
@@ -6401,6 +6416,7 @@ function renderAgent() {
 
   mindLoad();
   paint($("a-stance"), stanceHtml(a));
+  changesFold();
   const rest = $("a-stance").querySelector(".stance-rest");
   if (rest) markListEnd(rest);
   // Day, for the card's day: the schedule and the goals they woke up with.
@@ -6556,18 +6572,63 @@ function stanceScaleHtml(st) {
 }
 // The reading the Stance tab shows: null for the latest, else the step of one stepped back to with its arrows (per agent).
 let stanceAt = null, stanceAtAgent = null, summaryOpen = false;
+let changeOpen = null, changeFor = null;
+const CAUSE_ICONS = {paper: `<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>`,
+  night: `<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>`, thought: `<path d="M16.5 15H8.5a5.5 5.5 0 1 1 5.2-7.3A4 4 0 1 1 16.5 15Z"/><circle cx="7.5" cy="18.5" r="1.4"/><circle cx="4" cy="21.5" r=".6"/>`};
+const causeMark = (c) => c.who ? `<img src="${sprite(c.who)}" style="--who:${agentColor(c.who)}" alt="${esc(firstName(c.who))}">` : `<svg viewBox="0 0 24 24" aria-hidden="true">${CAUSE_ICONS[c.kind]}</svg>`;
+const causeSaid = (c) => c.quote ? `${c.lead}: “${c.quote}”` : c.lead;
+function changeFold(key, shown, facts) {
+  return `<button class="side-row" type="button" data-change="${key}" aria-expanded="false">${shown}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${agFold(false, facts.map((t) => `<div class="side-row">${esc(t)}</div>`))}`;
+}
+function changeRow(key, c, facts) {
+  const side = c.push > 0 ? "pv-for" : c.push < 0 ? "pv-against" : "", mark = /more/.test(c.change) ? "▲ " : /less/.test(c.change) ? "▼ " : "";
+  return changeFold(key, `<span class="change-what"><span>${esc(c.belief)}</span>${c.source ? `<small>(${esc(c.source)})</small>` : ""}</span><b class="${side}">${mark}${esc(c.change)}</b>`, [c.full, ...facts]);
+}
+function changeGroups(rows, id) {
+  const moved = (list) => Math.abs(list.reduce((n, c) => n + (c.push || 0), 0));
+  return [...Map.groupBy(rows, (c) => c.cause.key).values()].sort((x, y) => moved(y) - moved(x)).map((list, i) => {
+    const said = [...new Set(list.map((c) => causeSaid(c.cause)))], one = said.length === 1, {cause} = list[0];
+    return changeFold(`${id}${i}`, `${causeMark(cause)}<span class="side-label">${esc(one && cause.quote ? `“${cause.quote}”` : cause.lead)}</span>`, said)
+      + `<div class="change-under">${list.sort((x, y) => Math.abs(y.push) - Math.abs(x.push)).map((c, k) => changeRow(`${id}${i}:${k}`, c, one ? [] : [causeSaid(c.cause)])).join("")}</div>`;
+  }).join("");
+}
 function changesHtml(a, st) {
   if (!a.changes) return "";
-  const rows = st && a.changes[st.step] || [];
-  return `${mindHead("What changed")}<div class="m-card changes">${rows.map((c) => `<p class="mind-why">${esc(c.what)}<small>${esc(c.why)}</small></p>`).join("")
-    || `<p class="mind-why none">${st ? "Nothing changed since the last reading." : "Nothing has changed yet."}</p>`}</div>`;
+  const rows = st && a.changes[st.step] || [], empty = `<p class="mind-why none">${st ? "Nothing changed since the last reading." : "Nothing has changed yet."}</p>`;
+  if (!rows.length) return `${mindHead("What changed")}<div class="m-card changes">${empty}</div>`;
+  const trust = rows.filter((c) => c.trust), small = rows.filter((c) => !c.trust && c.push != null && Math.abs(c.push) < .5), big = rows.filter((c) => !c.trust && !small.includes(c));
+  const d = st.score - st.before, net = st.before == null ? `First reading: ${st.score}`
+    : `Since the last reading: ${st.before} → ${st.score} <span class="${d > 0 ? "pv-for" : d < 0 ? "pv-against" : ""}">${d ? `${Math.abs(d)} point${Math.abs(d) === 1 ? "" : "s"} toward ${d > 0 ? "for" : "against"}` : "no change"}</span>`;
+  return `${mindHead("What changed")}<div class="m-card changes"><p class="mind-why">${net}</p>${changeGroups(big, "c")}${small.length ? `<button class="side-row" type="button" data-change="small" aria-expanded="false"><span class="side-label">${small.length} small change${small.length === 1 ? "" : "s"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="change-under" hidden>${small.map((c, i) => changeRow(`small:${i}`, c, [causeSaid(c.cause)])).join("")}</div>` : ""}${trust.length ? `<div class="kn-tops-head">Trust</div>${changeGroups(trust, "t")}` : ""}</div>`;
+}
+const changeIsOpen = (key) => key === changeOpen || key === "small" && !!changeOpen?.startsWith("small:");
+function changesFold() {
+  for (const row of $("a-stance").querySelectorAll("[data-change]")) {
+    const on = changeIsOpen(row.dataset.change), under = row.nextElementSibling;
+    row.setAttribute("aria-expanded", String(on));
+    if (row.dataset.change === "small") under.hidden = !on; else under.classList.toggle("closed", !on);
+  }
+}
+const changeGrow = new ResizeObserver(([{target}]) => {
+  const rest = target.closest(".stance-rest");
+  if (!rest) return;
+  for (const el of [target, target.previousElementSibling]) el.scrollIntoView({block: "nearest"});
+  markListEnd(rest);
+});
+function changeToggle(row) {
+  const key = row.dataset.change;
+  changeOpen = !changeIsOpen(key) ? key : key.startsWith("small:") ? "small" : null;
+  changesFold();
+  changeGrow.disconnect();
+  changeGrow.observe(row.nextElementSibling);
 }
 function stanceHtml(a) {
   const at = cardStep(), rows = agentReadings(a.name);
   if (stanceAtAgent !== a.name) { stanceAt = null; stanceAtAgent = a.name; }
   let i = stanceAt == null ? rows.length - 1 : rows.findIndex((r) => r.step === stanceAt);
   if (i < 0) { stanceAt = null; i = rows.length - 1; }
-  const st = rows.length ? readingStance(rows, i) : null;
+  const st = rows.length ? readingStance(rows, i) : null, shown = `${a.name}|${st?.step}`;
+  if (changeFor !== shown) { changeFor = shown; changeOpen = null; }
   const cap = (x) => { x = String(x); return x.charAt(0).toUpperCase() + x.slice(1); };
   const when = (t) => { const d = t instanceof Date ? t : parseGameTime(t); return d ? `<span class="when">${esc(dayTime(d))}</span>` : ""; };
   // Their summary (saved runs keep one every so often): the latest at the card's step. Before the first, none: the
@@ -6617,6 +6678,8 @@ $("inspector").addEventListener("click", (e) => {
   const mt = e.target.closest("[data-plan-tab]");
   if (mt) { planTab = mt.dataset.planTab; renderAgent(); return; }
   if (e.target.closest("[data-stance-sum]")) { summaryShow(!summaryOpen); $("a-stance").querySelector("[data-stance-sum]")?.focus(); return; }
+  const ch = e.target.closest("[data-change]");
+  if (ch) { changeToggle(ch); return; }
   const ss = e.target.closest("[data-stance-step]");
   if (ss && !ss.disabled) {
     const rows = agentReadings(openAgent), i = stanceAt == null ? rows.length - 1 : rows.findIndex((r) => r.step === stanceAt);

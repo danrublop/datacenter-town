@@ -47,9 +47,15 @@ assert.deepEqual(facts("stakes.bills", stakes("today")).slice(0, 5), [["In words
 assert.deepEqual(facts("stakes.water", stakes("today")).slice(0, 2), [["In words", "None given"], ["Weight", "0.40"]]);
 assert.ok(/>Stakes<[\s\S]*>Stake: Bills</.test(stakes("today")) && !/Care/.test(stakes("today")), "care is the stake alone, so it is called one");
 assert.ok(/>Care<[\s\S]*>Care: Bills</.test(stakes("run")) && !/Stake|In words/.test(stakes("run")), "older runs mixed values into care, so there it keeps its name");
-const changesHtml = new Function("mindHead", "esc", `${part(/function changesHtml\([\s\S]*?\n\}/)}\nreturn changesHtml;`)(String, String);
-const card = {changes: {5: [{what: "Rates: counts more", why: "because"}], 9: []}};
-assert.match(changesHtml(card, {step: 5}), /What changed.*Rates: counts more<small>because/);
+const changesHtml = new Function("mindHead", "esc", "sprite", "agentColor", "firstName", "agFold", `${part(/const CAUSE_ICONS = [\s\S]*?\};/)}\n${part(/const causeMark = .*/)}\n${part(/const causeSaid = .*/)}\n${["changeFold", "changeRow", "changeGroups", "changesHtml"].map((f) => part(new RegExp(`function ${f}\\([\\s\\S]*?\\n\\}`))).join("\n")}\nreturn changesHtml;`)(String, String, String, String, (n) => n.split(" ")[0], (open, rows) => `<fold>${rows.join("")}</fold>`);
+const change = (belief, push, key, more = {}) => ({belief, source: "", change: "more", full: `${belief}: counts more`, trust: false, push, cause: {key, kind: "night", who: null, lead: "At night", quote: key}, ...more});
+const card = {changes: {5: [change("Tiny", .2, "a"), change("Rates", -1, "a"), change("Jobs", 4, "b"), change("Noise", -2, "a"), change("Maya", 0, "c", {trust: true}), change("Old", null, "d")], 9: []}};
+const shown = changesHtml(card, {step: 5, score: 85, before: 83}), places = ["“b”", ">Jobs<", "“a”", ">Noise<", ">Rates<", ">Old<", "1 small change<", ">Tiny<", ">Trust<", ">Maya<"].map((x) => shown.indexOf(x));
+assert.ok(places.every((x, i) => x > (places[i - 1] ?? -1)), `biggest cause and change first, then the small ones, then trust: ${places}`);
+assert.match(shown, /83 → 85 <span class="pv-for">2 points toward for</);
+assert.match(changesHtml(card, {step: 5, score: 82, before: 83}), /<span class="pv-against">1 point toward against</);
+assert.match(changesHtml(card, {step: 5, score: 83, before: 83}), /no change/);
+assert.match(shown, /<b class="pv-against">▲ more<\/b>/, "colour is the side it pushes, the arrow is how much it counts");
 assert.match(changesHtml(card, {step: 9}), /Nothing changed since the last reading\./);
 assert.equal(changesHtml({changes: null}, {step: 5}), "", "a run without mind logs hides the section");
 console.log("Mind map and stance changes OK");

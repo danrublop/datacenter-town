@@ -288,7 +288,9 @@ def _mind_changes(sim, name):
     return None
   args = [r for r in _read_jsonl(f"storage/{sim}/minds/{name}/beliefs.jsonl") if r.get("kind") == "argument"]
   news = [r["text"] for r in _read_jsonl(f"storage/{sim}/minds/news.jsonl") if r.get("name") == name]
-  changes = [(_when(c.pop("t")), c) for c in belief_changes(name, log, args, news, _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"))]
+  from translator.context import change_pushes
+  pushes = change_pushes(sim, _read_json(f"storage/{sim}/reverie/meta.json", {}).get("persona_names", []), name)
+  changes = [(_when(c.pop("t")), c) for c in belief_changes(name, log, args, news, _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"), pushes)]
   return {row["step"]: [c for at, c in changes if at and since < at <= logged] for logged, since, row in mine}
 
 
