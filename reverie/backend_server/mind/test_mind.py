@@ -189,24 +189,18 @@ def test_loops_are_refused():
 
 def test_care_weights_the_causal_term():
     g = CausalGraph([Link(ROOT, "aquifer level", -1, 1.0, 1.0)])
-    assert causal_log_odds(g, {"water": 1.0}, {}) < causal_log_odds(g, {"water": 0.2}, {}) < 0
-    assert causal_log_odds(g, {"water": 0.0}, {}) == 0.0
-    assert causal_log_odds(g, {"water": 1.0}, {}, topic="bills") == 0.0
+    assert causal_log_odds(g, {"water": 1.0}) < causal_log_odds(g, {"water": 0.2}) < 0
+    assert causal_log_odds(g, {"water": 0.0}) == 0.0
+    assert causal_log_odds(g, {"water": 1.0}, topic="bills") == 0.0
 
 
-def test_values_ranked_within_person_and_topic_care_is_bounded():
-    from mind import causal
+def test_care_is_the_stake_alone_and_only_shrinks_a_point():
     from mind.engine import evidence
-    r = causal.normalised({"honesty": 1.0, "autonomy": 1.0, "wealth": 0.5, "power": 0.0})
-    assert r == {"wealth": 1 / 3, "power": 0.0, "honesty": 5 / 6, "autonomy": 5 / 6}
-    high = {k: 0.9 for k in causal.VALUE_KEYS}
-    assert causal.normalised(high) == causal.normalised({k: 0.1 for k in causal.VALUE_KEYS})
-    for o in causal.OUTCOMES.values():
-        assert abs(sum(o.values.values()) - 1) < 1e-9 and set(o.values) <= set(causal.VALUE_KEYS)
-    mapped = {v for o in causal.OUTCOMES.values() for v in o.values}
-    assert mapped | causal.UNMAPPED_VALUES == set(causal.VALUE_KEYS) and not mapped & causal.UNMAPPED_VALUES
-    care = causal.topic_care({"water": 1.0, "bills": 0.0}, {"green": 1.0, "wealth": 0.0, "loyalty": 0.0})
-    assert all(0 <= c <= 1 for c in care.values())
+    p = make()
+    before = Governor(p).stance()
+    p.disposition.values = {"green": 1.0, "wealth": 0.0}
+    assert Governor(p).stance() == before
+    care = {"water": 0.7, "bills": 0.0}
     w = starting_weights({"O": .5, "C": .5, "E": .5, "A": .5, "N": .5}, {"water": 1.0}, {})
     args = [Argument("water", "a", -1, 0.9, SEED), Argument("bills", "b", +1, 0.6, OTHER, "Ann", trust=1.0)]
     for x, y in zip(evidence(args, w, care), evidence(args, w)):

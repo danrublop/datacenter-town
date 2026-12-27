@@ -11,8 +11,8 @@ for (const [gap, fits] of [[17, false], [40, true]]) {
   assert.ok(Math.abs(size(dots[4]) / size(dots[2]) - Math.sqrt(3)) < 1e-9, "dots shrink together, so their sizes still compare");
 }
 const group = new Function(`${part(/const MIND_PARTS = [\s\S]*?\};/)}\n${part(/const MIND_GROUPS = .*/)}\n${part(/const mindKind = .*/)}\n${part(/const mindGroup = .*/)}\nreturn (x) => MIND_GROUPS[mindGroup(x)];`)();
-assert.deepEqual([{id: "topic.water"}, {id: "reason.0"}, {id: "reason.3", who: "Maya"}, {id: "effect.noise"}, {id: "care.water"}, {id: "stakes.water"}, {id: "anchoring"}, {id: "trust"}, {id: "big_five.C"}, {id: "values.wealth"}, {id: "worldview"}].map(group),
-  ["Topics", "Reasons", "Heard", "Effects", "Care", "Weights", "Weights", "Weights", "Traits", "Values", "Unused"], "every part is listed under its kind");
+assert.deepEqual([{id: "topic.water"}, {id: "reason.0"}, {id: "reason.3", who: "Maya"}, {id: "effect.noise"}, {id: "care.water"}, {id: "stakes.water"}, {id: "anchoring"}, {id: "trust"}, {id: "big_five.C"}, {id: "worldview"}].map(group),
+  ["Topics", "Reasons", "Heard", "Effects", "Care", "Weights", "Weights", "Weights", "Traits", "Unused"], "every part is listed under its kind");
 const pushes = (net) => Object.fromEntries(["water", "bills", "jobs_tax", "noise_property", "developer", "environment"].map((t, i) => [t, {reasons: net[i], heard: .1, causes: -.1}]));
 const agents = [{name: "A", pushes: pushes([-.5, -1, .8, 0, .2, -.3])}, {name: "B", pushes: pushes([0, 0, 2, 0, 0, 0])}];
 const bars = new Function("mindThen", "openAgent", `const view = "run", esc = String, info = String, INFO = {pushes: () => ""}, tipTable = () => "", mindHead = () => "", stanceTrackHtml = (mark) => mark;

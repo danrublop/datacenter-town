@@ -10,12 +10,12 @@ like a Fact. Some nodes are outcomes the resident can care about; each has a
 The graph is kept acyclic. What the resident expects the datacenter to do to an
 outcome is the sum over every path from "datacenter" of the product of
 sign * strength * confidence along it. That expected effect, weighted by how
-much they care about the outcome (their stakes and their own value ratings), is the
-causal term of their stance (see causal_log_odds). The LLM never writes these
+much they care about the outcome (their stake in its topic), is the causal
+term of their stance (see causal_log_odds). The LLM never writes these
 numbers: links change only through Governor.learn_link, which logs every change
 with its cause.
 """
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 
 ROOT = "datacenter"
 VALUE_KEYS = ("wealth", "pleasure", "forgiveness", "influence", "trust", "competence", "humility",
@@ -28,7 +28,6 @@ VALUE_KEYS = ("wealth", "pleasure", "forgiveness", "influence", "trust", "compet
 class Outcome:
     topic: str
     valence: int
-    values: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -42,21 +41,19 @@ class Link:
     memory_ids: tuple = ()
 
 
-UNMAPPED_VALUES = {"politeness", "power", "humility", "forgiveness", "excitement", "recognition", "superiority"}
 OUTCOMES = {
-    "aquifer level": Outcome("water", +1, {"green": .4, "harmony": .2, "compassion": .2, "tradition": .2}),
-    "electric bills": Outcome("bills", -1, {"wealth": .6, "loyalty": .4}),
-    "permanent jobs": Outcome("jobs_tax", +1, {"wealth": .25, "ambition": .2, "altruism": .3, "achievement": .15,
-                                               "competence": .1}),
-    "tax revenue": Outcome("jobs_tax", +1, {"influence": .3, "altruism": .3, "equality": .4}),
-    "local business": Outcome("jobs_tax", +1, {"wealth": .4, "loyalty": .3, "ambition": .3}),
-    "noise": Outcome("noise_property", -1, {"pleasure": .4, "harmony": .4, "tradition": .2}),
-    "property values": Outcome("noise_property", +1, {"wealth": .7, "status": .3}),
-    "community benefits": Outcome("developer", +1, {"altruism": .4, "equality": .3, "trust": .3}),
-    "developer transparency": Outcome("developer", +1, {"honesty": .6, "trust": .2, "civility": .2}),
-    "local control": Outcome("developer", +1, {"autonomy": .7, "influence": .3}),
-    "emissions": Outcome("environment", -1, {"green": .7, "compassion": .3}),
-    "open land": Outcome("environment", +1, {"green": .5, "tradition": .3, "harmony": .2}),
+    "aquifer level": Outcome("water", +1),
+    "electric bills": Outcome("bills", -1),
+    "permanent jobs": Outcome("jobs_tax", +1),
+    "tax revenue": Outcome("jobs_tax", +1),
+    "local business": Outcome("jobs_tax", +1),
+    "noise": Outcome("noise_property", -1),
+    "property values": Outcome("noise_property", +1),
+    "community benefits": Outcome("developer", +1),
+    "developer transparency": Outcome("developer", +1),
+    "local control": Outcome("developer", +1),
+    "emissions": Outcome("environment", -1),
+    "open land": Outcome("environment", +1),
 }
 
 BASE_LINKS = [
@@ -127,48 +124,17 @@ class CausalGraph:
         return cls(Link(**{**r, "memory_ids": tuple(r.get("memory_ids", ()))}) for r in rows)
 
 
-def normalised(values):
-    """Value ratings ranked within the person, 0 (their lowest) .. 1 (their highest), ties sharing a rank: someone
-    who rates everything high (Maya, mean 0.55 vs Tom's 0.39) no longer cares more about every outcome."""
-    xs = [values[k] for k in VALUE_KEYS if k in values]
-    if len(xs) < 2:
-        return {}
-    return {k: (sum(x < values[k] for x in xs) + (sum(x == values[k] for x in xs) - 1) / 2) / (len(xs) - 1)
-            for k in VALUE_KEYS if k in values}
-
-
-def care(outcome, stakes, values):
-    """How much a resident cares about an outcome, 0..1: their stake in its topic, and,
-    when they have real value ratings, how highly they rank the values behind it."""
-    o = OUTCOMES[outcome]
-    stake = stakes.get(o.topic, 0.0)
-    ranks = normalised(values)
-    if not ranks:
-        return stake
-    return 0.5 * stake + 0.5 * sum(w * ranks.get(v, 0.0) for v, w in o.values.items())
-
-
-def topic_care(stakes, values):
-    """topic -> 0..1: the mean care for that topic's outcomes (the stake alone if it has none). It scales each
-    argument's weight in the stance (engine.evidence), so stakes and values decide which points count."""
-    out = {}
-    for t in stakes:
-        cs = [care(n, stakes, values) for n, o in OUTCOMES.items() if o.topic == t]
-        out[t] = sum(cs) / len(cs) if cs else stakes[t]
-    return out
-
-
-def expected_impact(graph, stakes, values):
+def expected_impact(graph, stakes):
     """outcome -> (effect of the datacenter on it, care, signed contribution to the stance)."""
     out = {}
     for name, o in OUTCOMES.items():
         e = graph.effect(ROOT, name)
-        c = care(name, stakes, values)
+        c = stakes.get(o.topic, 0.0)
         out[name] = (round(e, 4), round(c, 4), round(o.valence * e * c, 4))
     return out
 
 
-def causal_log_odds(graph, stakes, values, topic=None, scale=1.0):
+def causal_log_odds(graph, stakes, topic=None, scale=1.0):
     """The causal term added to the stance's log-odds. scale is an UNCALIBRATED guess."""
-    return scale * sum(v for name, (_, _, v) in expected_impact(graph, stakes, values).items()
+    return scale * sum(v for name, (_, _, v) in expected_impact(graph, stakes).items()
                        if topic is None or OUTCOMES[name].topic == topic)

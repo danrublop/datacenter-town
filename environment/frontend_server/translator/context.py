@@ -147,16 +147,15 @@ def _numbers(weights):
 
 def stance_parts(p):
   causal, engine, governor = _mind("causal"), _mind("engine"), _mind("governor")
-  w, values = p.weights, p.disposition.values
-  care = causal.topic_care(w.stakes_weight, values)
-  evidence = [{**g, "push": sum(engine.evidence([p.arguments[i] for i in g["members"]], w, care))}
+  w = p.weights
+  evidence = [{**g, "push": sum(engine.evidence([p.arguments[i] for i in g["members"]], w, w.stakes_weight))}
               for g in _evidence_groups(p.arguments)]
-  expected = causal.causal_log_odds(p.causal, w.stakes_weight, values)
+  expected = causal.causal_log_odds(p.causal, w.stakes_weight)
   stance = governor.Governor(p).stance()
   return {"stance": stance, "word": governor.stance_word(stance), "evidence": evidence, "expected": expected,
           "outcomes": [{"name": name, "effect": effect, "care": cares, "push": push}
-                       for name, (effect, cares, push) in causal.expected_impact(p.causal, w.stakes_weight, values).items() if effect],
-          "care": care, "weights": _numbers(w)}
+                       for name, (effect, cares, push) in causal.expected_impact(p.causal, w.stakes_weight).items() if effect],
+          "care": w.stakes_weight, "weights": _numbers(w)}
 
 
 def moves_stance(p):
@@ -191,32 +190,30 @@ def _written(p, log_rows=()):
   return _mind("folder").render(_mind("governor").Governor(p), log_rows)
 
 
-RUN_OUTCOMES = {"permanent jobs": {"wealth": .3, "ambition": .3, "altruism": .4}}
-RUN_LATER = ("developer transparency", "local control")
+RUN_VALUES = {
+  "aquifer level": {"green": .4, "harmony": .2, "compassion": .2, "tradition": .2},
+  "electric bills": {"wealth": .6, "loyalty": .4},
+  "permanent jobs": {"wealth": .3, "ambition": .3, "altruism": .4},
+  "tax revenue": {"influence": .3, "altruism": .3, "equality": .4},
+  "local business": {"wealth": .4, "loyalty": .3, "ambition": .3},
+  "noise": {"pleasure": .4, "harmony": .4, "tradition": .2},
+  "property values": {"wealth": .7, "status": .3},
+  "community benefits": {"altruism": .4, "equality": .3, "trust": .3},
+  "emissions": {"green": .7, "compassion": .3},
+  "open land": {"green": .5, "tradition": .3, "harmony": .2},
+}
 FORMULAS = ("today", "run")
 
 
-def _by_topic(p, outcomes):
-  causal = _mind("causal")
-  mine = lambda t: [c for n, c in outcomes.items() if causal.OUTCOMES[n].topic == t]
-  return {t: sum(mine(t)) / len(mine(t)) if mine(t) else p.weights.stakes_weight.get(t, 0.0) for t in _mind("layers").TOPICS}
-
-
-def _behind(formula):
-  """Outcome -> the values behind it, with their shares, for the outcomes this formula counts."""
-  every = {n: o.values for n, o in _mind("causal").OUTCOMES.items()}
-  return every if formula == "today" else {n: RUN_OUTCOMES.get(n, v) for n, v in every.items() if n not in RUN_LATER}
-
-
 def _cares(p, formula):
-  """(topic care, outcome care). "run" is the formula before 22 Dec: raw value ratings, no care on reasons, two outcomes fewer."""
-  causal, today, v = _mind("causal"), formula == "today", p.disposition.values
-  rated = causal.normalised(v) if today else v if any(k in v for k in causal.VALUE_KEYS) else {}
-  out = {}
-  for n, behind in _behind(formula).items():
-    stake = p.weights.stakes_weight.get(causal.OUTCOMES[n].topic, 0.0)
-    out[n] = 0.5 * stake + 0.5 * sum(x * rated.get(k, 0.0) for k, x in behind.items()) if rated else stake
-  return _by_topic(p, out) if today else None, out
+  """(topic care, outcome care). "run" is the formula before 22 Dec: half stake, half value ratings, no care on reasons, two outcomes fewer."""
+  causal, stakes, v = _mind("causal"), p.weights.stakes_weight, p.disposition.values
+  stake = lambda n: stakes.get(causal.OUTCOMES[n].topic, 0.0)
+  if formula == "today":
+    return stakes, {n: stake(n) for n in causal.OUTCOMES}
+  rated = any(k in v for k in causal.VALUE_KEYS)
+  return None, {n: 0.5 * stake(n) + 0.5 * sum(x * v.get(k, 0.0) for k, x in shares.items()) if rated else stake(n)
+                for n, shares in RUN_VALUES.items()}
 
 
 def stance_points(p, formula="today", cares=None):
@@ -254,16 +251,15 @@ def _stance(pushes):
 
 def _topic_care(p, formula):
   care, outcomes = _cares(p, formula)
-  if care is not None:
-    return care
-  return _by_topic(p, outcomes)
+  mine = lambda t: [c for n, c in outcomes.items() if _mind("causal").OUTCOMES[n].topic == t]
+  return care or {t: sum(mine(t)) / len(mine(t)) if mine(t) else p.weights.stakes_weight.get(t, 0.0) for t in _mind("layers").TOPICS}
 
 
 def mind_sum(p, formula):
   """One mind and how it adds up to a stance, in one formula."""
   pushes = topic_pushes(p, formula)
   stance = _stance(pushes)
-  return {"big_five": p.disposition.big_five, "values": p.disposition.values, "weights": _numbers(p.weights),
+  return {"big_five": p.disposition.big_five, "weights": _numbers(p.weights),
           "topic_weights": p.weights.stakes_weight, "points": stance_points(p, formula), "care": _topic_care(p, formula),
           "pushes": pushes, "stance": stance, "word": _mind("governor").stance_word(stance), "controls": _controls(p),
           "links": [[link.src, link.dst, link.sign] for link in p.causal.links.values()]}
@@ -275,7 +271,7 @@ SWEEP = (0.0, 0.25, 0.5, 0.75, 1.0)
 def mind_dots(p, formula):
   """Every part of one mind for the map: place, value, how far it can move the stance alone, and its push now (for a part that only feeds others, theirs)."""
   causal, derive = _mind("causal"), _mind("engine").starting_weights
-  cares, d = _cares(p, formula), p.disposition
+  cares = _cares(p, formula)
   points, controls = stance_points(p, formula, cares), _controls(p)
   now, heard = sum(x["push"] for x in points), [k for k in controls if k.startswith("trust.")]
   effects, engine = {x["text"]: x["effect"] for x in points if x["part"] == "causes"}, _mind("engine")
@@ -291,10 +287,8 @@ def mind_dots(p, formula):
   for x in points:
     topics[x["topic"]] += x["push"]
   reasons, told = (sum(x["push"] for x in points if x["part"] == part) for part in ("reasons", "heard"))
-  behind = {v: list(dict.fromkeys(causal.OUTCOMES[n].topic for n, shares in _behind(formula).items() if v in shares)) for v in d.values}
   fed = {"big_five.O": reasons + told, "anchoring": reasons, "uptake": told, "trust": told,
-         **{f"{kind}.{t}": x for t, x in topics.items() for kind in ("stakes", "care")},
-         **{f"values.{v}": sum(topics[t] for t in ts) for v, ts in behind.items()}}
+         **{f"{kind}.{t}": x for t, x in topics.items() for kind in ("stakes", "care")}}
 
   def add(key, value, sums=(), push=None, keys=(), **more):
     ends = [math.tanh(x / 2) for x in (*sums, now)]
@@ -313,15 +307,14 @@ def mind_dots(p, formula):
 
   for key, value in controls.items():
     kind = key.partition(".")[0]
-    if kind in ("big_five", "stakes", "values"):
+    if kind in ("big_five", "stakes"):
       add(key, value, sweep([key], cares if kind == "big_five" else None), keys=[key])
   for name in ("anchoring", "uptake"):
     low, high = (end(getattr(w, name) for w in spread) for end in (min, max))
     add(name, getattr(p.weights, name), [total(weighed(name, low + (high - low) * x), cares) for x in SWEEP],
         keys=["big_five.O", *([f"stakes.{max(p.weights.stakes_weight, key=p.weights.stakes_weight.get)}"] if name == "anchoring" else [])])
   for topic, value in _topic_care(p, formula).items():
-    add(f"care.{topic}", value, [total(p, cared(topic, x)) for x in SWEEP],
-        keys=[f"stakes.{topic}", *(f"values.{v}" for v, ts in behind.items() if topic in ts)])
+    add(f"care.{topic}", value, [total(p, cared(topic, x)) for x in SWEEP], keys=[f"stakes.{topic}"])
     add(f"topic.{topic}", None, [now - topics[topic]], topics[topic], [f"stakes.{topic}"], topic=topic)
   people = [controls[k] for k in heard] or [r.get("trust", 0.5) for r in p.relations.people.values()]
   add("trust", sum(people) / len(people) if people else None, sweep(heard), keys=heard)
@@ -339,7 +332,7 @@ def mind_dots(p, formula):
   add("stance", math.tanh(now / 2), push=now)
   own = {k: x for k, x in dots.items() if k.startswith("reason.")}
   at = places(causal, {k: own[k]["topic"] for k in sorted(own, key=lambda k: int(k[7:]))})
-  links = [e for e in feeds(causal, _behind(formula)) if not (p.weights.prior and e[1] == "anchoring")]
+  links = [e for e in feeds(causal, cares[1]) if not (p.weights.prior and e[1] == "anchoring")]
   for k, x in own.items():
     links += [[a, k] for a in (("uptake", "trust") if x["who"] else ("anchoring",))] + ([] if cares[0] is None else [[f"care.{x['topic']}", k]]) + [[k, f"topic.{x['topic']}"]]
   return {"dots": [{**x, "at": at[k]} for k, x in dots.items()], "feeds": [e for e in links if e[0] in dots and e[1] in dots]}
@@ -436,7 +429,7 @@ def _minds_reply(sim, folders, start, stamp, names, at):
     agents.append({"name": n, "at": None if not past else "start" if at == datetime.min else at.strftime("%B %d, %Y, %H:%M:%S"),
                    "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
                    "recorded": known.get(n), **mind_sum(p, formula)})
-  return {"formula": formula, "matches": matches, "top": top, "quiet_values": sorted(_mind("causal").UNMAPPED_VALUES), "agents": agents}
+  return {"formula": formula, "matches": matches, "top": top, "agents": agents}
 
 
 def context_minds(request, sim):
@@ -504,9 +497,8 @@ def context_mind(request, sim):
     reply["written"] = {path: text for path, text in _written(changed).items() if text != before[path]}
   else:
     derived = _numbers(_mind("engine").starting_weights(p.disposition.big_five, p.weights.stakes_weight, {}, p.weights.drift_cap, p.weights.prior))
-    mapped = {v for o in _mind("causal").OUTCOMES.values() for v in o.values}
     reply.update(files=notes.files(), written=_written(p, _read_jsonl(f"{folder}/mind_log.jsonl")),
-                 moves=moves_stance(p), profile=_profile(p, folder), rank_only=sorted(set(p.disposition.values) - mapped),
+                 moves=moves_stance(p), profile=_profile(p, folder),
                  older_weights=[k for k, v in _numbers(p.weights).items() if v != derived[k]],
                  prior=p.weights.prior,
                  recorded={"stance": recorded[-1][0], "time": recorded[-1][1]} if recorded else None,

@@ -201,14 +201,13 @@ class ContextTests(SimpleTestCase):
         for t, push in topics.items():
           self.assertAlmostEqual(push, sum(x["push"] for k, x in dots.items() if k.startswith(("reason.", "effect.")) and x["topic"] == t), places=12)
           self.assertEqual({dots[f"stakes.{t}"]["push"], dots[f"care.{t}"]["push"]}, {push})
-        self.assertAlmostEqual(dots["values.green"]["push"], topics["water"] + topics["environment"], places=12)
+        self.assertFalse([k for k in dots if k.startswith("values.")])
         self.assertAlmostEqual(dots["big_five.O"]["push"], dots["anchoring"]["push"] + dots["uptake"]["push"], places=12)
-    self.assertEqual(self.dots(formula="run")["values.autonomy"]["push"], 0)
 
   def test_shared_parts_sit_in_the_same_place_for_everyone(self):
     at = lambda dots: {k: x["at"] for k, x in dots.items() if not k.startswith("reason.")}
     tom, run = at(self.dots()), at(self.dots(formula="run"))
-    self.assertGreater(len(tom), 60)
+    self.assertEqual(len(tom), 41)
     self.assertEqual(tom, at(self.dots(MAYA)))
     self.assertEqual(run, {k: tom[k] for k in run})
     moved = self.dots(changes={"big_five.O": 1, "reason.0": 0})
@@ -247,11 +246,17 @@ class ContextTests(SimpleTestCase):
     now, p = self.mind(changes={}, formula="today")[1], context._mind("layers").Persona.load(f"storage/run/minds/{TOM}")
     dots = {x["id"]: x for x in now["dots"]}
     self.assertAlmostEqual(math.tanh(sum(x["push"] for k, x in dots.items() if k.startswith(("reason.", "effect."))) / 2), now["stance"], places=5)
-    care = context._mind("causal").topic_care(p.weights.stakes_weight, p.disposition.values)
-    for topic, value in care.items():
-      self.assertAlmostEqual(dots[f"care.{topic}"]["value"], value, places=12)
-    for n, value in context._cares(p, "today")[1].items():
-      self.assertEqual(value, context._mind("causal").care(n, p.weights.stakes_weight, p.disposition.values))
+    for topic, value in p.weights.stakes_weight.items():
+      self.assertEqual(dots[f"care.{topic}"]["value"], value)
+    impact = context._mind("causal").expected_impact(p.causal, p.weights.stakes_weight)
+    self.assertEqual({n: round(c, 4) for n, c in context._cares(p, "today")[1].items()}, {n: c for n, (_, c, _) in impact.items()})
+
+  def test_values_count_only_in_the_formula_of_older_runs(self):
+    changes = {k: 1 for k in self.mind()[1]["controls"] if k.startswith("values.")}
+    self.assertEqual(self.mind(changes=changes)[1]["now"], self.mind(changes={})[1]["now"])
+    stance = lambda formula, set: self.mind(changes=set, formula=formula)[1]["stance"]
+    self.assertEqual(stance("today", changes), stance("today", {}))
+    self.assertNotEqual(stance("run", changes), stance("run", {}))
 
   def test_each_point_names_the_sliders_that_move_it(self):
     before = self.mind(changes={}, formula="today")[1]

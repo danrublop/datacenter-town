@@ -263,7 +263,7 @@ class MindBridge:
                 for a in reasons))
         if p.identity.stakes:
             lines.append("What's at stake for you: " + " ".join(st["text"] for st in p.identity.stakes))
-        impact = expected_impact(p.causal, w.stakes_weight, p.disposition.values)
+        impact = expected_impact(p.causal, w.stakes_weight)
         top = sorted(impact.items(), key=lambda kv: -abs(kv[1][2]))[:3]
         if top:
             lines.append("What you expect it to do: " + "; ".join(

@@ -1903,8 +1903,6 @@ body { background: var(--panel); }
 .mt-row.dim, .mt-row.dim .ctx-num { color: var(--faint); }
 .mt-bar { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
 .mt-bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
-.mt-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-4); }
-.mt-values .mt-row { grid-template-columns: minmax(0, 1fr) auto; }
 .mt-key { display: flex; justify-content: center; align-items: center; gap: var(--space-1); height: 22px; color: var(--faint); font-size: var(--fs-meta); }
 .mt-key i { width: 14px; margin-left: var(--space-2); border-top: 1.5px solid var(--c); }
 .mt-key i.weight { border-top-style: dashed; }
@@ -7530,7 +7528,6 @@ const MIND_SELF_AXES = [...BIG_FIVE, ["T", "Trust"]].map(([k, l]) => [k, l, ...{
 const MIND_TOPICS = [["water", "Water"], ["bills", "Bills"], ["jobs_tax", "Jobs"], ["noise_property", "Noise"], ["developer", "Developer"], ["environment", "Environment"]];
 const MIND_TOPIC_NAMES = {jobs_tax: "Jobs and taxes", noise_property: "Noise and property"};
 const mindTopic = (k) => MIND_TOPICS.find(([t]) => t === k)?.[1] || ctxCap(k || "");
-const mindValue = (k) => k === "green" ? "Environment" : ctxCap(k);
 const MIND_CARE_AXES = MIND_TOPICS.map(([k, l]) => [k, l, "", MIND_TOPIC_NAMES[k] || l]);
 const MIND_WEIGHTS = [["anchoring", "Anchoring", "own reasons", .5, 3, "How much their starting reasons count"], ["uptake", "Uptake", "others' points", .08, .7, "How much points heard in chats count"],
   ["reactivity", "Reactivity", "mood only", .3, 1, "How easily they get worked up, when emotion is on. No effect on the stance itself"]];
@@ -7538,7 +7535,7 @@ const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons co
   trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."], worldview: ["Worldview", "Saved, but nothing uses it."], messenger_trust: ["Messenger trust", "Saved, but nothing uses it."]};
 const MIND_LABELS = 9;
 const MIND_KEY_H = 24;
-const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", care: "Care", weight: "Weights", big_five: "Traits", values: "Values", unused: "Unused"};
+const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", care: "Care", weight: "Weights", big_five: "Traits", unused: "Unused"};
 const mind = {sim: null, d: null, past: new Map(), shown: null, ask: 0, who: null, set: {}, now: null, open: null};
 const mindSim = () => view || liveSim;
 const mindSaved = () => mind.d?.agents?.find((x) => x.name === openAgent);
@@ -7591,21 +7588,20 @@ function mindSet(key, v) {
 }
 const mindScore = (x) => Math.round((x.stance + 1) * 50);
 function mindName(x) {
-  const [kind, name] = x.id.split("."), value = name && mindValue(name);
+  const [kind, name] = x.id.split(".");
   if (kind === "topic") return mindTopic(name);
   if (kind === "care") return `Care: ${mindTopic(name)}`;
   if (kind === "stakes") return `${mindTopic(name)} weight`;
-  if (kind === "values") return ["Environment", "Trust"].includes(value) ? `${value} (value)` : value;
   if (kind === "big_five") return BIG_FIVE.find(([k]) => k === name)[1];
   if (kind === "effect") return x.value ? `${(/level|bills|values/.test(name) ? ["Lower", "Higher"] : ["Less", "More"])[+(x.value > 0)]} ${name}` : ctxCap(name);
   return MIND_PARTS[kind]?.[0] || ctxCap(x.text);
 }
+const mindCareRule = () => mind.d.formula === "run" ? "Half topic weight, half their survey values, as in this run." : "The same as their topic weight.";
 function mindAbout(x) {
   const [kind, name] = x.id.split(".");
   if (kind === "topic") return "Everything below it on this topic, added up.";
-  if (kind === "care") return "How much they care about it. Half topic weight, half the values behind it.";
-  if (kind === "stakes") return "How much this topic matters to them. Half of care. In older runs their highest one also raises anchoring.";
-  if (kind === "values") return mind.d.quiet_values.includes(name) ? "Hardly counts. It only shifts the rank of their other values." : "Counts by its rank among their values. Half of care.";
+  if (kind === "care") return `How much they care about it. ${mindCareRule()}`;
+  if (kind === "stakes") return "How much this topic matters to them. Sets care. In older runs it is half of care, and their highest one also raises anchoring.";
   if (kind === "big_five") return {O: "Shifts uptake, and in older runs anchoring.", N: "Only changes how easily they get worked up, when emotion is on."}[name] || "Only changes wording.";
   if (kind === "effect") return x.value ? "What they expect the datacenter to do." : "They expect no change here.";
   return MIND_PARTS[kind]?.[1] || (x.who ? `Heard from ${firstName(x.who)}.` : "A reason they started with.");
@@ -7723,11 +7719,9 @@ function mindSelfHtml(a, r, d) {
     <div class="mt-row dim"${mindTip("No effect\nConformity, confidence gate, worldview, and trust in messengers and institutions are saved, but nothing uses them")}><span>Conformity, worldview</span><span></span><span class="ctx-num">unused</span></div></div>`;
 }
 function mindCareHtml(a, r, d) {
-  const color = agentColor(a.name), values = Object.entries(a.values).sort((x, y) => y[1] - x[1]);
-  return `<div class="mt-hex">${mindHex(a.care, MIND_CARE_AXES, {color, r, weights: a.topic_weights})}
-    <div class="mt-key" style="--c:${color}"><i></i>Care<i class="weight"></i>Topic weight${info("Care\nHalf topic weight, half the values behind the topic.")}</div></div>
-    <div class="mt-side">${mindHead(`<span>Values${info("Values\nThey set half of what they care about. Faint ones hardly count.")}</span>`, mindStart(d))}
-    <div class="mt-scroll"><div class="mt-values">${values.map(([k, v]) => `<div class="mt-row${d.quiet_values.includes(k) ? " dim" : ""}"><span>${esc(mindValue(k))}</span><span class="ctx-num">${v.toFixed(2)}</span></div>`).join("")}</div></div></div>`;
+  const color = agentColor(a.name), older = d.formula === "run";
+  return `<div class="mt-hex">${mindHex(a.care, MIND_CARE_AXES, {color, r, weights: older ? a.topic_weights : null})}
+    <div class="mt-key" style="--c:${color}"><i></i>Care${older ? `<i class="weight"></i>Topic weight` : ""}${info(`Care\n${mindCareRule()}`)}${mindStart(d)}</div></div>`;
 }
 function renderMind() {
   const map = $("mind-map"), who = `${mindSim()}|${openAgent}`;
@@ -9998,10 +9992,7 @@ const agTimes = (parts) => parts.map(([name, v]) => `${name} ${v.toFixed(2)}`).j
 
 const miFacts = (rows) => `<dl class="facts">${rows.filter(([, v]) => v).map(([l, v]) => `<dt>${l}</dt><dd>${v}</dd>`).join("")}</dl>`;
 const miTraits = () => `<div>${miKeys("big_five").map((k) => miSlide(k, esc(BIG_FIVE.find(([x]) => x === k.slice(9))?.[1] || k.slice(9)), k.slice(9))).join("")}</div>`;
-function miValues() {
-  const d = ctx.info, values = miKeys("values").sort((a, b) => d.controls[b] - d.controls[a]);
-  return [false, true].map((only) => `${only ? "<p><small>These only shift the ranking of the others</small></p>" : ""}<div class="mi-two">${values.filter((k) => d.rank_only.includes(k.slice(7)) === only).map((k) => miSlide(k, esc(agValue(k.slice(7))), agValue(k.slice(7)))).join("")}</div>`).join("");
-}
+const miValues = () => `<div class="mi-two">${miKeys("values").sort((a, b) => ctx.info.controls[b] - ctx.info.controls[a]).map((k) => miSlide(k, esc(agValue(k.slice(7))), agValue(k.slice(7)))).join("")}</div>`;
 function miIdentity() {
   const p = ctx.info.profile, i = p.identity, g = p.grounding || {}, asked = g.respondent ? "survey" : "guess", own = i.self_description || {}, none = "<p><small>None saved.</small></p>";
   const stake = (t) => {
@@ -10321,7 +10312,7 @@ function ctxPaint() {
   box.innerHTML = `<h3>How it adds up</h3>${groups.map(([key, sum, list, rule]) => `${agPush(sum, top, {how: rule, open: !!open[key], key})}${agFold(open[key], list.map((r) => agPush(r, top)))}`).join("")}
     ${agRow("Total", total, totalWas, {how: "stance = 2 ÷ (1 + e^−total) − 1"})}${seen ? agRow("Last recorded", d.recorded.stance, d.recorded.stance, {n: 2, how: `${ctxWhen(d.recorded.time)}, the formula or their mind changed after that`}) : ""}
     <h3>Weights ${agSrc("guess")}</h3>${moving.map(weight).join("")}${quiet.length ? `${agRow("No effect", 0, 0, {open: !!open.quiet, key: "quiet"}).replace(/<span class="ctx-num">.*?<\/span>/, "")}${agFold(open.quiet, quiet.map(weight))}` : ""}
-    <h3>Topic care</h3>${Object.entries(now.care).sort((a, b) => b[1] - a[1]).map(([k, v]) => agRow(CTX_TOPICS[k] || ctxCap(k), v, base.care[k], {n: 2, sign: false, how: "half its stake, half the values behind it", bar: `<span class="pv-bar"><i style="--c:var(--muted);left:0;width:${v * 100}%"></i></span>`})).join("")}`;
+    <h3>Topic care</h3>${Object.entries(now.care).sort((a, b) => b[1] - a[1]).map(([k, v]) => agRow(CTX_TOPICS[k] || ctxCap(k), v, base.care[k], {n: 2, sign: false, how: "the same as its stake", bar: `<span class="pv-bar"><i style="--c:var(--muted);left:0;width:${v * 100}%"></i></span>`})).join("")}`;
   if (focused) box.querySelector(`[data-ag-open="${focused}"]`)?.focus({preventScroll: true});
 }
 async function ctxCompute() {

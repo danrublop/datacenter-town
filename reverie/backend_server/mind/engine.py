@@ -48,9 +48,7 @@ def gamma(arg, w):
 
 
 def evidence(args, w, care=None):
-    """[signed log-odds term] per piece of evidence (see the module note). care: topic -> 0..1, how much the
-    resident cares about each topic (causal.topic_care); it scales a point's strength, so it can only shrink a term,
-    never flip its sign. None: every topic counts fully."""
+    """[signed log-odds term] per piece of evidence. care: topic -> 0..1, scales a point's strength; None: every topic counts fully."""
     c = lambda a: 1.0 if care is None else care.get(a.topic, 1.0)
     out, groups = [], {}
     for a in args:

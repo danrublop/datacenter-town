@@ -295,8 +295,7 @@ def test_one_speaker_one_conversation_is_one_piece_of_evidence():
   assert [a.strength for a in took] == [0.3, 0.5, 0.2] and {a.source_person for a in took} == {"Pat Lee"}
   assert {a.trust for a in took} == {0.5} and "Pat" not in maya.p.relations.people
   assert maya.p.relations.people["Pat Lee"]["trust"] == 0.5
-  from mind.causal import topic_care
-  c = topic_care(maya.p.weights.stakes_weight, maya.p.disposition.values)
+  c = maya.p.weights.stakes_weight
   one = 0.5 * (1 - (1 - 0.3 * c["water"]) * (1 - 0.5 * c["bills"]) * (1 - 0.2 * c["water"])) / c["water"]
   alone = _stance_of(maya, maya.p.arguments[:n] + [Argument("water", "x", -1, one, OTHER, "Pat Lee", memory_ids=("c1",))])
   assert abs(maya.stance() - alone) < 1e-9 and maya.stance() < before
@@ -305,10 +304,10 @@ def test_one_speaker_one_conversation_is_one_piece_of_evidence():
 
 
 def _stance_of(gov, args):
-  from mind.causal import causal_log_odds, topic_care
+  from mind.causal import causal_log_odds
   from mind.engine import stance
-  w, v = gov.p.weights, gov.p.disposition.values
-  return stance(args, w, None, causal_log_odds(gov.p.causal, w.stakes_weight, v), topic_care(w.stakes_weight, v))
+  w = gov.p.weights
+  return stance(args, w, None, causal_log_odds(gov.p.causal, w.stakes_weight), w.stakes_weight)
 
 
 def test_typical_review_moves_a_stance_as_much_as_people_move():
@@ -1049,7 +1048,7 @@ def _v1_prompts():
   return out
 
 
-V1_HASHES = {"review": "01303a2582a8a7ba", "desk": "a777fe48b99bc825", "turn_final": "fd07f2551675ea96",
+V1_HASHES = {"review": "722e4560316fb637", "desk": "a777fe48b99bc825", "turn_final": "fd07f2551675ea96",
              "turn_inner": "971a91546b47bbaa", "reflect": "878ac6372fda3d50", "ledger": "fbfb371ede772fa6",
              "turn": "431432ba2110b60f"}
 

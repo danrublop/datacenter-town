@@ -14,22 +14,19 @@ def _apart(a, b):
   return APART * sum(ROOM.get(k.partition(".")[0], 1) for k in (a, b)) / 2
 
 
-def feeds(causal, behind):
-  """[from, to]: what feeds what in the calculation, for the parts every resident has. behind: outcome -> the values that count for it."""
+def feeds(causal, outcomes):
+  """[from, to]: what feeds what in the calculation, for the parts every resident has. outcomes: the ones that count."""
   topics = dict.fromkeys(o.topic for o in causal.OUTCOMES.values())
-  values = dict.fromkeys((f"values.{v}", f"care.{causal.OUTCOMES[n].topic}") for n, shares in behind.items() for v in shares)
   return [["big_five.O", "anchoring"], ["big_five.O", "uptake"],
-          *(e for t in topics for e in ([f"stakes.{t}", f"care.{t}"], [f"stakes.{t}", "anchoring"], [f"topic.{t}", "stance"])), *map(list, values),
-          *(e for n in behind for e in ([f"care.{causal.OUTCOMES[n].topic}", f"effect.{n}"], [f"effect.{n}", f"topic.{causal.OUTCOMES[n].topic}"]))]
+          *(e for t in topics for e in ([f"stakes.{t}", f"care.{t}"], [f"stakes.{t}", "anchoring"], [f"topic.{t}", "stance"])),
+          *(e for n in outcomes for e in ([f"care.{causal.OUTCOMES[n].topic}", f"effect.{n}"], [f"effect.{n}", f"topic.{causal.OUTCOMES[n].topic}"]))]
 
 
 def _graph(causal):
   """Every shared part, and the links with their lengths. Parts that feed nothing hang together off to the side."""
-  ends = [(a, b, 1.0) for a, b in feeds(causal, {n: o.values for n, o in causal.OUTCOMES.items()})]
+  ends = [(a, b, 1.0) for a, b in feeds(causal, causal.OUTCOMES)]
   aside = [*(f"big_five.{k}" for k in "CEAN"), *UNUSED]
-  quiet = [f"values.{v}" for v in sorted(causal.UNMAPPED_VALUES)]
-  ends += [("trust", "uptake", 0.7), ("(aside)", "stance", 2.4), ("(quiet)", "stance", 2.0),
-           *((k, "(aside)", 0.4) for k in aside), *((k, "(quiet)", 0.4) for k in quiet)]
+  ends += [("trust", "uptake", 0.7), ("(aside)", "stance", 2.4), *((k, "(aside)", 0.4) for k in aside)]
   return list(dict.fromkeys(k for a, b, _ in ends for k in (a, b))), ends
 
 

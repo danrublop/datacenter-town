@@ -20,7 +20,7 @@ import re
 from dataclasses import replace
 from datetime import datetime
 
-from .causal import Link, causal_log_odds, topic_care
+from .causal import Link, causal_log_odds
 from .engine import reading, stance, trust_weight
 from .layers import OTHER, SEED, SELF, TOPICS, Argument, Fact
 from .recall import cosine
@@ -145,15 +145,14 @@ class Governor:
 
     def stance(self, topic=None):
         """Where they stand, computed from their reasons and causal beliefs."""
-        w, values = self.p.weights, self.p.disposition.values
-        causal = causal_log_odds(self.p.causal, w.stakes_weight, values, topic)
-        return stance(self.p.arguments, w, topic, causal, topic_care(w.stakes_weight, values))
+        w = self.p.weights
+        causal = causal_log_odds(self.p.causal, w.stakes_weight, topic)
+        return stance(self.p.arguments, w, topic, causal, w.stakes_weight)
 
     def reading(self):
         """Where they stand as a distribution (engine.reading), plus the last stance they said they felt."""
-        w, values = self.p.weights, self.p.disposition.values
-        out = reading(self.p.arguments, w, causal_log_odds(self.p.causal, w.stakes_weight, values),
-                      topic_care(w.stakes_weight, values))
+        w = self.p.weights
+        out = reading(self.p.arguments, w, causal_log_odds(self.p.causal, w.stakes_weight), w.stakes_weight)
         felt = [h["word"] for h in self.p.stance_history if h["kind"] == "felt"]
         return {**out, "felt": felt[-1] if felt else None}
 
