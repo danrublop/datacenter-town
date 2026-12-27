@@ -430,7 +430,7 @@ class ContextTests(SimpleTestCase):
     page = "You are Tom. It is 9:00 AM.\nYou see: no one.\n{}\n\nChoose what to do next. When"
     for text, kind in ((page.format("A new day is starting."), "morning"), (page.format("You have some free time (x)."), "free"),
                        (page.format("Maya is right here with you now."), "meet"), ("Tonight you thought this over about Maya:", "ledger"),
-                       ("Monday is over. Today you talked with Maya.", "reflect"), ("These memories of yours seem to go together:", "topics")):
+                       ("Monday is over. What happened today with Maya that you didn't expect?", "reflect"), ("These memories of yours seem to go together:", "topics")):
       self.assertEqual(context.prompt_kind("desk", "desk", text), kind)
 
   def test_every_prompt_is_read_from_the_code_and_needs_no_run(self):
@@ -439,9 +439,21 @@ class ContextTests(SimpleTestCase):
     self.assertEqual(set(prompts), set(context.KINDS))
     self.assertFalse([k for k, text in prompts.items() if re.search(r"!<INPUT|\{\w+\}|<types|<function|0000-00", text) and k not in ("action_sector", "action_arena")])
     self.assertFalse([k for k, text in prompts.items() if "!<INPUT" in text or "⟦" not in text])
-    for kind in ("meet", "morning", "free", "reflect", "ledger", "topics", "closing", "turn"):
-      source, operation = ("step", "run_gpt_generate_iterative_chat_utt") if kind in ("turn", "closing") else ("desk", "desk")
+    asked_as = {"turn": "run_gpt_generate_iterative_chat_utt", "closing": "run_gpt_generate_iterative_chat_utt", "point_judge": "point_judge", "thought_judge": "point_judge",
+                "review": "mind_review", "review_points": "mind_review", "review_trust": "mind_review", "news_facts": "mind_review"}
+    for kind in (*asked_as, "meet", "morning", "free", "think_over", "reflect", "ledger", "conceded", "topics"):
+      source, operation = "step", asked_as.get(kind, "desk")
       self.assertEqual(context.prompt_kind(source, operation, prompts[kind]), kind)
+
+  def test_the_page_shows_the_prompts_a_run_sends(self):
+    prompts = {k: v[0]["sections"] for k, v in json.loads(context.context_loops(RequestFactory().get("/")).content).items()}
+    text = {k: "".join(s["title"] + s["text"] for s in v) for k, v in prompts.items()}
+    for kind in ("meet", "turn", "look", "closing", "review_points", "review", "review_trust", "reflect", "ledger", "think_over", "morning", "free"):
+      self.assertIn("who they are, in their own words", text[kind], kind)
+    self.assertIn("## Your turn", text["turn"])
+    self.assertIn("this is your last line", text["closing"])
+    self.assertIn("- a lot: you accept it and it matters to you", text["review"])
+    self.assertIn("- water: the aquifer", text["point_judge"])
 
   def test_every_prompt_has_one_place_on_the_loops_page(self):
     page = Path(context.__file__).parent.parent.joinpath("templates/dashboard/dashboard.html").read_text()

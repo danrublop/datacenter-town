@@ -14,13 +14,15 @@ from types import SimpleNamespace as Fake
 from translator.dashboard import BACKEND_DIR
 
 ROOT = Path(BACKEND_DIR).resolve()
-BRIDGE, DESK, TURN, GPT = "mind_bridge.py", "mind/desk.py", "mind/turn.py", "persona/prompt_template/run_gpt_prompt.py"
+BRIDGE, DESK, TURN, V2, GPT = "mind_bridge.py", "mind/desk.py", "mind/turn.py", "mind/v2.py", "persona/prompt_template/run_gpt_prompt.py"
 BLANKS = {
-  "note": "who they are inside: values, stance, main reasons, stakes, news", "reasons": "their reasons", "causes": "what they believe causes what",
+  "begin": "for or against, how strongly, main reasons, news", "reasons": "their reasons", "causes": "what they believe causes what",
   "trust": "how much they trust them", "others": "other", "thoughts": "what they privately thought", "transcript": "the chat",
-  "nodes": "known causes and effects", "who": "what they value most", "prev": "what they thought last time", "when": "date of that thought",
+  "who": "the other, and how they know them", "prev": "what they thought last time", "when": "date of that thought",
   "earlier": "what the other said before", "news": "news they read", "open": "what is still open", "talks": "today's chats",
-  "reflection": "tonight's thought", "memories": "memories"}
+  "reflection": "tonight's thought", "memories": "memories", "points": "the points", "claims": "the points, each quoted", "sources": "other",
+  "thought": "what they thought", "items": "points, facts and notes that bear on it", "changes": "the changes they want to make",
+  "line": "the words", "again": "what a point heard before adds"}
 
 
 def blank(words):
@@ -74,10 +76,16 @@ def lift(path, *names, **given):
   found = {name: known[name] for name in names if name in known}
   if set(names) - set(found):
     raise LookupError(f"{path} no longer has {', '.join(sorted(set(names) - set(found)))}")
-  space = {"re": re, "json": json, "os": os, "datetime": datetime, "difflib": difflib, "print": lambda *_: None, "v2": Fake(ON=False), **given}
+  space = {"re": re, "json": json, "os": os, "datetime": datetime, "difflib": difflib, "print": lambda *_: None, "v2": path != V2 and words(), **given}
   body = sorted({id(n): n for n in found.values()}.values(), key=lambda n: n.lineno)
   exec(compile(ast.Module(body, []), path, "exec"), space)
   return Fake(**{name: space[name] for name in names})
+
+
+def words():
+  """mind/v2.py's words, with lists left in their written order."""
+  names = "LEVELS", "LEVEL_MEANS", "SURE", "CHANGE", "SURER", "AGAIN", "PAPER", "OFF_TOPIC", "TOPIC_MEANS", "meanings", "level_word"
+  return Fake(ON=True, MV=2, shuffled=lambda items, seed: list(items), **vars(lift(V2, *names)))
 
 
 def resident(name, hook=None):
@@ -89,14 +97,20 @@ def resident(name, hook=None):
   return Fake(scratch=scratch, desk_hook=hook, s_mem=Fake(tree={"town": {blank("places they know"): {}}}), a_mem=Fake(seq_chat=[]))
 
 
-def constant(path, name):
-  return getattr(lift(path, name), name).format_map(Fields())
+def constant(path, name, *parts, **given):
+  v2 = words()
+  given = Fields(given, topics=v2.meanings(v2.TOPIC_MEANS), levels=v2.meanings(v2.LEVEL_MEANS), steps=", ".join(lift("mind/engine.py", "STEP_NAMES").STEP_NAMES))
+  return getattr(lift(path, *parts, name), name).format_map(given).replace("⟧## ", "⟧\n\n## ").replace("⟧\n## ", "⟧\n\n## ")
+
+
+def system():
+  return blank("who they are, in their own words") + "\n\n"
 
 
 def desk(kind):
   asked = []
-  hook = Fake(places=lambda world: {}, maze=None, bridge=Fake(folder=""), FREE=Fake(search=bool), FREE_EVERY_MIN=0, MORNING_STEPS=0, DECLINE_COOLDOWN=0,
-              _moment=lambda _, persona, s, *a, **k: asked.append(s))
+  hook = Fake(places=lambda world: {}, maze=None, bridge=Fake(folder="", system=lambda _: system()), so_far=lambda *_: blank("what they did so far today"), FREE=Fake(search=bool), FREE_EVERY_MIN=0, MORNING_STEPS=0, DECLINE_COOLDOWN=0,
+              _moment=lambda kind, persona, s, *a, **k: asked.append({**s, "nudge": kind != "meet" and blank("news or a chat they haven't thought over yet")}))
   code = lift(BRIDGE, "_situation", "decide_talk", "free_time", "morning")
   hook._situation = partial(code._situation, hook)
   me, them = resident(NAME), resident(OTHER)
@@ -107,7 +121,7 @@ def desk(kind):
   page = lift(DESK, "page", "COMMANDS", QUERY="", personality_words=lambda _: blank("temperament"), values_words=lambda *_: blank("what they value most"),
               _lean=lambda _: blank("for or against, and how strongly"), comes_to_mind=lambda *_, **k: [{"ago": blank("how long ago"), "text": blank("memory")}]).page
   folder = Fake(files=lambda: files, read=lambda _: blank("plan"), gov=Fake(p=mind, stance=int))
-  return page(Fake(folder=folder, memories=[], embed=str, beliefs=list, graph=None), asked[0], [(blank("what they did"), blank("what came back"))])
+  return page(Fake(folder=folder, memories=[], embed=str, beliefs=list, graph=None, seed=lambda *_: ""), asked[0], [(blank("what they did"), blank("what came back"))])
 
 
 def sent(function, *people, **given):
@@ -131,18 +145,15 @@ IN_TOWN = {"map_for_world": str, "os": Fake(path=Fake(join=os.path.join, dirname
 
 
 def turn(leaving=False):
-  hook = Fake(turn_memories=lambda *_: f"- {blank('memory')}\n", turn=lambda persona, other, chat, prompt: (prompt, None))
-  me, them, said = resident(NAME, hook), resident(OTHER), [[OTHER, blank("what they said")]]
-  me.a_mem.seq_chat = [Fake(object=OTHER, created=Clock(), description=blank("what they talked about"), filling=said)]
-  contexts = []
-  clock = Fake(timedelta=lambda **_: None, datetime=Fake(strptime=lambda *_: Clock()))
-  speak = lift("persona/cognitive_modules/converse.py", "_one_utterance", "talk_context", "NEXT_UP_MIN", math=Fake(ceil=lambda _: blank("minutes")),
-               datetime=clock, next_up=lambda _: (blank("next thing in their day"), blank("time")),
-               run_gpt_generate_iterative_chat_utt=lambda *a: contexts.append(a[4]) or [{"utterance": "", "end": False}])._one_utterance
-  speak(None, me, them, {}, said, leaving)
-  town = Fake(access_tile=lambda _: {"sector": blank("place"), "arena": blank("room"), "world": "stony_brook"})
-  pick = lift(GPT, "town_template", **IN_TOWN).town_template
-  return sent("run_gpt_generate_iterative_chat_utt", town, me, them, {}, contexts[0], said, town_template=pick).replace("(yesterday)", f"({blank('how long ago')})")
+  code = lift(BRIDGE, "turn_prompt", "_fit", "size", "CHARS_PER_TOKEN", "TURN_BUDGETS", "TURN_MAX", "TURN_RULES", "TURN_FORMAT", get_logger=logging.getLogger,
+              talk_words=lambda _: blank("how they talk, by temperament"))
+  person = Fake(p=Fake(disposition=Fake(big_five=0)))
+  hook = Fake(TURN_BUDGETS=code.TURN_BUDGETS, TURN_MAX=code.TURN_MAX, TURN_RULES=code.TURN_RULES, TURN_FORMAT=code.TURN_FORMAT, shown={}, maze=Fake(access_tile=lambda _: {"sector": blank("place"), "arena": blank("room")}),
+              bridge=Fake(system=lambda _: system(), begin=lambda *_: Fields()["begin"], graphs={}, govs={NAME: person}), turn_memories=lambda *_: f"- {blank('memory')}")
+  me = resident(NAME)
+  me.a_mem.seq_chat = [Fake(object=OTHER, filling=[[NAME, blank("a point they made before")]])]
+  me.scratch.curr_tile = 1
+  return code.turn_prompt(hook, me, OTHER, [[OTHER, blank("what they said")]], {}, leaving).replace("\n\n\n", "\n")
 
 
 def look():
@@ -163,7 +174,7 @@ def day():
 
 
 def with_identity(template):
-  return blank("who they are, in their own words") + lift("mind/v2.py", "SYSTEM_END").SYSTEM_END + constant(BRIDGE, template)
+  return system() + constant(BRIDGE, template)
 
 
 def helper(name):
@@ -200,11 +211,13 @@ CHAT = blank("the chat")
 PROMPTS = {
   "meet": partial(desk, "meet"), "turn": turn, "look": look, "closing": partial(turn, True),
   "summarize_conversation": lambda: sent("run_gpt_prompt_summarize_conversation", resident(NAME), [[NAME, blank("what they said")], [OTHER, blank("what they said")]]),
-  "review_points": partial(with_identity, "POINTS_V2"), "review": partial(constant, BRIDGE, "SELF_REVIEW"), "review_trust": partial(with_identity, "TRUST_V2"),
+  "review_points": partial(with_identity, "POINTS_V2"), "news_facts": partial(constant, BRIDGE, "NEWS_FACTS"), "point_judge": partial(constant, BRIDGE, "JUDGE_V2", "JUDGE_SIDE", "JUDGE_NEW"),
+  "review": partial(with_identity, "REVIEW_V2"), "review_trust": partial(with_identity, "TRUST_V2"),
   "planning_thought_on_convo": lambda: sent("run_gpt_prompt_planning_thought_on_convo", resident(NAME), CHAT),
   "memo_on_convo": lambda: sent("run_gpt_prompt_memo_on_convo", resident(NAME), CHAT),
-  "reflect": partial(constant, BRIDGE, "REFLECT_PROMPT"), "ledger": partial(constant, BRIDGE, "LEDGER_PROMPT"),
+  "reflect": partial(with_identity, "REFLECT_V2"), "ledger": partial(with_identity, "LEDGER_V2"), "conceded": partial(constant, BRIDGE, "CONCEDED_V2", who=blank("speaker")),
   "topics": partial(constant, "mind/graph.py", "NAME_PROMPT"), "day": day, "morning": partial(desk, "morning"), "free": partial(desk, "free"),
+  "think_over": partial(with_identity, "THINK_V2"), "thought_judge": partial(constant, BRIDGE, "JUDGE_THOUGHT_V2", "JUDGE_SIDE", "JUDGE_NEW"),
   **{name: partial(helper, name) for name in (
     "event_poignancy", "chat_poignancy", "event_triple", "decide_to_react", "action_sector", "action_arena", "action_game_object", "pronunciatio",
     "act_obj_desc", "act_obj_event_triple", "task_decomp", "wake_up_hour", "daily_plan", "generate_hourly_schedule", "datacenter_stance")}}

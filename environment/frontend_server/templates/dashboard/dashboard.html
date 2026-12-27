@@ -9481,15 +9481,15 @@ const CTX_TOPICS = {water: "Water", bills: "Bills", jobs_tax: "Jobs and taxes", 
 const CTX_WEIGHTS = {anchoring: "Anchoring", uptake: "Uptake", reactivity: "Reactivity", drift_cap: "Drift cap"};
 const LP_NOTES = {"me.md": "w r?", "beliefs.md": "w r?", "causes.md": "w r?", "changes.md": "w r?", "people/<name>.md": "w r?", "plans.md": "r w?", "diary/<day>.md": "r? w?"};
 const LP_MIND = {"identity.json": "r", "beliefs.jsonl": "r", "causal.jsonl": "r"};
-const LP_TALK = {agent: {...LP_MIND, "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r", "associative_memory/nodes.json": "r"}};
+const LP_TALK = {agent: {"identity.json": "r", "beliefs.jsonl": "r", "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r", "associative_memory/nodes.json": "r"}};
 const LP_FOLDERS = {notes: "Their notes", agent: "Their data", persona: "Their memory", all: "Shared by everyone", town: "Town", run: "Run logs"};
 const LP_SELF = {agent: LP_MIND, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}};
 const CTX_LOOPS = {
   chat: {steps: [
-    ["Meets someone", "Decides whether to talk. A no holds for 30 game minutes.", "meet", {notes: LP_NOTES, agent: {"graph.jsonl": "r w?", "desk.jsonl": "w"}},
-      "where they are, who is there, plan, memories, notes", "one choice: act, or look something up first (4 at most)"],
+    ["Meets someone", "Decides whether to talk. A no holds for 30 game minutes.", "meet", {notes: LP_NOTES, agent: {"identity.json": "r", "graph.jsonl": "r w?", "desk.jsonl": "w"}, town: {"facts.txt": "r"}},
+      "who they are, where they are, who is there, plan, memories, notes", "one choice: act, or look something up first (4 at most)"],
     ["Says the next line", "A private thought and a spoken line.", "turn", LP_TALK,
-      "who they are, memories, their last chat, this chat so far", "what they think, what they say, and whether they leave"],
+      "who they are, where they stand, memories, points they already made, this chat so far", "what they think, what they say, and whether they leave"],
     ["Looks before answering", "Can look first, or answer or leave right here.", "look",
       {notes: {...Object.fromEntries(Object.keys(LP_NOTES).map((k) => [k, "r?"])), "diary/<day>.md": "r? w?"}, agent: {"graph.jsonl": "r w?", "turns.jsonl": "w"}},
       "all that Says the next line gets, plus titles of memories that came to mind", "one choice: look something up (3 at most), answer or leave"],
@@ -9500,8 +9500,12 @@ const CTX_LOOPS = {
   after: {steps: [
     ["Lists the other's points", "Each point with the words it came from.", "review_points", {agent: {"identity.json": "r"}, town: {"facts.txt": "r"}},
       "who they are, and the chat", "the other's points, each quoted, and their own positions"],
+    ["Lists the facts in the news", "Once for each news item, the first time it is needed.", "news_facts", {all: {"news.jsonl": "r", "bridge_state.json": "w"}},
+      "one news item, and no word on who asks", "each fact for or against the datacenter, quoted"],
+    ["A judge labels the points", "Only points about the datacenter that are new to them go on.", "point_judge", {agent: {"beliefs.jsonl": "r", "mind_log.jsonl": "w"}},
+      "the chat, the points, the reasons they already hold", "for each point: its side, its topic, and whether it is new"],
     ["Reviews the chat in private", "What the chat changed for them.", "review", {agent: {...LP_MIND, "relations.json": "r", "graph.jsonl": "r", "mind_log.jsonl": "w"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}},
-      "who they are, their reasons, causes and trust, the chat", "which points count and how much, what changed, how they stand"],
+      "who they are, where they stand, the chat, the points, and the reasons and causes these touch", "which points count and how much, what changed, how they stand"],
     ["Says how far they trust the other now", "One question after any chat, on any subject.", "review_trust", {agent: {"identity.json": "r", "relations.json": "r w", "mind_log.jsonl": "w"}, town: {"facts.txt": "r"}},
       "who they are, their trust so far, the chat", "much less to much more trust, with the other's own words that changed it"],
     ["Notes what to plan", "Once the chat's time is up in the town.", "planning_thought_on_convo", {persona: {"associative_memory/nodes.json": "w"}},
@@ -9510,9 +9514,11 @@ const CTX_LOOPS = {
       "the whole chat", "what they found interesting, in one sentence"]]},
   night: {steps: [
     ["Thinks someone over", "One thought for each person they chatted with that day.", "reflect", {agent: {"identity.json": "r", "graph.jsonl": "r w?", "graph_log.jsonl": "w"}, all: {"news.jsonl": "r"}, persona: {"associative_memory/nodes.json": "r"}},
-      "today's chats, their last thought, what is still open, news", "what matters most about today, in 3 to 5 sentences"],
+      "who they are, today's chats, their last thought, what is still open, news", "what surprised them and what to say next time, in 3 to 5 sentences"],
     ["Goes over promises", "What was promised or left open, and what changed.", "ledger", {agent: {"identity.json": "r", "beliefs.jsonl": "r w?", "graph.jsonl": "r w?", "graph_log.jsonl": "w", "mind_log.jsonl": "w?"}, all: {"news.jsonl": "r", "stances.jsonl": "w?"}},
-      "tonight's thought, today's chats, open items, their reasons", "what is settled, what is new, which reasons changed"],
+      "who they are, tonight's thought, today's chats, open items, new points, the reasons these touch", "what is settled, what is new, which reasons changed"],
+    ["Checks a concession", "Only when they noted that someone gave ground.", "conceded", {agent: {"graph_log.jsonl": "w"}},
+      "the chat, and the words quoted", "yes or no: did the speaker change their own mind"],
     ["Names new trends", "Only trends that are new or changed a lot.", "topics", {agent: {"graph.jsonl": "r w", "graph_log.jsonl": "w"}},
       "up to 8 memories of the trend", "a name and a short summary; then unused links fade"],
     ["Rewrites status and plan", "Four questions, one after the other.", "day", {agent: {...LP_MIND, "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r w"}},
@@ -9520,15 +9526,19 @@ const CTX_LOOPS = {
   morning: {steps: [
     ["Picks a wake-up time", "The first question of each new day.", "wake_up_hour", {...LP_SELF, persona: {"scratch.json": "r"}},
       "who they are, and their daily habits", "the hour they wake up"],
-    ["Plans the morning", "Before the hourly schedule is made.", "morning", {notes: LP_NOTES, agent: {"graph.jsonl": "r w?", "desk.jsonl": "w"}, persona: {"scratch.json": "r w"}},
-      "the time, plan, memories, notes, places they know", "one choice: start the day, or look first (8 at most)"],
-    ["Plans the first day", "Only on the first day. Later days use the plan made at night.", "daily_plan", {...LP_SELF, town: {"facts.txt": "r", "rules.txt": "r"}, persona: {"scratch.json": "r w"}},
+    ["Plans the morning", "Before the hourly schedule is made.", "morning", {notes: LP_NOTES, agent: {"identity.json": "r", "graph.jsonl": "r w?", "desk.jsonl": "w"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r w"}},
+      "who they are, the time, plan, memories, notes, places they know", "one choice: start the day, or look first (8 at most)"],
+    ["Plans the day", "Each morning, in broad strokes.", "daily_plan", {...LP_SELF, town: {"facts.txt": "r", "rules.txt": "r"}, persona: {"scratch.json": "r w"}},
       "who they are, their habits, their wake-up time, the town's rules", "the rest of the day in broad strokes, with times"],
     ["Fills in the hours", "Asked once for each hour they are awake.", "generate_hourly_schedule", {...LP_SELF, town: {"facts.txt": "r", "rules.txt": "r"}, persona: {"scratch.json": "r w"}},
       "who they are, the plan for the day, the hours filled in so far, the town's rules", "what they do in that hour"]]},
   free: {steps: [
-    ["Chooses where to spend it", "A place, or carrying on.", "free", {notes: LP_NOTES, agent: {"graph.jsonl": "r w?", "desk.jsonl": "w"}, persona: {"scratch.json": "r"}},
-      "the time, plan, memories, notes, places they know", "one choice: go, carry on, or look first (2 at most)"]]},
+    ["Chooses where to spend it", "A place, or carrying on.", "free", {notes: LP_NOTES, agent: {"identity.json": "r", "graph.jsonl": "r w?", "desk.jsonl": "w"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r"}},
+      "who they are, the time, plan, memories, notes, places they know", "one choice: go, carry on, or look first (2 at most)"],
+    ["Thinks something over", "After a thought they chose to have, in free time or in the morning.", "think_over", {notes: {"people/<name>.md": "r", "plans.md": "r", "diary/<day>.md": "r"}, agent: {...LP_MIND, "relations.json": "r w?", "mind_log.jsonl": "w"}, all: {"news.jsonl": "r", "stances.jsonl": "w?"}},
+      "who they are, the thought, and what they heard, read or noted that bears on it", "which reasons, causes or trust it changed, and because of what"],
+    ["A judge checks the changes", "Only changes with a good cause are kept.", "thought_judge", {agent: {"beliefs.jsonl": "r", "mind_log.jsonl": "w"}},
+      "the thought, the changes, the words each one rests on", "for each change: its side, whether it is new, and whether it fits"]]},
   daily: {flat: true, steps: [
     ["Splits an activity", "An activity of an hour or more becomes small steps.", "task_decomp", {...LP_SELF, persona: {"scratch.json": "r w"}},
       "who they are, the next hours of their day, the activity and its minutes", "a list of small steps, each with its minutes"],
@@ -9555,7 +9565,7 @@ const CTX_LOOPS = {
   judge: {flat: true, steps: [
     ["Judges the stance", "A judge reads what they said and remember, and scores it.", "datacenter_stance", {persona: {"scratch.json": "r", "associative_memory/nodes.json": "r"}, run: {"opinions.jsonl": "w"}},
       "their name and age, and what they said and remember about the datacenter", "a category, a score from 0 to 100, and why. No score if the record doesn't say"]]}};
-const LP_HELPERS = ["wake_up_hour", "daily_plan", "generate_hourly_schedule", "summarize_conversation", "planning_thought_on_convo", "memo_on_convo"];
+const LP_HELPERS = ["news_facts", "point_judge", "thought_judge", "conceded", "wake_up_hour", "daily_plan", "generate_hourly_schedule", "summarize_conversation", "planning_thought_on_convo", "memo_on_convo"];
 const DT_LATER = "What they have done so far appears after a first look.";
 const DT_NOTES = {meet: DT_LATER, morning: DT_LATER, free: DT_LATER, look: DT_LATER, turn: "Skipped if they already answered in Looks before answering. Otherwise what they looked at is added before the output format."};
 
@@ -9792,11 +9802,11 @@ const townFace = (name) => rosterOrder().includes(name) ? `<img src="${sprite(na
 const townPerson = (name) => `<span class="tn-person">${townFace(name)}${esc(name)}</span>`;
 const TOWN_NOTE = ["wake_up_hour", "daily_plan", "generate_hourly_schedule", "turn", "look", "closing", "review", "day", "task_decomp", "event_poignancy", "chat_poignancy"];
 const TOWN_SEEN = {
-  "facts.txt": {steps: TOWN_NOTE},
+  "facts.txt": {steps: [...TOWN_NOTE, "meet", "morning", "free", "review_points", "review_trust", "think_over", "reflect", "ledger"]},
   "rules.txt": {steps: ["daily_plan", "generate_hourly_schedule", "action_sector", "action_arena"]},
   "places.json": {part: "Only the names and opening hours.", steps: ["morning", "free"]},
   plan: {part: "Only the names of places they know.", steps: ["action_sector"]},
-  news: {part: "Only agents who got it, and only their latest 5.", steps: [...TOWN_NOTE, "reflect", "ledger"]},
+  news: {part: "Only agents who got it, and only their latest 5.", steps: [...TOWN_NOTE, "news_facts", "think_over", "reflect", "ledger"]},
   whisper: {part: "No fixed step. Agents who got it keep it as a memory, and it can come up in any prompt that uses memories.", steps: []},
   later: {part: "Not given to anyone yet.", steps: []}};
 function townDoc(text) {
@@ -10318,7 +10328,6 @@ function dtSteps(tab = ctx.tab) {
   return [...steps, ...lo.sent.kinds.filter((k) => !known.has(k.kind)).map((k) => [esc(k.label), "Only this run's own examples exist. There is no general wording for it.", k.kind, {}, "", ""])];
 }
 const dtStep = (i) => dtSteps()[i - 1];
-const dtTag = (kind) => ["review_points", "review_trust"].includes(kind) ? "v2 only" : "";
 let dtWords = null, dtAsking = false;
 async function dtLoad() {
   if (dtWords || dtAsking) return;
@@ -10418,8 +10427,8 @@ function loMain(problem) {
   if (turned) ($("lo-main").querySelector(`[data-lo-step="${turned}"]:enabled`) || $("lo-main").querySelector("[data-lo-step]:enabled"))?.focus();
 }
 function loSide() {
-  const [, text, kind, files, given, asked] = dtStep(+ctx.dt), side = $("dt-side"), tag = dtTag(kind), helper = CTX_LOOPS[ctx.tab].flat || LP_HELPERS.includes(kind);
-  side.innerHTML = `<h3>About this prompt</h3><p>${text}${tag && ` <span class="pv-src">${tag}</span>`}</p>
+  const [, text, kind, files, given, asked] = dtStep(+ctx.dt), side = $("dt-side"), helper = CTX_LOOPS[ctx.tab].flat || LP_HELPERS.includes(kind);
+  side.innerHTML = `<h3>About this prompt</h3><p>${text}</p>
     ${given ? `<h3>What goes in and out</h3>${miFacts([["Asked of", helper ? "A helper, not the agent" : "The agent"], ["Gets", ctxCap(given)], ["Answers", ctxCap(asked)]])}` : ""}
     ${Object.keys(files).length ? `<h3>Files it uses</h3><dl class="lo-files">${Object.keys(LP_FOLDERS).filter((f) => files[f]).map((f) => `<dt>${LP_FOLDERS[f]}</dt>${Object.entries(files[f]).map(([name, modes]) => `<dd>${esc(name)}</dd><dd>${LP_MODES[modes]}</dd>`).join("")}`).join("")}</dl>` : ""}`;
   side.scrollTop = 0;
