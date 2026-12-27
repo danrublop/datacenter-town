@@ -228,7 +228,7 @@ def stance_points(p, formula="today", cares=None):
     for i, a, x in zip(g["members"], points, parts):
       share = (x / sum(parts) if sum(parts) else 1 / len(points)) if g["heard"] else 1
       out.append({"part": "heard" if g["heard"] else "reasons", "topic": a.topic, "text": a.claim, "push": term * share,
-                  "strength": a.strength, "who": a.source_person if g["heard"] else None, "trust": a.trust,
+                  "strength": a.strength, "who": a.source_person if g["heard"] else None, "trust": a.trust, "t": a.t,
                   "keys": [f"reason.{i}", *([f"trust.{g['members'][0]}"] if g["heard"] else [])]})
   for n, c in outcomes.items():
     o, effect = causal.OUTCOMES[n], p.causal.effect(causal.ROOT, n)
@@ -254,9 +254,7 @@ def mind_sum(p, formula):
   pushes = topic_pushes(p, formula)
   stance = _stance(pushes)
   return {"big_five": p.disposition.big_five, "weights": _numbers(p.weights),
-          "points": stance_points(p, formula),
-          "pushes": pushes, "stance": stance, "word": _mind("governor").stance_word(stance), "controls": _controls(p),
-          "links": [[link.src, link.dst, link.sign] for link in p.causal.links.values()]}
+          "pushes": pushes, "stance": stance, "word": _mind("governor").stance_word(stance)}
 
 
 SWEEP = (0.0, 0.25, 0.5, 0.75, 1.0)
@@ -284,10 +282,10 @@ def mind_dots(p, formula):
   fed = {"big_five.O": reasons + told, "anchoring": reasons, "uptake": told, "trust": told,
          **{f"stakes.{t}": x for t, x in topics.items()}}
 
-  def add(key, value, sums=(), push=None, keys=(), **more):
+  def add(key, value, sums=(), push=None, **more):
     ends = [math.tanh(x / 2) for x in (*sums, now)]
     dots[key] = {"id": key, "value": value, "swing": round(max(ends) - min(ends), 6),
-                 "keys": list(keys), "push": fed.get(key, 0.0) if push is None else push, **more}
+                 "push": fed.get(key, 0.0) if push is None else push, **more}
 
   def weighed(name, x):
     q = copy.copy(p)
@@ -297,23 +295,22 @@ def mind_dots(p, formula):
 
   for key, value in controls.items():
     if key == "big_five.O" or key.startswith("stakes."):
-      add(key, value, sweep([key], cares if key == "big_five.O" else None), keys=[key])
+      add(key, value, sweep([key], cares if key == "big_five.O" else None))
   for name in ("uptake",) if p.weights.prior else ("anchoring", "uptake"):
     low, high = (end(getattr(w, name) for w in spread) for end in (min, max))
-    add(name, getattr(p.weights, name), [total(weighed(name, low + (high - low) * x), cares) for x in SWEEP],
-        keys=["big_five.O", *([f"stakes.{max(p.weights.stakes_weight, key=p.weights.stakes_weight.get)}"] if name == "anchoring" else [])])
+    add(name, getattr(p.weights, name), [total(weighed(name, low + (high - low) * x), cares) for x in SWEEP])
   for topic, push in topics.items():
-    add(f"topic.{topic}", None, [now - push], push, [f"stakes.{topic}"], topic=topic)
+    add(f"topic.{topic}", None, [now - push], push, topic=topic)
   people = [controls[k] for k in heard] or [r.get("trust", 0.5) for r in p.relations.people.values()]
-  add("trust", sum(people) / len(people) if people else None, sweep(heard), keys=heard)
+  add("trust", sum(people) / len(people) if people else None, sweep(heard))
   for x in points:
     if x["part"] == "causes":
       side, care = causal.OUTCOMES[x["text"]].valence, cares[1][x["text"]]
       sure = lambda v, x=x: changed_persona(p, dict.fromkeys(x["keys"], v)).causal.effect(causal.ROOT, x["text"])
       sums = [now - x["push"] + side * care * sure(v) for v in SWEEP] if x["keys"] else [now]
-      add(f"effect.{x['text']}", x["effect"], sums, x["push"], x["keys"], topic=x["topic"])
+      add(f"effect.{x['text']}", x["effect"], sums, x["push"], topic=x["topic"])
     else:
-      add(x["keys"][0], x["strength"], sweep(x["keys"][:1]), x["push"], x["keys"], topic=x["topic"], text=x["text"], who=x["who"])
+      add(x["keys"][0], x["strength"], sweep(x["keys"][:1]), x["push"], topic=x["topic"], text=x["text"], who=x["who"], t=x["t"])
   add("stance", math.tanh(now / 2), push=now)
   own = {k: x for k, x in dots.items() if k.startswith("reason.")}
   at = places(causal, {k: own[k]["topic"] for k in sorted(own, key=lambda k: int(k[7:]))})
@@ -491,6 +488,9 @@ def context_mind(request, sim):
     steps = at and _run_minds(*run)[1].get(name)
     if steps:
       p = _mind_at(steps, at)
+    formula = request.GET.get("formula")
+    if formula in FORMULAS:
+      return JsonResponse({**mind_sum(p, formula), **mind_dots(p, formula), "peaks": _peaks(*run, name, formula)})
     controls = _controls(p)
     changes = parse_changes(request.GET.get("set"), controls)
   except Unavailable as e:
@@ -500,9 +500,6 @@ def context_mind(request, sim):
   recorded = [] if start else [(r["stance"][name], r.get("time")) for r in _read_jsonl(f"storage/{sim}/minds/stances.jsonl")
                                if name in (r.get("stance") or {})]
   changed = changed_persona(p, changes)
-  if request.GET.get("formula") in FORMULAS:
-    return JsonResponse({**mind_sum(changed, request.GET["formula"]), **mind_dots(changed, request.GET["formula"]),
-                         "peaks": _peaks(*run, name, request.GET["formula"])})
   reply = {"has": has, "controls": controls, "changes": changes, "now": stance_parts(changed)}
   if "set" in request.GET:
     before = _written(p)

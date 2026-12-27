@@ -51,6 +51,9 @@ class ContextTests(SimpleTestCase):
   def mind(self, agent=TOM, changes=None, **query):
     return self.get(context.context_mind, agent=agent, **query, **({} if changes is None else {"set": json.dumps(changes)}))
 
+  def saved(self, name=TOM):
+    return self.layers.Persona.load(f"storage/run/minds/{name}")
+
   def test_unchanged_sliders_give_the_stored_stance(self):
     for name in (TOM, MAYA):
       _, d = self.mind(name)
@@ -84,8 +87,9 @@ class ContextTests(SimpleTestCase):
     self.assertEqual((d["formula"], d["matches"], [a["name"] for a in d["agents"]]), ("today", True, [TOM, MAYA]))
     tom = d["agents"][0]
     self.assertEqual(list(tom["trust"]), [MAYA])
-    self.assertAlmostEqual(sum(x["push"] for x in tom["points"]), sum(sum(x.values()) for x in tom["pushes"].values()), places=12)
-    self.assertEqual([(x["who"], x["trust"]) for x in tom["points"] if x["part"] == "heard"], [(MAYA, .3)] * 2)
+    points = context.stance_points(self.saved())
+    self.assertAlmostEqual(sum(x["push"] for x in points), sum(sum(x.values()) for x in tom["pushes"].values()), places=12)
+    self.assertEqual([(x["who"], x["trust"]) for x in points if x["part"] == "heard"], [(MAYA, .3)] * 2)
     self.assertEqual((tom["trust"][MAYA], round(tom["stance"], 4)), (0.5, tom["recorded"]))
     older = {n: round(context._stance(context.topic_pushes(self.layers.Persona.load(f"storage/run/minds/{n}"), "run")), 4) for n in (TOM, MAYA)}
     Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": "t", "stance": older}) + "\n")
@@ -136,7 +140,7 @@ class ContextTests(SimpleTestCase):
   def test_the_map_at_an_earlier_time_keeps_its_places_and_scale(self):
     self.log_a_run(self.REVIEWS)
     self.assertEqual([context._when(t) for t in self.tom_at("start")[1]["times"]], [context._when(when) for when, _ in self.REVIEWS])
-    maps = [self.get(context.context_mind, agent=TOM, formula="today", set="{}", **({"at": when} if when else {}))[1]
+    maps = [self.get(context.context_mind, agent=TOM, formula="today", **({"at": when} if when else {}))[1]
             for when in ("start", *(when for when, _ in self.REVIEWS), None)]
     self.assertEqual(maps[-2]["dots"], maps[-1]["dots"])
     self.assertLess(len(maps[0]["dots"]), len(maps[-1]["dots"]))
@@ -185,32 +189,37 @@ class ContextTests(SimpleTestCase):
           gaps += 1
     self.assertEqual(gaps, 14)
 
-  def test_the_pushes_add_up_and_a_what_if_matches_the_agents_page(self):
-    changes = {"big_five.O": .9, "reason.0": .1, "reason.3": .9, "trust.3": 1, "values.green": 1, "stakes.water": 1, "cause.0": 1}
+  def test_the_pushes_add_up_and_match_the_agents_page(self):
     for name in (TOM, MAYA):
-      for change in ({}, *({k: v} for k, v in changes.items() if k != "trust.3" or name == TOM), changes if name == TOM else {}):
-        change = {k: v for k, v in change.items() if k in self.mind(name)[1]["controls"]}
-        page = self.mind(name, change)[1]["now"]
-        for formula in context.FORMULAS:
-          flow = self.mind(name, change, formula=formula)[1]
-          by_topic = {t: sum(x["push"] for x in flow["points"] if x["topic"] == t) for t in flow["pushes"]}
-          for t, parts in flow["pushes"].items():
-            self.assertAlmostEqual(by_topic[t], sum(parts.values()), places=12)
-          self.assertAlmostEqual(math.tanh(sum(by_topic.values()) / 2), flow["stance"], places=12)
-          if formula == "today":
-            self.assertAlmostEqual(flow["stance"], page["stance"], places=12)
+      page = self.mind(name)[1]["now"]
+      for formula in context.FORMULAS:
+        flow, points = self.mind(name, formula=formula)[1], context.stance_points(self.saved(name), formula)
+        by_topic = {t: sum(x["push"] for x in points if x["topic"] == t) for t in flow["pushes"]}
+        for t, parts in flow["pushes"].items():
+          self.assertAlmostEqual(by_topic[t], sum(parts.values()), places=12)
+        self.assertAlmostEqual(math.tanh(sum(by_topic.values()) / 2), flow["stance"], places=12)
+        if formula == "today":
+          self.assertAlmostEqual(flow["stance"], page["stance"], places=12)
     start = next(a for a in self.get(context.context_minds)[1]["agents"] if a["name"] == TOM)
-    same = self.mind(changes={}, formula="today")[1]
+    same = self.mind(formula="today")[1]
     self.assertEqual({k: start[k] for k in start if k in same}, {k: same[k] for k in same if k in start})
 
-  def dots(self, name=TOM, changes=None, formula="today"):
-    return {x["id"]: x for x in self.mind(name, changes or {}, formula=formula)[1]["dots"]}
+  def test_the_map_ignores_changes_and_says_who_said_each_point_and_when(self):
+    p = self.saved()
+    p.arguments[3] = context.replace(p.arguments[3], t="February 13, 2023, 11:00:00")
+    p.save(f"storage/run/minds/{TOM}")
+    dots = self.dots()
+    self.assertEqual([(dots[k]["who"], dots[k]["t"]) for k in ("reason.0", "reason.3")], [(None, None), (MAYA, "February 13, 2023, 11:00:00")])
+    self.assertEqual(self.mind(changes={"reason.0": 0}, formula="today"), self.mind(formula="today"))
+
+  def dots(self, name=TOM, formula="today"):
+    return {x["id"]: x for x in self.mind(name, formula=formula)[1]["dots"]}
 
   def test_the_map_is_the_same_every_time_and_its_pushes_add_up(self):
     for formula in context.FORMULAS:
-      for name, changes in ((TOM, {}), (MAYA, {}), (TOM, {"big_five.O": 1, "reason.0": 0, "stakes.water": 1})):
-        dots = self.dots(name, changes, formula)
-        self.assertEqual(dots, self.dots(name, changes, formula))
+      for name in (TOM, MAYA):
+        dots = self.dots(name, formula)
+        self.assertEqual(dots, self.dots(name, formula))
         topics = {k[6:]: x["push"] for k, x in dots.items() if k.startswith("topic.")}
         self.assertAlmostEqual(dots["stance"]["push"], sum(topics.values()), places=12)
         self.assertAlmostEqual(math.tanh(dots["stance"]["push"] / 2), dots["stance"]["value"], places=12)
@@ -226,8 +235,6 @@ class ContextTests(SimpleTestCase):
     self.assertEqual(len(tom), 29)
     self.assertEqual(tom, at(self.dots(MAYA)))
     self.assertEqual(run, {k: tom[k] for k in run})
-    moved = self.dots(changes={"big_five.O": 1, "reason.0": 0})
-    self.assertEqual({k: x["at"] for k, x in moved.items()}, {k: x["at"] for k, x in self.dots().items()})
     causal = context._mind("causal")
     before = mind_layout.shared_places(causal)
     mind_layout.shared_places.cache_clear()
@@ -241,7 +248,7 @@ class ContextTests(SimpleTestCase):
 
   def test_reasons_follow_care_only_in_todays_formula(self):
     for formula in context.FORMULAS:
-      feeds = self.mind(changes={}, formula=formula)[1]["feeds"]
+      feeds = self.mind(formula=formula)[1]["feeds"]
       self.assertEqual(any(a.startswith("stakes.") and b.startswith("reason.") for a, b in feeds), formula == "today")
 
   def test_dot_sizes_are_how_far_each_part_moves_the_stance(self):
@@ -256,10 +263,11 @@ class ContextTests(SimpleTestCase):
           tried = [context._stance(context.topic_pushes(context.changed_persona(p, {key: x / 4}), formula)) for x in range(5)] + [stance]
           self.assertAlmostEqual(dots[key]["swing"], max(tried) - min(tried), places=3, msg=f"{formula} {name} {key}")
     self.assertEqual(self.dots()["effect.local control"]["swing"], 0)
-    self.assertEqual(self.dots(changes={"reason.3": 0, "reason.4": 0})["trust"]["swing"], 0)
+    silent = context.changed_persona(self.saved(), {"reason.3": 0, "reason.4": 0})
+    self.assertEqual({x["id"]: x["swing"] for x in context.mind_dots(silent, "today")["dots"]}["trust"], 0)
 
   def test_dot_pushes_match_the_points_and_topics_care_is_the_minds_own(self):
-    now, p = self.mind(changes={}, formula="today")[1], context._mind("layers").Persona.load(f"storage/run/minds/{TOM}")
+    now, p = self.mind(formula="today")[1], context._mind("layers").Persona.load(f"storage/run/minds/{TOM}")
     dots = {x["id"]: x for x in now["dots"]}
     self.assertAlmostEqual(math.tanh(sum(x["push"] for k, x in dots.items() if k.startswith(("reason.", "effect."))) / 2), now["stance"], places=5)
     for topic, value in p.weights.stakes_weight.items():
@@ -270,17 +278,18 @@ class ContextTests(SimpleTestCase):
   def test_values_count_only_in_the_formula_of_older_runs(self):
     changes = {k: 1 for k in self.mind()[1]["controls"] if k.startswith("values.")}
     self.assertEqual(self.mind(changes=changes)[1]["now"], self.mind(changes={})[1]["now"])
-    stance = lambda formula, set: self.mind(changes=set, formula=formula)[1]["stance"]
+    stance = lambda formula, changes: context.mind_sum(context.changed_persona(self.saved(), changes), formula)["stance"]
     self.assertEqual(stance("today", changes), stance("today", {}))
     self.assertNotEqual(stance("run", changes), stance("run", {}))
 
-  def test_each_point_names_the_sliders_that_move_it(self):
-    before = self.mind(changes={}, formula="today")[1]
-    self.assertEqual([x["keys"] for x in before["points"] if x["part"] == "heard"], [["reason.3", "trust.3"], ["reason.4", "trust.3"]])
-    for i, point in enumerate(before["points"]):
+  def test_each_point_names_the_numbers_that_move_it(self):
+    p = self.saved()
+    points, controls = context.stance_points(p), context._controls(p)
+    self.assertEqual([x["keys"] for x in points if x["part"] == "heard"], [["reason.3", "trust.3"], ["reason.4", "trust.3"]])
+    for i, point in enumerate(points):
       for key in point["keys"]:
-        after = self.mind(changes={key: 0 if before["controls"][key] else 1}, formula="today")[1]
-        self.assertNotEqual(after["points"][i]["push"], point["push"], (point["text"], key))
+        after = context.stance_points(context.changed_persona(p, {key: 0 if controls[key] else 1}))
+        self.assertNotEqual(after[i]["push"], point["push"], (point["text"], key))
 
   def test_the_stance_chart_gets_every_saved_mind_stance(self):
     rows = [{"time": "t", "stance": {TOM: -.5}, "reading": {}}, {"time": "u", "stance": {TOM: -.4}}]
@@ -387,7 +396,7 @@ class ContextTests(SimpleTestCase):
     d = self.mind()[1]
     self.assertEqual((d["older_weights"], d["prior"]["draw_seed"]), ([], 4))
     self.assertNotIn("anchoring", self.dots())
-    self.assertNotIn("anchoring", {end for link in self.mind(changes={}, formula="today")[1]["feeds"] for end in link})
+    self.assertNotIn("anchoring", {end for link in self.mind(formula="today")[1]["feeds"] for end in link})
 
   def test_inputs_are_checked_and_held_in_range(self):
     self.assertEqual(self.mind(changes={"big_five.O": 7})[1]["changes"], {"big_five.O": 1.0})
