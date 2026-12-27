@@ -1916,17 +1916,23 @@ body { background: var(--panel); }
 .mm-core { fill: var(--panel); stroke: var(--c); stroke-width: 2; }
 #mind-side .kn-tops-head { min-height: 26px; }
 #mind-side .kn-tops-acts > span { padding-right: var(--space-2); }
-#mind-list .kn-top-row { grid-template-columns: 8px minmax(0, 1fr) auto 12px; }
-#mind-list .kn-top-row svg { width: 12px; height: 12px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#mind-list .kn-top-row.on svg { transform: rotate(180deg); }
-#mind-list .kn-top-row.on span { white-space: normal; }
-#mind-list :is(.kn-top-row, .side-drop) { flex: none; scroll-margin-block: var(--space-5) var(--space-4); }
-#mind-list .side-sub { padding-block: 2px var(--space-2); }
+#mind-list { gap: 2px; interpolate-size: allow-keywords; }
+#mind-list > * { flex: none; }
+#mind-list :is(.side-row, .side-drop) { scroll-margin-block: var(--space-5) var(--space-4); }
+#mind-list .side-row { gap: var(--space-2); font: inherit; color: var(--faint); }
+#mind-list .side-row:hover { color: var(--muted); }
+#mind-list .side-row[aria-expanded="true"] { background: var(--row-on); color: var(--ink-2); }
+#mind-list .side-row b { font-weight: inherit; font-variant-numeric: tabular-nums; }
+#mind-list .side-row svg { width: 12px; height: 12px; stroke-width: 2; transition: transform 220ms ease-in-out; }
+#mind-list .side-row[aria-expanded="true"] svg { transform: rotate(180deg); }
 #mind-list .side-sub::after { left: 11px; }
-#mind-list .side-sub .side-row { height: auto; min-height: 20px; padding-left: 24px; background: none; color: var(--muted); font-size: inherit; line-height: 16px; cursor: default; }
-.mm-i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+#mind-list .side-drop:not(.closed) .side-row { height: auto; }
+#mind-list .side-sub .side-row { padding-left: 24px; background: none; color: var(--faint); cursor: default; }
+@media (prefers-reduced-motion: reduce) { #mind-list .side-row svg { transition: none; } }
+.mm-i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.mm-fact > * { padding-block: 7px; line-height: 18px; }
 .mm-fact > :first-child { flex: none; }
-.mm-fact { justify-content: space-between; gap: var(--space-2); }
+.mm-fact { justify-content: space-between; }
 .mm-fact > :last-child { color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
 .pv-for { color: var(--up); }
 .pv-against { color: var(--down); }
@@ -7595,8 +7601,8 @@ const mindGroup = (x) => { const kind = x.id.split(".")[0]; return x.who ? "hear
 const mindSwatch = (tone) => `<i class="mm-i" style="--c:${tone}"></i>`;
 const mindKey = () => `<div class="kn-legend"><div class="kn-key">${[["var(--up)", "For"], ["var(--down)", "Against"]].map(([tone, text]) => `<span>${mindSwatch(tone)}${text}</span>`).join("")}</div></div>`;
 function mindRowHtml(x, a) {
-  const n = x.swing * 50, on = x.id === mind.open;
-  return `<button class="kn-top-row${on ? " on" : ""}" type="button" data-mind-row="${esc(x.id)}" aria-expanded="${on}" style="--c:${mindTone(x)}"${mindTip(`${mindName(x)}\n${mindAbout(x)}`)}>${mindSwatch(mindTone(x))}<span>${esc(mindName(x))}</span><b>${x.swing && n < 1 ? "&lt;1" : Math.round(n)}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${on ? agFold(true, mindFacts(x, a)) : ""}`;
+  const n = x.swing * 50;
+  return `<button class="side-row" type="button" data-mind-row="${esc(x.id)}" aria-expanded="false"${mindTip(`${mindName(x)}\n${mindAbout(x)}`)}>${mindSwatch(mindTone(x))}<span class="side-label">${esc(mindName(x))}</span><b>${x.swing && n < 1 ? "&lt;1" : Math.round(n)}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${agFold(false, mindFacts(x, a))}`;
 }
 function mindListHtml(a) {
   const dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing);
@@ -7618,9 +7624,21 @@ function mindOpen(id) {
   if (id) mind.at = id;
   renderMind();
   const row = mindListRow(id || was);
-  if (id) for (const el of [row?.nextElementSibling, row]) el?.scrollIntoView({block: "nearest"});
   if (listed) row?.focus({preventScroll: true});
+  mindGrow.disconnect();
+  if (row) mindGrow.observe(row.nextElementSibling);
+}
+const mindGrow = new ResizeObserver(() => {
+  const row = mindListRow(mind.open);
+  if (row) for (const el of [row.nextElementSibling, row]) el.scrollIntoView({block: "nearest"});
   markListEnd($("mind-list"));
+});
+function mindFold() {
+  for (const row of $("mind-list").querySelectorAll("[data-mind-row]")) {
+    const on = row.dataset.mindRow === mind.open;
+    row.setAttribute("aria-expanded", String(on));
+    row.nextElementSibling.classList.toggle("closed", !on);
+  }
 }
 const mindListRow = (id) => [...$("mind-list").querySelectorAll("[data-mind-row]")].find((b) => b.dataset.mindRow === id);
 const mindDot = (id) => [...$("mind-map").querySelectorAll("[data-mind-dot]")].find((g) => g.dataset.mindDot === id);
@@ -7667,7 +7685,7 @@ function renderMind() {
   paint(map, ready ? mindMapHtml(a, map.clientWidth - 8, map.clientHeight - MIND_KEY_H) + mindKey()
     : emptyMsg(!d ? "Loading…" : d.error ? esc(d.error) : !mindSaved() ? `No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.` : a ? "The map couldn't be worked out." : "Loading…"));
   if (held && !map.contains(document.activeElement)) mindDot(held)?.focus();
-  if (ready) { paint($("mind-list"), mindListHtml(a)); markListEnd($("mind-list")); }
+  if (ready) { paint($("mind-list"), mindListHtml(a)); mindFold(); markListEnd($("mind-list")); }
   if (want && !want.dots && !mind.busy) mindParts();
 }
 $("p-mind").addEventListener("click", (e) => {

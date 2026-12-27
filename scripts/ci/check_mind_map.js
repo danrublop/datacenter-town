@@ -20,21 +20,22 @@ for (const [open, ids] of [[null, ["stance", "reason.0", "trust"]], ["effect.noi
   assert.deepEqual(shown.dots.map((x) => x.id), ids, "a part shows if it moves the score at any time in the run, or is open");
   assert.equal(shown.feeds.length, ids.length - 2, "no line goes to a hidden part");
 }
-const listHtml = new Function("mind", `const esc = String, info = String, ctxCap = String, BIG_FIVE = [], agFold = (open, rows) => "<fold>" + rows.join("") + "</fold>", firstName = (n) => n.split(" ")[0], parseGameTime = String, dayTime = (t) => "at " + t;
+const listHtml = new Function("mind", `const esc = String, info = String, ctxCap = String, BIG_FIVE = [], agFold = (open, rows) => (open ? "<open>" : "<fold>") + rows.join("") + "</fold>", firstName = (n) => n.split(" ")[0], parseGameTime = String, dayTime = (t) => "at " + t;
 ${part(/const MIND_TOPICS = .*/)}\n${part(/const mindTopic = .*/)}\n${part(/const MIND_PARTS = [\s\S]*?\};/)}\n${part(/const MIND_GROUPS = .*/)}\n${part(/function mindName\([\s\S]*?\n\}/)}\n${part(/function mindAbout\([\s\S]*?\n\}/)}
 ${part(/const mindReach = .*/)}\n${part(/const mindPush = .*/)}\n${part(/const mindTone = .*/)}\n${part(/const mindGroup = .*/)}\n${part(/const mindSwatch = .*/)}\n${part(/const mindTip = .*/)}
 ${part(/function mindRowHtml\([\s\S]*?\n\}/)}\n${part(/function mindListHtml\([\s\S]*?\n\}/)}\n${part(/function mindFacts\([\s\S]*?\n\}/)}\nreturn mindListHtml;`);
 const tom = {name: "Tom W", feeds: [["reason.0", "topic.water"], ["reason.1", "topic.water"], ["trust", "reason.1"], ["topic.water", "stance"]], dots: [
   {id: "stance", value: -.46, push: -1, swing: 0}, {id: "topic.water", value: null, push: -1, swing: .4, topic: "water"}, {id: "trust", value: .3, push: .2, swing: .1},
   {id: "reason.0", value: .7, push: -1.2, swing: .5, topic: "water", text: "wells", who: null, t: null}, {id: "reason.1", value: .1, push: .2, swing: .1, topic: "water", text: "capped", who: "Maya O", t: "Mon"}]};
-const facts = (open) => {
-  const folds = listHtml({open, d: {formula: "today"}})(tom).split("<fold>");
-  assert.equal(folds.length, open ? 2 : 1, "one dropdown at a time, none when nothing is picked");
-  if (!open) return;
-  assert.ok(folds[0].lastIndexOf(`data-mind-row="${open}" aria-expanded="true"`) === folds[0].lastIndexOf("data-mind-row="), "the dropdown sits right under its own row");
-  return [...folds[1].split("</fold>")[0].matchAll(/<span>(.*?)<\/span><span>(.*?)<\/span>/g)].map((m) => m.slice(1));
-};
-facts(null);
+const listed = listHtml({d: {formula: "today"}})(tom);
+assert.ok(!/<open>|aria-expanded="true"/.test(listed), "every dropdown is drawn closed, so opening one eases");
+const facts = (id) => [...listed.split(`data-mind-row="${id}"`)[1].split("</button><fold>")[1].split("</fold>")[0].matchAll(/<span>(.*?)<\/span><span>(.*?)<\/span>/g)].map((m) => m.slice(1));
+const rows = ["topic.water", "reason.0", "reason.1"].map((id) => ({dataset: {mindRow: id}, setAttribute(k, v) { this[k] = v; }, nextElementSibling: {classList: {toggle(k, v) { this[k] = v; }}}}));
+const fold = new Function("mind", "$", `${part(/function mindFold\([\s\S]*?\n\}/)}\nmindFold();`);
+for (const open of ["reason.0", "reason.1", null]) {
+  fold({open}, () => ({querySelectorAll: () => rows}));
+  for (const row of rows) assert.deepEqual([row["aria-expanded"], row.nextElementSibling.classList.closed], [String(row.dataset.mindRow === open), row.dataset.mindRow !== open], "one dropdown at a time, right under its own row, none when nothing is picked");
+}
 assert.deepEqual(facts("reason.0"), [["Value", "0.70"], ["Pushes now", "Against, 28 points"], ["Feeds", "Water"], ["Said by", "Tom"], ["When", "Before the run"]]);
 assert.deepEqual(facts("reason.1"), [["Value", "0.10"], ["Pushes now", "For, 4 points"], ["Feeds", "Water"], ["Said by", "Maya"], ["Last heard", "at Mon"]]);
 assert.deepEqual(facts("trust"), [["Value", "0.30"], ["They push now", "For, 4 points"], ["Feeds", "1 heard point"]]);
