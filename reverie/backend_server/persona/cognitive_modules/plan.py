@@ -547,12 +547,6 @@ def _long_term_planning(persona, new_day):
   if new_day == "First day": 
     if hook:
       hook.morning(persona, wake_up_hour)
-    # Bootstrapping the daily plan for the start of then generation:
-    # if this is the start of generation (so there is no previous day's 
-    # daily requirement, or if we are on a new day, we want to create a new
-    # set of daily requirements.
-    persona.scratch.daily_req = generate_first_daily_plan(persona, 
-                                                          wake_up_hour)
   elif new_day == "New day":
     thoughts = []
     if hook:   # first, so the day's identity revision sees the night's reflections
@@ -560,10 +554,7 @@ def _long_term_planning(persona, new_day):
     revise_identity(persona, thoughts)
     if hook:   # after revise_identity, which rewrites the plan requirement
       hook.morning(persona, wake_up_hour)
-
-    # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - TODO
-    # We need to create a new daily_req here...
-    persona.scratch.daily_req = persona.scratch.daily_req
+  persona.scratch.daily_req = generate_first_daily_plan(persona, wake_up_hour)
 
   # Based on the daily_req, we create an hourly schedule for the persona, 
   # which is a list of todo items with a time duration (in minutes) that 
