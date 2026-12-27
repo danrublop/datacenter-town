@@ -9,7 +9,7 @@ Writes under storage/<sim>/experiment/:
   - outcomes.jsonl
   - opinions.jsonl
   - cognition.jsonl and llm_calls.jsonl (when cognitive tracing is enabled)
-  - checkpoints/ (periodic full persona state, when tracing is enabled)
+  - checkpoints/ (a copy of each saved state, when tracing is enabled)
   - whispers.jsonl and whisper_mentions.jsonl (whisper_plan.py, whisper_trace.py)
 """
 import json
@@ -174,54 +174,8 @@ class ExperimentLogger:
                 if error is not None else None),
     })
 
-  def forget_trace_after(self, step):
-    """A fork starts at its saved step; discard copied, unsaved future rows."""
-    for name in ("cognition.jsonl", "llm_calls.jsonl"):
-      path = self._path(name)
-      try:
-        with open(path, encoding="utf-8") as f:
-          rows = []
-          for line in f:
-            if not line.strip():
-              continue
-            try:
-              row = json.loads(line)
-              if isinstance(row, dict):
-                rows.append(row)
-            except json.JSONDecodeError:
-              continue
-      except OSError:
-        continue
-      kept = [row for row in rows if _row_before_step(row, step)]
-      if len(kept) != len(rows):
-        tmp = f"{path}.tmp"
-        try:
-          with open(tmp, "w", encoding="utf-8") as f:
-            for row in kept:
-              f.write(json.dumps(row, ensure_ascii=False) + "\n")
-          os.replace(tmp, path)
-        except OSError:
-          try:
-            os.remove(tmp)
-          except OSError:
-            pass
-    checkpoint_root = self._path("checkpoints")
-    try:
-      for name in os.listdir(checkpoint_root):
-        if not name.startswith("step_"):
-          continue
-        try:
-          checkpoint_step = int(name[len("step_"):])
-        except ValueError:
-          continue
-        if checkpoint_step > step:
-          shutil.rmtree(os.path.join(checkpoint_root, name), ignore_errors=True)
-    except OSError:
-      pass
-    self._trace_sequence = self._last_trace_sequence()
-
-  def write_checkpoint(self, step, curr_time, personas, reason="periodic"):
-    """Save a replayable persona state without replacing the live save."""
+  def write_checkpoint(self, step, curr_time, state, reason="periodic"):
+    """Keeps a copy of a saved state folder (personas, minds, where the logs ended) under checkpoints/."""
     if not self.trace_enabled:
       return False
     root = self._path("checkpoints")
@@ -232,11 +186,7 @@ class ExperimentLogger:
     tmp = f"{final}.tmp-{uuid.uuid4().hex}"
     backup = f"{final}.old-{uuid.uuid4().hex}"
     try:
-      os.makedirs(tmp, exist_ok=False)
-      for name, persona in personas.items():
-        target = os.path.join(tmp, "personas", name, "bootstrap_memory")
-        os.makedirs(os.path.join(target, "associative_memory"), exist_ok=True)
-        persona.save(target)
+      shutil.copytree(state, tmp)
       with open(os.path.join(tmp, "checkpoint.json"), "w", encoding="utf-8") as f:
         json.dump({"run": self.sim_code, "step": step,
                    "simulation_time": _format_time(curr_time),
@@ -382,16 +332,6 @@ def _format_time(value):
   if hasattr(value, "strftime"):
     return value.strftime("%B %d, %Y, %H:%M:%S")
   return str(value)
-
-
-def _row_before_step(row, step):
-  value = row.get("step")
-  if value is None:
-    return True
-  try:
-    return int(value) < step
-  except (TypeError, ValueError):
-    return True
 
 
 def _json_safe(value):

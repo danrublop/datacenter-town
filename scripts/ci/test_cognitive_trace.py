@@ -25,18 +25,6 @@ def rows(path):
     return [json.loads(line) for line in f if line.strip()]
 
 
-class FakePersona:
-  def save(self, target):
-    os.makedirs(os.path.join(target, "associative_memory"), exist_ok=True)
-    for relative in ("scratch.json", "spatial_memory.json",
-                     "associative_memory/nodes.json",
-                     "associative_memory/kw_strength.json",
-                     "associative_memory/embeddings.json"):
-      path = os.path.join(target, relative)
-      with open(path, "w", encoding="utf-8") as f:
-        json.dump({}, f)
-
-
 class CognitiveTraceTests(unittest.TestCase):
   def tearDown(self):
     set_experiment_logger(None)
@@ -101,39 +89,32 @@ class CognitiveTraceTests(unittest.TestCase):
       self.assertEqual(row["result"]["response"], "selected action")
       self.assertEqual(row["usage"]["input_tokens"], 12)
 
-  def test_sequence_continues_and_fork_discards_unsaved_future(self):
+  def test_sequence_continues_across_restarts(self):
     with tempfile.TemporaryDirectory() as root:
       logger = self.logger(root, trace_enabled=True)
       for step in (4, 5, 6):
         logger.set_step(step)
         logger.log_cognition("plan")
-      checkpoint_root = os.path.join(root, "experiment", "checkpoints")
-      os.makedirs(os.path.join(checkpoint_root, "step_00000004"))
-      os.makedirs(os.path.join(checkpoint_root, "step_00000006"))
-      disabled_fork = self.logger(root, trace_enabled=False)
-      self.assertEqual(disabled_fork._trace_sequence, 3)
-      disabled_fork.forget_trace_after(5)
-      self.assertEqual([r["step"] for r in rows(os.path.join(
-        root, "experiment", "cognition.jsonl"))], [4])
-      self.assertTrue(os.path.isdir(os.path.join(checkpoint_root, "step_00000004")))
-      self.assertFalse(os.path.exists(os.path.join(checkpoint_root, "step_00000006")))
       restarted = self.logger(root, trace_enabled=True)
       restarted.set_step(5)
       restarted.log_cognition("plan")
       self.assertEqual([r["sequence"] for r in rows(os.path.join(
-        root, "experiment", "cognition.jsonl"))], [1, 2])
+        root, "experiment", "cognition.jsonl"))], [1, 2, 3, 4])
 
   def test_checkpoint_is_atomic_and_not_duplicated(self):
     with tempfile.TemporaryDirectory() as root:
       logger = self.logger(root, trace_enabled=True, checkpoint_every=100)
       now = datetime.datetime(2023, 2, 13, 10)
-      personas = {"Rachel Nguyen": FakePersona()}
-      self.assertTrue(logger.write_checkpoint(100, now, personas))
-      self.assertFalse(logger.write_checkpoint(100, now, personas))
-      self.assertTrue(logger.write_checkpoint(100, now, personas, reason="save"))
+      state = tempfile.mkdtemp(dir=root)
+      with open(os.path.join(state, "scratch.json"), "w") as f:
+        json.dump({}, f)
+      self.assertTrue(logger.write_checkpoint(100, now, state))
+      self.assertFalse(logger.write_checkpoint(100, now, state))
+      self.assertTrue(logger.write_checkpoint(100, now, state, reason="save"))
       checkpoint = os.path.join(root, "experiment", "checkpoints",
                                 "step_00000100")
       self.assertTrue(os.path.isfile(os.path.join(checkpoint, "checkpoint.json")))
+      self.assertTrue(os.path.isfile(os.path.join(checkpoint, "scratch.json")))
       with open(os.path.join(checkpoint, "checkpoint.json")) as f:
         self.assertEqual(json.load(f)["reason"], "save")
       self.assertFalse(any(".tmp-" in name for name in os.listdir(

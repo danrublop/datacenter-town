@@ -87,6 +87,12 @@ class RuleLog:
   def __init__(self, path):
     self.path, self.active = path, {}
 
+  def going_on(self):
+    return {name: list(now.values()) for name, now in self.active.items()}
+
+  def go_on(self, saved):
+    self.active = {name: {(b["rule"], b["place"]): b for b in now} for name, now in saved.items()}
+
   def update(self, name, sector, when, rules, invited=()):
     now = {(b["rule"], b["place"]): b for b in rules.breaks(name, sector, when, invited)}
     was = self.active.get(name, {})
@@ -104,6 +110,12 @@ class EncounterLog:
   ("start", with the place), one when they part ("end", with whether they talked)."""
   def __init__(self, path, near=4):
     self.path, self.near, self.active = path, near, {}
+
+  def going_on(self):
+    return [[*pair, e] for pair, e in self.active.items()]
+
+  def go_on(self, saved):
+    self.active = {(a, b): e for a, b, e in saved}
 
   def update(self, where, when):
     """where: {name: (tile, sector, chatting_with)} for this step."""

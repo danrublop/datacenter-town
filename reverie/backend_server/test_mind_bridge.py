@@ -648,11 +648,14 @@ def test_turn_state_survives_a_resume():
   b, hook, tom, asked = _turn_setup(iter(["say: No."]))
   hook.emotion_on = True
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine, honestly."]], TURN_PROMPT)
-  felt, counts = dict(hook.felt), list(hook.turn_counts)
+  hook.angry_at[("Tom Whitaker", "Maya Okonkwo")] = (0.8, tom.scratch.curr_time, 30)
+  felt, counts, angry = dict(hook.felt), list(hook.turn_counts), dict(hook.angry_at)
+  b.put, b.facts_in, b.marks = {("Tom Whitaker", "news", "point")}, {"news": [{"point": "point"}]}, {"Tom Whitaker": 7}
   assert felt and counts[0] > 0
   b.save()
   again = DeskHook(MindBridge(NAMES, os.path.dirname(b.folder)), None, lambda t: [1, 0, 0])
-  assert again.felt == felt and again.turn_counts == counts
+  assert again.felt == felt and again.turn_counts == counts and again.angry_at == angry
+  assert (again.bridge.put, again.bridge.facts_in, again.bridge.marks) == (b.put, b.facts_in, b.marks)
 
 
 def test_topic_clusters_and_nightly_naming():

@@ -250,13 +250,13 @@ with tempfile.TemporaryDirectory() as tmp:
   # -- Forking ------------------------------------------------------------------
   path = os.path.join(tmp, "fork", "experiment", "whispers.jsonl")
   add(path, "before", ["Maya"], "saved", None)
-  whisper_plan.append(path, [{"op": "sent", "id": "before", "agent": "Maya"},
-                             {"op": "saved", "step": 10}])
+  whisper_plan.append(path, [{"op": "sent", "id": "before", "agent": "Maya"}])
+  saved = os.path.getsize(path)
   add(path, "after", ["Maya", "Tom"], "not saved", None)
   add(path, "waiting", ["Tom"], "still to come", game_time(500))
   whisper_plan.append(path, [{"op": "sent", "id": "after", "agent": "Maya"},
                              {"op": "failed", "id": "after", "agent": "Tom", "error": "x"}])
-  whisper_plan.forget_unsaved(path)
+  whisper_plan.forget_unsaved(path, saved)
   by_id = {w["id"]: w for w in whisper_plan.summarize(whisper_plan.read(path))}
   check(by_id["before"]["status"] == "sent", "a saved delivery must stay delivered in a fork")
   check(by_id["after"]["left"] == ["Maya", "Tom"],
@@ -268,7 +268,7 @@ with tempfile.TemporaryDirectory() as tmp:
   add(path, "n", ["Maya"], "said at step 500")
   whisper_plan.append(path, [{"op": "started", "id": "n", "time": game_time(500)},
                              {"op": "sent", "id": "n", "agent": "Maya", "time": game_time(500)}])
-  whisper_plan.forget_unsaved(path)
+  whisper_plan.forget_unsaved(path, 0)
   w = whisper_plan.summarize(whisper_plan.read(path))[0]
   check(w["at"] == game_time(500) and w["status"] == "scheduled",
         f"a forgotten 'now' whisper must keep its original time and restart: {w}")
@@ -436,17 +436,6 @@ with tempfile.TemporaryDirectory() as tmp:
   check(trace.check({"step": 9, "speakers": ["Maya", "Tom"], "utterances": []}, judge_says({})) is None,
         "an empty transcript is not a conversation")
 
-  # A fork only keeps what its agents' saved memory can have heard.
-  trace.forget_unsaved(6)
-  rows = whisper_plan.read(trace.path)
-  check([r["step"] for r in rows] == [4, 5], f"rows from the fork's step on must go: {rows}")
-  asked.clear()
-  trace.check(convo(9, "Denise", "Luis"), judge_says({}))
-  check(len(asked) == 1, "what was heard before the fork still counts")
-  trace.forget_unsaved(5)
-  asked.clear()
-  trace.check(convo(9, "Denise", "Luis"), judge_says({}))
-  check(not asked, "what was heard after the fork point no longer counts")
 
   # The check above finds its lines by splitting on newlines, so a turn with one in
   # it must not shift the numbering.
@@ -536,11 +525,6 @@ with tempfile.TemporaryDirectory() as tmp:
   except OSError:
     pass
   check(reverie.usage.context == before, f"context must be restored after an error: {reverie.usage.context}")
-
-  # -- save() marks the plan, but creates no file for runs without one ----------
-  empty = whisper_plan.Plan(os.path.join(tmp, "no-plan"))
-  empty.mark_saved(5)
-  check(not os.path.exists(empty.path), "a run with no whispers must not grow a plan file")
 
   # -- A half-written row is not read ------------------------------------------
   path = os.path.join(tmp, "partial.jsonl")

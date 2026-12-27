@@ -41,14 +41,6 @@ class WhisperTrace:
     self._size = None
     self._heard = {}
 
-  def forget_unsaved(self, step):
-    """A fork starts from saved memory at <step>, so a conversation from that step
-    on never happened to its agents, and can't have told them anything."""
-    rows = whisper_plan.read(self.path)
-    keep = [row for row in rows if row.get("step", 0) < step]
-    if len(keep) != len(rows):
-      whisper_plan.rewrite(self.path, keep)
-
   def _heard_in_conversation(self):
     """Who heard each whisper in conversation. Read again only when the file grows."""
     size = os.path.getsize(self.path) if os.path.exists(self.path) else 0

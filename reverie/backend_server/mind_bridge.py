@@ -292,6 +292,11 @@ class MindBridge:
         self.graphs = {n: MemoryGraph.load(os.path.join(self.folder, n, "graph.jsonl")) for n in self.govs}
         self.seen = set()
         self.marks = {}
+        path = os.path.join(self.folder, "bridge_state.json")
+        if os.path.exists(path):
+            with open(path) as f:
+                state = json.load(f)
+            self.put, self.facts_in, self.marks = {tuple(x) for x in state["put"]}, state["facts_in"], state["marks"]
         path = os.path.join(self.folder, "news.jsonl")
         self.news = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
 
@@ -907,13 +912,19 @@ class MindBridge:
         with open(os.path.join(self.folder, "stances.jsonl"), "a") as f:
             f.write(json.dumps(row) + "\n")
 
-    def save(self):
+    def save(self, to=None):
+        """The minds as they are now, into `to` (default: the run's own minds folder); their logs always go on in the run's."""
+        to = to or self.folder
+        os.makedirs(to, exist_ok=True)
+        with open(os.path.join(to, "bridge_state.json"), "w") as f:
+            json.dump({"put": sorted(self.put), "facts_in": self.facts_in, "marks": self.marks}, f)
         if getattr(self, "hook", None):
-            self.hook.save_state()
+            self.hook.save_state(to)
         for name, g in self.govs.items():
+            g.p.save(os.path.join(to, name))
+            self.graphs[name].save(os.path.join(to, name, "graph.jsonl"))
             d = os.path.join(self.folder, name)
-            g.p.save(d)
-            self.graphs[name].save(os.path.join(d, "graph.jsonl"))
+            os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, "mind_log.jsonl"), "a") as f:
                 for entry in g.log:
                     f.write(json.dumps(entry) + "\n")
@@ -991,11 +1002,10 @@ If you leave, say how you take your leave, the way you really would."""
         bridge.hook = self
         self.load_state()
 
-    def save_state(self):
-        """Each resident's carried-over arousal and the inner-step counts, so a resumed run goes on from them."""
-        os.makedirs(self.bridge.folder, exist_ok=True)
-        with open(os.path.join(self.bridge.folder, "desk_state.json"), "w") as f:
-            json.dump({"turn_counts": self.turn_counts,
+    def save_state(self, to):
+        """Each resident's carried-over arousal, who it is angry at and the inner-step counts, so a resumed run goes on from them."""
+        with open(os.path.join(to, "desk_state.json"), "w") as f:
+            json.dump({"turn_counts": self.turn_counts, "angry_at": [[*who, v[0], str(v[1]), v[2]] for who, v in self.angry_at.items()],
                        "felt": {n: [v[0], str(v[1]), *v[2:]] for n, v in self.felt.items()}}, f)
 
     def load_state(self):
@@ -1003,6 +1013,7 @@ If you leave, say how you take your leave, the way you really would."""
         if os.path.exists(path):
             state = json.load(open(path))
             self.turn_counts = state["turn_counts"]
+            self.angry_at = {(n, o): (level, datetime.fromisoformat(t), half) for n, o, level, t, half in state["angry_at"]}
             self.felt = {n: (v[0], datetime.fromisoformat(v[1]), *v[2:]) for n, v in state["felt"].items()}
 
     @functools.lru_cache(None)

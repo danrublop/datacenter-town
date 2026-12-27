@@ -169,6 +169,8 @@ class Scratch:
     # destination tile. 
     # e.g., [(50, 10), (49, 10), (48, 10), ...]
     self.planned_path = []
+    self.desk_go = None
+    self.desk_free_at = None
 
     if check_if_file_exists(f_saved): 
       # If we have a bootstrap file, load that here. 
@@ -249,6 +251,9 @@ class Scratch:
 
       self.act_path_set = scratch_load["act_path_set"]
       self.planned_path = scratch_load["planned_path"]
+      self.desk_go = scratch_load.get("desk_go")
+      if scratch_load.get("desk_free_at"):
+        self.desk_free_at = datetime.datetime.fromisoformat(scratch_load["desk_free_at"])
 
 
   def save(self, out_json):
@@ -325,6 +330,8 @@ class Scratch:
 
     scratch["act_path_set"] = self.act_path_set
     scratch["planned_path"] = self.planned_path
+    scratch["desk_go"] = self.desk_go
+    scratch["desk_free_at"] = self.desk_free_at and self.desk_free_at.isoformat()
 
     with open(out_json, "w") as outfile:
       json.dump(scratch, outfile, indent=2) 

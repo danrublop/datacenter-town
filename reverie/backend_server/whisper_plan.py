@@ -16,7 +16,6 @@ other's work, and a run's plan travels with it when the run is forked.
    "node_id"}                                    the thought it became in the
                                                  agent's memory (if recorded)
   {"op": "failed", "id", "agent", "step", "time", "error"}
-  {"op": "saved", "step"}                        the agents' memory was saved
 
 No imports from the rest of the backend: the dashboard loads this file directly,
 the way it loads llm/usage.py, because the rest reaches utils.py and the API keys.
@@ -53,10 +52,11 @@ def rewrite(path, rows):
   os.replace(tmp, path)
 
 
-def read(path):
+def read(path, size=-1):
+  """The rows of a plan, or those in its first <size> bytes."""
   try:
     with open(path, "rb") as f:
-      lines = f.read().split(b"\n")
+      lines = f.read(size).split(b"\n")
   except OSError:
     return []
   rows = []
@@ -116,20 +116,10 @@ def next_due(whispers, now):
   return None
 
 
-def forget_unsaved(path):
-  """Drops delivery records written after the last save.
-
-  A fork starts from the agents' saved memory but copies this whole file. A
-  whisper delivered after that save isn't in the memory the fork loads, so
-  keeping its record would mark it sent to agents who never heard it. A "now"
-  whisper takes the time it first went out, so the fork hears it at the same
-  point in the story instead of as soon as it loads.
-  """
-  rows = read(path)
-  saved = [i for i, row in enumerate(rows) if row.get("op") == "saved"]
-  last_save = saved[-1] if saved else -1
-  unsaved = [row for i, row in enumerate(rows)
-             if i > last_save and row.get("op") in DELIVERY_OPS]
+def forget_unsaved(path, saved_size):
+  """Drops deliveries written after the last save, which the loaded memories never held; a "now" whisper keeps the time it first went out."""
+  rows, before = read(path), len(read(path, saved_size))
+  unsaved = [row for row in rows[before:] if row.get("op") in DELIVERY_OPS]
   if not unsaved:
     return
   first_sent = {}
@@ -137,7 +127,7 @@ def forget_unsaved(path):
     first_sent.setdefault(row.get("id"), row.get("time"))
   keep = []
   for i, row in enumerate(rows):
-    if i > last_save and row.get("op") in DELIVERY_OPS:
+    if i >= before and row.get("op") in DELIVERY_OPS:
       continue
     if row.get("op") == "add" and row.get("at") is None and row.get("id") in first_sent:
       row = {**row, "at": first_sent[row.get("id")]}
@@ -166,11 +156,3 @@ class Plan:
 
   def record(self, row):
     append(self.path, [row])
-
-  def forget_unsaved(self):
-    forget_unsaved(self.path)
-    self._size = None
-
-  def mark_saved(self, step):
-    if os.path.exists(self.path):
-      self.record({"op": "saved", "step": step})

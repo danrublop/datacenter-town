@@ -28,6 +28,7 @@ import argparse
 import os
 import random
 import shutil
+import tempfile
 import traceback
 import uuid
 
@@ -45,6 +46,7 @@ from dashboard_bridge import CommandFeed, record_result, write_state, load_setti
 from llm import usage
 import run_env
 import run_settings
+import run_state
 import whisper_plan
 from whisper_trace import WhisperTrace
 from town_rules import EncounterLog, TownRules, RuleLog, facts_for_maze
@@ -96,6 +98,8 @@ class ReverieServer:
     copyanything(fork_folder, sim_folder)
     # Git does not track empty dirs, so base sims ship without movement/.
     os.makedirs(f"{sim_folder}/movement", exist_ok=True)
+    run_state.rewind(sim_folder)
+    run_state.mark(sim_folder, sim_folder)
     log.info("Copied storage folder to %s", sim_folder)
 
     with open(f"{sim_folder}/reverie/meta.json") as json_file:  
@@ -137,6 +141,11 @@ class ReverieServer:
     self.town_rules = TownRules.for_maze(reverie_meta['maze_name'])
     self.rule_log = RuleLog(f"{sim_folder}/rule_breaks.jsonl") if self.town_rules else None
     self.encounter_log = EncounterLog(f"{sim_folder}/encounters.jsonl") if self.town_rules else None
+    if os.path.exists(f"{sim_folder}/reverie/going_on.json"):
+      with open(f"{sim_folder}/reverie/going_on.json") as f:
+        going_on = json.load(f)
+      self.rule_log.go_on(going_on["rules"])
+      self.encounter_log.go_on(going_on["encounters"])
     # v2 maps also give each resident a mind (mind/, mind_bridge.py); made on first use.
     self._minds = None
     
@@ -218,10 +227,6 @@ class ReverieServer:
       checkpoint_every=globals().get("cognitive_checkpoint_every_n_steps", 0),
       retrieval_candidate_limit=globals().get(
         "cognitive_trace_retrieval_candidate_limit", 50))
-    # The copied folder may contain activity after the parent's last save.
-    # The child starts from saved memory at self.step, so that future does not
-    # belong to the fork's history.
-    self.experiment_logger.forget_trace_after(self.step)
     self.experiment_logger.set_step(self.step, self.curr_time)
     self.experiment_logger.write_manifest({
       "start_step": self.step,
@@ -232,10 +237,7 @@ class ReverieServer:
     })
     set_experiment_logger(self.experiment_logger)
 
-    # Whispers planned from the dashboard. A fork inherits what is still
-    # scheduled, and redelivers anything its parent sent after its last save.
     self.whispers = whisper_plan.Plan(sim_folder)
-    self.whispers.forget_unsaved()
     self.news_ids = set()   # whispers that are news: once read, part of what the resident knows (MindBridge.add_news)
     news_file = run_settings.news_path(run_settings.current)
     if news_file:
@@ -246,59 +248,46 @@ class ReverieServer:
       whisper_plan.append(self.whispers.path,
                           [{"op": "add", "replaces": None, **n} for n in news if n["id"] not in have])
     self.whisper_trace = WhisperTrace(sim_folder, self.whispers)
-    self.whisper_trace.forget_unsaved(self.step)
     log.info(
       "Reverie ready: personas=%s step=%s time=%s maze=%s scenario=%s",
       reverie_meta["persona_names"], self.step, self.curr_time,
       reverie_meta["maze_name"], scenario_id)
 
 
-  def save(self): 
-    """
-    Save all Reverie progress -- this includes Reverie's global state as well
-    as all the personas.  
+  def write_state(self, folder):
+    """Writes everything a run needs to go on from here into <folder>, laid out like the run."""
+    meta = {"fork_sim_code": self.fork_sim_code,
+            "start_date": self.start_time.strftime("%B %d, %Y"),
+            "curr_time": self.curr_time.strftime("%B %d, %Y, %H:%M:%S"),
+            "sec_per_step": self.sec_per_step,
+            "maze_name": self.maze.maze_name,
+            "persona_names": list(self.personas.keys()),
+            "step": self.step,
+            "agent_models": run_env.agent_models}
+    os.makedirs(f"{folder}/reverie")
+    with open(f"{folder}/reverie/meta.json", "w") as outfile:
+      json.dump(meta, outfile, indent=2)
+    for persona_name, persona in self.personas.items():
+      memory = f"{folder}/personas/{persona_name}/bootstrap_memory"
+      os.makedirs(f"{memory}/associative_memory")
+      persona.save(memory)
+    if self.minds():
+      self.minds().save(f"{folder}/minds")
+    if self.town_rules:
+      with open(f"{folder}/reverie/going_on.json", "w") as outfile:
+        json.dump({"rules": self.rule_log.going_on(), "encounters": self.encounter_log.going_on()}, outfile)
+    run_state.mark(f"{fs_storage}/{self.sim_code}", folder)
 
-    INPUT
-      None
-    OUTPUT 
-      None
-      * Saves all relevant data to the designated memory directory
-    """
-    # <sim_folder> points to the current simulation folder.
-    sim_folder = f"{fs_storage}/{self.sim_code}"
+
+  def save(self):
+    """Saves the run at this step, whole or not at all."""
     log.info("Saving simulation %s at step=%s time=%s",
              self.sim_code, self.step, self.curr_time)
-
-    # Save Reverie meta information.
-    reverie_meta = dict() 
-    reverie_meta["fork_sim_code"] = self.fork_sim_code
-    reverie_meta["start_date"] = self.start_time.strftime("%B %d, %Y")
-    reverie_meta["curr_time"] = self.curr_time.strftime("%B %d, %Y, %H:%M:%S")
-    reverie_meta["sec_per_step"] = self.sec_per_step
-    reverie_meta["maze_name"] = self.maze.maze_name
-    reverie_meta["persona_names"] = list(self.personas.keys())
-    reverie_meta["step"] = self.step
-    reverie_meta["agent_models"] = run_env.agent_models
-    reverie_meta_f = f"{sim_folder}/reverie/meta.json"
-    with open(reverie_meta_f, "w") as outfile: 
-      outfile.write(json.dumps(reverie_meta, indent=2))
-
-    # Save the personas.
-    for persona_name, persona in self.personas.items(): 
-      save_folder = f"{sim_folder}/personas/{persona_name}/bootstrap_memory"
-      persona.save(save_folder)
-    if self.minds():
-      self.minds().save()
-
-    # Snapshot agent state + outcomes marker for experiment tracking.
-    if getattr(self, "experiment_logger", None):
-      self.experiment_logger.log_snapshots(
-        self.step, self.curr_time, self.personas)
-      self.experiment_logger.log_outcomes(
-        self.step, self.curr_time, self.personas, note="save")
-      self.experiment_logger.write_checkpoint(
-        self.step, self.curr_time, self.personas, reason="save")
-    self.whispers.mark_saved(self.step)
+    self.experiment_logger.log_snapshots(self.step, self.curr_time, self.personas)
+    self.experiment_logger.log_outcomes(self.step, self.curr_time, self.personas, note="save")
+    with run_state.saving(f"{fs_storage}/{self.sim_code}") as draft:
+      self.write_state(draft)
+      self.experiment_logger.write_checkpoint(self.step, self.curr_time, draft, reason="save")
     log.info("Save complete for %s", self.sim_code)
 
 
@@ -824,8 +813,9 @@ class ReverieServer:
 
           checkpoint_n = getattr(self.experiment_logger, "checkpoint_every", 0)
           if (checkpoint_n and self.step % checkpoint_n == 0):
-            self.experiment_logger.write_checkpoint(
-              self.step, self.curr_time, self.personas, reason="periodic")
+            with tempfile.TemporaryDirectory() as state:
+              self.write_state(state)
+              self.experiment_logger.write_checkpoint(self.step, self.curr_time, state)
 
           log.info("Step %s done in %.2fs -> next_step=%s",
                    self.step - 1, time.time() - step_t0, self.step)
