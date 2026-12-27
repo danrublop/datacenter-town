@@ -1897,6 +1897,8 @@ body { background: var(--panel); }
 .mt-id .mt-who { width: auto; margin-left: var(--space-2); }
 .mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
 .mt-hex { position: relative; min-height: 24px; }
+.pf-who { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: center; }
+.pf-who > .mt-hex { position: static; }
 .mt-hex > svg { display: block; margin: 0 auto; overflow: visible; }
 .mh-ring { fill: none; stroke: var(--line); }
 .mh-spoke { stroke: var(--line); }
@@ -6449,19 +6451,18 @@ function renderAgent() {
 function renderProfile() {
   const a = data?.sim?.agent;
   if (!a || a.name !== openAgent) return;
-  paint($("a-profile"), `<div class="mt-scroll">${mindSelfHtml(a)}${aboutHtml(a)}</div>`);
+  paint($("a-profile"), `<div class="mt-scroll">${aboutHtml(a, mindSelfHtml(a))}</div>`);
   markListEnd($("a-profile").firstElementChild);
 }
-function aboutHtml(a) {
+function aboutHtml(a, hex = "") {
   const p = a.persona, s = p?.survey || {}, words = p?.words || {}, stakes = p?.stakes || [], home = placeName(a.living_area) || place(a.living_area);
-  const own = (t) => String(t || "").replace(new RegExp(`^(${[a.name, a.first_name].filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}) `), "");
   const text = (t) => `<p class="mind-why">${namesHtml(ctxCap(String(t).trim()))}</p>`, card = (x) => `<div class="m-card mind-box">${x}</div>`;
   const head = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
-  const rows = [["Age, home", [a.age, home, home && s.household > 1 && `${s.household} people`].filter(Boolean).join(", ")], ["Traits", a.innate], ["Usual day", own(a.lifestyle)],
+  const rows = [["Age", a.age], ["Home", [home, home && s.household > 1 && `${s.household} people`].filter(Boolean).join(", ")], ["Traits", a.innate],
     ["Work", s.employment], ["School", s.education], ["Politics", [s.party, s.ideology].filter(Boolean).join(", ")], ["Cares about", !p && a.values], ["Changes mind", a.persuadability]].filter(([, v]) => v);
   const stake = stakes.length ? stakes.map((k) => card(`<div class="pf-stake"><span>${k.side ? `<span class="pv-${k.side}">${ctxCap(k.side)}</span>` : "Mixed"}<small>${esc(mindTopic(k.topic))}</small></span><p class="mind-why">${esc(String(k.text || "").trim())}</p></div>`)).join("") : a.stake ? card(text(a.stake)) : "";
   const said = [["actual", "Now"], ["aspire", "Wants to be"]].filter(([k]) => words[k]);
-  return `${a.learned ? card(text(a.learned)) : ""}${rows.length ? card(`<dl class="facts">${rows.map(([l, v]) => `<dt>${l}</dt><dd>${namesHtml(ctxCap(v))}</dd>`).join("")}</dl>`) : ""}
+  return `${a.learned ? card(text(a.learned)) : ""}${rows.length || hex ? card(`<div class="pf-who">${hex}<dl class="facts">${rows.map(([l, v]) => `<dt>${l}</dt><dd>${namesHtml(ctxCap(v))}</dd>`).join("")}</dl></div>`) : ""}
     ${stake ? head("At stake") + stake : ""}${said.length ? head("Own words") + card(said.map(([k, l]) => `<p class="mind-why"><small>${l}:</small> ${namesHtml(ctxCap(words[k].trim()))}</p>`).join("")) : ""}`;
 }
 
@@ -7657,13 +7658,14 @@ function mindOpen(id) {
 }
 const mindListRow = (id) => [...$("mind-list").querySelectorAll("[data-mind-row]")].find((b) => b.dataset.mindRow === id);
 const mindDot = (id) => [...$("mind-map").querySelectorAll("[data-mind-dot]")].find((g) => g.dataset.mindDot === id);
-function mindHex(values, axes, {color, r}) {
-  const left = 72, right = 102, reach = r * Math.cos(Math.PI / 6), W = Math.round(left + right + 16 + reach * 2), H = Math.round(r * 2 + 48), cx = left + 8 + reach, cy = H / 2;
+function mindHex(values, axes, {color, r, small}) {
+  const left = small ? 14 : 72, right = small ? 14 : 102, reach = r * Math.cos(Math.PI / 6), W = Math.round(left + right + 16 + reach * 2), H = Math.round(r * 2 + (small ? 28 : 48)), cx = left + 8 + reach, cy = H / 2;
   const at = (i, v) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * r * v, cy + Math.sin(a) * r * v]; };
   const pts = (f) => axes.map((ax, i) => at(i, f(ax)).map((x) => x.toFixed(1)).join(",")).join(" ");
   const shape = (vs) => pts(([k]) => Math.max(.03, Math.min(1, vs[k] ?? 0)));
   const labels = axes.map(([k, label, tag, tip], i) => {
     const [x, y] = at(i, 1), pole = i % 3 === 0, lx = pole ? cx : x + (x < cx ? -8 : 8), num = (values[k] ?? 0).toFixed(2), sub = `<tspan class="mh-num">${num}${tag ? ` · ${tag}` : ""}</tspan>`;
+    if (small) return `<text x="${lx.toFixed(1)}" y="${(pole ? y + (i ? 14 : -5) : y + 4).toFixed(1)}" text-anchor="${pole ? "middle" : x < cx ? "end" : "start"}" class="mh-label${tag === "wording" ? " dim" : ""}" data-tip="${esc(`${label} ${num}\n${tip}`)}">${esc(label[0])}</text>`;
     return `<text x="${lx.toFixed(1)}" y="${(pole ? y + (i ? 18 : -9) : y - 2).toFixed(1)}" text-anchor="${pole ? "middle" : x < cx ? "end" : "start"}" class="mh-label${tag === "wording" ? " dim" : ""}" data-tip="${esc(`${label} ${num}\n${tip}`)}">${esc(label)} ${pole ? sub : sub.replace("<tspan", `<tspan x="${lx.toFixed(1)}" dy="15"`)}</text>`;
   }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(axes.map(([k, l]) => `${l} ${(values[k] ?? 0).toFixed(2)}`).join(", "))}">${[1, .5].map((v) => `<polygon points="${pts(() => v)}" class="mh-ring"/>`).join("")}
@@ -7676,11 +7678,10 @@ function mindSelf(a) {
 }
 const mindHead = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
 const mindTip = (t) => t ? ` data-tip="${esc(t)}"` : "";
-const mindR = (w) => Math.floor(Math.max(48, Math.min(170, (w - 190) / 2 / Math.cos(Math.PI / 6))));
 function mindSelfHtml(a) {
   const m = mindSaved(), p = a.persona, label = `Open ${p?.start ? "starting" : "full"} mind`;
   const link = p ? `<button class="w-link pf-open" type="button" data-pf-open="${esc(a.name)}" data-pf-from="${p.start ? "start" : "run"}" aria-label="${label}" data-tip="${label}"><svg class="chev-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></button>` : "";
-  return `<div class="mt-hex">${m ? mindHex(mindSelf(m), MIND_SELF_AXES, {color: agentColor(m.name), r: mindR($("a-profile").clientWidth - 32)}) : ""}${link}</div>`;
+  return `<div class="mt-hex">${m ? mindHex(mindSelf(m), MIND_SELF_AXES, {color: agentColor(m.name), r: 62, small: true}) : ""}${link}</div>`;
 }
 function renderMind() {
   const map = $("mind-map"), who = `${mindSim()}|${openAgent}`;
