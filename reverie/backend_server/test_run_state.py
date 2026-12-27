@@ -2,6 +2,7 @@
 import json
 import os
 
+import reverie
 import run_state
 import whisper_plan
 from fake_town import Town
@@ -107,6 +108,50 @@ def test_a_save_that_fails_or_stops_halfway_is_never_mixed():
     child = town.start("run", "from_half")
     steps = {p.scratch.curr_time for p in child.personas.values()}
     assert child.step == 4 and len(steps) == 1 and not os.path.exists(town.path("from_half", "saving"))
+
+
+def test_notes_are_only_written_inside_the_runs_notes():
+  town = Town()
+  with town.models():
+    town.start()
+    path = town.path("run", "reverie", "saved.json")
+    for name in ("minds/Tom/notes/../../../../out.md", "minds/../../notes/x.md", "/tmp/clean2/out.md", "reverie/meta.json"):
+      with open(path, "w") as f:
+        json.dump({"logs": {}, "notes": {name: "x"}}, f)
+      try:
+        run_state.rewind(town.path("run"))
+        raise AssertionError(name)
+      except ValueError:
+        pass
+
+
+def test_a_checkpoint_has_no_vectors_and_a_run_can_go_on_from_it():
+  town = Town()
+  with town.models():
+    rs = town.start()
+    rs.start_server(3)
+    rs.save()
+    saved = tree(town.path("run"))
+    rs.start_server(3)
+    rs.save()
+    checkpoint = tree(town.path("run", "experiment", "checkpoints", "step_00000003"))
+    assert not [n for n in checkpoint if n.endswith(("embeddings.json", ".npz"))]
+    child = reverie.ReverieServer("run", "child", {}, None, 3)
+    now = tree(town.path("child"))
+    assert child.step == 3 and not [n for n in saved if n not in OWN + ("experiment/cognition.jsonl",) and not n.endswith(("embeddings.json", ".npz")) and now[n] != saved[n]]
+    for name, p in child.personas.items():
+      assert all(n.embedding_key in p.a_mem.embeddings for n in p.a_mem.id_to_node.values())
+      assert all(n["vec"] for n in child.minds().graphs[name].nodes.values() if n["kind"] == "memory")
+    child.start_server(1)
+    assert child.failed is None
+
+
+def test_only_steps_that_recalled_something_log_a_recall():
+  town = Town()
+  with town.models():
+    town.start().start_server(10)
+    phases = [(r["phase"], bool(r["outputs"].get("retrieved"))) for r in town.rows("run", "experiment", "cognition.jsonl") if r["phase"] in ("perceive", "retrieve")]
+    assert ("retrieve", True) in phases and ("retrieve", False) not in phases and len(phases) > 20
 
 
 def test_what_was_going_on_is_remembered():

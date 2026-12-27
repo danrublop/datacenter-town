@@ -75,7 +75,8 @@ class ReverieServer:
                fork_sim_code,
                sim_code,
                agent_models=None,
-               settings=None):
+               settings=None,
+               from_step=None):
     setup_logging()
     # Persona construction loads existing memory nodes. Do not let a logger
     # left by another server instance mistake that bootstrap work for new
@@ -99,6 +100,8 @@ class ReverieServer:
     copyanything(fork_folder, sim_folder)
     # Git does not track empty dirs, so base sims ship without movement/.
     os.makedirs(f"{sim_folder}/movement", exist_ok=True)
+    if from_step is not None:
+      run_state.use_checkpoint(sim_folder, from_step)
     run_state.rewind(sim_folder)
     run_state.write_mark(sim_folder, sim_folder)
     log.info("Copied storage folder to %s", sim_folder)
@@ -1178,6 +1181,7 @@ if __name__ == '__main__':
   cli.add_argument("--days", type=float, help="run this many days, save and stop")
   cli.add_argument("--run", type=int, help="run this many steps, then wait for commands")
   cli.add_argument("--history", help="seed memories to load first (a csv under the maps' assets)")
+  cli.add_argument("--from-step", type=int, help="go on from the saved run's checkpoint at this step, not its last save")
   cli.add_argument("--models", type=json.loads, help="JSON: agent name to a chat model of its own")
   args = cli.parse_args()
   if len(args.names) not in (0, 2):
@@ -1188,7 +1192,7 @@ if __name__ == '__main__':
   log.info("User selected fork=%s target=%s (run_env=%s)", origin, target,
            run_env.RUN_ENV)
 
-  rs = ReverieServer(origin, target, args.models, args.settings)
+  rs = ReverieServer(origin, target, args.models, args.settings, args.from_step)
   commands = [f"call -- load history {args.history}"] if args.history else []
   if args.run:
     commands += [f"run {args.run}"]

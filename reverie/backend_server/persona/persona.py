@@ -260,7 +260,7 @@ class Persona:
         curr_time=curr_time)
     log.debug("%s move: retrieve (perceived=%s)", self.name, len(perceived or []))
     retrieved = self.retrieve(perceived)
-    if tracing:
+    if tracing and retrieved:
       trace_cognition("retrieve", agent=self.name,
                       inputs={"perceived_ids": [node.node_id for node in perceived]},
                       outputs={"retrieved": _retrieval_summary(retrieved)},

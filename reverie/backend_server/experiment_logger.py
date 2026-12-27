@@ -26,6 +26,9 @@ import run_settings
 from mind import priors, v2
 
 
+VECTORS = ("embeddings.json", "graph_vecs.npz")
+
+
 class ExperimentLogger:
   def __init__(self, sim_folder, sim_code, fork_sim_code, persona_names,
                scenario_id="datacenter_proposal_v1", trace_enabled=False,
@@ -175,7 +178,7 @@ class ExperimentLogger:
     })
 
   def write_checkpoint(self, step, curr_time, state, reason="periodic"):
-    """Keeps a copy of a saved state folder (personas, minds, where the logs ended) under checkpoints/."""
+    """Keeps a copy of a saved state folder under checkpoints/, without its vectors: the run's own files only ever gain vectors."""
     if not self.trace_enabled:
       return False
     root = self._path("checkpoints")
@@ -186,7 +189,7 @@ class ExperimentLogger:
     tmp = f"{final}.tmp-{uuid.uuid4().hex}"
     backup = f"{final}.old-{uuid.uuid4().hex}"
     try:
-      shutil.copytree(state, tmp)
+      shutil.copytree(state, tmp, ignore=shutil.ignore_patterns(*VECTORS))
       with open(os.path.join(tmp, "checkpoint.json"), "w", encoding="utf-8") as f:
         json.dump({"run": self.sim_code, "step": step,
                    "simulation_time": _format_time(curr_time),

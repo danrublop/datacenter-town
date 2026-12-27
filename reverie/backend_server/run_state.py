@@ -3,6 +3,7 @@ import contextlib
 import glob
 import json
 import os
+import re
 import shutil
 
 import whisper_plan
@@ -76,6 +77,15 @@ def rewind(run):
   go_back(run, step, marked)
 
 
+def use_checkpoint(run, step):
+  """Puts a checkpoint's state in place of a copied run's last save."""
+  kept = f"{run}/{CHECKPOINTS}/step_{step:08d}"
+  if not os.path.isdir(kept):
+    raise FileNotFoundError(f"{os.path.basename(run)} has no checkpoint at step {step}")
+  finish(run)
+  shutil.copytree(kept, run, dirs_exist_ok=True, ignore=shutil.ignore_patterns("checkpoint.json"))
+
+
 def go_back(run, step, marked):
   """Removes what was written since the start of <step>: step files and checkpoints, and logs and notes past the mark."""
   for path in glob.glob(f"{glob.escape(run)}/movement/*.json") + glob.glob(f"{glob.escape(run)}/environment/*.json"):
@@ -101,6 +111,9 @@ def go_back(run, step, marked):
     if os.path.relpath(path, run) not in marked["notes"]:
       os.remove(path)
   for name, text in marked["notes"].items():
+    home = os.path.realpath(os.path.join(run, *name.split("/")[:3]))
+    if not re.fullmatch(r"minds/[^/]+/notes/.+\.md", name) or not os.path.realpath(f"{run}/{name}").startswith(home + os.sep) or not home.startswith(os.path.realpath(run) + os.sep):
+      raise ValueError(f"saved.json names a file outside the residents' notes: {name}")
     os.makedirs(os.path.dirname(f"{run}/{name}"), exist_ok=True)
     with open(f"{run}/{name}", "w", encoding="utf-8") as f:
       f.write(text)
