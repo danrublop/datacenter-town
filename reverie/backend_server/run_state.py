@@ -12,17 +12,18 @@ CHECKPOINTS = os.path.join("experiment", "checkpoints")
 REWRITTEN = ("beliefs.jsonl", "causal.jsonl", "graph.jsonl", "knowledge.jsonl")
 
 
-def _files(folder, ending=""):
-  for root, dirs, names in os.walk(folder):
-    dirs[:] = [d for d in dirs if os.path.relpath(os.path.join(root, d), folder) != CHECKPOINTS]
-    for name in names:
-      if name.endswith(ending):
-        yield os.path.relpath(os.path.join(root, name), folder)
+def _files(folder):
+  return [os.path.relpath(os.path.join(root, name), folder) for root, _, names in os.walk(folder) for name in names]
 
 
 def _logs(run):
   """The files that only ever grow; each save rewrites the others."""
-  return [name for name in _files(run, ".jsonl") if os.path.basename(name) not in REWRITTEN]
+  found = [path for level in ("", "experiment/", "minds/", "minds/*/") for path in glob.glob(f"{glob.escape(run)}/{level}*.jsonl")]
+  return [os.path.relpath(path, run) for path in found if os.path.basename(path) not in REWRITTEN]
+
+
+def _notes(run):
+  return glob.glob(f"{glob.escape(run)}/minds/*/notes/**/*.md", recursive=True)
 
 
 @contextlib.contextmanager
@@ -42,29 +43,41 @@ def finish(run):
   ready = f"{run}/saving"
   if not os.path.isdir(ready):
     return
-  for name in list(_files(ready)):
+  for name in _files(ready):
     os.makedirs(os.path.dirname(f"{run}/{name}"), exist_ok=True)
     os.replace(f"{ready}/{name}", f"{run}/{name}")
   shutil.rmtree(ready)
 
 
-def mark(run, save):
-  """Records in a save where every log of the run ended, and the residents' notes, which are written as they go."""
+def mark(run):
+  """Where every log of the run ends now, and the residents' notes, which are written as they go."""
   notes = {}
-  for path in glob.glob(f"{glob.escape(run)}/minds/*/notes/**/*.md", recursive=True):
+  for path in _notes(run):
     with open(path, encoding="utf-8") as f:
       notes[os.path.relpath(path, run)] = f.read()
-  logs = {name: os.path.getsize(f"{run}/{name}") for name in _logs(run)}
-  with open(f"{save}/{SAVED}", "w", encoding="utf-8") as f:
-    json.dump({"logs": logs, "notes": notes}, f)
+  return {"logs": {name: os.path.getsize(f"{run}/{name}") for name in _logs(run)}, "notes": notes}
+
+
+def write_mark(run, folder):
+  with open(f"{folder}/{SAVED}", "w", encoding="utf-8") as f:
+    json.dump(mark(run), f)
 
 
 def rewind(run):
-  """Takes a copied run back to its last save: logs, notes, step files and checkpoints."""
+  """Takes a copied run back to its last save."""
   finish(run)
   shutil.rmtree(f"{run}/saving.tmp", ignore_errors=True)
   with open(f"{run}/reverie/meta.json") as f:
     step = json.load(f)["step"]
+  marked = None
+  if os.path.exists(f"{run}/{SAVED}"):
+    with open(f"{run}/{SAVED}", encoding="utf-8") as f:
+      marked = json.load(f)
+  go_back(run, step, marked)
+
+
+def go_back(run, step, marked):
+  """Removes what was written since the start of <step>: step files and checkpoints, and logs and notes past the mark."""
   for path in glob.glob(f"{glob.escape(run)}/movement/*.json") + glob.glob(f"{glob.escape(run)}/environment/*.json"):
     number, first_gone = os.path.basename(path)[:-5], step + (os.path.basename(os.path.dirname(path)) == "environment")
     if number.isdigit() and int(number) >= first_gone:
@@ -73,22 +86,21 @@ def rewind(run):
     number = path.rsplit("_", 1)[1]
     if not number.isdigit() or int(number) > step:
       shutil.rmtree(path)
-  if not os.path.exists(f"{run}/{SAVED}"):
+  if marked is None:
     return
-  with open(f"{run}/{SAVED}", encoding="utf-8") as f:
-    saved = json.load(f)
   plan = os.path.relpath(whisper_plan.path_for(run), run)
-  whisper_plan.forget_unsaved(f"{run}/{plan}", saved["logs"].get(plan, 0))
+  whisper_plan.forget_unsaved(f"{run}/{plan}", marked["logs"].get(plan, 0))
   for name in _logs(run):
     if name == plan:
       continue
-    if name in saved["logs"]:
-      os.truncate(f"{run}/{name}", min(saved["logs"][name], os.path.getsize(f"{run}/{name}")))
+    if name in marked["logs"]:
+      os.truncate(f"{run}/{name}", min(marked["logs"][name], os.path.getsize(f"{run}/{name}")))
     else:
       os.remove(f"{run}/{name}")
-  for path in glob.glob(f"{glob.escape(run)}/minds/*/notes"):
-    shutil.rmtree(path)
-  for name, text in saved["notes"].items():
+  for path in _notes(run):
+    if os.path.relpath(path, run) not in marked["notes"]:
+      os.remove(path)
+  for name, text in marked["notes"].items():
     os.makedirs(os.path.dirname(f"{run}/{name}"), exist_ok=True)
     with open(f"{run}/{name}", "w", encoding="utf-8") as f:
       f.write(text)

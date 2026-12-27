@@ -122,6 +122,30 @@ class AssociativeMemory:
       self.kw_strength_thought = kw_strength_load["kw_strength_thought"]
 
     
+  def undo_point(self):
+    """A function that takes the memory back to how it is now; memories are only ever added."""
+    count, vectors = len(self.id_to_node), len(self.embeddings)
+    accessed = [node.last_accessed for node in self.id_to_node.values()]
+    strengths = dict(self.kw_strength_event), dict(self.kw_strength_thought)
+
+    def undo():
+      for node_id in list(self.id_to_node)[count:]:
+        del self.id_to_node[node_id]
+      for node, when in zip(self.id_to_node.values(), accessed):
+        node.last_accessed = when
+      for kind in ("event", "thought", "chat"):
+        setattr(self, f"seq_{kind}", [n for n in getattr(self, f"seq_{kind}") if n.node_id in self.id_to_node])
+        known = getattr(self, f"kw_to_{kind}")
+        for word in list(known):
+          known[word] = [n for n in known[word] if n.node_id in self.id_to_node]
+          if not known[word]:
+            del known[word]
+      for key in list(self.embeddings)[vectors:]:
+        del self.embeddings[key]
+      self.kw_strength_event, self.kw_strength_thought = strengths
+    return undo
+
+
   def save(self, out_json): 
     r = dict()
     for count in range(len(self.id_to_node.keys()), 0, -1): 

@@ -7,6 +7,7 @@ import json
 import time
 
 import run_settings
+from llm.attempts import answered
 from utils import *
 from llm.client import chat_completion, get_embedding_vector, extract_json_output
 
@@ -56,11 +57,7 @@ def _user_messages(prompt):
 
 def ChatGPT_single_request(prompt):
   temp_sleep()
-  try:
-    return chat_completion(_user_messages(prompt))
-  except Exception as e:
-    print(f"ChatGPT ERROR: {e}")
-    return "ChatGPT ERROR"
+  return answered("a resident's new-day thoughts", lambda _: chat_completion(_user_messages(prompt)), str.strip)
 
 
 def GPT4_request(prompt):

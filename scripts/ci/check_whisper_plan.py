@@ -92,6 +92,9 @@ class StubPersona:
       self.on_move()
     return (tile, "x", "stub")
 
+  def undo_point(self):
+    return lambda: None
+
 
 class StubMaze:
   maze_name = "stub"
@@ -121,6 +124,7 @@ def server(folder, on_move=None):
   rs.curr_time = START
   rs.sec_per_step = 10
   rs.server_sleep = 0
+  rs.failed = None
   rs.maze = StubMaze()
   rs.town_rules = rs._minds = rs.rule_log = rs.encounter_log = None
   rs.news_ids = set()

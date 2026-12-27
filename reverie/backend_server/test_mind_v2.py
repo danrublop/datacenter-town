@@ -7,9 +7,11 @@ import run_settings
 from datetime import datetime
 from types import SimpleNamespace as NS
 
+from fake_town import fits
 from mind import emotion, v2
 from mind.governor import Governor
 from mind.layers import TOPICS, Persona
+from llm.attempts import CallFailed
 from mind_bridge import TOWN, MindBridge, DeskHook
 from mind.desk import COMMANDS
 
@@ -255,7 +257,7 @@ def test_b4_judge_sees_side_and_line_and_reasons_have_sides():
   b, calls = bridge(), []
   point = {"speaker": "Maya Okonkwo", "line": "It'll bring real permanent jobs", "point": "brings permanent jobs",
            "topic": "jobs_tax", "side": "for"}
-  ask = _review_ask([point], lambda *a: "{}", calls)
+  ask = _review_ask([point], lambda prompt, think, format: json.dumps(fits(format)), calls)
   b.after_conversation(CONV, None, ask)
   judge = calls[1]["prompt"].split("## The points")[1]
   assert "for the datacenter" in judge and "It'll bring real permanent jobs" in judge
@@ -317,7 +319,7 @@ def _talk(b, line, points, judged, name="Tom Whitaker", at="2023-02-13 09:00:00"
   n0 = len(gov.log)
   conv = {"time": at, "speakers": NAMES, "utterances": [["Maya Okonkwo", line], ["Tom Whitaker", "Hm."]]}
   ask = _review_ask(points, lambda *a: json.dumps({**BLANK, **judged}), calls, facts)
-  b.after_conversation(conv, datetime.fromisoformat(at), lambda who, p, **k: ask(who, p, **k) if who == name else "{}")
+  b.after_conversation(conv, datetime.fromisoformat(at), lambda who, p, **k: ask(who, p, **k) if who == name else json.dumps(fits(k["format"])))
   return gov, gov.log[n0:], calls
 
 
@@ -473,10 +475,12 @@ def _trusting(b, word, line=WARM, said=WARM, at="2023-02-13 09:00:00", points=()
   def ask(name, prompt, think=True, max_tokens=900, format=None):
     props = format["properties"]
     if name != "Tom Whitaker":
-      return "{}"
+      return json.dumps(fits(format))
     calls.append((prompt, props))
     if "points" in props:
       return json.dumps({"points": list(points), "i_said": []})
+    if "facts" in props:
+      return json.dumps({"facts": []})
     return json.dumps({"line": line, "why": "w", "trust": word} if "trust" in props else {**BLANK, **(judged or {})})
   b.after_conversation({"time": at, "speakers": NAMES, "utterances": [["Maya Okonkwo", said], ["Tom Whitaker", "Hm."]]}, datetime.fromisoformat(at), ask)
   return before, gov.p.relations.people["Maya Okonkwo"]["trust"], gov.log[n0:], calls
@@ -806,14 +810,6 @@ def test_a_change_against_the_side_the_judge_gave_is_refused():
     assert row["ok"] is not refused and row["reason"].startswith("mismatch: ") is refused
 
 
-def test_a_failed_judge_call_leaves_the_residents_labels_and_is_logged():
-  b = bridge()
-  b.judge = lambda name, prompt, schema: (None, 2.0)
-  gov, log, _ = _talk(b, JOBS["line"], [JOBS], {"heard": _rated(JOBS["point"])})
-  assert any(a.claim == JOBS["point"] and a.polarity == 1 for a in gov.p.arguments)
-  assert [r["reason"] for r in log if r["action"] == "judge" and not r["ok"]] == ["the judge gave no answer; the resident's own labels stand"]
-
-
 def test_the_judge_is_asked_once_per_talk_and_not_without_points():
   b, asked = bridge(), []
   b.judge = _judge(asked)
@@ -835,7 +831,7 @@ def test_news_the_judge_finds_not_new_is_asked_about_once():
   assert len(asked) == 1 and not any(a.claim == RISE["fact"] for a in gov.p.arguments)
 
 
-def test_judge_calls_are_recorded_as_judge_usage_and_never_raise():
+def test_judge_calls_are_recorded_as_judge_usage_and_tried_three_times():
   import subprocess
   from unittest import mock
   from llm import client
@@ -846,8 +842,11 @@ def test_judge_calls_are_recorded_as_judge_usage_and_never_raise():
                            (mock.Mock(side_effect=subprocess.TimeoutExpired("claude", 1)), None, ("haiku", 0, 0, False))):
     seen = []
     record = lambda kind, provider, model, tokens_in, tokens_out, cached, secs, ok, error, seen=seen: seen.append((model, tokens_in, tokens_out, ok, dict(client.usage.context)))
-    with mock.patch.object(client.subprocess, "run", run), mock.patch.object(client.usage, "record", record), mock.patch.object(client.log, "exception"):
-      assert client.judge("Tom Whitaker", "p", {})[0] == labels
+    with mock.patch.object(client.subprocess, "run", run), mock.patch.object(client.usage, "record", record):
+      try:
+        assert client.judge("Tom Whitaker", "p", {})[0] == labels and len(seen) == 1
+      except CallFailed:
+        assert labels is None and len(seen) == 3
     assert seen[0][:4] == row and (seen[0][4]["persona"], seen[0][4]["source"]) == ("Tom Whitaker", "point_judge")
   assert client.usage.context == before
 
@@ -900,7 +899,7 @@ def test_felt_stance_is_stored_beside_the_score():
   b = bridge()
   _talk(b, "It'll bring real permanent jobs.", [JOBS], {"heard": _rated(JOBS["point"]), "stance": "leaning against"})
   row = json.loads(open(os.path.join(b.folder, "stances.jsonl")).readlines()[-1])
-  assert row["felt"] == {"Tom Whitaker": "leaning against", "Maya Okonkwo": None} and row["stance"]["Tom Whitaker"] < -0.5
+  assert row["felt"]["Tom Whitaker"] == "leaning against" and row["stance"]["Tom Whitaker"] < -0.5
 
 
 def test_b7_a_failed_v2_turn_stops_instead_of_falling_back():
@@ -934,7 +933,7 @@ def _moments(kind, script, news=None, chat=None, felt=None, rated=None, night=Fa
   b, pages, lines = bridge(), [], iter(script)
   def ask(prompt, format=None, **kw):
     if format:
-      return "{}"
+      return json.dumps(fits(format))
     pages.append(prompt)
     return next(lines)
   hook, tom, at = DeskHook(b, ask, lambda t: [t.count("bill"), 0.01], ask_fast=ask), _persona("Tom Whitaker"), datetime(2023, 2, 13, 8, 30)

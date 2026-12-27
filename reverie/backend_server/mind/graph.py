@@ -508,12 +508,18 @@ class MemoryGraph:
                         for nid, v in zip(z[key], z["vecs" + key[3:]]):
                             if str(nid) in g.nodes:
                                 g.nodes[str(nid)]["vec"] = v.tolist()
-            for nid in g.nodes:
-                g._index(nid)
-            for (s, d, k), w in g.links.items():
-                if k == "in" and w > 0:
-                    g.home[s] = d
+            g.restore(g.nodes, g.links)
         return g
+
+    def restore(self, nodes, links, used=()):
+        """This graph with exactly these nodes and links, its lookups built from them."""
+        self.__init__()
+        self.nodes, self.links, self.used = nodes, links, set(used)
+        for nid in nodes:
+            self._index(nid)
+        for (s, d, k), w in links.items():
+            if k == "in" and w > 0:
+                self.home[s] = d
 
 
 def vec_path(path):

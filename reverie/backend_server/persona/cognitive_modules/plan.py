@@ -556,10 +556,7 @@ def _long_term_planning(persona, new_day):
   elif new_day == "New day":
     thoughts = []
     if hook:   # first, so the day's identity revision sees the night's reflections
-      try:
-        thoughts = hook.nightly(persona) or []   # reflections; its memory graph's topics settle and get named
-      except Exception:   # a model or embedding failure never stops the run; the graph waits for tomorrow
-        get_logger("mind").exception("desk_hook.nightly failed for %s", persona.scratch.name)
+      thoughts = hook.nightly(persona) or []   # reflections; its memory graph's topics settle and get named
     revise_identity(persona, thoughts)
     if hook:   # after revise_identity, which rewrites the plan requirement
       hook.morning(persona, wake_up_hour)

@@ -8,6 +8,7 @@ Note (May 1, 2023) -- this is effectively GenerativeAgent class. Persona was
 the term we used internally back in 2022, taking from our Social Simulacra 
 paper.
 """
+import pickle
 import math
 import sys
 import datetime
@@ -64,6 +65,18 @@ class Persona:
     # <scratch> is the persona's scratch (short term memory) space. 
     scratch_saved = f"{folder_mem_saved}/bootstrap_memory/scratch.json"
     self.scratch = Scratch(scratch_saved)
+
+
+  def undo_point(self):
+    """A function that takes the persona back to how it is now."""
+    memory, rest = self.a_mem.undo_point(), pickle.dumps((vars(self.scratch), self.s_mem.tree))
+
+    def undo():
+      memory()
+      scratch, self.s_mem.tree = pickle.loads(rest)
+      vars(self.scratch).clear()
+      vars(self.scratch).update(scratch)
+    return undo
 
 
   def save(self, save_folder): 

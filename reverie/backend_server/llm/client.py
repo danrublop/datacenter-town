@@ -23,6 +23,7 @@ from llm import usage
 from experiment_logger import get_experiment_logger
 import run_env
 import run_settings
+from llm.attempts import answered
 from mind import v2
 
 log = get_logger("llm")
@@ -140,7 +141,11 @@ def _claude_json(prompt, schema, model):
 
 
 def judge(name, prompt, schema):
-  """(Claude's labels for one talk of `name`'s, or None if the call failed, seconds), logged as Judge usage."""
+  """(Claude's labels for one talk of `name`'s, seconds), logged as Judge usage."""
+  return answered(f"the judge's call for {name}", lambda _: _judge_once(name, prompt, schema))
+
+
+def _judge_once(name, prompt, schema):
   was, t0, model = dict(usage.context), time.time(), run_settings.current["models"]["judge"]
   usage.context.update(persona=name, source="point_judge")
   labels, tokens, error = None, (0, 0, 0), None
@@ -148,7 +153,6 @@ def judge(name, prompt, schema):
     labels, model, tokens = _claude_json(prompt, schema, model)
   except Exception as e:
     error = e
-    log.exception("judge call failed")
   secs = round(time.time() - t0, 1)
   try:
     usage.record("chat", "claude_cli", model, *tokens, secs=secs, ok=error is None, error=error)
@@ -156,6 +160,8 @@ def judge(name, prompt, schema):
                "claude_cli", model, None, None, None, tokens, secs, ok=error is None, error=error, operation="point_judge")
   finally:
     usage.context.update(was)
+  if error:
+    raise error
   return labels, secs
 
 
@@ -268,6 +274,10 @@ NOMIC_TASKS = ("search_document: ", "search_query: ", "clustering: ", "classific
 
 
 def get_embedding_vector(text: str) -> List[float]:
+  return answered("an embedding", lambda _: _embed_once(text))
+
+
+def _embed_once(text):
   provider, model = (run_settings.current["models"][k] for k in ("embedding_provider", "embedding"))
   text = (text or "this is blank").replace("\n", " ")
   if "nomic" in model.lower() and not text.startswith(NOMIC_TASKS):

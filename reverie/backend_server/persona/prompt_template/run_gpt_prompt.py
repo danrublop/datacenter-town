@@ -17,8 +17,8 @@ sys.path.append('../../')
 from global_methods import *
 from persona.prompt_template.gpt_structure import *
 from persona.prompt_template.print_prompt import *
+from llm.attempts import CallFailed
 from town_rules import map_for_world, rules_for_world
-from sim_logging import get_logger
 from mind import v2
 
 def wake_hour(gpt_response):
@@ -2981,10 +2981,7 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
         prev_convo_insert = (f"The last time {me} and {other} talked ({ago}), they were {last.description.rstrip('.')}.\n"
                              + "".join(f'{other} said: "{u}"\n' for u in theirs))
     if hook:   # v2: the most relevant few, the rest as pointers (mind_bridge.DeskHook.turn_memories)
-      try:
-        retrieved_str = hook.turn_memories(init_persona, retrieved, target_persona.scratch.name, curr_chat)
-      except Exception:   # a mind failure never stops the run: the original list instead
-        get_logger("mind").exception("turn_memories failed for %s", init_persona.scratch.name)
+      retrieved_str = hook.turn_memories(init_persona, retrieved, target_persona.scratch.name, curr_chat)
 
 
     convo_str = ""
@@ -3061,15 +3058,14 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
   think = local() and "stony_brook" in prompt_template and "is leaving now:" not in curr_context
   # v2: what the last line cues, and a few inner steps (mind/turn.py); not for a goodbye, which is written for itself
   if hook and "stony_brook" in prompt_template and "is leaving now:" not in curr_context:
-    try:
-      prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
-      think = think if felt_think is None else local() and felt_think
-    except Exception:   # a model or embedding failure never stops the run: the plain turn instead
-      get_logger("mind").exception("desk_hook.turn failed for %s", init_persona.scratch.name)
+    prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
+    think = think if felt_think is None else local() and felt_think
   said = getattr(hook, "said", {}).pop(init_persona.scratch.name, None) if hook else None
   # v2: the line its inner loop chose is the line; the turn prompt runs only when it didn't choose one
   output = said or ChatGPT_safe_generate_response_OLD(prompt, 3, fail_safe,
                         __chat_func_validate, __chat_func_clean_up, verbose, think=think)
+  if hook and output is fail_safe:
+    raise CallFailed(f"{init_persona.scratch.name}'s line to {target_persona.scratch.name} failed: no readable answer")
   print (output)
   
   gpt_param = {"engine": "text-davinci-003", "max_tokens": 50, 

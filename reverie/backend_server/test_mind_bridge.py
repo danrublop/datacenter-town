@@ -2,6 +2,7 @@
 import json, os, re, tempfile
 os.environ["MIND_PROMPTS"] = "v1"
 from mind.governor import stance_word
+from llm.attempts import CallFailed
 from mind_bridge import MindBridge
 
 NAMES = ["Tom Whitaker", "Maya Okonkwo"]
@@ -129,14 +130,18 @@ def test_fixed_layers_cannot_be_touched():
   assert (tom.p.identity, tom.p.disposition.big_five, tom.p.disposition.values) == before
 
 
-def test_same_conversation_reviewed_once_and_garbage_changes_nothing():
+def test_same_conversation_reviewed_once_and_garbage_stops_the_run():
   b, calls = bridge(), []
   b.after_conversation(CONV, None, ask_from(REVIEWS, calls))
   b.after_conversation(dict(CONV), None, ask_from(REVIEWS, calls))
   assert len(calls) == 2
   c = bridge()
   before = {n: g.stance() for n, g in c.govs.items()}
-  c.after_conversation(CONV, None, lambda name, prompt: "I'd rather not say.")
+  try:
+    c.after_conversation(CONV, None, lambda name, prompt: calls.append(name) or "I'd rather not say.")
+    raise AssertionError("an unreadable review was passed over")
+  except CallFailed:
+    assert len(calls) == 5
   assert {n: g.stance() for n, g in c.govs.items()} == before
 
 
@@ -262,10 +267,10 @@ def test_review_dedupes_and_counts_alias():
                       "convinced": 0.2, "line": "It brings jobs."}], "my_reasons": [{"number": 1, "count": 0.33}]}
   tom = b.govs["Tom Whitaker"].p
   n = len(tom.arguments)
-  b.after_conversation(conv, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
+  b.after_conversation(conv, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {"thoughts": ""}), {})
   conv2 = dict(conv, time="2023-02-13T10:00:00", utterances=[["Maya Okonkwo", "Jobs, again."], ["Tom Whitaker", "No."]])
   heard["heard"][0].update(convinced=0.4, line="Jobs, again.")
-  b.after_conversation(conv2, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {}), {})
+  b.after_conversation(conv2, None, lambda name, p: json.dumps(heard if name == "Tom Whitaker" else {"thoughts": ""}), {})
   assert len(tom.arguments) == n + 1 and tom.arguments[-1].strength == 0.4
   assert tom.arguments[0].strength == 0.5
   assert "(for it, heard from Maya Okonkwo)" in b.note("Tom Whitaker") or "(against it" in b.note("Tom Whitaker")
@@ -437,27 +442,6 @@ def test_the_one_left_behind_gets_a_last_line():
   assert chat == [["Maya Okonkwo", "We need those jobs. Goodbye."], ["Tom Whitaker", "Jobs don't pay my bills."],
                   ["Maya Okonkwo", "They do."], ["Tom Whitaker", "I've heard enough, Maya. I need to get home."],
                   ["Maya Okonkwo", "Fair enough, Tom. Think about it."]]
-
-
-def test_a_failing_mind_hook_falls_back_to_the_plain_turn():
-  from datetime import datetime
-  from types import SimpleNamespace as NS
-  import persona.prompt_template.run_gpt_prompt as rgp
-  def boom(*a, **k):
-    raise ConnectionError("embedding server down")
-  hook = NS(turn=boom, turn_memories=boom)
-  sc = lambda name: NS(name=name, curr_time=datetime(2023, 2, 13, 9), curr_tile=(1, 1), get_str_iss=lambda: name)
-  tom = NS(scratch=sc("Tom Whitaker"), a_mem=NS(seq_chat=[]), desk_hook=hook)
-  maya = NS(scratch=sc("Maya Okonkwo"))
-  maze = NS(access_tile=lambda t: {"world": "Stony Brook", "sector": "Town square", "arena": "square"})
-  seen, saved = [], rgp.ChatGPT_safe_generate_response_OLD
-  rgp.ChatGPT_safe_generate_response_OLD = lambda prompt, *a, **k: seen.append(prompt) or {"utterance": "Hi.", "end": False}
-  try:
-    out = rgp.run_gpt_generate_iterative_chat_utt(maze, tom, maya, {"Maya": [NS(description="Maya likes jobs")]},
-                                                  "They meet.", [["Maya Okonkwo", "Morning, Tom."]])[0]
-  finally:
-    rgp.ChatGPT_safe_generate_response_OLD = saved
-  assert out["utterance"] == "Hi." and "- Maya likes jobs" in seen[0]
 
 
 def test_memory_graph_grows_each_step_and_is_saved():
@@ -899,17 +883,17 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
                       "line": "the jobs matter more"}]}
   tom_gov = b.govs["Tom Whitaker"]
   trust0 = tom_gov.p.relations.people.get("Maya Okonkwo", {}).get("trust", 0.5)
-  b.after_conversation(conv, tom.scratch.curr_time, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
+  b.after_conversation(conv, tom.scratch.curr_time, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {"thoughts": ""}))
   assert tom_gov.p.arguments[-1].strength == 0.3
   assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == trust0
   hook.emotion_on = False
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Bye."]]), tom.scratch.curr_time,
-                       lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
+                       lambda name, p: json.dumps(point if name == "Tom Whitaker" else {"thoughts": ""}))
   assert tom_gov.p.arguments[-1].strength == 0.4
   hook.emotion_on = True
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", "Liar, Tom!"]], TURN_PROMPT)
   b.after_conversation(dict(conv, utterances=conv["utterances"] + [["Maya Okonkwo", "Liar, Tom!"]]),
-                       tom.scratch.curr_time, lambda name, p: "{}")
+                       tom.scratch.curr_time, lambda name, p: '{"thoughts": ""}')
   assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == trust0
 
 
@@ -927,7 +911,7 @@ def test_fear_and_being_heard_weigh_more():
   conv = {"time": "t", "speakers": NAMES, "utterances": [["Maya Okonkwo", line], ["Tom Whitaker", "Hm."]]}
   point = {"heard": [{"speaker": "Maya", "claim": "the house could flood", "topic": "noise_property", "side": "against",
                       "convinced": 0.5, "line": "What if your house house floods?"}]}
-  b.after_conversation(conv, now, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {}))
+  b.after_conversation(conv, now, lambda name, p: json.dumps(point if name == "Tom Whitaker" else {"thoughts": ""}))
   assert tom_gov.p.arguments[-1].strength == 0.6
   assert tom_gov.p.relations.people["Maya Okonkwo"]["trust"] == 0.7
   assert hook.uptakes("Tom Whitaker", ["Maya Okonkwo"], now) == {"Maya Okonkwo": 1.0}
@@ -977,7 +961,7 @@ def test_what_was_said_becomes_told_memories():
                        "line": "The jobs matter more than the hum."},
                       {"speaker": "Maya", "claim": "taxes go down", "side": "for", "convinced": 0.5,
                        "line": "Your taxes will go down."}], "i_said": ["the hum is not worth it"]}
-  b.after_conversation(conv, datetime(2023, 2, 13, 9), lambda name, p: json.dumps(review if name == "Tom Whitaker" else {}))
+  b.after_conversation(conv, datetime(2023, 2, 13, 9), lambda name, p: json.dumps(review if name == "Tom Whitaker" else {"thoughts": ""}))
   told = [n for i, n in b.graphs["Tom Whitaker"].nodes.items() if i.startswith("told:")]
   assert [n["text"] for n in told] == ['Maya Okonkwo told me jobs matter more: "The jobs matter more than the hum." '
                                        "I didn't buy it."] and told[0]["source"] == "told"

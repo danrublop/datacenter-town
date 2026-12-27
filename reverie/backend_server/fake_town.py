@@ -4,6 +4,7 @@ import copy
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 from types import SimpleNamespace as NS
@@ -33,10 +34,18 @@ def fits(schema):
   return {"boolean": False, "integer": 0, "number": 0.0}.get(kind, "I see.")
 
 
-def plain_answer(prompt, format=None):
-  """What the simplest model would say: the answer the prompt itself shows as its example."""
+def resident(prompt, format=None):
+  """The simplest resident: talks to whoever it meets, says a line, leaves on the fourth, and else gives the prompt's own example."""
   if format:
     return json.dumps(fits(format))
+  met = re.search(r"(\w+ \w+) is right here with you now", prompt)
+  if met:
+    return f"talk {met[1]}"
+  speaker = re.search(r'"Does (.+?) keep talking or leave\?"', prompt)
+  if speaker:
+    said = prompt.count("\nMe: ")
+    return json.dumps({f"{speaker[1]}'s private thought": "I wonder.", speaker[1]: f"Line {said + 1}: the noise worries me.",
+                       f"Does {speaker[1]} keep talking or leave?": "leave" if said else "keep talking"})
   _, shown, example = prompt.rpartition("Example output json:\n")
   return example if shown else "I see."
 
@@ -48,21 +57,25 @@ def embed(text):
 class Town:
   """answer(prompt, format) is the residents' model, judge(prompt, schema) the judge; both may raise."""
 
-  def __init__(self, answer=None, judge=None, people=("Tom Whitaker", "Maya Okonkwo"), at=None):
+  def __init__(self, answer=None, judge=None, people=("Tom Whitaker", "Maya Okonkwo"), at="February 13, 2023, 09:00:00", sec_per_step=10):
     self.folder = tempfile.mkdtemp(prefix="fake_town_")
     self.storage = f"{self.folder}/storage"
-    self.answer = answer or plain_answer
+    self.answer = answer or resident
     self.judge = judge or (lambda prompt, schema: fits(schema))
     self.prompts = []
     base = f"{self.storage}/base"
     shutil.copytree(f"{STORAGE}/{BASE}", base)
     with open(f"{base}/reverie/meta.json") as f:
       meta = json.load(f)
-    meta["persona_names"] = list(people)
-    if at:
-      meta["curr_time"] = at
+    meta.update(persona_names=list(people), curr_time=at, sec_per_step=sec_per_step)
     with open(f"{base}/reverie/meta.json", "w") as f:
       json.dump(meta, f)
+    with open(f"{base}/environment/0.json") as f:
+      places = json.load(f)
+    for k, name in enumerate(people):
+      places[name].update(x=places[people[0]]["x"] + k, y=places[people[0]]["y"])
+    with open(f"{base}/environment/0.json", "w") as f:
+      json.dump(places, f)
 
   def _chat(self, messages, model, temperature, max_tokens, stop, think, format=None):
     prompt = "\n".join(m["content"] for m in messages)

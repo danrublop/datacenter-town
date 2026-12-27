@@ -53,6 +53,7 @@ from town_rules import EncounterLog, TownRules, RuleLog, facts_for_maze
 from mind_bridge import DeskHook, MindBridge, line_scorer
 from llm import chat_completion, get_embedding_vector
 import llm.client as llm_client
+from llm.attempts import answered
 
 log = get_logger("reverie")
 
@@ -99,7 +100,7 @@ class ReverieServer:
     # Git does not track empty dirs, so base sims ship without movement/.
     os.makedirs(f"{sim_folder}/movement", exist_ok=True)
     run_state.rewind(sim_folder)
-    run_state.mark(sim_folder, sim_folder)
+    run_state.write_mark(sim_folder, sim_folder)
     log.info("Copied storage folder to %s", sim_folder)
 
     with open(f"{sim_folder}/reverie/meta.json") as json_file:  
@@ -200,6 +201,7 @@ class ReverieServer:
     # <server_sleep> denotes the amount of time that our while loop rests each
     # cycle; this is to not kill our machine. 
     self.server_sleep = 0.01
+    self.failed = None
 
     # SIGNALING THE FRONTEND SERVER: 
     # curr_sim_code.json contains the current simulation code, and
@@ -276,7 +278,7 @@ class ReverieServer:
     if self.town_rules:
       with open(f"{folder}/reverie/going_on.json", "w") as outfile:
         json.dump({"rules": self.rule_log.going_on(), "encounters": self.encounter_log.going_on()}, outfile)
-    run_state.mark(f"{fs_storage}/{self.sim_code}", folder)
+    run_state.write_mark(f"{fs_storage}/{self.sim_code}", folder)
 
 
   def save(self):
@@ -417,8 +419,8 @@ class ReverieServer:
         was = usage.context.get("source")
         usage.context["source"] = "desk"
         try:
-          text = chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think,
-                                 format=format)
+          text = answered(f"a desk call for {usage.context.get('persona')}", lambda _: chat_completion(
+            [{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think, format=format), str.strip)
           why = llm_client.last_thinking if think else ""
           return f"<think>{why}</think>{text}" if why else text   # the desk keeps its reasoning in desk.jsonl
         finally:
@@ -433,10 +435,7 @@ class ReverieServer:
     return self._minds
 
   def update_minds(self, conversations):
-    """After this step's conversations, every resident in one reviews it privately with its
-    own model (the sim's chat model) and updates its own mind. The private thoughts it had
-    while talking go in with it. Billed apart from the step; a failure is logged and the run
-    goes on."""
+    """After this step's conversations, everyone in one reviews it with its own model, with the private thoughts it had while talking."""
     minds = self.minds()
     if not minds or not conversations:
       return
@@ -452,11 +451,8 @@ class ReverieServer:
         names = conversation.get("speakers") or []
         thoughts = {n: [t for _, t in getattr(self.personas[n].scratch, "chat_thoughts", [])]
                     for n in names if n in self.personas}
-        try:
-          reviews = minds.after_conversation(conversation, self.curr_time, ask, thoughts)
-          log.info("Mind review: %s", {n: r.get("stance") for n, r in reviews.items()})
-        except Exception:
-          log.exception("Mind review failed for %s", names)
+        reviews = minds.after_conversation(conversation, self.curr_time, ask, thoughts)
+        log.info("Mind review: %s", {n: r.get("stance") for n, r in reviews.items()})
         for n in names:
           if n in self.personas:
             self.personas[n].scratch.chat_thoughts = []
@@ -606,6 +602,162 @@ class ReverieServer:
       time.sleep(self.server_sleep * 10)
 
 
+  def undo_point(self):
+    """A function that takes everything a save writes back to how it is now. The run stops after it, so the map isn't restored."""
+    run, step, now = f"{fs_storage}/{self.sim_code}", self.step, self.curr_time
+    marked, parts = run_state.mark(run), [p.undo_point() for p in self.personas.values()]
+    if self.minds():
+      parts.append(self.minds().undo_point())
+    going_on = pickle.dumps(self.town_rules and (self.rule_log.active, self.encounter_log.active))
+
+    def undo():
+      self.step, self.curr_time = step, now
+      for part in parts:
+        part()
+      if self.town_rules:
+        self.rule_log.active, self.encounter_log.active = pickle.loads(going_on)
+      run_state.go_back(run, step, marked)
+      self.experiment_logger.set_step(step, now)
+    return undo
+
+
+  def take_step(self, new_env):
+    """One step of the town: everyone perceives and moves, talks are reviewed, whispers go out, the clock advances."""
+    sim_folder = f"{fs_storage}/{self.sim_code}"
+    self.experiment_logger.set_step(self.step, self.curr_time)
+    for key, val in self.game_obj_cleanup.items(): 
+      # We turn all object actions to their blank form (with None). 
+      self.maze.turn_event_from_tile_idle(key, val)
+    self.game_obj_cleanup = dict()
+
+    # We first move our personas in the backend environment to match 
+    # the frontend environment. 
+    for persona_name, persona in self.personas.items(): 
+      # <curr_tile> is the tile that the persona was at previously. 
+      curr_tile = self.personas_tile[persona_name]
+      # <new_tile> is the tile that the persona will move to right now,
+      # during this cycle. 
+      new_tile = (new_env[persona_name]["x"], 
+                  new_env[persona_name]["y"])
+
+      # We actually move the persona on the backend tile map here. 
+      self.personas_tile[persona_name] = new_tile
+      self.maze.remove_subject_events_from_tile(persona.name, curr_tile)
+      self.maze.add_event_from_tile(persona.scratch
+                                   .get_curr_event_and_desc(), new_tile)
+
+      # Now, the persona will travel to get to their destination. *Once*
+      # the persona gets there, we activate the object action.
+      if not persona.scratch.planned_path: 
+        # We add that new object action event to the backend tile map. 
+        # At its creation, it is stored in the persona's backend. 
+        self.game_obj_cleanup[persona.scratch
+                         .get_curr_obj_event_and_desc()] = new_tile
+        self.maze.add_event_from_tile(persona.scratch
+                               .get_curr_obj_event_and_desc(), new_tile)
+        # We also need to remove the temporary blank action for the 
+        # object that is currently taking the action. 
+        blank = (persona.scratch.get_curr_obj_event_and_desc()[0], 
+                 None, None, None)
+        self.maze.remove_event_from_tile(blank, new_tile)
+
+    # Then we need to actually have each of the personas perceive and
+    # move. The movement for each of the personas comes in the form of
+    # x y coordinates where the persona will move towards. e.g., (50, 34)
+    # This is where the core brains of the personas are invoked. 
+    movements = {"persona": dict(), 
+                 "meta": dict()}
+    log.info("Step %s begin | game_time=%s | agents=%s",
+             self.step, self.curr_time, list(self.personas.keys()))
+    if self.minds():   # each resident's prompts carry their current inner life
+      self.minds().refresh_notes(self.personas)
+      self.minds().ingest(self.personas, get_embedding_vector)   # and its memory graph grows
+    for persona_name, persona in self.personas.items(): 
+      # <next_tile> is a x,y coordinate. e.g., (58, 9)
+      # <pronunciatio> is an emoji. e.g., "\ud83d\udca4"
+      # <description> is a string description of the movement. e.g., 
+      #   writing her next novel (editing her novel) 
+      #   @ double studio:double studio:common room:sofa
+      agent_t0 = time.time()
+      usage.context.update(persona=persona_name, source="step",
+                           step=self.step)
+      next_tile, pronunciatio, description = persona.move(
+        self.maze, self.personas, self.personas_tile[persona_name], 
+        self.curr_time)
+      agent_dt = time.time() - agent_t0
+      if self.town_rules:
+        self.rule_log.update(persona_name, self.maze.access_tile(next_tile)["sector"],
+                             self.curr_time, self.town_rules)
+      usage.context["persona"] = None
+      movements["persona"][persona_name] = {}
+      movements["persona"][persona_name]["movement"] = next_tile
+      movements["persona"][persona_name]["pronunciatio"] = pronunciatio
+      movements["persona"][persona_name]["description"] = description
+      movements["persona"][persona_name]["chat"] = (persona
+                                                    .scratch.chat)
+      # The probe's own asleep rule, so the map shows sleep as the readings count it;
+      # display only, so a failure leaves it unknown rather than stopping the step.
+      try:
+        movements["persona"][persona_name]["asleep"] = bool(is_asleep(persona))
+      except Exception:
+        log.exception("asleep flag failed for %s", persona_name)
+        movements["persona"][persona_name]["asleep"] = None
+      chat_note = ""
+      if persona.scratch.chat:
+        chat_note = f" | chatting_with={persona.scratch.chatting_with}"
+      log.info(
+        "  agent=%s (%.2fs) tile=%s act=%s%s",
+        persona_name, agent_dt, next_tile,
+        (description or "")[:120], chat_note)
+
+    if self.encounter_log:
+      self.encounter_log.update(
+        {n: (m["movement"], self.maze.access_tile(m["movement"])["sector"],
+             self.personas[n].scratch.chatting_with) for n, m in movements["persona"].items()},
+        self.curr_time)
+
+    # Include the meta information about the current stage in the 
+    # movements dictionary. 
+    movements["meta"]["curr_time"] = (self.curr_time 
+                                       .strftime("%B %d, %Y, %H:%M:%S"))
+
+    # We then write the personas' movements to a file that will be sent 
+    # to the frontend server. 
+    # Example json output: 
+    # {"persona": {"Maria Lopez": {"movement": [58, 9]}},
+    #  "persona": {"Klaus Mueller": {"movement": [38, 12]}}, 
+    #  "meta": {curr_time: <datetime>}}
+    curr_move_file = f"{sim_folder}/movement/{self.step}.json"
+    _write_json_atomic(curr_move_file, movements)
+
+    # Write the next step's positions ourselves instead of waiting for
+    # the browser map to report them, so runs keep going in a hidden
+    # tab or with no map open. The map only ever set each agent onto
+    # its movement tile, so these are the positions it would report;
+    # it now just displays them (process_environment won't overwrite).
+    _write_json_atomic(
+      f"{sim_folder}/environment/{self.step + 1}.json",
+      {name: {"maze": self.maze.maze_name, "x": m["movement"][0], 
+              "y": m["movement"][1]}
+       for name, m in movements["persona"].items()})
+
+    # Listeners' minds hear this step's conversations (before
+    # trace_whispers takes them off the logger's list).
+    self.update_minds(list(self.experiment_logger.new_conversations))
+    # Before delivering: a conversation this step happened before any
+    # whisper sent this step, so it can't have carried it.
+    self.trace_whispers()
+    # After the agents have moved, so a whisper is stamped with this
+    # step's time on every agent's clock, and they act on it next step.
+    self.deliver_due_whispers()
+
+    # After this cycle, the world takes one step forward, and the 
+    # current time moves by <sec_per_step> amount. 
+    self.step += 1
+    self.curr_time += datetime.timedelta(seconds=self.sec_per_step)
+    self.experiment_logger.set_step(self.step, self.curr_time)
+
+
   def start_server(self, int_counter): 
     """
     The main backend server of Reverie. 
@@ -626,15 +778,7 @@ class ReverieServer:
     # Set by a "stop" command (dashboard or terminal) to end the run early.
     self._stop_requested = False
 
-    # When a persona arrives at a game object, we give a unique event
-    # to that object. 
-    # e.g., ('double studio[...]:bed', 'is', 'unmade', 'unmade')
-    # Later on, before this cycle ends, we need to return that to its 
-    # initial state, like this: 
-    # e.g., ('double studio[...]:bed', None, None, None)
-    # So we need to keep track of which event we added. 
-    # <game_obj_cleanup> is used for that. 
-    game_obj_cleanup = dict()
+    self.game_obj_cleanup = dict()
 
     # The main while loop of Reverie. 
     while (True): 
@@ -664,146 +808,17 @@ class ReverieServer:
           pass
       
         if env_retrieved: 
-          if getattr(self, "experiment_logger", None):
-            self.experiment_logger.set_step(self.step, self.curr_time)
-          # This is where we go through <game_obj_cleanup> to clean up all 
-          # object actions that were used in this cylce. 
-          for key, val in game_obj_cleanup.items(): 
-            # We turn all object actions to their blank form (with None). 
-            self.maze.turn_event_from_tile_idle(key, val)
-          # Then we initialize game_obj_cleanup for this cycle. 
-          game_obj_cleanup = dict()
-
-          # We first move our personas in the backend environment to match 
-          # the frontend environment. 
-          for persona_name, persona in self.personas.items(): 
-            # <curr_tile> is the tile that the persona was at previously. 
-            curr_tile = self.personas_tile[persona_name]
-            # <new_tile> is the tile that the persona will move to right now,
-            # during this cycle. 
-            new_tile = (new_env[persona_name]["x"], 
-                        new_env[persona_name]["y"])
-
-            # We actually move the persona on the backend tile map here. 
-            self.personas_tile[persona_name] = new_tile
-            self.maze.remove_subject_events_from_tile(persona.name, curr_tile)
-            self.maze.add_event_from_tile(persona.scratch
-                                         .get_curr_event_and_desc(), new_tile)
-
-            # Now, the persona will travel to get to their destination. *Once*
-            # the persona gets there, we activate the object action.
-            if not persona.scratch.planned_path: 
-              # We add that new object action event to the backend tile map. 
-              # At its creation, it is stored in the persona's backend. 
-              game_obj_cleanup[persona.scratch
-                               .get_curr_obj_event_and_desc()] = new_tile
-              self.maze.add_event_from_tile(persona.scratch
-                                     .get_curr_obj_event_and_desc(), new_tile)
-              # We also need to remove the temporary blank action for the 
-              # object that is currently taking the action. 
-              blank = (persona.scratch.get_curr_obj_event_and_desc()[0], 
-                       None, None, None)
-              self.maze.remove_event_from_tile(blank, new_tile)
-
-          # Then we need to actually have each of the personas perceive and
-          # move. The movement for each of the personas comes in the form of
-          # x y coordinates where the persona will move towards. e.g., (50, 34)
-          # This is where the core brains of the personas are invoked. 
-          movements = {"persona": dict(), 
-                       "meta": dict()}
-          step_t0 = time.time()
-          log.info("Step %s begin | game_time=%s | agents=%s",
-                   self.step, self.curr_time, list(self.personas.keys()))
-          if self.minds():   # each resident's prompts carry their current inner life
-            self.minds().refresh_notes(self.personas)
-            try:
-              self.minds().ingest(self.personas, get_embedding_vector)   # and its memory graph grows
-            except Exception:   # an embedding failure never stops the run; the graph catches up next step
-              log.exception("Memory graph ingest failed at step %s", self.step)
-          for persona_name, persona in self.personas.items(): 
-            # <next_tile> is a x,y coordinate. e.g., (58, 9)
-            # <pronunciatio> is an emoji. e.g., "\ud83d\udca4"
-            # <description> is a string description of the movement. e.g., 
-            #   writing her next novel (editing her novel) 
-            #   @ double studio:double studio:common room:sofa
-            agent_t0 = time.time()
-            usage.context.update(persona=persona_name, source="step",
-                                 step=self.step)
-            next_tile, pronunciatio, description = persona.move(
-              self.maze, self.personas, self.personas_tile[persona_name], 
-              self.curr_time)
-            agent_dt = time.time() - agent_t0
-            if self.town_rules:
-              self.rule_log.update(persona_name, self.maze.access_tile(next_tile)["sector"],
-                                   self.curr_time, self.town_rules)
-            usage.context["persona"] = None
-            movements["persona"][persona_name] = {}
-            movements["persona"][persona_name]["movement"] = next_tile
-            movements["persona"][persona_name]["pronunciatio"] = pronunciatio
-            movements["persona"][persona_name]["description"] = description
-            movements["persona"][persona_name]["chat"] = (persona
-                                                          .scratch.chat)
-            # The probe's own asleep rule, so the map shows sleep as the readings count it;
-            # display only, so a failure leaves it unknown rather than stopping the step.
-            try:
-              movements["persona"][persona_name]["asleep"] = bool(is_asleep(persona))
-            except Exception:
-              log.exception("asleep flag failed for %s", persona_name)
-              movements["persona"][persona_name]["asleep"] = None
-            chat_note = ""
-            if persona.scratch.chat:
-              chat_note = f" | chatting_with={persona.scratch.chatting_with}"
-            log.info(
-              "  agent=%s (%.2fs) tile=%s act=%s%s",
-              persona_name, agent_dt, next_tile,
-              (description or "")[:120], chat_note)
-
-          if self.encounter_log:
-            self.encounter_log.update(
-              {n: (m["movement"], self.maze.access_tile(m["movement"])["sector"],
-                   self.personas[n].scratch.chatting_with) for n, m in movements["persona"].items()},
-              self.curr_time)
-
-          # Include the meta information about the current stage in the 
-          # movements dictionary. 
-          movements["meta"]["curr_time"] = (self.curr_time 
-                                             .strftime("%B %d, %Y, %H:%M:%S"))
-
-          # We then write the personas' movements to a file that will be sent 
-          # to the frontend server. 
-          # Example json output: 
-          # {"persona": {"Maria Lopez": {"movement": [58, 9]}},
-          #  "persona": {"Klaus Mueller": {"movement": [38, 12]}}, 
-          #  "meta": {curr_time: <datetime>}}
-          curr_move_file = f"{sim_folder}/movement/{self.step}.json"
-          _write_json_atomic(curr_move_file, movements)
-
-          # Write the next step's positions ourselves instead of waiting for
-          # the browser map to report them, so runs keep going in a hidden
-          # tab or with no map open. The map only ever set each agent onto
-          # its movement tile, so these are the positions it would report;
-          # it now just displays them (process_environment won't overwrite).
-          _write_json_atomic(
-            f"{sim_folder}/environment/{self.step + 1}.json",
-            {name: {"maze": self.maze.maze_name, "x": m["movement"][0], 
-                    "y": m["movement"][1]}
-             for name, m in movements["persona"].items()})
-
-          # Listeners' minds hear this step's conversations (before
-          # trace_whispers takes them off the logger's list).
-          self.update_minds(list(self.experiment_logger.new_conversations))
-          # Before delivering: a conversation this step happened before any
-          # whisper sent this step, so it can't have carried it.
-          self.trace_whispers()
-          # After the agents have moved, so a whisper is stamped with this
-          # step's time on every agent's clock, and they act on it next step.
-          self.deliver_due_whispers()
-
-          # After this cycle, the world takes one step forward, and the 
-          # current time moves by <sec_per_step> amount. 
-          self.step += 1
-          self.curr_time += datetime.timedelta(seconds=self.sec_per_step)
-          self.experiment_logger.set_step(self.step, self.curr_time)
+          step_t0, undo = time.time(), self.undo_point()
+          try:
+            self.take_step(new_env)
+          except Exception as error:
+            log.exception("Step %s failed", self.step)
+            undo()
+            self.save()
+            self.failed = f"{type(error).__name__}: {error}"
+            log.error("RUN STOPPED at step %s (%s): %s. Saved as it was before this step; go on from it once that is fixed.",
+                      self.step, self.curr_time, self.failed)
+            return
 
           snap_n = globals().get("snapshot_every_n_steps", 50)
           if (getattr(self, "experiment_logger", None)
@@ -937,6 +952,9 @@ class ReverieServer:
             self.start_server(int_count)
             ret_str += (f"Now at step {self.step}, "
                         f"{self.curr_time.strftime('%B %d, %H:%M')}.")
+            if self.failed:
+              ret_str += f" Stopped, saved as it was before this step: {self.failed}"
+              finished = True
             if self.budget_hit: 
               ret_str += (f" Stopped early: the ${load_settings().get('budget_usd') or 0:.2f} spending cap was "
                           f"reached (${usage.run_cost:.4f} spent). Saved.")
@@ -1128,7 +1146,7 @@ class ReverieServer:
             ret_str += "No agents have stepped yet, so there is nothing to read.\n"
 
         print (ret_str)
-        record_result(cmd_id, sim_command, True, ret_str)
+        record_result(cmd_id, sim_command, not self.failed, ret_str)
 
       except:
         traceback.print_exc()
@@ -1177,3 +1195,5 @@ if __name__ == '__main__':
   if args.days:
     commands += [f"run {round(args.days * 86400 / rs.sec_per_step)}", "fin"]
   rs.open_server(commands)
+  if rs.failed:
+    raise SystemExit(1)
