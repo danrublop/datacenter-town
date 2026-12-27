@@ -16,8 +16,8 @@ STRENGTHS = (0, 1, 3)
 IDEOLOGY = {"Very liberal": 1, "Liberal": 2, "Moderate": 3, "Conservative": 4, "Very conservative": 5}
 EDUCATION = {"College graduate/some postgrad": 0.5, "Postgraduate": 1.0}
 AGE_SPAN = 15
-START_ODDS, START_SLOPE = 1.4, 0.5
-CAP_SLOPE = 0.25
+START_ODDS, START_SLOPE = 3.5, 0.5
+CAP_SCALE, CAP_SLOPE = 1.25, 0.25
 MET_HALF = 5
 
 
@@ -76,8 +76,8 @@ def walks_up(p, other, slot):
 
 
 def chats_a_day(p, other, day, cap):
-    """How many talks with `other` they are up for that day: `cap` for the average person, the fraction settled by a draw."""
-    return math.floor(cap * math.exp(CAP_SLOPE * _outgoing(p)) + _drawn(p, "cap", other, day))
+    """How many talks with `other` they are up for that day: `cap` x CAP_SCALE for the average person, the fraction settled by a draw."""
+    return math.floor(cap * CAP_SCALE * math.exp(CAP_SLOPE * _outgoing(p)) + _drawn(p, "cap", other, day))
 
 
 def partner_weight(p, other, met):

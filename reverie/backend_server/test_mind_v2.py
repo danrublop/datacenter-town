@@ -954,18 +954,29 @@ def _moments(kind, script, news=None, chat=None, felt=None, rated=None, night=Fa
 
 
 def test_a_free_moment_says_what_has_not_been_thought_over_and_logs_it():
-  read = "what the paper said this morning"
+  read = f'what the paper said this morning ("{RATE.rstrip(".")}")'
   for kind in ("free", "morning"):
     pages, row = _moments(kind, ["continue"], news="2023-02-13 08:00:00")
-    assert NUDGE + read + "." in pages[0] and row["nudge"] == NUDGE + read + "." and row["reflected"] is False
+    assert NUDGE + read + ". This is a good moment to think it over." in pages[0] and row["nudge"] == read and row["reflected"] is False
   pages, row = _moments("free", ["reflect: six percent is a lot", "continue"], news="2023-02-13 08:00:00")
   assert NUDGE in pages[0] and NUDGE not in pages[1] and row["reflected"] is True
-  assert NUDGE + "what the paper said yesterday." in _moments("free", ["continue"], news="2023-02-12 08:00:00")[0][0]
+  assert NUDGE + 'what the paper said yesterday ("' in _moments("free", ["continue"], news="2023-02-12 08:00:00")[0][0]
   for quiet in ({}, {"news": "2023-02-13 08:00:00", "night": True}):
     pages, row = _moments("free", ["continue"], **quiet)
     assert NUDGE not in pages[0] and row["nudge"] is None
   pages, row = _moments("meet", ["continue"], news="2023-02-13 08:00:00")
   assert NUDGE not in pages[0] and "nudge" not in row
+
+
+def test_a_nudge_puts_reflect_first_and_names_what_to_think_over():
+  from mind.desk import COMMANDS
+  menu = lambda page: page.split("one of:\n")[1].splitlines()
+  usual = next(l for l in COMMANDS.splitlines() if l.startswith("reflect"))
+  plain = menu(_moments("free", ["continue"])[0][0])
+  pages, _ = _moments("free", ["reflect: six percent is a lot", "continue"], news="2023-02-13 08:00:00")
+  nudged, after = map(menu, pages)
+  assert nudged[0] == f'reflect: <what you make of what the paper said this morning ("{RATE.rstrip(".")}")>'
+  assert nudged[1:] == [l for l in plain if l != usual] and usual in plain and usual in after and nudged[0] not in after
 
 
 def test_a_heated_or_telling_talk_is_worth_thinking_over_and_an_ordinary_one_is_not():
@@ -974,7 +985,7 @@ def test_a_heated_or_telling_talk_is_worth_thinking_over_and_an_ordinary_one_is_
                       ({"rated": 0.0}, True), ({"rated": 0.5}, False), ({}, False), ({"felt": 0.9, "night": True}, False)):
     assert (NUDGE + f"your talk with {maya}." in _moments("free", ["continue"], chat=maya, **talk)[0][0]) is shown, talk
   both = _moments("free", ["continue"], news="2023-02-13 08:00:00", chat=maya, felt=0.9)[0][0]
-  assert NUDGE + f"what the paper said this morning, or your talk with {maya}." in both
+  assert f'"), or your talk with {maya}. This is a good moment' in both and f'"), or your talk with {maya}>\n' in both
 
 
 def test_survey_instructions_are_not_a_residents_own_words():
@@ -1029,10 +1040,52 @@ def _starts(extraversion, strength=1, chats=0, days=300, cap=2):
 
 def test_extraverts_walk_up_more_often_and_may_chat_more_in_a_day():
   quiet, usual, outgoing = (_starts(e) for e in (0.1, 0.4684, 0.9))
-  assert quiet + 0.05 < usual < outgoing - 0.03 and outgoing < 1, (quiet, usual, outgoing)
+  assert quiet < usual < outgoing, (quiet, usual, outgoing)
   assert _starts(0.1, 3) < quiet and _starts(0.1, 0) == _starts(0.9, 0)
-  assert _starts(0.1, chats=2) == 0 < _starts(0.9, chats=2) and _starts(0.4684, chats=2) == 0
+  assert _starts(0.1, chats=2) < _starts(0.4684, chats=2) < _starts(0.9, chats=2) and _starts(0.4684, chats=3) == 0
   assert _starts(0.1, chats=1) < quiet and _starts(0.9, chats=9, cap=None) == outgoing
+
+
+def _talks_a_day(seeded, days=600, encounters=4):
+  """{resident: talks started per day} when each of the eight runs into 1-3 people `encounters` times a day and says yes to 52 of 89."""
+  import random
+  from datetime import timedelta
+  from persona.cognitive_modules import plan
+  b = MindBridge(TOWN, tempfile.mkdtemp(), chosen={"persona_strength": 1, "draw_seed": 0})
+  if not seeded:
+    for g in b.govs.values():
+      g.p.weights.prior = None
+  hook, rng, saved = DeskHook(b, lambda p: "", lambda t: [1, 0]), random.Random(1), plan.CHATS_PER_DAY
+  hook.decide_talk = lambda *_: rng.random() < 52 / 89
+  people, started = {n: _persona(n) for n in TOWN}, dict.fromkeys(TOWN, 0)
+  for n, q in people.items():
+    q.name, q.desk_hook, q.a_mem.kw_to_chat = n, hook, {}
+    q.scratch.chatting_with, q.scratch.planned_path = None, []
+  random.seed(1)
+  plan.CHATS_PER_DAY = 2
+  try:
+    for day in range(days):
+      for m in sorted(rng.sample(range(0, 14 * 60), encounters)):
+        for n in rng.sample(TOWN, len(TOWN)):
+          now = datetime(2023, 2, 13, 8) + timedelta(days=day, minutes=m)
+          for q in people.values():
+            q.scratch.curr_time = now
+          met = plan._choose_retrieved(people[n], _seen(*rng.sample([o for o in TOWN if o != n], rng.choice((1, 2, 3)))))
+          if plan._should_react(people[n], met, people):
+            other = met["curr_event"].subject
+            started[n] += 1
+            for x, y in ((n, other), (other, n)):
+              people[x].a_mem.kw_to_chat.setdefault(y.lower(), []).insert(0, NS(created=now))
+  finally:
+    plan.CHATS_PER_DAY = saved
+  return {n: k / days for n, k in started.items()}
+
+
+def test_extraversion_spreads_talks_without_cutting_the_towns_average():
+  old, new = _talks_a_day(False), _talks_a_day(True)
+  average = lambda talks: sum(talks.values()) / len(talks)
+  assert abs(average(new) / average(old) - 1) < 0.04, (average(old), average(new))
+  assert max(new["Luis Hernandez"], new["Rachel Nguyen"]) < min(new["Maya Okonkwo"], new["Denise Brooks"]), new
 
 
 def test_a_missed_moment_is_not_tried_again_every_step():

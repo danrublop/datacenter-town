@@ -21,6 +21,7 @@ import itertools
 import json
 import os
 import re
+import textwrap
 from collections import Counter
 from datetime import datetime, timedelta
 
@@ -964,6 +965,7 @@ class DeskHook:
     MORNING_STEPS = 8
     TURN_BUDGETS = {"begin": 200, "memories": 300, "already": 90, "conversation": 500}
     TURN_MAX = 3000
+    NUDGE_CHARS = 160
     TURN_RULES = """## Your turn
 Say your next line to {other}, the way you would say it. One to three sentences.
 How you talk: {talk}
@@ -1077,17 +1079,19 @@ If you leave, say how you take your leave, the way you really would."""
         return max(times, default=None)
 
     def nudge(self, persona):
-        """MIND_PROMPTS=v2: one desk line on news read, or a last talk that was heated or full of strong points, not yet thought over; else None."""
+        """MIND_PROMPTS=v2: what it has not yet thought over: news read (when, and its words), or a last talk that was heated or full of strong points; else None."""
         name, now = persona.scratch.name, persona.scratch.curr_time
         last = self.thought_over_at(name)
         since = lambda t: last is None or datetime.fromisoformat(str(t)) > last
         open_ = []
-        read = [datetime.fromisoformat(r["time"]) for r in self.bridge.news_of(name) if since(r["time"])]
+        read = [r for r in self.bridge.news_of(name) if since(r["time"])]
         if read:
-            days, hour = (now.date() - read[-1].date()).days, read[-1].hour
+            at = datetime.fromisoformat(read[-1]["time"])
+            days, hour = (now.date() - at.date()).days, at.hour
             when = (("this morning" if hour < 12 else "this afternoon" if hour < 17 else "this evening") if days == 0
-                    else "yesterday" if days == 1 else f"on {read[-1]:%B} {read[-1].day}")
-            open_.append(f"what the paper said {when}")
+                    else "yesterday" if days == 1 else f"on {at:%B} {at.day}")
+            said = textwrap.shorten(read[-1]["text"].partition(": ")[2] or read[-1]["text"], self.NUDGE_CHARS, placeholder="...").rstrip(".")
+            open_.append(f'what the paper said {when} ("{said}")')
         chat = next(iter(persona.a_mem.seq_chat), None)
         if chat and since(chat.created):
             level, at = self.felt.get(name, (0.0, None))[:2]
@@ -1095,7 +1099,7 @@ If you leave, say how you take your leave, the way you really would."""
                          for i, n in self.bridge.graphs[name].nodes.items() if i.startswith("told:") and f":{chat.object}:" in i)
             if strong or level >= emotion.STIRRED_AT and since(at):
                 open_.append(f"your talk with {chat.object}")
-        return f"You haven't thought over {', or '.join(open_)}." if open_ else None
+        return ", or ".join(open_) or None
 
     def _moment(self, kind, persona, s, max_inner=None, fast=False):
         name = persona.scratch.name

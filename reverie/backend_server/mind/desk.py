@@ -84,8 +84,9 @@ class Desk:
                   "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet")]
         if v2.ON and s.get("so_far"):
             lines.append(s["so_far"])
-        if s.get("nudge") and not any(cmd.startswith("reflect") for cmd, _ in done):
-            lines.append(s["nudge"])
+        nudge = None if any(cmd.startswith("reflect") for cmd, _ in done) else s.get("nudge")
+        if nudge:
+            lines.append(f"You haven't thought over {nudge}. This is a good moment to think it over.")
         lines.append("")
         if mind:
             lines += ["Comes to mind:"] + [f"- ({m['ago']}) {m['text']}" for m in mind] + [""]
@@ -99,9 +100,12 @@ class Desk:
                       "your beliefs, how you've changed, or your diary.)", ""]
         if s.get("places") and s.get("show_places", True):
             lines += [f"Places you know: {', '.join(s.get('places_shown') or s['places'])}.", ""]
+        menu = v2.shuffled(COMMANDS.splitlines(), self.seed(s, done)) if v2.ON else COMMANDS.splitlines()
+        if nudge:
+            menu = [f"reflect: <what you make of {nudge}>", *(l for l in menu if not l.startswith("reflect"))]
         lines += ["Choose what to do next. When you're ready to get on with things, choose talk, go or continue.",
                   "Answer with exactly ONE line, one of:",
-                  "\n".join(v2.shuffled(COMMANDS.splitlines(), self.seed(s, done)) if v2.ON else COMMANDS.splitlines())]
+                  "\n".join(menu)]
         text = "\n".join(lines)
         return s["system"] + text if v2.ON and s.get("system") else text
 
