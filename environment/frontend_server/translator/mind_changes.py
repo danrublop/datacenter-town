@@ -15,6 +15,10 @@ def _first(name):
   return name.split()[0] if name else ""
 
 
+def level(strength):
+  return next(word for top, word in LEVELS if strength < top)
+
+
 def _more(old, new):
   return "more" if new > old else "less"
 
@@ -66,27 +70,26 @@ def _said_by(quote, args, news):
 
 
 def _cause(row, who, line, args, news, chats):
-  """What set a change off: kind person, paper, night or thought, and a key that every change from the same cause shares."""
+  """What set a change off, in words, and the paper's item where that did it."""
   cause, reason = (row.get("causes") or [""])[0], row.get("reason") or ""
   named, night = BECAUSE.search(reason), cause.startswith("reflection:")
   if named and IDLE_DAYS.match(named[1]):
-    return {"key": f"idle:{named[1]}", "kind": "thought", "who": None, "lead": named[1], "quote": ""}
+    return {"lead": named[1], "quote": "", "paper": None}
   if row["action"] == "trust" and named:
     who, line = row["target"], named[1]
   elif named or night:
     who, line = _said_by(named[1] if named else NOTE.sub("", reason), args, news)
   line = (line or "").strip()
   if who == PAPER and line:
-    item = next((text for text in news if line in text), line)
-    return {"key": f"paper:{item}", "kind": "paper", "who": None, "lead": "The paper said", "quote": line}
+    return {"lead": "The paper said", "quote": line, "paper": next((text for text in news if line in text), None)}
   if who and line:
-    return {"key": f"said:{who}:{line}", "kind": "person", "who": who, "lead": f"{_first(who)} said", "quote": line}
+    return {"lead": f"{_first(who)} said", "quote": line, "paper": None}
   line = line or NOTE.sub("", reason).strip()
   if night:
-    return {"key": f"night:{cause.rpartition(':')[2]}", "kind": "night", "who": None, "lead": "Thinking it over at night", "quote": line}
+    return {"lead": "Thinking it over at night", "quote": line, "paper": None}
   met = chats.get(cause.partition("@")[2]) if cause.startswith("conversation@") else None
   lead = f"After talking with {met}" if met else "After a chat" if cause.startswith("conversation@") else "Thinking it over"
-  return {"key": f"thought:{cause}", "kind": "thought", "who": None, "lead": lead, "quote": line}
+  return {"lead": lead, "quote": line, "paper": None}
 
 
 def belief_changes(name, log, args, news=(), talks=(), pushes=None):
@@ -107,7 +110,7 @@ def belief_changes(name, log, args, news=(), talks=(), pushes=None):
       topic, source = TOPICS.get(target, target), _from(who)
       belief, change = topic[:1].upper() + topic[1:], "new" if old is None else _more(old, new)
       lead = "Read in the paper" if who == PAPER else f"Heard {source}".strip()
-      full = f"{lead}: {topic}, " + (f"counts {next(word for top, word in LEVELS if new < top)}" if old is None else f"now counts {change}")
+      full = f"{lead}: {topic}, " + (f"counts {level(new)}" if old is None else f"now counts {change}")
     elif action == "reweigh":
       arg = heard.move(old, new, row.get("t"), lambda a, target=target: a.get("claim", "")[:80] == target)
       claim = arg.get("claim", target).strip().rstrip(".")
@@ -122,6 +125,6 @@ def belief_changes(name, log, args, news=(), talks=(), pushes=None):
       belief, change = _first(target), word[1] if word else ("a bit " if abs(new - old) < .1 else "") + _more(old, new)
       full = f"Trust in {belief}: {change}"
     if (old or 0) != new:
-      out.append({"t": row.get("t"), "belief": belief, "source": source, "change": change, "full": full, "trust": action == "trust",
+      out.append({"place": place, "action": action, "belief": belief, "source": source, "change": change, "full": full,
                   "push": (pushes or {}).get(place), "cause": _cause(row, who, line, args, news, chats)})
   return out

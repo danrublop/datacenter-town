@@ -31,7 +31,6 @@ from urllib.parse import urlparse
 from translator.views import _pid_alive as _alive
 from translator.social_network import BANDS, network_summary, broadcast_summary, opinions_name
 from translator.activity_timeline import activity_timeline
-from translator.mind_changes import belief_changes
 
 
 def dashboard_post(view):
@@ -280,20 +279,6 @@ def _mind_rows(sim):
   return out
 
 
-def _mind_changes(sim, name):
-  """{reading step: what changed in their mind since the reading before}; None if the run kept no log of it."""
-  mine = [r for r in _mind_readings(sim)[0] if r[2]["name"] == name]
-  log = _read_jsonl(f"storage/{sim}/minds/{name}/mind_log.jsonl")
-  if not mine or not log:
-    return None
-  args = [r for r in _read_jsonl(f"storage/{sim}/minds/{name}/beliefs.jsonl") if r.get("kind") == "argument"]
-  news = [r["text"] for r in _read_jsonl(f"storage/{sim}/minds/news.jsonl") if r.get("name") == name]
-  from translator.context import change_pushes
-  pushes = change_pushes(sim, _read_json(f"storage/{sim}/reverie/meta.json", {}).get("persona_names", []), name)
-  changes = [(_when(c.pop("t")), c) for c in belief_changes(name, log, args, news, _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"), pushes)]
-  return {row["step"]: [c for at, c in changes if at and since < at <= logged] for logged, since, row in mine}
-
-
 def _stance_rows(sim):
   """The run's stance readings: its minds' own where it saved any, else the judge's."""
   return _mind_rows(sim) or _judge_rows(sim)
@@ -520,8 +505,9 @@ def dashboard_run(request, sim):
   minds = _mind_rows(sim)
   opinions = _inherited(minds or _judge_rows(sim), start)
   if view["agent"]:
+    from translator.happened import happened
     view["agent"]["history"] = _view_history(sim, agent)
-    view["agent"]["changes"] = _mind_changes(sim, agent)
+    view["agent"]["happened"] = happened(sim, agent)
     view["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
   whispers = _whispers(sim)
   whisper_id = request.GET.get("whisper")
@@ -1788,8 +1774,9 @@ def dashboard_state(request):
     minds = _mind_rows(sim)
     opinions = _inherited(minds or _judge_rows(sim), start)
     if state["agent"]:
+      from translator.happened import happened
       state["agent"]["history"] = _view_history(sim, agent)
-      state["agent"]["changes"] = _mind_changes(sim, agent)
+      state["agent"]["happened"] = happened(sim, agent)
       state["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
       state["agent"]["persona"] = _persona(sim, agent)
     data["opinions"] = _opinions(opinions)
