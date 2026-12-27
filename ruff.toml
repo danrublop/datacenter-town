@@ -3,7 +3,6 @@ line-length = 160
 extend-exclude = [
   "environment",
   "reverie/global_methods.py",
-  "reverie/backend_server/test.py",
   "reverie/backend_server/persona",
   "reverie/backend_server/path_finder.py",
   "reverie/backend_server/maze.py",

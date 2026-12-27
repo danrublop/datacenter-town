@@ -6,7 +6,7 @@ with them (plan Part 5b).
            SamLowe/roberta-base-go_emotions-onnx, on CPU. 28 multi-label scores (sigmoid), kept raw in "raw";
            mapped onto emotion.LABELS by GoEmotions' own Ekman mapping (annoyance and disapproval stay in the
            anger family: they carry the tone of public comment; research report section 3.2).
-  arousal  the larger of (research report section 3.5, revised by mind/heat_check.py)
+  arousal  the larger of (research report section 3.5, revised on hand-labelled lines)
              - label prior x probability summed over the NEGATIVE families' labels (anger 0.8, annoyance or
                disapproval 0.45, disgust 0.65, fear and nervousness 0.75, the sadness family 0.3), capped at 1.
                The report also gave joy 0.5, surprise 0.5 and neutral 0.1; on the hand-labelled check set those

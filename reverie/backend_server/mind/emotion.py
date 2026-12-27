@@ -12,7 +12,7 @@ writes a line or a belief.
   budget             stirred narrows what is offered (stake-linked cues first); heated may skip the inner loop;
                      anger loses search; a plain felt-state line. The resident may still choose to stay calm.
 
-Mostly UNCALIBRATED: the constants are first guesses from persuasion research; STIRRED_AT and HEATED_AT are set by mind/heat_check.py.
+Mostly UNCALIBRATED: the constants are first guesses from persuasion research; STIRRED_AT and HEATED_AT were set on hand-labelled lines.
 """
 import random, re
 

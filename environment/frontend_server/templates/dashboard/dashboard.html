@@ -336,10 +336,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Memory's pinned bar offsets by this padding to cover it. */
 #inspector :is(#a-stance, #a-mind, #a-profile) { padding-top: 2px; }
 #inspector .empty { font-size: var(--fs-sub); color: var(--muted); padding: var(--space-1) var(--inner-x); }
-.mind-stance { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; font-size: var(--fs-title); font-weight: var(--w-medium); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
-.mind-stance span { color: var(--muted); font-weight: var(--w-regular); }
-.mind-stance .lbl { font-weight: var(--w-medium); color: inherit; }
-.mind-stance.none { white-space: normal; font-size: var(--fs-sub); font-weight: var(--w-regular); color: var(--muted); }
 #inspector > .mind-bar:empty { display: none; }
 #inspector > .mind-bar { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
   height: var(--row2-h); padding: 0 calc(var(--space-3) + var(--space-4)); }
@@ -349,8 +345,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Interview shows the stance line inside its card instead. */
 #inspector:has(> #a-ask:not([hidden])) > .mind-bar { display: none; }
 .ask-stance { display: contents; }
-.mind-score { flex: none; }
-.ask-top .mind-score { order: 2; }
 .mind-why { margin: 0 0 var(--space-2); font-size: var(--fs-body); line-height: 1.45; color: var(--muted); }
 .mind-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .mind-head .w-link { font-size: var(--fs-meta); }
@@ -443,7 +437,6 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 #a-mind .plan-card > .plan-head { top: 2px; }  /* its switcher and stepper level with the Stance tab's first row */
 #a-mind > * { flex: none; }
 #a-mind .plan-body { flex: 1; min-height: 0; display: flex; }
-.plan-head-r { display: inline-flex; align-items: center; gap: var(--space-2); }
 /* Schedule and Goals as lists below the switcher and stepper, scrolling in the card and fading at the edges they scroll
    past, as the other scrolling lists do: at the top once scrolled, at the bottom until the end. */
 .plan-list-box { flex: 1; min-height: 0; margin-top: 34px; overflow-y: auto; padding: 2px var(--space-2) var(--space-2); --fade-t: 0px; --fade-b: var(--space-6);
@@ -466,7 +459,6 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .plan-step.current { color: var(--ink-2); }
 .plan-goal { display: flex; gap: var(--space-3); align-items: baseline; }
 .plan-goal b { flex: none; min-width: 1.2em; font-weight: var(--w-regular); color: var(--faint); font-variant-numeric: tabular-nums; }
-.plan-card > .plan-note { padding: 44px var(--inner-x) 0; color: var(--muted); font-size: var(--fs-sub); }
 .plan-card { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--paper); border-radius: var(--radius-card); overflow: hidden; }
 /* The switcher and stepper sit 8px in from the card's edges, above the list: nothing scrolls under them. */
 .plan-card > .plan-head { position: absolute; inset: var(--space-2) var(--space-2) auto; z-index: 2; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
@@ -484,12 +476,9 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .mind-head .seg { margin-left: calc(-1 * var(--space-2)); }
 .convo-row.static { cursor: default; }
 .convo-row.static:hover { background: none; }
-.view-text { margin: 0; font-size: var(--fs-body); line-height: 1.45; color: var(--muted); }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-body); align-items: baseline; }
 .facts dt { color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-medium); }
 .facts dd { margin: 0; color: var(--muted); }
-.mind-who { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-meta); }
-.mind-who img { width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--who); border-radius: 6px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
 #a-profile .m-card + .m-card { margin-top: 4px; }
 .pf-open { position: absolute; top: 0; right: 0; display: inline-flex; padding: 3px; }
 #a-profile .facts { grid-template-columns: 5.4em minmax(0, 1fr); row-gap: 2px; font-size: var(--fs-sub); line-height: 1.55; }
@@ -529,8 +518,6 @@ pre, .mono { font-family: var(--mono); font-size: var(--fs-meta); line-height: 1
 .convo-bar.ask-top { flex: none; justify-content: flex-start; gap: var(--space-3); padding: 0 0 var(--space-5);
   height: calc(var(--row2-h) + var(--space-5)); margin-bottom: calc(var(--space-2) - var(--space-5)); }
 .ask-top .w-link { order: 1; font-size: var(--fs-meta); }
-/* The label takes the slack, so the score stays right whether or not Start over shows. */
-.ask-top .mind-stance:first-child { margin-right: auto; }
 .ask-top .ask-label { font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--faint); }
 .ask-top .ask-label { margin-right: auto; }
 .ask-top .kn-info { order: 2; }  /* at the row's right end, after Start over */
@@ -887,14 +874,9 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 /* Fixed width, so a changing label can't resize the scrubber mid-drag. */
 .rp-time { flex: none; width: 76px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 /* Zero-width text gives icon-only buttons the labelled buttons' height. */
-.icon-btn { display: inline-flex; align-items: center; padding-inline: var(--space-2); }
-.icon-btn::after { content: "\200b"; }
-.icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.icon-btn[aria-expanded="true"] { background: var(--paper); }
 #settings h2 { margin: 0 0 var(--space-3); font-size: var(--fs-head); font-weight: var(--w-medium); }
 .s-card { background: var(--hover); border-radius: var(--radius-card); padding: var(--space-3); margin-bottom: var(--space-2); }
 .s-card .card-head { margin-bottom: var(--space-2); }
-.s-card .card-head.s-sub { margin-top: var(--space-3); }
 /* Label and hint on the left, the value on the right. */
 .s-field { display: flex; align-items: center; gap: var(--space-3); }
 .s-field + .s-field { margin-top: var(--space-3); }
@@ -912,7 +894,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 #settings .error-text:empty { display: none; }
 #settings .row { margin-top: var(--space-3); }
 .s-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.warn-box { background: var(--amber-soft); border-radius: var(--radius-card); padding: var(--space-3) var(--space-3); font-size: var(--fs-body); margin-bottom: 14px; }
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 /* Asymmetric padding centers the letters optically. */
 .seg button { border: 0; background: none; padding: 1.5px var(--space-2) 0.5px; border-radius: var(--radius-inner); font-size: var(--fs-meta); font-weight: var(--w-medium); color: var(--muted); cursor: pointer; }
@@ -1305,7 +1286,6 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 .kn-pass.guess { stroke-dasharray: 3 3; }
 .kn-dot.sim { fill-opacity: 0.55; }
 .kn-dot.origin { stroke: var(--amber); stroke-width: 2; }
-.kn-wait { padding: var(--space-4) 0; }
 .kn-stage.kn-empty { cursor: default; }
 /* The empty map's controls: shown so the frame doesn't jump when memories arrive, but not usable yet. */
 :is(.kn-rail, .kn-foot)[inert] { opacity: .45; }
@@ -2203,7 +2183,7 @@ div.uo-row:hover { background: none; }
   <div class="col-main">
     <section class="card" aria-label="Charts" id="charts">
       <div class="tabs" role="tablist">
-        <span class="tabs-title" id="charts-title" aria-hidden="true">Datacenter stance</span>
+        <span class="tabs-title" aria-hidden="true">Datacenter stance</span>
         
         <button class="tab" role="tab" aria-selected="true" data-pane="stance-card">Stance</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="topics-card">Trends</button>
@@ -2248,18 +2228,18 @@ div.uo-row:hover { background: none; }
 
     <section class="card" aria-label="Activity" id="activity">
       <div class="tabs" role="tablist">
-        <span class="tabs-search" id="activity-search">
+        <span class="tabs-search">
           <div class="search-line" data-for="p-convos" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="convo-q" type="search" placeholder="Search" aria-label="Search chats"></div>
           <div class="search-line" data-for="p-events" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="w-q" type="search" placeholder="Search" aria-label="Search whispers"></div>
           <div class="search-line" data-for="p-refl" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label" id="mem-q-label">Steer map</span><input class="log-search" id="mem-q" type="search" placeholder="Steer map" aria-label="Search memories; Enter steers the map by it"></div>
-          <div class="search-line" data-for="p-mind" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" id="mind-q" type="search" placeholder="Search" aria-label="Search"></div>
+          <div class="search-line" data-for="p-mind" tabindex="0"><svg class="tool-icon s-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span class="s-label">Search</span><input class="log-search" type="search" placeholder="Search" aria-label="Search"></div>
         </span>
         <button class="tab" role="tab" aria-selected="true" data-pane="p-refl">Memory</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-convos">Chats</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="p-mind">Mind</button>
       </div>
       <div class="pane" id="p-convos" hidden></div>
-      <div hidden id="convo-filter-home"><button class="btn icon" id="convo-filter" type="button" data-filter-toggle aria-expanded="false" aria-label="Filter by agent" title="Filter by agent"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div>
+      <div hidden><button class="btn icon" id="convo-filter" type="button" data-filter-toggle aria-expanded="false" aria-label="Filter by agent" title="Filter by agent"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg></button></div>
       <div class="pane" id="p-refl"></div>
       <div class="pane" id="p-events" hidden>
         <div class="convo-bar w-bar" id="w-bar">
