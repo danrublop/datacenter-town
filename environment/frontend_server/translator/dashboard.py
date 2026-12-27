@@ -28,7 +28,7 @@ from django.views.decorators.http import require_POST
 from urllib.parse import urlparse
 
 from translator.views import _pid_alive as _alive
-from translator.social_network import network_summary, broadcast_summary, opinions_name
+from translator.social_network import BANDS, network_summary, broadcast_summary, opinions_name
 from translator.activity_timeline import activity_timeline
 
 
@@ -185,12 +185,61 @@ def _read_jsonl(path):
   return hit[1]
 
 
+def _inherited(rows, start):
+  # Copies: whole-log rows are shared with the cache and with other requests.
+  return [{**r, "inherited": (r.get("step") or 0) < start} for r in rows]
+
+
 def _run_log(sim, name, n, start):
   """The last n rows of a run's log, or every row when n is None."""
   path = f"storage/{sim}/experiment/{name}"
   rows = _read_jsonl(path) if n is None else _tail_jsonl(path, n, max_bytes=2 << 20)
-  # Copies: whole-log rows are shared with the cache and with other requests.
-  return [{**r, "inherited": (r.get("step") or 0) < start} for r in rows]
+  return _inherited(rows, start)
+
+
+GAME_TIME = "%B %d, %Y, %H:%M:%S"
+
+
+def _when(text):
+  for form in (GAME_TIME, "%Y-%m-%d %H:%M:%S"):
+    try:
+      return datetime.datetime.strptime(str(text), form)
+    except ValueError:
+      pass
+  return None
+
+
+def _judge_rows(sim):
+  return _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}")
+
+
+def _mind_rows(sim):
+  """The minds' own stances as stance readings, stepped from the nearest logged time (a run's clock can jump overnight)."""
+  entries = _read_jsonl(f"storage/{sim}/minds/stances.jsonl")
+  if not entries:
+    return []
+  meta = _read_json(f"storage/{sim}/reverie/meta.json", {})
+  known = [(meta.get("curr_time"), meta.get("step")),
+           *((c.get("time"), c.get("step")) for c in _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"))]
+  known = [(at, step) for at, step in ((_when(t), step) for t, step in known) if at and step is not None]
+  out = []
+  for r in entries:
+    at = _when(r.get("time"))
+    if not at or not known:
+      continue
+    near, step = min(known, key=lambda k: abs(k[0] - at))
+    step = max(0, step + round((at - near).total_seconds() / meta.get("sec_per_step", 10)))
+    for name, stance in (r.get("stance") or {}).items():
+      score, felt = round((stance + 1) * 50), ((r.get("reading") or {}).get(name) or {}).get("felt")
+      out.append({"step": step, "time": at.strftime(GAME_TIME), "name": name, "scale": 100, "score": score,
+                  "category": next(b[0] for b in BANDS if b[1] <= score <= b[2]), "scoring_version": "rubric_v1",
+                  "rationale": f"Felt {felt}." if felt else "", "evidence": []})
+  return out
+
+
+def _stance_rows(sim):
+  """The run's stance readings: its minds' own where it saved any, else the judge's."""
+  return _mind_rows(sim) or _judge_rows(sim)
 
 
 def _opinions(rows):
@@ -411,7 +460,8 @@ def dashboard_run(request, sim):
     "roster": [{k: agents[n].get(k) for k in ROSTER_FIELDS} for n in names],
     "agent": agents.get(agent),
   }
-  opinions = _run_log(sim, opinions_name(sim), None, start)
+  minds = _mind_rows(sim)
+  opinions = _inherited(minds or _judge_rows(sim), start)
   if view["agent"]:
     view["agent"]["history"] = _view_history(sim, agent)
     view["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
@@ -424,10 +474,11 @@ def dashboard_run(request, sim):
     "conversations": _run_log(sim, "conversations.jsonl", None, start),
     "events": _run_log(sim, "events.jsonl", None, start),
     "opinions": _opinions(opinions),
+    "judge": _opinions(_inherited(_judge_rows(sim), start)),
     "mind_stances": _mind_stances(sim),
     "whispers": whispers,
     "mentions": _mentions(sim, start),
-    "network": network_summary(sim, names, view["step"]),
+    "network": network_summary(sim, names, view["step"], minds),
     "broadcast_diffusion": _broadcast_diffusion(sim, names, view["step"], whisper_id),
     "results": [r for r in _tail_jsonl(RESULT_FILE, 400) if r.get("sim") == sim][-60:],
   })
@@ -480,25 +531,15 @@ def agent_memory(sim, name):
   nodes.sort(key=lambda n: -n["count"])  # newest first: node_count grows as memories are added
   # The whole file, not a tail: any reading on the stance chart can be clicked.
   readings = []
-  try:
-    with open(f"storage/{sim}/experiment/{opinions_name(sim)}", encoding="utf-8") as f:
-      for line in f:
-        if name not in line:
-          continue
-        try:
-          r = json.loads(line)
-        except ValueError:
-          continue  # a line still being written
-        if r.get("name") == name and r.get("evidence"):
-          # Each memory's cosine to the stance question, and the agent's own quoted lines'.
-          sel = r.get("selection") or {}
-          readings.append({"step": r.get("step"), "time": r.get("time"), "score": r.get("score"),
-                           "scale": r.get("scale"), "evidence": r["evidence"],
-                           "cos": {m["id"]: m.get("cos") for m in sel.get("memories") or [] if m.get("id")},
-                           # Each quoted line's cosine and its conversation's time (the line itself isn't logged).
-                           "quoted": [{"cos": q.get("cos"), "created": q.get("created")} for q in sel.get("quoted") or []]})
-  except OSError:
-    pass
+  for r in _stance_rows(sim):
+    if r.get("name") == name and r.get("evidence"):
+      # Each memory's cosine to the stance question, and the agent's own quoted lines'.
+      sel = r.get("selection") or {}
+      readings.append({"step": r.get("step"), "time": r.get("time"), "score": r.get("score"),
+                       "scale": r.get("scale"), "evidence": r["evidence"],
+                       "cos": {m["id"]: m.get("cos") for m in sel.get("memories") or [] if m.get("id")},
+                       # Each quoted line's cosine and its conversation's time (the line itself isn't logged).
+                       "quoted": [{"cos": q.get("cos"), "created": q.get("created")} for q in sel.get("quoted") or []]})
   meta = _read_json(f"storage/{sim}/reverie/meta.json", {})
   return {"name": name, "saved_time": meta.get("curr_time"), "nodes": nodes, "readings": readings}
 
@@ -748,7 +789,8 @@ def _knowledge_sig(sim, names):
       except OSError:
         sig.append(None)
   try:
-    sig.append(os.path.getmtime(f"storage/{sim}/experiment/{opinions_name(sim)}"))
+    minds = f"storage/{sim}/minds/stances.jsonl"
+    sig.append(os.path.getmtime(minds if os.path.exists(minds) else f"storage/{sim}/experiment/{opinions_name(sim)}"))
   except OSError:
     sig.append(None)
   return sig
@@ -761,7 +803,7 @@ def _build_knowledge(sim, names):
   from sklearn.decomposition import PCA
   from sklearn.pipeline import make_pipeline
   t0 = time.time()
-  readings_rows = _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}")
+  readings_rows = _stance_rows(sim)
   by_agent = {name: _saved_nodes(sim, name) for name in names}
   cited = _cited_counts(readings_rows, by_agent)
   points, vecs, keys, skipped, coverage = [], [], [], {}, {}
@@ -865,7 +907,7 @@ def _run_question(sim, entry):
   import numpy as np
   row = {k: i for i, k in enumerate(entry["keys"])}
   cos = {}
-  for r in _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}"):
+  for r in _judge_rows(sim):
     sel, nodes = r.get("selection") or {}, _saved_nodes(sim, r.get("name")) or {}
     for m in (sel.get("memories") or []) + (sel.get("rejected") or []):
       n = nodes.get(m.get("id"))
@@ -1532,7 +1574,7 @@ def reflections(sim, names):
   """Every saved reflection in a run with the memories it came from, newest first."""
   whispers = _whispers(sim)
   cited = collections.Counter()
-  for r in _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}"):
+  for r in _stance_rows(sim):
     for node_id in r.get("evidence") or []:
       cited[(r.get("name"), node_id)] += 1
   out = []
@@ -1684,12 +1726,14 @@ def dashboard_state(request):
     state["agent"] = personas.get(agent)
     sim = state["sim_code"]
     state["start_step"] = start = _run_start(sim)
-    opinions = _run_log(sim, opinions_name(sim), None, start)
+    minds = _mind_rows(sim)
+    opinions = _inherited(minds or _judge_rows(sim), start)
     if state["agent"]:
       state["agent"]["history"] = _view_history(sim, agent)
       state["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
       state["agent"]["persona"] = _persona(sim, agent)
     data["opinions"] = _opinions(opinions)
+    data["judge"] = _opinions(_inherited(_judge_rows(sim), start))
     data["mind_stances"] = _mind_stances(sim)
     data["whispers"] = whispers = _whispers(sim)
     # Logs only grow: the page sends the row counts it holds (?logs=<version>) and gets just the rows
@@ -1703,7 +1747,7 @@ def dashboard_state(request):
       data["logs_from"] = held
       for (key, _), rows, n in zip(LOG_FILES, logs, held):
         data[key] = [{**r, "inherited": (r.get("step") or 0) < start} for r in rows[n:]]
-    data["network"] = network_summary(sim, state.get("persona_order", []), state["step"])
+    data["network"] = network_summary(sim, state.get("persona_order", []), state["step"], minds)
     whisper_id = request.GET.get("whisper")
     if not whisper_id or not any(w.get("id") == whisper_id and w.get("received") for w in whispers):
       whisper_id = next((w.get("id") for w in reversed(whispers) if w.get("received")), None)

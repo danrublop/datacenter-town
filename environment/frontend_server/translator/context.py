@@ -16,7 +16,7 @@ from pathlib import Path
 
 from django.http import JsonResponse
 
-from translator.dashboard import BACKEND_DIR, SIM_NAME, _read_json, _read_jsonl
+from translator.dashboard import BACKEND_DIR, GAME_TIME, SIM_NAME, _read_json, _read_jsonl, _when
 from translator.loop_prompts import loop_prompts
 from translator.mind_layout import feeds, places
 
@@ -321,18 +321,6 @@ def mind_dots(p, formula):
   for k, x in own.items():
     links += [[a, k] for a in (("uptake", "trust") if x["who"] else ("anchoring",))] + ([] if cares[0] is None else [[f"stakes.{x['topic']}", k]]) + [[k, f"topic.{x['topic']}"]]
   return {"dots": [{**x, "at": at[k]} for k, x in dots.items()], "feeds": [e for e in links if e[0] in dots and e[1] in dots]}
-
-
-GAME_TIME = "%B %d, %Y, %H:%M:%S"
-
-
-def _when(text):
-  for form in (GAME_TIME, "%Y-%m-%d %H:%M:%S"):
-    try:
-      return datetime.strptime(str(text), form)
-    except ValueError:
-      pass
-  return None
 
 
 def _same_mind(p, q):

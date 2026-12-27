@@ -161,12 +161,17 @@ class NetworkHistory:
     self.conversations, self.opinions = _History(), _History()
     self.key, self.value = None, None
 
-  def summary(self, folder, names, step):
+  def summary(self, folder, names, step, minds):
     self.conversations.read(os.path.join(folder, "conversations.jsonl"), _conversation)
-    self.opinions.read(os.path.join(folder, opinions_file(folder)), _opinion)
+    if minds:
+      readings = [r for r in map(_opinion, minds) if r]
+      revision, last = tuple((r["name"], r["step"], r["score"]) for r in readings), max((r["step"] for r in readings), default=0)
+    else:
+      self.opinions.read(os.path.join(folder, opinions_file(folder)), _opinion)
+      readings, revision, last = self.opinions.rows, self.opinions.revision, self.opinions.max_step
     # Once all existing records are eligible, clock-only polls reuse the result.
-    cutoff = min(step, max(self.conversations.max_step, self.opinions.max_step))
-    key = (tuple(names), cutoff, self.conversations.revision, self.opinions.revision)
+    cutoff = min(step, max(self.conversations.max_step, last))
+    key = (tuple(names), cutoff, self.conversations.revision, revision)
     if self.key == key:
       return self.value
     nodes = {n: {"name": n, "score": None, "category": None, "label": "Unrated",
@@ -196,7 +201,7 @@ class NetworkHistory:
           edge.update(step=row["step"], time=row["time"])
         partners[a].add(b)
         partners[b].add(a)
-    for row in self.opinions.rows:
+    for row in readings:
       n = nodes.get(row["name"])
       if n is not None and row["step"] <= step and row["step"] >= n.get("step", -1):
         n.update(row)
@@ -315,7 +320,7 @@ _broadcast_cache = OrderedDict()
 _lock = threading.RLock()
 
 
-def network_summary(sim, names, step):
+def network_summary(sim, names, step, minds=()):
   # Forking copies experiment files. Read only this run: following its parent
   # too would double-count inherited records and could import later parent work.
   folder = os.path.abspath(os.path.join("storage", sim, "experiment"))
@@ -324,7 +329,7 @@ def network_summary(sim, names, step):
     _cache.move_to_end(folder)
     while len(_cache) > 8:
       _cache.popitem(last=False)
-    return history.summary(folder, names, step)
+    return history.summary(folder, names, step, minds)
 
 
 def broadcast_summary(sim, names, step, whisper_id):
