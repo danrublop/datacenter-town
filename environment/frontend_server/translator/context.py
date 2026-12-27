@@ -260,7 +260,7 @@ def mind_sum(p, formula):
   pushes = topic_pushes(p, formula)
   stance = _stance(pushes)
   return {"big_five": p.disposition.big_five, "weights": _numbers(p.weights),
-          "topic_weights": p.weights.stakes_weight, "points": stance_points(p, formula), "care": _topic_care(p, formula),
+          "points": stance_points(p, formula), "care": _topic_care(p, formula),
           "pushes": pushes, "stance": stance, "word": _mind("governor").stance_word(stance), "controls": _controls(p),
           "links": [[link.src, link.dst, link.sign] for link in p.causal.links.values()]}
 

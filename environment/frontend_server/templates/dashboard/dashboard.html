@@ -474,8 +474,7 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .mind-who { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-meta); }
 .mind-who img { width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--who); border-radius: 6px; background: var(--paper); image-rendering: pixelated; object-fit: contain; }
 #a-profile .m-card + .m-card { margin-top: 4px; }
-.pf-head { flex: none; display: flex; justify-content: space-between; align-items: center; height: 24px; margin-bottom: var(--space-1); }
-.pf-open { display: inline-flex; padding: 3px; }
+.pf-open { position: absolute; top: 0; right: 0; display: inline-flex; padding: 3px; }
 #a-profile .facts { grid-template-columns: 5.4em minmax(0, 1fr); row-gap: 2px; font-size: var(--fs-sub); line-height: 1.55; }
 #a-profile .facts dt { font-weight: var(--w-regular); }
 .pf-stake { display: grid; grid-template-columns: 5.4em minmax(0, 1fr); gap: var(--space-3); font-size: var(--fs-sub); line-height: 1.55; }
@@ -1897,28 +1896,14 @@ body { background: var(--panel); }
 .mt-id { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-sub); white-space: nowrap; }
 .mt-id .mt-who { width: auto; margin-left: var(--space-2); }
 .mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
-.mt-row { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 48px 44px; align-items: center; gap: var(--space-2); min-height: 21px; padding-inline: var(--inner-x); color: var(--muted); font-size: var(--fs-sub); }
-.mt-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mt-row small { color: var(--faint); font-size: var(--fs-meta); }
-.mt-row.dim, .mt-row.dim .ctx-num { color: var(--faint); }
-.mt-bar { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
-.mt-bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--c); }
-.mt-key { display: flex; justify-content: center; align-items: center; gap: var(--space-1); height: 22px; color: var(--faint); font-size: var(--fs-meta); }
-.mt-key i { width: 14px; margin-left: var(--space-2); border-top: 1.5px solid var(--c); }
-.mt-key i.weight { border-top-style: dashed; }
-.mt-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.mt-hex { flex: none; }
+.mt-hex { position: relative; min-height: 24px; }
 .mt-hex > svg { display: block; margin: 0 auto; overflow: visible; }
-.mt-side { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.mt-side > .mt-scroll { scrollbar-width: thin; }
-.mt-side > :not(.mt-scroll) { flex: none; }
 .mh-ring { fill: none; stroke: var(--line); }
 .mh-spoke { stroke: var(--line); }
 .mh-label { fill: var(--muted); font-size: 12px; }
 .mh-label.dim { fill: var(--faint); }
 .mh-num { fill: var(--faint); font-variant-numeric: tabular-nums; }
 .mh-shape { fill: color-mix(in srgb, var(--c) 28%, transparent); stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; }
-.mh-other { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 3 3; }
 #mind-facts .w-link, .mm-was { color: var(--amber); }
 .mm { display: block; overflow: visible; font-size: var(--fs-meta); }
 .mm-link { stroke: var(--line); }
@@ -6428,7 +6413,7 @@ function renderAgent() {
     const msg = openAgent ? "Loading…" : noData("agents"), wait = `<p class="mind-why">${msg}</p>`;
     paint($("a-stance"), `<div class="convo-day mind-head"><span>Reasoning</span></div><div class="m-card">${wait}</div>`);
     paint($("a-mind"), `<div class="plan-body"><div class="plan-card"><div class="plan-head" inert>${mindSeg("data-x", [["schedule", "Schedule"], ["goals", "Goals"]], "schedule")}</div>${emptyMsg(msg)}</div></div>`);
-    paint($("a-profile"), `${profileHead()}${emptyMsg(msg)}`);
+    paint($("a-profile"), emptyMsg(msg));
     return;
   }
 
@@ -6464,23 +6449,8 @@ function renderAgent() {
 function renderProfile() {
   const a = data?.sim?.agent;
   if (!a || a.name !== openAgent) return;
-  paint($("a-profile"), profileHead(a) + (profileView === "about" ? `<div class="mt-scroll">${aboutHtml(a)}</div>` : profileMindHtml()));
-  for (const el of $("a-profile").querySelectorAll(".mt-scroll")) markListEnd(el);
-}
-const PROFILE_VIEWS = [["about", "About"], ["self", "Who they are"], ["care", "Cares about"]];
-let profileView = PROFILE_VIEWS.find(([v]) => v === new URLSearchParams(location.hash.slice(1)).get("profile"))?.[0] || "about";
-function profileHead(a) {
-  const p = a?.persona, label = `Open ${p?.start ? "starting" : "full"} mind`;
-  const link = p ? `<button class="w-link pf-open" type="button" data-pf-open="${esc(a.name)}" data-pf-from="${p.start ? "start" : "run"}" aria-label="${label}" data-tip="${label}"><svg class="chev-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></button>` : "";
-  return `<div class="plan-head pf-head">${mindSeg("data-profile-view", PROFILE_VIEWS, profileView)}${link}</div>`;
-}
-function profileMindHtml() {
-  const d = mind.d, a = mindSaved(), box = $("a-profile");
-  if (!d) return emptyMsg("Loading…");
-  if (d.error) return emptyMsg(esc(d.error));
-  if (!a) return emptyMsg(`No mind saved for ${esc(firstName(openAgent))}.`);
-  const h = box.clientHeight - 38, r = mindR(box.clientWidth - 32, h - Math.max(122, h * .4));
-  return `<div class="mt-view">${(profileView === "care" ? mindCareHtml : mindSelfHtml)(a, r, d)}</div>`;
+  paint($("a-profile"), `<div class="mt-scroll">${mindSelfHtml(a)}${aboutHtml(a)}</div>`);
+  markListEnd($("a-profile").firstElementChild);
 }
 function aboutHtml(a) {
   const p = a.persona, s = p?.survey || {}, words = p?.words || {}, stakes = p?.stakes || [], home = placeName(a.living_area) || place(a.living_area);
@@ -6664,9 +6634,8 @@ document.addEventListener("keydown", (e) => {
 
 $("inspector").addEventListener("mousemove", chartTipMove);
 $("a-profile").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-pf-open]"), pick = e.target.closest("[data-profile-view]")?.dataset.profileView;
+  const b = e.target.closest("[data-pf-open]");
   if (b) ctxOpen(`agent:${b.dataset.pfOpen}`, {from: b.dataset.pfFrom});
-  if (pick) { profileView = pick; renderProfile(); saveState(); $("a-profile").querySelector(`[data-profile-view="${pick}"]`)?.focus(); }
 });
 $("a-profile").addEventListener("scroll", (e) => { if (e.target.matches?.(".mt-scroll")) markListEnd(e.target); }, true);
 new ResizeObserver(renderProfile).observe($("a-profile"));
@@ -7528,9 +7497,6 @@ const MIND_SELF_AXES = [...BIG_FIVE, ["T", "Trust"]].map(([k, l]) => [k, l, ...{
 const MIND_TOPICS = [["water", "Water"], ["bills", "Bills"], ["jobs_tax", "Jobs"], ["noise_property", "Noise"], ["developer", "Developer"], ["environment", "Environment"]];
 const MIND_TOPIC_NAMES = {jobs_tax: "Jobs and taxes", noise_property: "Noise and property"};
 const mindTopic = (k) => MIND_TOPICS.find(([t]) => t === k)?.[1] || ctxCap(k || "");
-const MIND_CARE_AXES = MIND_TOPICS.map(([k, l]) => [k, l, "", MIND_TOPIC_NAMES[k] || l]);
-const MIND_WEIGHTS = [["anchoring", "Anchoring", "own reasons", .5, 3, "How much their starting reasons count"], ["uptake", "Uptake", "others' points", .08, .7, "How much points heard in chats count"],
-  ["reactivity", "Reactivity", "mood only", .3, 1, "How easily they get worked up, when emotion is on. No effect on the stance itself"]];
 const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons count. In older runs, set by openness and their top topic weight."], uptake: ["Uptake", "How much points heard in chats count. Set by openness and, in newer runs, a personal draw."],
   trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."], worldview: ["Worldview", "Saved, but nothing uses it."], messenger_trust: ["Messenger trust", "Saved, but nothing uses it."]};
 const MIND_LABELS = 9;
@@ -7691,18 +7657,18 @@ function mindOpen(id) {
 }
 const mindListRow = (id) => [...$("mind-list").querySelectorAll("[data-mind-row]")].find((b) => b.dataset.mindRow === id);
 const mindDot = (id) => [...$("mind-map").querySelectorAll("[data-mind-dot]")].find((g) => g.dataset.mindDot === id);
-function mindHex(values, axes, {color, r, weights}) {
+function mindHex(values, axes, {color, r}) {
   const left = 72, right = 102, reach = r * Math.cos(Math.PI / 6), W = Math.round(left + right + 16 + reach * 2), H = Math.round(r * 2 + 48), cx = left + 8 + reach, cy = H / 2;
   const at = (i, v) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * r * v, cy + Math.sin(a) * r * v]; };
   const pts = (f) => axes.map((ax, i) => at(i, f(ax)).map((x) => x.toFixed(1)).join(",")).join(" ");
   const shape = (vs) => pts(([k]) => Math.max(.03, Math.min(1, vs[k] ?? 0)));
   const labels = axes.map(([k, label, tag, tip], i) => {
     const [x, y] = at(i, 1), pole = i % 3 === 0, lx = pole ? cx : x + (x < cx ? -8 : 8), num = (values[k] ?? 0).toFixed(2), sub = `<tspan class="mh-num">${num}${tag ? ` · ${tag}` : ""}</tspan>`;
-    return `<text x="${lx.toFixed(1)}" y="${(pole ? y + (i ? 18 : -9) : y - 2).toFixed(1)}" text-anchor="${pole ? "middle" : x < cx ? "end" : "start"}" class="mh-label${tag === "wording" ? " dim" : ""}" data-tip="${esc(`${label} ${num}\n${weights ? `Topic weight ${(weights[k] ?? 0).toFixed(2)}. ` : ""}${tip}`)}">${esc(label)} ${pole ? sub : sub.replace("<tspan", `<tspan x="${lx.toFixed(1)}" dy="15"`)}</text>`;
+    return `<text x="${lx.toFixed(1)}" y="${(pole ? y + (i ? 18 : -9) : y - 2).toFixed(1)}" text-anchor="${pole ? "middle" : x < cx ? "end" : "start"}" class="mh-label${tag === "wording" ? " dim" : ""}" data-tip="${esc(`${label} ${num}\n${tip}`)}">${esc(label)} ${pole ? sub : sub.replace("<tspan", `<tspan x="${lx.toFixed(1)}" dy="15"`)}</text>`;
   }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(axes.map(([k, l]) => `${l} ${(values[k] ?? 0).toFixed(2)}`).join(", "))}">${[1, .5].map((v) => `<polygon points="${pts(() => v)}" class="mh-ring"/>`).join("")}
     ${axes.map((_, i) => { const [x, y] = at(i, 1); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="mh-spoke"/>`; }).join("")}
-    <polygon points="${shape(values)}" class="mh-shape" style="--c:${color}"/>${weights ? `<polygon points="${shape(weights)}" class="mh-other" style="--c:${color}"/>` : ""}${labels}</svg>`;
+    <polygon points="${shape(values)}" class="mh-shape" style="--c:${color}"/>${labels}</svg>`;
 }
 function mindSelf(a) {
   const people = Object.values(a.trust);
@@ -7710,18 +7676,11 @@ function mindSelf(a) {
 }
 const mindHead = (title, right = "") => `<div class="convo-day mind-head"><span>${title}</span>${right}</div>`;
 const mindTip = (t) => t ? ` data-tip="${esc(t)}"` : "";
-const mindStart = (d) => d.start ? `<span class="convo-date">Starting persona</span>` : "";
-const mindR = (w, h) => Math.round(Math.max(48, Math.min(170, (h - 70) / 2, (w - 190) / 2 / Math.cos(Math.PI / 6))));
-function mindSelfHtml(a, r, d) {
-  const color = agentColor(a.name), self = mindSelf(a);
-  return `<div class="mt-hex">${mindHex(self, MIND_SELF_AXES, {color, r})}<div class="mt-key" aria-hidden="true"></div></div><div class="mt-side">${mindHead("How they weigh things", mindStart(d))}
-    ${MIND_WEIGHTS.map(([k, l, what, lo, hi, tip]) => `<div class="mt-row${k === "reactivity" ? " dim" : ""}"${mindTip(`${l}\n${tip}`)}><span>${l} <small>${what}</small></span><span class="mt-bar"><i style="--c:${color};left:0;width:${Math.max(0, Math.min(1, (a.weights[k] - lo) / (hi - lo))) * 100}%"></i></span><span class="ctx-num">${a.weights[k].toFixed(2)}</span></div>`).join("")}
-    <div class="mt-row dim"${mindTip("No effect\nConformity, confidence gate, worldview, and trust in messengers and institutions are saved, but nothing uses them")}><span>Conformity, worldview</span><span></span><span class="ctx-num">unused</span></div></div>`;
-}
-function mindCareHtml(a, r, d) {
-  const color = agentColor(a.name), older = d.formula === "run";
-  return `<div class="mt-hex">${mindHex(a.care, MIND_CARE_AXES, {color, r, weights: older ? a.topic_weights : null})}
-    <div class="mt-key" style="--c:${color}"><i></i>Care${older ? `<i class="weight"></i>Topic weight` : ""}${info(`Care\n${mindCareRule()}`)}${mindStart(d)}</div></div>`;
+const mindR = (w) => Math.floor(Math.max(48, Math.min(170, (w - 190) / 2 / Math.cos(Math.PI / 6))));
+function mindSelfHtml(a) {
+  const m = mindSaved(), p = a.persona, label = `Open ${p?.start ? "starting" : "full"} mind`;
+  const link = p ? `<button class="w-link pf-open" type="button" data-pf-open="${esc(a.name)}" data-pf-from="${p.start ? "start" : "run"}" aria-label="${label}" data-tip="${label}"><svg class="chev-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></button>` : "";
+  return `<div class="mt-hex">${m ? mindHex(mindSelf(m), MIND_SELF_AXES, {color: agentColor(m.name), r: mindR($("a-profile").clientWidth - 32)}) : ""}${link}</div>`;
 }
 function renderMind() {
   const map = $("mind-map"), who = `${mindSim()}|${openAgent}`;
@@ -10567,7 +10526,6 @@ function saveState() {
   // An open reader only while its pane is the one showing.
   if (openConvo && !$("p-convos").hidden) p.set("convo", openConvo);
   if (reflOpen && !$("p-refl").hidden) p.set("refl", reflOpen);
-  if (profileView !== "about") p.set("profile", profileView);
   if (ctx.page) p.set("ctx", ctx.page);
   if (ctx.page) p.set("ctab", ctx.tab);
   if (ctx.page === "usage" && ctx.tab === "run") p.set("urun", use.run);
