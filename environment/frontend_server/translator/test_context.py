@@ -101,22 +101,29 @@ class ContextTests(SimpleTestCase):
 
   def log_a_run(self, reviews):
     """Tom's mind after each review, with the log and stances a run writes."""
-    folder = "storage/run/minds/" + TOM
     g = self.governor.Governor(self.layers.Persona.load(str(context.MIND_DIR / "personas" / TOM)))
-    nodes, after = {o for link in g.p.causal.links for o in link} | {"emissions"}, []
+    after = []
     for i, (g.now, review) in enumerate(reviews):
-      g.self_review(review, nodes, [f"talk{i}"])
+      if i == 0:
+        g.step_trust(MAYA, {"trust": "much less", "line": "the wells are fine", "why": "w"}, ["the wells are fine"])
+      g.self_review(review, [f"talk{i}"], {MAYA: ["the jobs are real", "the wells are fine"]}, grounds={"the paper": (1, None)})
       after.append(context._stance(context.topic_pushes(g.p)))
-    g.p.save(folder)
-    g.flush_log(f"{folder}/mind_log.jsonl")
-    Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": g.now, "stance": {TOM: round(g.stance(), 4)}}) + "\n")
+    self.write_run(g)
     return after
 
+  def write_run(self, g):
+    folder = "storage/run/minds/" + TOM
+    g.p.save(folder)
+    Path(f"{folder}/mind_log.jsonl").write_text("".join(json.dumps(e) + "\n" for e in g.log))
+    Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": g.now, "stance": {TOM: round(g.stance(), 4)}}) + "\n")
+
+  JOBS = {"speaker": MAYA, "claim": "real jobs", "line": "the jobs are real", "topic": "jobs_tax", "side": "for", "convinced": .3, "why": "w"}
   REVIEWS = [
-    ("February 13, 2023, 10:00:00", {"trust": [{"name": MAYA, "trust": .3, "why": "w"}], "causes": [{"from": "datacenter", "to": "emissions", "effect": "more", "sure": .5, "why": "w"}],
-      "heard": [{"speaker": MAYA, "claim": "jobs", "topic": "jobs_tax", "side": "for", "convinced": .3, "why": "w"}, {"speaker": MAYA, "claim": "no", "topic": "water", "side": "for", "convinced": 0, "why": "w"}]}),
-    ("2023-02-14 00:00:00", {"my_reasons": [{"number": 1, "counts": .2, "why": "w"}]}),
-    ("February 14, 2023, 11:00:00", {"heard": [{"speaker": MAYA, "claim": "jobs", "topic": "jobs_tax", "side": "for", "convinced": .6, "why": "w"}, {"speaker": MAYA, "claim": "well", "topic": "water", "side": "for", "convinced": .2, "why": "w"}]})]
+    ("February 13, 2023, 10:00:00", {"heard": [JOBS, JOBS | {"claim": "no harm", "convinced": 0}],
+      "causes": [{"from": "datacenter", "to": "tax revenue", "step": "more", "because": "real jobs", "why": "w"}]}),
+    ("2023-02-14 00:00:00", {"my_reasons": [{"number": 1, "step": "less", "because": "the paper", "why": "w"}]}),
+    ("February 14, 2023, 11:00:00", {"heard": [JOBS | {"adds": "new evidence", "convinced": .6},
+      JOBS | {"claim": "wells are safe", "line": "the wells are fine", "topic": "water", "convinced": .2}]})]
 
   def tom_at(self, at):
     d = self.get(context.context_minds, at=at)[1]
@@ -159,10 +166,16 @@ class ContextTests(SimpleTestCase):
     self.assertIsNone(d["agents"][1]["at"])
 
   def test_the_saved_mind_settles_which_of_two_same_points_was_reweighed(self):
-    say = lambda topic: {"speaker": MAYA, "claim": "higher bills", "topic": topic, "side": "against", "convinced": .3, "why": "w"}
-    n = len(self.layers.Persona.load(str(context.MIND_DIR / "personas" / TOM)).arguments)
-    after = self.log_a_run([("February 13, 2023, 10:00:00", {"heard": [say("bills"), say("water")]}),
-                            ("February 13, 2023, 11:00:00", {"my_reasons": [{"number": n + 2, "counts": .2, "why": "w"}]})])
+    g, after = self.governor.Governor(self.layers.Persona.load(str(context.MIND_DIR / "personas" / TOM))), []
+    g.now = "February 13, 2023, 10:00:00"
+    for topic in ("bills", "water"):
+      g.p.arguments.append(self.layers.Argument(topic, "higher bills", -1, .3, "other", source_person=MAYA, memory_ids=("talk0",), t=g.now, trust=.5))
+      g._log("heard", "L3", topic, None, .3, ["talk0"], reason="w")
+    after.append(context._stance(context.topic_pushes(g.p)))
+    g.now = "February 13, 2023, 11:00:00"
+    g.self_review({"my_reasons": [{"number": len(g.p.arguments), "step": "less", "because": "p", "why": "w"}]}, ["talk1"], grounds={"p": (1, None)})
+    after.append(context._stance(context.topic_pushes(g.p)))
+    self.write_run(g)
     for when, stance in zip(("February 13, 2023, 10:00:00", "February 13, 2023, 11:00:00"), after):
       _, tom = self.tom_at(when)
       self.assertEqual((tom["at"], tom["stance"]), (when, stance))
@@ -377,13 +390,12 @@ class ContextTests(SimpleTestCase):
     self.assertAlmostEqual(now["evidence"][-1]["push"], math.log1p(.3 * points * p.weights.uptake), places=12)
 
   def test_a_run_with_seeded_priors_is_rebuilt_and_explained(self):
-    folder, first = f"storage/run/minds/{TOM}", str(context.MIND_DIR / "personas" / TOM)
+    first = str(context.MIND_DIR / "personas" / TOM)
     seeded = lambda: context._mind("priors").seeded(self.layers.Persona.load(first), {"persona_strength": 1, "draw_seed": 4})
     g = self.governor.Governor(seeded(), "February 13, 2023, 10:00:00")
     g.step_trust(MAYA, {"trust": "a bit more", "line": "brought some soup", "why": "w"}, ["I brought some soup"])
-    g.self_review(self.REVIEWS[0][1] | {"trust": []}, {"datacenter", "emissions"}, ["talk0"])
-    g.p.save(folder)
-    g.flush_log(f"{folder}/mind_log.jsonl")
+    g.self_review(self.REVIEWS[0][1], ["talk0"], {MAYA: ["the jobs are real"]})
+    self.write_run(g)
     start, end = self.tom_at("start")[1], self.get(context.context_minds)[1]["agents"][0]
     trust = seeded().relations.people[MAYA]["trust"]
     self.assertEqual((start["at"], start["trust"][MAYA], end["trust"][MAYA]), ("start", trust, round(trust + .015, 4)))

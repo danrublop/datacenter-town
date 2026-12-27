@@ -105,7 +105,7 @@ def leaning(big_five, k):
 
 
 def talk_words(big_five):
-    """MIND_PROMPTS=v2: how they talk, handle disagreement and follow through, against the average person."""
+    """How they talk, handle disagreement and follow through, against the average person."""
     out = [pair[side > 0] for k, pair in TALK.items() if (side := leaning(big_five, k))]
     return " ".join(out) or "You can disagree without making it personal."
 

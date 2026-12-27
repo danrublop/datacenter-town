@@ -75,7 +75,7 @@ def chat_completion(messages,
   answers. Off by default; the reasoning is never part of the returned text.
   format: a JSON schema the answer must follow (Ollama only).
   """
-  if len(messages) == 1 and v2.SYSTEM_END in (messages[0].get("content") or ""):   # MIND_PROMPTS=v2 resident calls
+  if len(messages) == 1 and v2.SYSTEM_END in (messages[0].get("content") or ""):
     system, user = messages[0]["content"].split(v2.SYSTEM_END, 1)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
   provider = provider or run_settings.current["models"]["chat_provider"]
@@ -214,11 +214,9 @@ def _ollama_chat(messages, model, temperature, max_tokens, stop, think, format=N
   if stop:
     options["stop"] = stop if isinstance(stop, list) else [stop]
   body = {"model": model, "messages": messages, "stream": False, "think": bool(think), "options": options,
-          "keep_alive": "2h"}   # stay loaded, so the prompt cache survives between steps
+          "truncate": False, "shift": False, "keep_alive": "2h"}   # stay loaded, so the prompt cache survives between steps
   if format:
     body["format"] = format
-  if v2.ON:   # an overflowing prompt is an error, not a silent cut from the front (where the persona is)
-    body["truncate"] = body["shift"] = False
   req = urllib.request.Request(base + "/api/chat", _json.dumps(body).encode(),
                                {"Content-Type": "application/json"})
   r = _json.load(urllib.request.urlopen(req, timeout=900))

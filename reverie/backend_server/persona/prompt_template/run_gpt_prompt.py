@@ -19,7 +19,6 @@ from persona.prompt_template.gpt_structure import *
 from persona.prompt_template.print_prompt import *
 from llm.attempts import CallFailed
 from town_rules import map_for_world, rules_for_world
-from mind import v2
 
 def wake_hour(gpt_response):
   """The hour in "6am" (a completion) or "Tom's wake up hour is 6am." (a chat answer)."""
@@ -2944,7 +2943,7 @@ def chat_turn(answer, name):
   return out, thought, move
 
 
-def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retrieved, curr_context, curr_chat, test_input=None, verbose=False): 
+def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retrieved, curr_context, curr_chat, test_input=None, verbose=False, leaving=False): 
   def create_prompt_input(maze, init_persona, target_persona, retrieved, curr_context, curr_chat, test_input=None):
     persona = init_persona
     prev_convo_insert = "\n"
@@ -2969,20 +2968,6 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
     for key, vals in retrieved.items(): 
       for v in vals: 
         retrieved_str += f"- {v.description}\n"
-    hook = getattr(init_persona, "desk_hook", None)
-    if hook:   # v2: their last talk, however long ago (the original keeps a one-line gist for 8 hours): what the other
-      # said in their words; not this one's own lines (listed even as "not these again", they were copied)
-      last = next((i for i in persona.a_mem.seq_chat if i.object == target_persona.scratch.name), None)
-      if last:
-        me, other = persona.scratch.name, target_persona.scratch.name
-        h = int((persona.scratch.curr_time - last.created).total_seconds() // 3600)
-        ago = f"{h // 24} days ago" if h >= 48 else "yesterday" if h >= 24 else f"{h} hours ago" if h else "earlier today"
-        theirs = [u for a, u in last.filling if a != me]
-        prev_convo_insert = (f"The last time {me} and {other} talked ({ago}), they were {last.description.rstrip('.')}.\n"
-                             + "".join(f'{other} said: "{u}"\n' for u in theirs))
-    if hook:   # v2: the most relevant few, the rest as pointers (mind_bridge.DeskHook.turn_memories)
-      retrieved_str = hook.turn_memories(init_persona, retrieved, target_persona.scratch.name, curr_chat)
-
 
     convo_str = ""
     for i in curr_chat:
@@ -3041,25 +3026,17 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
     cleaned_dict["end"] = False
     return cleaned_dict
 
-  print ("11")
-  prompt_template = town_template("persona/prompt_template/v3_ChatGPT/iterative_convo_v1.txt",
-                                  maze.access_tile(init_persona.scratch.curr_tile)["world"])
-  prompt_input = create_prompt_input(maze, init_persona, target_persona, retrieved, curr_context, curr_chat) 
-  print ("22")
-  prompt = generate_prompt(prompt_input, prompt_template)
-  hook = getattr(init_persona, "desk_hook", None)
-  if v2.ON and hook and "stony_brook" in prompt_template:   # MIND_PROMPTS=v2: the turn prompt (DeskHook.turn_prompt)
-    prompt = hook.turn_prompt(init_persona, target_persona.scratch.name, curr_chat, retrieved,
-                              leaving="is leaving now:" in curr_context)
-  print (prompt)
-  fail_safe = get_fail_safe() 
-  # Stony Brook on a local reasoning model: each turn is thought through, not recited.
-  # not a goodbye (77 s of thinking each in a run, for "I have to go")
-  think = local() and "stony_brook" in prompt_template and "is leaving now:" not in curr_context
-  # v2: what the last line cues, and a few inner steps (mind/turn.py); not for a goodbye, which is written for itself
-  if hook and "stony_brook" in prompt_template and "is leaving now:" not in curr_context:
-    prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
-    think = think if felt_think is None else local() and felt_think
+  hook, think = getattr(init_persona, "desk_hook", None), False
+  if hook:
+    prompt_input = [target_persona.scratch.name, curr_chat]
+    prompt, think = hook.turn_prompt(init_persona, target_persona.scratch.name, curr_chat, leaving), local() and not leaving
+    if not leaving:
+      prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
+      think = think if felt_think is None else think and felt_think
+  else:
+    prompt_input = create_prompt_input(maze, init_persona, target_persona, retrieved, curr_context, curr_chat)
+    prompt = generate_prompt(prompt_input, "persona/prompt_template/v3_ChatGPT/iterative_convo_v1.txt")
+  fail_safe = get_fail_safe()
   said = getattr(hook, "said", {}).pop(init_persona.scratch.name, None) if hook else None
   # v2: the line its inner loop chose is the line; the turn prompt runs only when it didn't choose one
   output = said or ChatGPT_safe_generate_response_OLD(prompt, 3, fail_safe,

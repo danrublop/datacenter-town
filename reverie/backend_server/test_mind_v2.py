@@ -1,7 +1,5 @@
-"""MIND_PROMPTS=v2 checks: words -> numbers, mv=2 rows, seeded shuffling, the turn prompt and the desk page.
-Run: python test_mind_v2.py   (this file sets the switch before importing the sim; test_mind_bridge.py runs v1)"""
+"""Words -> numbers, mv=2 rows, seeded shuffling, the turn prompt and the desk page. Run: python test_mind_v2.py"""
 import os
-os.environ["MIND_PROMPTS"] = "v2"
 import json, math, tempfile
 import run_settings
 from datetime import datetime
@@ -111,7 +109,7 @@ def test_turn_prompt_v2_shape():
   tom = _persona("Tom Whitaker")
   chat = [["Maya Okonkwo", "The noise will be fine."], ["Tom Whitaker", "Not with trucks all night."]]
   hook.turn_memories = lambda *a, **k: "- heard from Maya Okonkwo, 2023-02-14: the noise is fine"
-  p = hook.turn_prompt(tom, "Maya Okonkwo", chat, {})
+  p = hook.turn_prompt(tom, "Maya Okonkwo", chat)
   sys_, user = p.split(v2.SYSTEM_END)
   assert sys_.startswith("You are Tom Whitaker.") and "What you rated as mattering most" in sys_
   order = [user.index(h) for h in ("## Where you begin", "## Now", "## What comes to mind", "## The conversation",
@@ -121,16 +119,16 @@ def test_turn_prompt_v2_shape():
   assert "- Not with trucks all night." in user.split("## Points you have already made")[1].split("## The conversation")[0]
   assert "Here is a brief description of" not in p and "is their own person" not in p
   assert "Output format:" in p.split("## Your turn")[1] and p.count("Output format:") == 1
-  assert "Maya Okonkwo is leaving now: this is your last line" in hook.turn_prompt(tom, "Maya Okonkwo", chat, {}, leaving=True)
+  assert "Maya Okonkwo is leaving now: this is your last line" in hook.turn_prompt(tom, "Maya Okonkwo", chat, leaving=True)
   hook.turn_memories = lambda *a, **k: "- x" * 400
-  sec = hook.turn_prompt(tom, "Maya Okonkwo", chat, {}).split("## What comes to mind\n")[1].split("\n\n")[0]
+  sec = hook.turn_prompt(tom, "Maya Okonkwo", chat).split("## What comes to mind\n")[1].split("\n\n")[0]
   assert len(sec) / 4.37 <= 301, len(sec)
   from mind import turn
   assert turn.insert(p, "CUES").index("CUES") < turn.insert(p, "CUES").index("## Your turn")
   assert "## Your turn" not in p[:turn.task_at(p)]
   assert p.count("## Where you begin") == 1
-  inner = turn.page("HEAD", "CUES", [], "Tom Whitaker") + "".join(
-    turn.final_prompt("P", "CUES", {"done": [("open 1", "x")], "verb": verb, "draft": "Hi."}, "Tom Whitaker") for verb in ("say", "leave"))
+  inner = turn.page("HEAD", "CUES", []) + "".join(
+    turn.final_prompt("P", "CUES", {"done": [("open 1", "x")], "verb": verb, "draft": "Hi."}) for verb in ("say", "leave"))
   assert "Before you answer, you can look into" in inner and "What you just did in your head:" in inner
   assert "You were about to say: Hi." in inner and "You had decided to leave." in inner and "Tom" not in inner
 
@@ -223,7 +221,7 @@ def test_b1_turn_keeps_the_newest_news():
             for k in range(7)]
   hook = DeskHook(b, lambda p: "{}", lambda t: [1, 0.01])
   hook.turn_memories = lambda *a, **k: ""
-  begin = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [], {}).split("## Now")[0]
+  begin = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", []).split("## Now")[0]
   assert "item 6," in begin, begin
   assert "item 2," not in begin
 
@@ -239,7 +237,7 @@ def test_b2_memories_cut_for_space_stay_reachable():
     hook.shown["Tom Whitaker"] = set(ids)
     return "".join(f"- {g.nodes[i]['text']}\n" for i in ids)
   hook.turn_memories = memories
-  prompt = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [], {})
+  prompt = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [])
   shown = hook.shown["Tom Whitaker"]
   assert shown and len(shown) < len(ids)
   assert all(g.nodes[i]["text"] in prompt for i in shown)
@@ -367,14 +365,14 @@ def test_fix1_the_same_reason_twice_in_one_review_moves_once():
 def test_fix2_a_cause_moves_a_tenth_and_never_flips():
   gov = bridge().govs["Tom Whitaker"]
   link = lambda: gov.p.causal.links["datacenter", "tax revenue"]
-  ask = lambda effect: gov.self_review({"causes": [{"from": "datacenter", "to": "tax revenue", "effect": effect, "sure": 0.8}]},
-                                       {"datacenter", "tax revenue"}, ("m",))
+  ask = lambda: gov.self_review({"causes": [{"from": "datacenter", "to": "tax revenue", "step": "less", "why": "w", "because": "p"}]},
+                                ("m",), grounds={"p": (-1, None)})
   start, path = link().confidence, []
   for _ in range(8):
-    ask("less")
+    ask()
     path.append(link().sign * link().confidence)
   assert path[0] == round(start - 0.1, 4), path
-  assert all(abs(b - a) <= 0.1001 and a * b >= 0 for a, b in zip([start] + path, path)) and path[-1] < 0
+  assert all(abs(b - a) <= 0.1001 and a * b >= 0 for a, b in zip([start] + path, path)) and path[-1] == 0
 
 
 def test_fix3_a_line_not_about_the_datacenter_is_dropped():
@@ -1128,7 +1126,7 @@ def test_how_you_talk_carries_disagreement_and_follow_through():
     b.govs["Tom Whitaker"].p.disposition.big_five.update(big_five)
     hook = DeskHook(b, lambda p: "{}", lambda t: [t.count("noise"), 0.01])
     hook.turn_memories = lambda *a, **k: ""
-    task = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]], {}).split("## Your turn")[1]
+    task = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]]).split("## Your turn")[1]
     return next(l for l in task.splitlines() if l.startswith("How you talk: "))
   assert "push back" in said(A=0.3) and "soften" in said(A=0.95) and "disagree" not in said(A=0.7255, C=0.95)
   assert "promise" in said(C=0.95) and "check" in said(C=0.95) and "loose" in said(C=0.4)

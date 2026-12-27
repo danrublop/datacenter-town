@@ -1,10 +1,6 @@
-"""MIND_PROMPTS=v2: the second prompt and measurement version. Read here and only here."""
-import os
+"""The words the residents' prompts use, and the version (MV) stamped on what they answer."""
 import random
 
-import run_settings
-
-ON = os.environ.get("MIND_PROMPTS", run_settings.current["mind"]["prompts"]) == "v2"
 MV = 2
 
 LEVELS = {"not at all": 0.0, "a little": 0.2, "somewhat": 0.5, "a lot": 0.8}

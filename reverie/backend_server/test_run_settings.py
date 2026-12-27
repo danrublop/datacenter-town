@@ -49,7 +49,7 @@ def recorded(**more):
 
 def test_research_defaults():
   s = run_settings.read()
-  assert s["mind"] == {"prompts": "v2", "emotion": False, "persona_strength": 1, "draw_seed": 0}
+  assert s["mind"] == {"emotion": False, "persona_strength": 1, "draw_seed": 0}
   assert s["models"]["judge"] == "haiku" and s["run"]["dev_replay"] is False
 
 

@@ -444,7 +444,7 @@ class ReverieServer:
       return
     caller = dict(usage.context)
 
-    def ask(name, prompt, think=True, max_tokens=900, format=None):   # MIND_PROMPTS=v2 passes the last three
+    def ask(name, prompt, think=True, max_tokens=900, format=None):
       usage.context.update(persona=name, source="mind_review", step=self.step)
       return chat_completion([{"role": "user", "content": prompt}], temperature=0.7, max_tokens=max_tokens, think=think,
                              format=format)

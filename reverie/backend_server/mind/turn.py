@@ -17,7 +17,6 @@ resident opens, thinks and says is its own.
 import json
 import re
 
-from . import v2
 from .desk import strip_thinking
 
 CUE_AT = 0.77
@@ -106,13 +105,13 @@ def cue_line(ptrs):
     return "Comes to mind: " + " ".join(f"[{i}. {p['label']}{count(p)}]" for i, p in enumerate(ptrs, 1))
 
 
-def page(head, cues, done, name, allowed=INNER):
+def page(head, cues, done, allowed=INNER):
     lines = [head.rstrip(), "", cues, ""]
     if done:
         lines += ["What you have done so far, just now:"]
         for cmd, result in done:
             lines += [f"> {cmd}", result.strip()[:1200], ""]
-    lines += [f"Before {'you answer, you' if v2.ON else f'{name} answers, {name}'} can look into what comes to mind, or just answer.",
+    lines += ["Before you answer, you can look into what comes to mind, or just answer.",
               "What comes to mind is only where a memory is: its details (numbers, dates, what was said) are "
               "inside. Open it before relying on them.",
               "Answer with exactly ONE line, one of:",
@@ -126,7 +125,7 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
     search away). Returns {"done", "verb" (say/leave/None), "draft", "trace"}."""
     done, trace = [], []
     for _ in range(max_inner):
-        answer = ask_fast(page(head, cues, done, name, allowed))
+        answer = ask_fast(page(head, cues, done, allowed))
         verb, arg = parse(answer, name)
         row = {"answer": strip_thinking(answer)[:300], "verb": verb, "arg": arg, "valid": verb is not None}
         trace.append(row)
@@ -148,24 +147,24 @@ def inner_loop(ask_fast, head, cues, do, max_inner, name, allowed=INNER):
     return {"done": done, "verb": None, "draft": None, "trace": trace, "ran_out": bool(trace)}
 
 
-def final_prompt(prompt, cues, out, name):
+def final_prompt(prompt, cues, out):
     """The usual turn prompt, with what came to mind and what the resident did about it put just
     before its output format, so the JSON turn (chat_turn) is unchanged."""
     lines = ["", cues]
     if out["done"]:
-        lines.append("What you just did in your head:" if v2.ON else f"What {name} just did in their head:")
+        lines.append("What you just did in your head:")
     for cmd, result in out["done"]:
         lines += [f"> {cmd}", result.strip()[:1200]]
     if out["verb"] == "say" and out["draft"]:
-        lines.append(f"{'You were' if v2.ON else f'{name} was'} about to say: {out['draft']}")
+        lines.append(f"You were about to say: {out['draft']}")
     elif out["verb"] == "leave":
-        lines.append(f"{'You' if v2.ON else name} had decided to leave.")
+        lines.append("You had decided to leave.")
     return insert(prompt, "\n".join(lines))
 
 
 def task_at(prompt):
-    """Where the turn prompt's task starts: its output format, or the MIND_PROMPTS=v2 "## Your turn" before it (task last)."""
-    return prompt.rfind("## Your turn") if "## Your turn" in prompt else prompt.rfind("Output format:")
+    """Where the turn prompt's task starts."""
+    return prompt.rfind("## Your turn")
 
 
 def insert(prompt, text):

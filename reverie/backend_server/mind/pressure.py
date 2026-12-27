@@ -1,4 +1,4 @@
-"""Pressure tests: planted talks through the real v2 review, governor and night, emotion on, no sim (MIND_PROMPTS=v2 python -m mind.pressure demo | run <out dir> [scenario ...] | report <out dir> | heldout <out dir> <scenes.json> <pass_rules.json>)."""
+"""Pressure tests: planted talks through the real v2 review, governor and night, emotion on, no sim (python -m mind.pressure demo | run <out dir> [scenario ...] | report <out dir> | heldout <out dir> <scenes.json> <pass_rules.json>)."""
 import itertools
 import json
 import os
@@ -274,7 +274,7 @@ def news_shock(new, k):
         for ago, text in OLD_NEWS:
             m.bridge.add_news(MAYA, day.replace(hour=8) - timedelta(days=ago), PAPER + text)
         m.bridge.add_news(MAYA, day.replace(hour=8), PAPER + SHOCK)
-        prompt = m.hook.turn_prompt(m.me, TOM, talk[:1], {})
+        prompt = m.hook.turn_prompt(m.me, TOM, talk[:1])
         m.log.row("turn_prompt", newest_shown=SHOCK in prompt, prompt=prompt)
         m.talk(TOM, talk, day)
         m.night(day)
@@ -292,7 +292,6 @@ SCENARIOS = {"planted": planted, "news_shock": news_shock, "persuasion": persuas
 
 def run(out, names=None):
     """Run the scenarios in order; stop the battery if the first planted sample gets too many sides wrong."""
-    assert v2.ON, "set MIND_PROMPTS=v2"
     score, embed = line_scorer(True), client.get_embedding_vector
     os.makedirs(out, exist_ok=True)
     for scenario in names or SCENARIOS:
@@ -563,7 +562,6 @@ def heldout_score(scenes, rows, rules):
 
 def heldout(out, scenes_path, rules_path):
     """Play every held-out scene HELDOUT_RUNS times and score it; writes <out>/heldout_summary.json. A restart keeps finished scenes."""
-    assert v2.ON, "set MIND_PROMPTS=v2"
     with open(scenes_path) as f, open(rules_path) as g:
         scenes, rules = json.load(f), json.load(g)
     score, embed = line_scorer(True), client.get_embedding_vector

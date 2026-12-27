@@ -119,11 +119,11 @@ def test_fixed_files_are_read_only_and_notes_survive_sync():
 def test_changes_md_lists_their_reasons():
     f = tom()
     f.gov.now = "Feb 13"
-    f.gov.self_review({"trust": [{"name": "Maya Okonkwo", "trust": 0.3, "why": "she brushed off the noise"}],
-                       "my_reasons": [{"number": 1, "counts": 0.95, "why": "the noise matters more"}],
-                       "stance": "strongly against", "why": "more sure now"}, [], ["conversation@x"])
+    f.gov.step_trust("Maya Okonkwo", {"trust": "much less", "line": "the noise is nothing", "why": "she brushed off the noise"}, ["The noise is nothing."])
+    f.gov.self_review({"my_reasons": [{"number": 1, "step": "more", "why": "the noise matters more", "because": "p"}],
+                       "stance": "strongly against", "why": "more sure now"}, ["conversation@x"], grounds={"p": (-1, None)})
     ch = render(f.gov)["changes.md"]
-    assert "trust in Maya Okonkwo went from 0.5 to 0.4, because she brushed off the noise" in ch
+    assert "trust in Maya Okonkwo went from 0.5 to 0.44, because much less: she brushed off the noise" in ch
     assert "I moved away from the datacenter (now strongly against it)" in ch and "more sure now" in ch
     assert not re.search(r"[+-]0\.\d", ch + render(f.gov)["beliefs.md"])
     rows = [{"action": "heard", "target": "jobs", "old": None, "new": None, "reason": "dismissed: no"},
@@ -218,15 +218,12 @@ def test_laws_and_repeats():
     assert "isn't here" in results[0] and "already did exactly that" in results[2] and "no place called" in results[3]
 
 
-def test_the_desk_answers_without_thinking():
+def test_the_desk_logs_its_steps_as_not_thinking():
     desk = Desk(tom(), [], embed)
     s = {"now": NOW, "time": "7:00", "place": "home", "sees": []}
     script = iter(["read beliefs.md", "plan: raise the noise", "write diary/02-13: noisy day ahead", "continue"])
-    used = []
-    slow = lambda p: used.append("think") or next(script)
-    fast = lambda p: used.append("fast") or next(script)
-    out = desk.moment(slow, s, ask_fast=fast, max_inner=6)
-    assert used == ["fast"] * 4 and out["action"] == ("continue", "")
+    out = desk.moment(lambda p: next(script), s, max_inner=6)
+    assert out["action"] == ("continue", "")
     assert [t["think"] for t in out["trace"]] == [False] * 4
 
 
@@ -238,8 +235,6 @@ def test_write_cannot_escape_through_dotdot():
         except ValueError:
             pass
     assert f.write("diary/./today.md", "ok") == "diary/today.md"
-    f.gov.self_review({"trust": [{"name": "../../evil", "trust": 0.9}]}, [], ["m"])
-    assert "../../evil" not in f.gov.p.relations.people
     f.gov.p.relations.people["../escape"] = {"trust": 0.5, "closeness": 0.0}
     f.sync()
     assert not os.path.exists(os.path.join(os.path.dirname(f.path), "escape.md"))

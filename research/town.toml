@@ -1,5 +1,4 @@
 [mind]
-prompts = "v2"
 emotion = false
 persona_strength = 1
 draw_seed = 0

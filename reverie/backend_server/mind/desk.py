@@ -82,7 +82,7 @@ class Desk:
         lines += ["", f"About you: {personality_words(p.disposition.big_five)} {values_words(p.disposition.values, 3)}",
                   f"On the datacenter you are {_lean(gov.stance())}.",
                   "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet")]
-        if v2.ON and s.get("so_far"):
+        if s.get("so_far"):
             lines.append(s["so_far"])
         nudge = None if any(cmd.startswith("reflect") for cmd, _ in done) else s.get("nudge")
         if nudge:
@@ -100,18 +100,18 @@ class Desk:
                       "your beliefs, how you've changed, or your diary.)", ""]
         if s.get("places") and s.get("show_places", True):
             lines += [f"Places you know: {', '.join(s.get('places_shown') or s['places'])}.", ""]
-        menu = v2.shuffled(COMMANDS.splitlines(), self.seed(s, done)) if v2.ON else COMMANDS.splitlines()
+        menu = v2.shuffled(COMMANDS.splitlines(), self.seed(s, done))
         if nudge:
             menu = [f"reflect: <what you make of {nudge}>", *(l for l in menu if not l.startswith("reflect"))]
         lines += ["Choose what to do next. When you're ready to get on with things, choose talk, go or continue.",
                   "Answer with exactly ONE line, one of:",
                   "\n".join(menu)]
         text = "\n".join(lines)
-        return s["system"] + text if v2.ON and s.get("system") else text
+        return s.get("system", "") + text
 
     @staticmethod
     def seed(s, done):
-        """MIND_PROMPTS=v2: the seed the menu order is fixed by; logged on the moment's trace row."""
+        """The seed the menu order is fixed by; logged on the moment's trace row."""
         return f"{s.get('name', '')}|{s['now']}|desk|{len(done)}"
 
     def do(self, verb, arg, s):
@@ -150,25 +150,16 @@ class Desk:
             return f"You're already at {s['sector']}."
         return None
 
-    def moment(self, ask, s, ask_fast=None, max_inner=None):
-        """Let the resident think and then act. ask(prompt) -> model text, thinking on.
-        ask_fast (thinking off), if given, is used right after the resident wrote something
-        down (write / reflect / plan): what follows is mostly carrying out what it just
-        decided. The first choice, and the one after it read or searched something new, think.
-        Returns {"action": (verb, arg), "trace": [{"prompt_chars", "answer", "verb", "arg", "think", "result"}]}."""
+    def moment(self, ask, s, max_inner=None):
+        """Let the resident look, write or think, then act: {"action": (verb, arg), "trace": [one row per answer]}. ask(prompt) -> model text."""
         self.folder.sync()
         done, trace = [], []
-        if v2.ON:
-            ask_fast = ask_fast or ask
         for _ in range((self.max_inner if max_inner is None else max_inner) + 1):
             prompt = self.page(s, done)
-            think = False if v2.ON else (ask_fast is None or not trace or trace[-1]["verb"] in ("read", "search", None))
-            answer = (ask if think else ask_fast or ask)(prompt)
+            answer = ask(prompt)
             verb, arg = parse(answer)
             row = {"prompt_chars": len(prompt), "answer": strip_thinking(answer)[:300], "verb": verb, "arg": arg,
-                   "think": think}
-            if v2.ON:
-                row["seed"] = self.seed(s, done)
+                   "think": False, "seed": self.seed(s, done)}
             why = re.search(r"<think>(.*?)</think>", answer or "", re.S)
             if why:
                 row["thinking"] = why.group(1).strip()[:3000]

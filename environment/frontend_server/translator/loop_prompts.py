@@ -85,7 +85,7 @@ def lift(path, *names, **given):
 def words():
   """mind/v2.py's words, with lists left in their written order."""
   names = "LEVELS", "LEVEL_MEANS", "SURE", "CHANGE", "SURER", "AGAIN", "PAPER", "OFF_TOPIC", "TOPIC_MEANS", "meanings", "level_word"
-  return Fake(ON=True, MV=2, shuffled=lambda items, seed: list(items), **vars(lift(V2, *names)))
+  return Fake(shuffled=lambda items, seed: list(items), **vars(lift(V2, *names)))
 
 
 def resident(name, hook=None):
@@ -153,14 +153,14 @@ def turn(leaving=False):
   me = resident(NAME)
   me.a_mem.seq_chat = [Fake(object=OTHER, filling=[[NAME, blank("a point they made before")]])]
   me.scratch.curr_tile = 1
-  return code.turn_prompt(hook, me, OTHER, [[OTHER, blank("what they said")]], {}, leaving).replace("\n\n\n", "\n")
+  return code.turn_prompt(hook, me, OTHER, [[OTHER, blank("what they said")]], leaving).replace("\n\n\n", "\n")
 
 
 def look():
   code = lift(TURN, "INNER", "COMMANDS", "cue_line", "page", "task_at")
   chat = turn()
   cues = code.cue_line([{"label": blank("topic, whose words, date"), "ids": [0]}]) + f"\nYour notes: {blank('file names')}"
-  return code.page(chat[:code.task_at(chat)], cues, [(blank("what they did"), blank("what came back"))], NAME)
+  return code.page(chat[:code.task_at(chat)], cues, [(blank("what they did"), blank("what came back"))])
 
 
 def day():

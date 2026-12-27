@@ -1,4 +1,4 @@
-"""MIND_PROMPTS=v2: a run's starting numbers, seeded from each persona plus a logged personal draw."""
+"""A run's starting numbers, seeded from each persona plus a logged personal draw."""
 import functools
 import glob
 import json

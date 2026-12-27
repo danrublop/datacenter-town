@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 import run_env
 import run_settings
-from mind import priors, v2
+from mind import priors
 
 
 VECTORS = ("embeddings.json", "graph_vecs.npz")
@@ -225,8 +225,7 @@ class ExperimentLogger:
       "news_sha256": run_settings.news_hash(run_settings.current),
       "chat_model": run_env.chat_model(),
       "run_env": run_env.RUN_ENV,
-      "mind_prompts": "v2" if v2.ON else "v1",
-      "priors": priors.settings(self.sim_folder) if v2.ON else None,
+      "priors": priors.settings(self.sim_folder),
       "code": _git_state(),
       "cognitive_trace": {
         "enabled": self.trace_enabled,

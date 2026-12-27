@@ -22,9 +22,9 @@ from datetime import datetime
 
 from .causal import Link, causal_log_odds
 from .engine import reading, stance, trust_weight
-from .layers import OTHER, SEED, SELF, TOPICS, Argument, Fact
+from .layers import OTHER, SEED, SELF, Argument, Fact
 from .recall import cosine
-from .v2 import MV, ON as V2
+from .v2 import MV
 
 MAX_TRUST_STEP = 0.1
 MAX_REVIEW_STEP = 0.1
@@ -49,12 +49,6 @@ def topics_in(text):
     """The topics a text's words touch."""
     t = str(text or "").lower()
     return [k for k, words in TOPIC_WORDS.items() if any(w in t for w in words)]
-
-
-def guess_topic(claim):
-    """Topic for a point a resident named without one, from its words; None if unclear."""
-    hits = topics_in(claim)
-    return hits[0] if len(hits) == 1 else None
 
 
 class Rejected(Exception):
@@ -120,13 +114,11 @@ def side_of(side):
 
 
 def _step(old, new, weight=1.0):
-    """One review moves a reason, a cause or a trust at most MAX_REVIEW_STEP (x the speaker's trust weight) toward what the resident asked for."""
+    """One review moves a reason or a cause at most MAX_REVIEW_STEP (x the speaker's trust weight) toward what the resident asked for."""
     most = MAX_REVIEW_STEP * weight
     return round(old + max(-most, min(most, new - old)), 4)
 
 
-def _held(asked, got):
-    return "" if asked == got else f" [asked {asked}, limited to {MAX_REVIEW_STEP} a review]"
 
 class Governor:
     def __init__(self, persona, now=None):
@@ -136,8 +128,7 @@ class Governor:
 
     def _log(self, action, layer, target, old, new, causes=(), ok=True, reason=""):
         self.log.append({"t": self.now, "action": action, "layer": layer, "target": target,
-                         "old": old, "new": new, "causes": list(causes), "ok": ok, "reason": reason,
-                         **({"mv": MV} if V2 else {})})
+                         "old": old, "new": new, "causes": list(causes), "ok": ok, "reason": reason, "mv": MV})
 
     def _reject(self, action, layer, target, reason, causes=()):
         self._log(action, layer, target, None, None, causes, ok=False, reason=reason)
@@ -205,15 +196,6 @@ class Governor:
                   reason=f"from {source} (trust {trust}); stance {before:+.3f} -> {self.stance():+.3f}")
         return new
 
-    def _reason_index(self, text):
-        """A reason named by its words instead of its number."""
-        t = str(text or "").lower().strip(" .")
-        for i, a in enumerate(self.p.arguments):
-            c = a.claim.lower().strip(" .")
-            if t and (t in c or c in t):
-                return i
-        raise ValueError("no such reason")
-
     def held(self, claim, line, polarity, memory_ids=(), embed=None):
         """The place of a reason already held on the same side that says the same, by meaning (`embed`) or spelling, or None."""
         text, vec = str(claim)[:200].lower(), embed and line and embed(line)
@@ -225,120 +207,65 @@ class Governor:
             if vec and a.memory_ids != tuple(memory_ids) and cosine(vec, embed(a.line or a.claim)) >= SAME_MEANING:
                 return i
 
-    def self_review(self, review, nodes, memory_ids=(), heard_lines=None, uptake=None, embed=None, grounds=None):
-        """Apply a resident's private review of a conversation (its own model wrote it):
-          heard:      [{speaker, claim, topic, side for/against, convinced 0..1, why}]  convinced 0 = dismissed
-          my_reasons: [{number, counts 0..1, why}]   reasons as numbered in its prompt (1-based)
-          causes:     [{from, to, effect more/less, sure 0..1, why}]   both ends must be in `nodes`
-          trust:      [{name, trust 0..1, why}]
-          i_said:     ["position taken", ...]
-          stance:     a word on the 7-step scale: how it feels it stands (kept as a self-report;
-                      the stance itself is computed from the reasons above)
-          thoughts:   private text
-        heard_lines: {speaker: [their lines]} from the conversation. Given, a point counts only if its
-        "line" quotes something that speaker said (a point must have been heard to be taken in), and
-        speakers are stored by the full name in the conversation ("Pat" -> "Pat Lee").
-        Trust is applied first, so each point carries the resident's trust in its speaker from this same
-        review; every point is kept, and the stance counts one speaker's points from one conversation as
-        one piece of evidence (engine.evidence). uptake: {speaker: multiplier, (speaker, topic): multiplier} from how
-        the resident feels toward that speaker (DeskHook.uptakes; none when emotion is off).
-        Malformed items are skipped and logged; nothing here judges whether a change is wise."""
-        r, mem = review if isinstance(review, dict) else {}, tuple(memory_ids)
-        before = round(self.stance(), 4)
-        items = lambda k: [x for x in (r.get(k) if isinstance(r.get(k), list) else []) if isinstance(x, dict)]
+    def self_review(self, review, memory_ids=(), heard_lines=None, uptake=None, embed=None, grounds=None):
+        """Apply a resident's private review (MindBridge.from_words): the points it took in, one-step changes to reasons and causes, what it said and felt."""
+        mem, before, me = tuple(memory_ids), round(self.stance(), 4), self.p.identity.name
         why = lambda x: str(x.get("why", ""))[:300]
         blank = lambda v: re.fullmatch(r"\s*<[^>]*>\s*", str(v))
-        real = lambda x: not blank(why(x)) and not blank(x.get("claim", ""))
-        items_ = items
-        items = lambda k: [x for x in items_(k) if real(x)]
-        me = self.p.identity.name
-        fresh, moved, sides = {}, set(), dict(grounds or {})
-        because = lambda x: f" [because: {x['because']}]" if x.get("because") else ""
+        items = lambda k: [x for x in review.get(k) or () if not blank(why(x)) and not blank(x.get("claim", ""))]
+        fresh, moved, sides, up = {}, set(), dict(grounds or {}), uptake or {}
+        reason = lambda x: why(x) + f" [because: {x['because']}]"
+        toward = {"more": 1.0, "less": 0.0}
         def uncaused(x, action, layer, target):
-            if grounds is None or x.get("because") in sides:
+            if x.get("because") in sides:
                 return False
             self._log(action, layer, target, None, None, mem, ok=False, reason=f"no cause named: {why(x)}")
             return True
         pull = lambda x: trust_weight(sides[x["because"]][1]) if x.get("because") in sides else 1.0
-        asks = lambda x, *names: {"more": 1.0, "less": 0.0}[x["step"]] if "step" in x else next((x[k] for k in names if k in x), None)
         def mismatched(x, action, layer, target, was, old, new):
-            side = sides.get(x.get("because"), (0, None))[0]
+            side = sides[x["because"]][0]
             if side * (self.stance() - was) >= 0:
                 return False
             self._log(action, layer, target, old, new, mem, ok=False,
                       reason=f"mismatch: {x['because']} is {'for' if side > 0 else 'against'} the datacenter, and this would move the stance the other way: {why(x)}")
             return True
-        if r.get("thoughts"):
-            self._log("think", "L5", "thoughts", None, str(r["thoughts"])[:600], mem)
-        for t in items("trust"):
-            try:
-                name, val = full_name(heard_lines, t["name"], me), round(_clamp(float(t["trust"])), 4)
-            except (KeyError, TypeError, ValueError):
-                continue
-            if not name or re.search(r"[/\\]|\.\.", name) or len(name) > 80:
-                continue
-            if heard_lines is not None and name not in heard_lines:
-                continue
-            entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
-            asked, val = val, _step(entry["trust"], val)
-            if entry["trust"] == val or name in moved or uncaused(t, "trust", "L2", name):
-                continue
-            moved.add(name)
-            old, entry["trust"] = entry["trust"], val
-            self._log("trust", "L2", name, old, val, mem, reason=why(t) + because(t) + _held(asked, val))
+        if review.get("thoughts"):
+            self._log("think", "L5", "thoughts", None, str(review["thoughts"])[:600], mem)
         for h in items("heard")[:MAX_HEARD]:
-            try:
-                side = h.get("side", h.get("polarity"))
-                pol = side_of(side)
-                claim = h.get("claim") or h.get("argument") or h.get("point")
-                topic = h["topic"] if h.get("topic") in TOPICS else guess_topic(claim)
-                conv = _clamp(float(h.get("convinced", 0)))
-                assert topic in TOPICS and pol in (1, -1) and claim
-            except (KeyError, TypeError, ValueError, AssertionError):
-                self._log("heard", "L3", str(h)[:80], None, None, mem, ok=False, reason="malformed")
-                continue
+            claim, topic, pol, conv = h["claim"], h["topic"], side_of(h["side"]), h["convinced"]
             if conv == 0 and h.get("adds") != "now doubted":
                 self._log("heard", "L3", topic, None, 0, mem, reason=f"dismissed: {why(h)}")
                 continue
-            who = full_name(heard_lines, h.get("speaker"), me)
-            if heard_lines is not None and not quoted(h.get("line"), lines_of(heard_lines, who, me)):
+            who = full_name(heard_lines, h["speaker"], me)
+            if not quoted(h.get("line"), lines_of(heard_lines, who, me)):
                 self._log("heard", "L3", topic, None, None, mem, ok=False, reason="not something they said")
                 continue
-            up = uptake or {}
             trust, mult = self.p.relations.people.get(who, {}).get("trust", 0.5), up.get((who, topic), up.get(who, 1.0))
-            twin = self.held(claim, h.get("line"), pol, mem, embed)
+            twin = self.held(claim, h["line"], pol, mem, embed)
             if twin is not None:
                 old = self.p.arguments[twin]
                 if old.source_role != OTHER or old.source_person != who:
                     self._log("heard", "L3", topic, None, None, mem, ok=False, reason=f"already held: {old.claim[:80]}")
                     continue
                 new, adds = round(conv * mult, 4), h.get("adds")
-                if grounds is not None:
-                    new = (round(1 - (1 - old.strength) * (1 - REPEAT_PUSH * new), 4) if adds == "new evidence" else
-                           _step(old.strength, min(old.strength, new)) if adds == "now doubted" else old.strength)
-                    if new == old.strength or ("heard", twin) in moved:
-                        self._log("heard", "L3", old.topic, None, None, mem, ok=False, reason=f"heard before, nothing new: {why(h)}")
-                        continue
-                    moved.add(("heard", twin))
+                new = (round(1 - (1 - old.strength) * (1 - REPEAT_PUSH * new), 4) if adds == "new evidence" else
+                       _step(old.strength, min(old.strength, new)) if adds == "now doubted" else old.strength)
+                if new == old.strength or ("heard", twin) in moved:
+                    self._log("heard", "L3", old.topic, None, None, mem, ok=False, reason=f"heard before, nothing new: {why(h)}")
+                    continue
+                moved.add(("heard", twin))
                 self.p.arguments[twin] = replace(old, strength=new, t=self.now, trust=trust)
-                self._log("heard", "L3", old.topic, old.strength, new, mem, reason=f"heard again{f', {adds}' if adds else ''}: " + why(h))
+                self._log("heard", "L3", old.topic, old.strength, new, mem, reason=f"heard again, {adds}: " + why(h))
                 continue
-            self.p.arguments.append(Argument(topic, str(claim)[:200], pol, round(conv * mult, 4), OTHER,
-                                             source_person=who or None, memory_ids=mem, t=self.now, trust=trust,
-                                             line=str(h["line"])[:300] if h.get("line") else None))
-            fresh[str(claim)], sides[str(claim)] = topic, (pol, trust)
+            self.p.arguments.append(Argument(topic, claim[:200], pol, round(conv * mult, 4), OTHER, source_person=who,
+                                             memory_ids=mem, t=self.now, trust=trust, line=h["line"][:300]))
+            fresh[claim], sides[claim] = topic, (pol, trust)
             self._log("heard", "L3", topic, None, round(conv * mult, 4), mem,
                       reason=why(h) + (f" [x{mult}: how it feels toward {who}]" if mult != 1.0 else ""))
         for m in items("my_reasons"):
-            try:
-                i = int(m["number"]) - 1 if "number" in m else self._reason_index(m.get("reason"))
-                counts = _clamp(float(asks(m, "counts", "count", "weight")))
-                old = self.p.arguments[i]
-                assert i >= 0
-            except (KeyError, TypeError, ValueError, IndexError, AssertionError):
-                self._log("reweigh", "L3", str(m)[:80], None, None, mem, ok=False, reason="no such reason")
-                continue
-            new = _step(old.strength, round(counts, 4), pull(m))
+            i = m["number"] - 1
+            old = self.p.arguments[i]
+            new = _step(old.strength, toward[m["step"]], pull(m))
             if new == old.strength or i in moved or uncaused(m, "reweigh", "L3", old.claim[:80]):
                 continue
             was = self.stance()
@@ -347,48 +274,31 @@ class Governor:
                 self.p.arguments[i] = old
                 continue
             moved.add(i)
-            self._log("reweigh", "L3", old.claim[:80], old.strength, new, mem,
-                      reason=why(m) + because(m) + ("" if "step" in m else _held(round(counts, 4), new)))
+            self._log("reweigh", "L3", old.claim[:80], old.strength, new, mem, reason=reason(m))
         for c in items("causes"):
-            try:
-                src, dst = c["from"], c["to"]
-                old = self.p.causal.links[src, dst] if "step" in c else self.p.causal.links.get((src, dst))
-                eff = str(old.sign if "step" in c else c.get("effect", c.get("sign"))).lower()
-                sign = {"more": 1, "less": -1}.get(eff, None)
-                sign = sign if sign is not None else int(eff)
-                sure = _clamp(float(asks(c) if "step" in c else c.get("sure", 0.5)))
-                assert src in nodes and dst in nodes and sign in (1, -1)
-                held, asked = old.sign * old.confidence if old else 0.0, sign * round(sure, 4)
-                now = _step(held, asked, pull(c))
-                now = now if held * now >= 0 else 0.0
-                if now == held or (src, dst) in moved or uncaused(c, "cause", "L4", f"{src} -> {dst}"):
-                    continue
-                new = Link(src, dst, (1 if now > 0 else -1) if now else old.sign, old.strength if old else 0.5, abs(now),
-                           "self", mem)
-                was = self.stance()
-                self.p.causal.add(new)
-            except (KeyError, TypeError, ValueError, AssertionError) as e:
-                self._log("cause", "L4", str(c)[:80], None, None, mem, ok=False,
-                          reason=str(e) if isinstance(e, ValueError) else "unknown nodes or malformed")
+            link = c["from"], c["to"]
+            old, target = self.p.causal.links[link], " -> ".join(link)
+            sure = _step(old.confidence, toward[c["step"]], pull(c))
+            if sure == old.confidence or link in moved or uncaused(c, "cause", "L4", target):
                 continue
-            show = lambda l: None if l is None else [l.sign, l.confidence]
-            if mismatched(c, "cause", "L4", f"{src} -> {dst}", was, show(old), show(new)):
-                self.p.causal.links[src, dst] = old
+            was, new = self.stance(), replace(old, confidence=sure, source="self", memory_ids=mem)
+            self.p.causal.add(new)
+            show = lambda l: [l.sign, l.confidence]
+            if mismatched(c, "cause", "L4", target, was, show(old), show(new)):
+                self.p.causal.add(old)
                 continue
-            moved.add((src, dst))
-            self._log("cause", "L4", f"{src} -> {dst}", show(old), show(new), mem,
-                      reason=why(c) + because(c) + ("" if "step" in c else _held(asked, now)))
-        said = [str(x)[:160] for x in (r.get("i_said") or []) if isinstance(x, str) and x.strip()]
+            moved.add(link)
+            self._log("cause", "L4", target, show(old), show(new), mem, reason=reason(c))
+        said = [x[:160] for x in review.get("i_said") or () if x.strip()]
         if said:
             self.p.stance_history.append({"kind": "said", "said": said, "t": self.now, "causes": list(mem)})
-        felt = r.get("stance")
-        felt = stance_word(felt) if isinstance(felt, (str, int, float)) and not isinstance(felt, bool) else None
+        felt = stance_word(review.get("stance") or "")
         if felt:
-            self.p.stance_history.append({"kind": "felt", "word": felt, "why": why(r), "t": self.now,
+            self.p.stance_history.append({"kind": "felt", "word": felt, "why": why(review), "t": self.now,
                                           "causes": list(mem)})
         after = round(self.stance(), 4)
         if after != before:
-            self._log("stance", "L3", "datacenter", before, after, mem, reason=why(r))
+            self._log("stance", "L3", "datacenter", before, after, mem, reason=why(review))
         return fresh
 
     def note(self, memory_id, importance):

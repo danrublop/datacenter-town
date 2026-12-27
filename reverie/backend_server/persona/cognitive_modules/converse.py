@@ -4,7 +4,6 @@ Author: Joon Sung Park (joonspk@stanford.edu)
 File: converse.py
 Description: An extra cognitive module for generating conversations. 
 """
-import math
 import sys
 import datetime
 import random
@@ -125,50 +124,14 @@ def _one_utterance(maze, init_persona, target_persona, retrieved, curr_chat, lea
               f"is initiating a conversation with " +
               f"{target_persona.scratch.name}.")
 
-  if getattr(init_persona, "desk_hook", None):   # v2 (Stony Brook): the clock and their day, so leaving is natural
-    curr_context = talk_context(init_persona, target_persona, curr_chat)
-    if leaving:   # closing_reply: the other one has said goodbye
-      curr_context += (f" {target_persona.scratch.name} is leaving now: this is {init_persona.scratch.name}'s last line"
-                       f" before they go.")
-
   print ("July 23 5")
-  x = run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retrieved, curr_context, curr_chat)[0]
+  x = run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retrieved, curr_context, curr_chat, leaving=leaving)[0]
 
   print ("July 23 6")
 
   print ("adshfoa;khdf;fajslkfjald;sdfa HERE", x)
 
   return x["utterance"], x["end"]
-
-def next_up(s):
-  """The next different activity in a resident's day and when it starts, e.g. ('meeting investors', '10:00 AM')."""
-  i = s.get_f_daily_schedule_index()
-  start = s.curr_time.replace(hour=0, minute=0, second=0) + datetime.timedelta(
-    minutes=sum(d for _, d in s.f_daily_schedule[:i + 1]))
-  now_task = s.f_daily_schedule[i][0] if i < len(s.f_daily_schedule) else ""
-  for task, dur in s.f_daily_schedule[i + 1:]:
-    if task != now_task and "sleep" not in task.lower():
-      return task, start.strftime("%I:%M %p").lstrip("0")
-    start += datetime.timedelta(minutes=dur)
-  return None
-
-
-def talk_context(me, other, curr_chat):
-  s = me.scratch
-  minutes = math.ceil(int(sum(len(u) for _, u in curr_chat) / 8) / 30)   # the original's words-to-minutes rule
-  now = s.curr_time + datetime.timedelta(minutes=minutes)   # the sim clock stands still while they talk
-  text = (f"It is {now.strftime('%I:%M %p').lstrip('0')}. {s.name} was {s.act_description} "
-          f"when they and {other.scratch.name} got talking. ")
-  text += f"They have been talking for about {minutes} minutes." if minutes else "They have just started talking."
-  nxt = next_up(s) if s.f_daily_schedule else None
-  # not to an opener when it is minutes off: told so, openers said hello and left on the same line
-  at = nxt and datetime.datetime.strptime(nxt[1], "%I:%M %p")
-  if nxt and (curr_chat or (at.hour * 60 + at.minute - now.hour * 60 - now.minute) % 1440 >= NEXT_UP_MIN):
-    text += f" Next on {s.name}'s day: {nxt[0]}, at {nxt[1]}."
-  return text
-
-
-NEXT_UP_MIN = 20   # minutes: a next task closer than this isn't mentioned to someone opening a conversation
 
 # ponytail: a runaway guard, not a decision point; v2 residents end it themselves (leave).
 MAX_ROUNDS_V2 = 20

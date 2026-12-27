@@ -72,20 +72,6 @@ def test_chat_turn():
     assert chat_turn(old, "Tom Whitaker") == ({"utterance": "Hi.", "end": False}, None, None)
 
 
-def test_talk_context():
-    import datetime
-    from persona.cognitive_modules.converse import next_up, talk_context
-    s = types.SimpleNamespace(name="Maya Okonkwo", curr_time=datetime.datetime(2023, 2, 13, 9, 50),
-                              act_description="having coffee", get_f_daily_schedule_index=lambda advance=0: 2,
-                              f_daily_schedule=[["sleeping", 480], ["morning routine", 60], ["having coffee", 30],
-                                                ["having coffee", 30], ["meeting investors", 60], ["sleeping", 120]])
-    me, other = types.SimpleNamespace(scratch=s), types.SimpleNamespace(scratch=types.SimpleNamespace(name="Tom"))
-    assert next_up(s) == ("meeting investors", "10:00 AM")
-    assert "just started" in talk_context(me, other, []) and "It is 9:50 AM" in talk_context(me, other, [])
-    later = talk_context(me, other, [["Maya", "x" * 500], ["Tom", "y" * 500]])
-    assert "about 5 minutes" in later and "It is 9:55 AM" in later and "meeting investors, at 10:00 AM" in later
-
-
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests: t()
