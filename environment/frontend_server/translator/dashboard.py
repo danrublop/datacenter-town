@@ -13,6 +13,7 @@ import glob
 import importlib.util
 import json
 import logging
+import math
 import os
 import re
 import signal
@@ -213,27 +214,56 @@ def _judge_rows(sim):
   return _read_jsonl(f"storage/{sim}/experiment/{opinions_name(sim)}")
 
 
+def _mind_causes(sim, name, talks):
+  """(change time, chat id, chat time) for each saved chat behind a change; a night's reflection, kept outside nodes.json, stands as its chats."""
+  changed = {}
+  for r in _read_jsonl(f"storage/{sim}/minds/{name}/mind_log.jsonl"):
+    for cause in r.get("causes") or []:
+      changed.setdefault(cause, set()).add(r.get("t"))
+  out = []
+  for node_id, n in _saved_nodes(sim, name).items() if changed else ():
+    if n.get("type") != "chat":
+      continue
+    created, other = _when(n["created"]), n.get("object")
+    causes = [f"reflection:{other}:{created.date()}",
+              *(f"conversation@{c['time']}" for start, end, c in talks if start <= created <= end and {name, other} <= set(c["speakers"]))]
+    out += [(at, node_id, n["created"]) for t in set().union(*(changed.get(c, ()) for c in causes)) if (at := _when(t))]
+  return sorted(out, key=lambda c: c[2])
+
+
 def _mind_rows(sim):
-  """The minds' own stances as stance readings, stepped from the nearest logged time (a run's clock can jump overnight)."""
+  """The minds' own stances as readings, stepped from the nearest logged time; a chat's sit on the first step after it ends, where the page looks."""
   entries = _read_jsonl(f"storage/{sim}/minds/stances.jsonl")
   if not entries:
     return []
   meta = _read_json(f"storage/{sim}/reverie/meta.json", {})
-  known = [(meta.get("curr_time"), meta.get("step")),
-           *((c.get("time"), c.get("step")) for c in _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"))]
+  chats, sps = _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"), meta.get("sec_per_step", 10)
+  known = [(meta.get("curr_time"), meta.get("step")), *((c.get("time"), c.get("step")) for c in chats)]
   known = [(at, step) for at, step in ((_when(t), step) for t, step in known) if at and step is not None]
-  out = []
+  talks = [(at, at + datetime.timedelta(seconds=(math.ceil((c.get("duration_min") or 0) * 60 / sps) + 1) * sps), c)
+           for c in chats if (at := _when(c.get("time")))]
+  kept = {}
   for r in entries:
-    at = _when(r.get("time"))
-    if not at or not known:
+    logged = _when(r.get("time"))
+    if not logged or not known:
       continue
-    near, step = min(known, key=lambda k: abs(k[0] - at))
-    step = max(0, step + round((at - near).total_seconds() / meta.get("sec_per_step", 10)))
+    near, step = min(known, key=lambda k: abs(k[0] - logged))
+    step = max(0, step + round((logged - near).total_seconds() / sps))
     for name, stance in (r.get("stance") or {}).items():
+      at = max([logged, *(end for start, end, c in talks if start <= logged and name in c["speakers"])])
       score, felt = round((stance + 1) * 50), ((r.get("reading") or {}).get(name) or {}).get("felt")
-      out.append({"step": step, "time": at.strftime(GAME_TIME), "name": name, "scale": 100, "score": score,
-                  "category": next(b[0] for b in BANDS if b[1] <= score <= b[2]), "scoring_version": "rubric_v1",
-                  "rationale": f"Felt {felt}." if felt else "", "evidence": []})
+      row = {"step": step + round((at - logged).total_seconds() / sps), "time": at.strftime(GAME_TIME), "name": name,
+             "scale": 100, "score": score, "category": next(b[0] for b in BANDS if b[1] <= score <= b[2]),
+             "scoring_version": "rubric_v1", "rationale": f"Felt {felt}." if felt else ""}
+      kept[name, row["step"]] = (logged, row)
+  causes = {name: _mind_causes(sim, name, talks) for name in {name for name, _ in kept}}
+  out, since = [], {}
+  for logged, row in sorted(kept.values(), key=lambda k: k[1]["step"]):
+    name = row["name"]
+    memories = {node_id: created for at, node_id, created in causes[name] if since.get(name, datetime.datetime.min) < at <= logged}
+    since[name] = logged
+    out.append({**row, "evidence": list(memories),
+                "selection": {"memories": [{"id": i, "created": t, "cos": None} for i, t in memories.items()]}})
   return out
 
 
@@ -790,6 +820,7 @@ def _knowledge_sig(sim, names):
         sig.append(None)
   try:
     minds = f"storage/{sim}/minds/stances.jsonl"
+    sig += [os.path.getmtime(f) for f in sorted(glob.glob(f"storage/{glob.escape(sim)}/minds/*/mind_log.jsonl"))]
     sig.append(os.path.getmtime(minds if os.path.exists(minds) else f"storage/{sim}/experiment/{opinions_name(sim)}"))
   except OSError:
     sig.append(None)
