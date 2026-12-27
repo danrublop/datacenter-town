@@ -1,5 +1,5 @@
 {
-  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, institutional trust, stakes, messenger trust, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
+  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: stakes, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
   "identity": {
     "name": "Marcus Williams",
     "age": 45,
@@ -102,13 +102,6 @@
       "superiority": 0.75,
       "green": 0.625
     },
-    "kahan": {
-      "hierarchy": -0.6,
-      "individualism": -0.7
-    },
-    "institutional_trust": 0.3,
-    "week": 0,
-    "week_start": {},
     "grounding": {
       "dataset": "Twin-2K-500 (Toubia et al. 2025, Marketing Science 44(6):1446-1455, doi 10.1287/mksc.2025.0262), CC BY 4.0",
       "respondent": "68",
@@ -134,16 +127,6 @@
     "anchoring": 2.212,
     "uptake": 0.231,
     "reactivity": 0.628,
-    "drift_cap": 0.02,
-    "messenger_trust": {
-      "council": 0.35,
-      "developer": 0.1,
-      "newspaper": 0.5,
-      "neighbours": 0.8,
-      "experts": 0.5,
-      "advocates": 0.7,
-      "union": 0.6
-    },
     "stakes_weight": {
       "water": 0.5,
       "bills": 0.6,
@@ -153,10 +136,5 @@
       "environment": 0.5
     },
     "prior": null
-  },
-  "state": {
-    "mood": "neutral",
-    "goals": [],
-    "plans": []
   }
 }

@@ -2,6 +2,7 @@
     python -m pytest mind/test_mind.py     or     python mind/test_mind.py
 """
 import dataclasses
+import json
 import os
 import sys
 import tempfile
@@ -9,21 +10,20 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mind.engine import stance, starting_weights  # noqa: E402
-from mind.governor import MAX_TRUST_STEP, Governor, Rejected  # noqa: E402
+from mind.governor import Governor  # noqa: E402
 from mind.causal import ROOT, CausalGraph, Link, causal_log_odds  # noqa: E402
-from mind.layers import OTHER, SEED, SELF, Argument, Disposition, Identity, Persona, Relations  # noqa: E402
+from mind.layers import OTHER, SEED, SELF, Argument, Disposition, Fact, Identity, Persona, Relations  # noqa: E402
 
 TOPICS = {"water": 1.0, "bills": 1.0, "jobs_tax": 1.0}
-MSG = {"neighbours": 1.0}
 
 
 def make(o=0.5, a=0.5, n=0.5, seeds=((-1, 0.6),), **w):
     big_five = {"O": o, "C": 0.5, "E": 0.5, "A": a, "N": n}
-    weights = dataclasses.replace(starting_weights(big_five, TOPICS, MSG), **w)
+    weights = dataclasses.replace(starting_weights(big_five, TOPICS), **w)
     args = [Argument("water", "seed claim", p, s, SEED, memory_ids=("m0",)) for p, s in seeds]
     return Persona(Identity("Test Person", 40, "tester", "bg"),
-                   Disposition(big_five, {"environment": 0.9}, {"hierarchy": 0, "individualism": 0}),
-                   weights, Relations({"Ann": {"trust": 1.0, "closeness": 0.0}}, dict(MSG)), args)
+                   Disposition(big_five, {"environment": 0.9}),
+                   weights, Relations({"Ann": {"trust": 1.0}}), args)
 
 
 def heard(polarity=+1, strength=1.0, mem="m1", role=OTHER):
@@ -37,15 +37,7 @@ def test_l0_is_immutable():
         assert False, "frozen Identity accepted a write"
     except dataclasses.FrozenInstanceError:
         pass
-    g = Governor(p)
-    for layer in ("L0", "L1"):
-        try:
-            g.write(layer, "name", "x", causes=["m9"])
-            assert False
-        except Rejected:
-            pass
     assert p.identity.name == "Test Person"
-    assert g.log[0]["ok"] is False and g.log[0]["causes"] == ["m9"]
 
 
 def test_reading_is_a_distribution():
@@ -93,72 +85,45 @@ def test_uptake_vs_anchoring():
     for p in (open_p, anchored):
         g = Governor(p)
         before = g.stance()
-        g.hear(heard(+1, 1.0))
+        p.arguments.append(heard(+1, 1.0))
         moves.append(g.stance() - before)
     assert moves[0] > moves[1] > 0
 
 
-def test_messenger_trust_and_stakes_scale_strength():
-    p = make()
-    p.relations.people["Ann"]["trust"] = 0.5
-    p.weights.stakes_weight["water"] = 0.4
-    rec = Governor(p).hear(heard(-1, 1.0))
-    assert abs(rec.strength - 0.2) < 1e-9
-    stranger = Argument("water", "c", -1, 1.0, OTHER, source_type="neighbours")
-    assert abs(Governor(p).hear(stranger).strength - 0.4) < 1e-9
-
-
-def test_trust_steps_are_bounded():
-    p = make()
-    g = Governor(p)
-    g.adjust_trust("Bob", -1, step=0.9)
-    assert p.relations.people["Bob"]["trust"] == 0.5 - MAX_TRUST_STEP
-    g.adjust_trust("neighbours", -1, step=5, kind="messenger")
-    assert p.relations.messengers["neighbours"] == 1.0 - MAX_TRUST_STEP
-    for _ in range(20):
-        g.adjust_trust("Ann", +1)
-    assert p.relations.people["Ann"]["trust"] == 1.0
-
-
-def test_l1_drift_is_capped():
-    p = make(drift_cap=0.02)
-    g = Governor(p)
-    g.nightly_drift(1, {"big_five.O": 0.9})
-    g.nightly_drift(1, {"big_five.O": 0.9})
-    assert p.disposition.big_five["O"] == 0.52
-    g.nightly_drift(2, {"big_five.O": 0.9})
-    assert p.disposition.big_five["O"] == 0.54
-    try:
-        g.nightly_drift(2, {"identity.name": 1})
-        assert False
-    except Rejected:
-        pass
-
-
-def test_note_goal_and_logs_record_causes():
-    p = make(reactivity=0.3)
-    g = Governor(p, now="day1 09:00")
-    assert g.note("m7", 10) == 1 + 9 * 0.3
-    g.set_goal("attend the hearing", because="environment", causes=["m8"])
-    try:
-        g.set_goal("buy a boat", because="sailing")
-        assert False
-    except Rejected:
-        pass
-    g.hear(heard(-1, 0.5, mem="m10"))
-    g.reconsider(causes=["m10"])
-    hear_log = [e for e in g.log if e["action"] == "hear"][-1]
-    assert hear_log["causes"] == ["m10"] and hear_log["old"] != hear_log["new"] and hear_log["t"] == "day1 09:00"
-    assert g.log[1]["causes"] == ["m8"]
-
-
 def test_save_load_round_trip():
     p = make()
-    g = Governor(p)
-    g.hear(heard(-1, 0.5))
-    g.reconsider()
+    p.arguments.append(heard(-1, 0.5))
+    p.stance_history.append({"kind": "felt", "word": "against", "why": "w", "t": "day1", "causes": ["m1"]})
     with tempfile.TemporaryDirectory() as d:
         p.save(d)
+        q = Persona.load(d)
+    assert q == p
+
+
+def test_an_older_save_with_fields_that_are_gone_still_loads():
+    p = make()
+    p.arguments.append(heard(-1, 0.5))
+    p.knowledge.append(Fact("a datacenter is proposed", "the paper", memory_ids=("m2",)))
+    old = {"identity.json": {"identity": {"nickname": "T"}, "disposition": {"kahan": {"hierarchy": 0}, "institutional_trust": 0.4, "week": 0, "week_start": {}},
+                             "weights": {"drift_cap": 0.02, "messenger_trust": {"council": 0.5}, "conformity": 0.3}},
+           "relations.json": {"messengers": {"council": 0.5}}}
+    with tempfile.TemporaryDirectory() as d:
+        p.save(d)
+        for name, more in old.items():
+            path = os.path.join(d, name)
+            with open(path) as f:
+                saved = json.load(f)
+            for part, extra in more.items():
+                saved.setdefault(part, {}).update(extra)
+            saved["state"] = {"mood": "neutral", "goals": [], "plans": []}
+            with open(path, "w") as f:
+                json.dump(saved, f)
+        for name, extra in (("beliefs.jsonl", {"source_type": None}), ("knowledge.jsonl", {"seen": 1})):
+            path = os.path.join(d, name)
+            with open(path) as f:
+                rows = [json.loads(line) | extra for line in f]
+            with open(path, "w") as f:
+                f.writelines(json.dumps(r) + "\n" for r in rows)
         q = Persona.load(d)
     assert q == p
 
@@ -178,13 +143,6 @@ def test_loops_are_refused():
             assert False
         except ValueError:
             pass
-    p = make()
-    p.causal = g
-    try:
-        Governor(p).learn_link("c", "a", +1, .5, "Ann", memory_ids=["m3"])
-        assert False
-    except Rejected:
-        pass
 
 
 def test_care_weights_the_causal_term():
@@ -201,38 +159,16 @@ def test_care_is_the_stake_alone_and_only_shrinks_a_point():
     p.disposition.values = {"green": 1.0, "wealth": 0.0}
     assert Governor(p).stance() == before
     care = {"water": 0.7, "bills": 0.0}
-    w = starting_weights({"O": .5, "C": .5, "E": .5, "A": .5, "N": .5}, {"water": 1.0}, {})
+    w = starting_weights({"O": .5, "C": .5, "E": .5, "A": .5, "N": .5}, {"water": 1.0})
     args = [Argument("water", "a", -1, 0.9, SEED), Argument("bills", "b", +1, 0.6, OTHER, "Ann", trust=1.0)]
     for x, y in zip(evidence(args, w, care), evidence(args, w)):
         assert abs(x) <= abs(y) and x * y >= 0
 
 
-def test_learn_link_new_firms_weakens_and_flips():
-    p = make(seeds=())
-    g = Governor(p)
-    new = g.learn_link(ROOT, "aquifer level", -1, .8, "Ann", trust=1.0, memory_ids=["m1"])
-    assert 0 < new.confidence < 1 and g.stance() < 0
-    firmer = g.learn_link(ROOT, "aquifer level", -1, .8, "Ann", trust=1.0, memory_ids=["m2"])
-    assert firmer.confidence > new.confidence
-    for i in range(30):
-        last = g.learn_link(ROOT, "aquifer level", +1, .5, "Ann", trust=1.0, memory_ids=[f"x{i}"])
-    assert last.sign == +1 and g.stance() > 0
-    entry = g.log[0]
-    assert entry["action"] == "learn_link" and entry["causes"] == ["m1"] and "stance" in entry["reason"]
-
-
-def test_prior_links_resist_more_than_learned_ones():
-    def moved(source):
-        p = make(seeds=(), anchoring=3.0)
-        p.causal = CausalGraph([Link(ROOT, "noise", +1, .5, .5, source)])
-        return Governor(p).learn_link(ROOT, "noise", -1, .5, "Ann", trust=1.0).confidence
-    assert moved("prior") > moved("Bob")
-
-
 def test_causal_graph_saves_and_loads():
     p = make()
     p.causal = CausalGraph.base()
-    Governor(p).learn_link(ROOT, "aquifer level", -1, .9, "Ann", memory_ids=["m5"])
+    p.causal.add(Link(ROOT, "aquifer level", -1, .9, .5, "Ann", ("m5",)))
     with tempfile.TemporaryDirectory() as d:
         p.save(d)
         q = Persona.load(d)
@@ -241,7 +177,6 @@ def test_causal_graph_saves_and_loads():
 
 def test_every_resident_has_grounded_placed_stakes():
     """Each seed resident has 2-4 stakes; each names real reasons and causal nodes, and real places."""
-    import json
     from mind.seed_personas import PLACES, STAKES
     seeds = os.path.join(os.path.dirname(os.path.abspath(__file__)), "personas")
     places = json.load(open(PLACES))

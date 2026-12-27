@@ -12,7 +12,7 @@ outcome is the sum over every path from "datacenter" of the product of
 sign * strength * confidence along it. That expected effect, weighted by how
 much they care about the outcome (their stake in its topic), is the causal
 term of their stance (see causal_log_odds). The LLM never writes these
-numbers: links change only through Governor.learn_link, which logs every change
+numbers: links change only through Governor.self_review, which logs every change
 with its cause.
 """
 from dataclasses import asdict, dataclass

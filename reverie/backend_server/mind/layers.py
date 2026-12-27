@@ -32,10 +32,6 @@ class Identity:
 class Disposition:
     big_five: dict
     values: dict
-    kahan: dict
-    institutional_trust: float = 0.5
-    week: int = 0
-    week_start: dict = field(default_factory=dict)
     grounding: dict = field(default_factory=dict)
 
 
@@ -44,8 +40,6 @@ class Weights:
     anchoring: float
     uptake: float
     reactivity: float
-    drift_cap: float
-    messenger_trust: dict
     stakes_weight: dict
     prior: dict = None
 
@@ -53,7 +47,6 @@ class Weights:
 @dataclass
 class Relations:
     people: dict
-    messengers: dict
 
 
 @dataclass
@@ -64,7 +57,6 @@ class Argument:
     strength: float
     source_role: str
     source_person: str = None
-    source_type: str = None
     memory_ids: tuple = ()
     t: str = None
     trust: float = None
@@ -80,11 +72,10 @@ class Fact:
     memory_ids: tuple = ()
 
 
-@dataclass
-class State:
-    mood: str = "neutral"
-    goals: list = field(default_factory=list)
-    plans: list = field(default_factory=list)
+def _known(cls, row):
+    """The saved fields `cls` still has; older saves carry others."""
+    names = {f.name for f in fields(cls)}
+    return {k: tuple(v) if k == "memory_ids" else v for k, v in row.items() if k in names}
 
 
 def _jsonl_read(path):
@@ -108,15 +99,13 @@ class Persona:
     arguments: list = field(default_factory=list)
     stance_history: list = field(default_factory=list)
     knowledge: list = field(default_factory=list)
-    state: State = field(default_factory=State)
     note: str = ""
     causal: CausalGraph = field(default_factory=CausalGraph)
 
     def save(self, d):
         os.makedirs(d, exist_ok=True)
         ident = {"_note": self.note, "identity": asdict(self.identity),
-                 "disposition": asdict(self.disposition), "weights": asdict(self.weights),
-                 "state": asdict(self.state)}
+                 "disposition": asdict(self.disposition), "weights": asdict(self.weights)}
         with open(os.path.join(d, "identity.json"), "w") as f:
             json.dump(ident, f, indent=2)
         with open(os.path.join(d, "relations.json"), "w") as f:
@@ -138,14 +127,11 @@ class Persona:
         args, history = [], []
         for r in _jsonl_read(os.path.join(d, "beliefs.jsonl")):
             if r["kind"] == "argument":
-                r.pop("kind")
-                args.append(Argument(**{**r, "memory_ids": tuple(r["memory_ids"])}))
+                args.append(Argument(**_known(Argument, r)))
             else:
                 history.append(r)
-        facts = [Fact(**{**r, "memory_ids": tuple(r["memory_ids"])})
-                 for r in _jsonl_read(os.path.join(d, "knowledge.jsonl"))]
+        facts = [Fact(**_known(Fact, r)) for r in _jsonl_read(os.path.join(d, "knowledge.jsonl"))]
         cpath = os.path.join(d, "causal.jsonl")
         causal = CausalGraph.from_rows(_jsonl_read(cpath)) if os.path.exists(cpath) else CausalGraph()
-        return cls(Identity(**i), Disposition(**ident["disposition"]), Weights(**{f.name: ident["weights"][f.name] for f in fields(Weights) if f.name in ident["weights"]}),
-                   Relations(rel["people"], rel["messengers"]), args, history, facts,
-                   State(**ident["state"]), ident.get("_note", ""), causal)
+        return cls(Identity(**_known(Identity, i)), Disposition(**_known(Disposition, ident["disposition"])), Weights(**_known(Weights, ident["weights"])),
+                   Relations(**_known(Relations, rel)), args, history, facts, ident.get("_note", ""), causal)

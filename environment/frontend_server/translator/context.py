@@ -125,7 +125,7 @@ def changed_persona(p, changes):
   if not changes:
     return p
   derive = _mind("engine").starting_weights
-  weights = lambda: vars(derive(p.disposition.big_five, p.weights.stakes_weight, p.weights.messenger_trust, p.weights.drift_cap, p.weights.prior))
+  weights = lambda: vars(derive(p.disposition.big_five, p.weights.stakes_weight, p.weights.prior))
   before = weights()
   members = {g["members"][0]: g["members"] for g in _evidence_groups(p.arguments)}
   links = list(p.causal.links.values())
@@ -184,8 +184,7 @@ def _first_strengths(folder):
 
 def _profile(p, folder):
   d, layers, first = p.disposition, _mind("layers"), _first_strengths(folder)
-  return {"identity": vars(p.identity), "kahan": d.kahan,
-          "institutional_trust": d.institutional_trust, "messengers": p.relations.messengers, "people": p.relations.people,
+  return {"identity": vars(p.identity), "people": p.relations.people,
           "knowledge": [{"fact": k.fact, "source": k.source, "trust": k.trust} for k in p.knowledge], "grounding": d.grounding, "note": p.note,
           "reasons": [{"claim": a.claim, "polarity": a.polarity, "topic": a.topic, "strength": a.strength,
                        "start": first.get(a.claim[:80], a.strength)} for a in p.arguments if a.source_role == layers.SEED]}
@@ -277,7 +276,7 @@ def mind_dots(p, formula):
     return sum(engine.evidence(q.arguments, q.weights, care)) + sum(round(causal.OUTCOMES[n].valence * effects[n] * x, 4) for n, x in outcomes.items())
 
   sweep = lambda keys, c=cares: [total(changed_persona(p, dict.fromkeys(keys, x)), c) for x in SWEEP] if keys else [now]
-  dots, spread = {}, [derive({"O": o, "N": 0}, {"any": s}, {}, prior=p.weights.prior) for o in (0, 1) for s in (0, 1)]
+  dots, spread = {}, [derive({"O": o, "N": 0}, {"any": s}, prior=p.weights.prior) for o in (0, 1) for s in (0, 1)]
 
   topics = dict.fromkeys(_mind("layers").TOPICS, 0.0)
   for x in points:
@@ -340,7 +339,7 @@ def _replay(start, end, rows):
     if not row.get("ok") or action not in ("trust", "heard", "reweigh", "cause") or action == "heard" and new == 0 and old is None:
       continue
     if action == "trust":
-      p.relations.people.setdefault(target, {"trust": 0.5, "closeness": 0.0})["trust"] = new
+      p.relations.people.setdefault(target, {"trust": 0.5})["trust"] = new
     elif action == "cause":
       src, dst = target.split(" -> ")
       link = p.causal.links.get((src, dst))
@@ -538,7 +537,7 @@ def context_mind(request, sim):
     before = _written(p)
     reply["written"] = {path: text for path, text in _written(changed).items() if text != before[path]}
   else:
-    derived = _numbers(_mind("engine").starting_weights(p.disposition.big_five, p.weights.stakes_weight, {}, p.weights.drift_cap, p.weights.prior))
+    derived = _numbers(_mind("engine").starting_weights(p.disposition.big_five, p.weights.stakes_weight, p.weights.prior))
     reply.update(files=notes.files(), written=_written(p, _read_jsonl(f"{folder}/mind_log.jsonl")),
                  moves=moves_stance(p), profile=_profile(p, folder),
                  older_weights=[k for k, v in _numbers(p.weights).items() if v != derived[k]],

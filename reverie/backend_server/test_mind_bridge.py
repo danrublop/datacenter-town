@@ -779,7 +779,7 @@ def test_points_from_someone_it_is_angry_at_weigh_less():
 def test_fear_and_being_heard_weigh_more():
   b, hook, tom, asked = _felt_setup(iter(["say: Hm."] * 5))
   tom_gov, now = b.govs["Tom Whitaker"], tom.scratch.curr_time
-  tom_gov.p.relations.people["Maya Okonkwo"] = {"trust": 0.7, "closeness": 0.0}
+  tom_gov.p.relations.people["Maya Okonkwo"] = {"trust": 0.7}
   line = "I'm scared, Tom, terrified! What if your house house floods? DANGER!"
   hook.turn(tom, "Maya Okonkwo", [["Maya Okonkwo", line]], TURN_PROMPT)
   assert hook.uptakes("Tom Whitaker", ["Maya Okonkwo"], now) == {"Maya Okonkwo": 1.1,

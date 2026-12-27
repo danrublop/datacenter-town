@@ -419,7 +419,7 @@ def test_fix5_the_prompts_explain_topics_levels_and_sureness():
 
 def test_fix6_the_review_knows_who_they_are():
   b = bridge()
-  b.govs["Tom Whitaker"].p.relations.people["Maya Okonkwo"] = {"trust": 0.2, "closeness": 0.0, "role": "works for the developer"}
+  b.govs["Tom Whitaker"].p.relations.people["Maya Okonkwo"] = {"trust": 0.2, "role": "works for the developer"}
   _, _, calls = _talk(b, "It'll bring real permanent jobs.", [JOBS], {})
   assert "- Maya Okonkwo works for the developer.\n" in calls[1]["prompt"] and "How much you trust" not in calls[1]["prompt"]
   assert "whoever had said it" in calls[1]["prompt"] and "trusted Maya Okonkwo before this talk: a little" in calls[2]["prompt"]
@@ -540,7 +540,7 @@ def test_starting_trust_comes_from_how_alike_they_are():
   assert all(0.2 <= e["trust"] <= 0.8 and e["start"] == e["trust"] for e in people.values())
   assert priors.starting_trust(tom, denise, 0) == 0.5
   p = Persona.load(os.path.join(priors.PERSONAS, "Tom Whitaker"))
-  p.relations.people["Aisha Rahman"] = {"trust": 0.75, "closeness": 0.0, "tie": "neighbours for years"}
+  p.relations.people["Aisha Rahman"] = {"trust": 0.75, "tie": "neighbours for years"}
   assert priors.seeded(p, {"persona_strength": 1, "draw_seed": 0}).relations.people["Aisha Rahman"]["trust"] == 0.75
 
 
@@ -591,7 +591,7 @@ def test_trust_in_the_speaker_scales_reason_and_effect_steps():
   for trust in (0.2, 0.8):
     b = bridge()
     tom = b.govs["Tom Whitaker"]
-    tom.p.relations.people["Maya Okonkwo"] = {"trust": trust, "start": trust, "closeness": 0.0}
+    tom.p.relations.people["Maya Okonkwo"] = {"trust": trust, "start": trust}
     was, link = tom.p.arguments[2].strength, tom.p.causal.links["datacenter", "tax revenue"].confidence
     _talk(b, "It'll bring real permanent jobs.", [JOBS], {"heard": _rated(JOBS["point"]),
       "my_reasons": [{"because": JOBS["point"], "reason": "It might lower property taxes", "why": "w", "counts": "more"}],

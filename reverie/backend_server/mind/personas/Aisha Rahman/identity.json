@@ -1,5 +1,5 @@
 {
-  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, institutional trust, stakes, messenger trust, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
+  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: stakes, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
   "identity": {
     "name": "Aisha Rahman",
     "age": 29,
@@ -88,13 +88,6 @@
       "superiority": 0.25,
       "green": 1.0
     },
-    "kahan": {
-      "hierarchy": -0.5,
-      "individualism": -0.4
-    },
-    "institutional_trust": 0.4,
-    "week": 0,
-    "week_start": {},
     "grounding": {
       "dataset": "Twin-2K-500 (Toubia et al. 2025, Marketing Science 44(6):1446-1455, doi 10.1287/mksc.2025.0262), CC BY 4.0",
       "respondent": "1632",
@@ -120,16 +113,6 @@
     "anchoring": 1.763,
     "uptake": 0.306,
     "reactivity": 0.672,
-    "drift_cap": 0.02,
-    "messenger_trust": {
-      "council": 0.45,
-      "developer": 0.2,
-      "newspaper": 0.55,
-      "neighbours": 0.55,
-      "experts": 0.75,
-      "advocates": 0.8,
-      "union": 0.4
-    },
     "stakes_weight": {
       "water": 0.9,
       "bills": 0.4,
@@ -139,10 +122,5 @@
       "environment": 1.0
     },
     "prior": null
-  },
-  "state": {
-    "mood": "neutral",
-    "goals": [],
-    "plans": []
   }
 }

@@ -93,7 +93,7 @@ def seeded(p, chosen):
     """A seed persona with its starting uptake, reactivity and trust; its starting stance stays where it was."""
     w, name = p.weights, p.identity.name
     prior = {"draw": round(random.Random(f"{chosen['draw_seed']}|{name}").gauss(0, 1), 4), **chosen}
-    p.weights = starting_weights(p.disposition.big_five, w.stakes_weight, w.messenger_trust, w.drift_cap, prior)
+    p.weights = starting_weights(p.disposition.big_five, w.stakes_weight, prior)
     p.arguments = [replace(a, strength=round(a.strength * w.anchoring / ANCHORING, 4)) if a.source_role == SEED else a
                    for a in p.arguments]
     for other, entry in p.relations.people.items():

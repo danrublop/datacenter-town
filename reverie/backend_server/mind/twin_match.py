@@ -43,6 +43,9 @@ NEEDS = {
     "Tom Whitaker": dict(sex="Male", work=FULL | SELF),
 }
 
+LEANING = {"Aisha Rahman": 2.1, "Denise Brooks": 3.6, "Elena Chen": 3.2, "Luis Hernandez": 2.8, "Marcus Williams": 1.7, "Maya Okonkwo": 3.9, "Rachel Nguyen": 2.7,
+           "Tom Whitaker": 3.9}
+
 
 def age_band(age):
     return "18-29" if age < 30 else "30-49" if age < 50 else "50-64" if age < 65 else "65+"
@@ -101,9 +104,8 @@ def load_people(twin_dir):
 def character(name):
     with open(os.path.join(PERSONAS, name, "identity.json")) as f:
         j = json.load(f)
-    k = j["disposition"]["kahan"]
     return {"age": j["identity"]["age"], "big_five": j["disposition"]["big_five"],
-            "ideology": max(1, min(5, 3 + 2 * (k["hierarchy"] + k["individualism"]) / 2)),
+            "ideology": LEANING[name],
             "green": j["weights"]["stakes_weight"].get("environment", 0.5)}
 
 

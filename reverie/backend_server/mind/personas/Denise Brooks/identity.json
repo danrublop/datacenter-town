@@ -1,5 +1,5 @@
 {
-  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, institutional trust, stakes, messenger trust, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
+  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: stakes, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
   "identity": {
     "name": "Denise Brooks",
     "age": 38,
@@ -104,13 +104,6 @@
       "superiority": 0.0,
       "green": 0.375
     },
-    "kahan": {
-      "hierarchy": 0.2,
-      "individualism": 0.4
-    },
-    "institutional_trust": 0.55,
-    "week": 0,
-    "week_start": {},
     "grounding": {
       "dataset": "Twin-2K-500 (Toubia et al. 2025, Marketing Science 44(6):1446-1455, doi 10.1287/mksc.2025.0262), CC BY 4.0",
       "respondent": "1044",
@@ -136,16 +129,6 @@
     "anchoring": 2.0,
     "uptake": 0.25,
     "reactivity": 0.782,
-    "drift_cap": 0.02,
-    "messenger_trust": {
-      "council": 0.6,
-      "developer": 0.5,
-      "newspaper": 0.55,
-      "neighbours": 0.7,
-      "experts": 0.5,
-      "advocates": 0.4,
-      "union": 0.5
-    },
     "stakes_weight": {
       "water": 0.3,
       "bills": 0.7,
@@ -155,10 +138,5 @@
       "environment": 0.2
     },
     "prior": null
-  },
-  "state": {
-    "mood": "neutral",
-    "goals": [],
-    "plans": []
   }
 }

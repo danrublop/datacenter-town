@@ -109,7 +109,7 @@ def test_fixed_files_are_read_only_and_notes_survive_sync():
         except ValueError:
             pass
     f.write("people/Maya Okonkwo", "pushes jobs, dodges noise", "09:10")
-    f.gov.p.relations.people["Maya Okonkwo"] = {"trust": 0.3, "closeness": 0.0}
+    f.gov.p.relations.people["Maya Okonkwo"] = {"trust": 0.3}
     f.sync()
     text = f.read("people/Maya Okonkwo.md")
     assert "0.30" in text and "dodges noise" in text
@@ -235,7 +235,7 @@ def test_write_cannot_escape_through_dotdot():
         except ValueError:
             pass
     assert f.write("diary/./today.md", "ok") == "diary/today.md"
-    f.gov.p.relations.people["../escape"] = {"trust": 0.5, "closeness": 0.0}
+    f.gov.p.relations.people["../escape"] = {"trust": 0.5}
     f.sync()
     assert not os.path.exists(os.path.join(os.path.dirname(f.path), "escape.md"))
 

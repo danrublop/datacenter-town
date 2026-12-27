@@ -1,40 +1,21 @@
-"""The governor: the only code path that mutates a Persona (B2, B4).
-
-The resident is in control of its own beliefs: self_review() applies what the
-resident's own model decided after a conversation (what it took in, which reasons
-now count more or less, causes, trust, where it stands), each with the resident's
-own reason. The governor only keeps the structure sound: identity, personality and
-values stay fixed, topics and causes must be ones the mind knows, numbers stay in
-range, and every change is logged with its cause.
-
-Older rule-based inputs (hear, learn_link) are kept for seeding and tests.
-Mind actions: note, reconsider, seek_info, set_goal, adjust_trust.
-Plus the perception inputs hear (an argument the judge extracted), learn
-(a fact) and learn_link (evidence about a cause and effect), the nightly L1 drift, and write() for direct field edits (L0 and L1
-refused, L5 allowed). Every call appends one entry to self.log saying what
-changed, old -> new, and which memory ids caused it.
-"""
+"""The only code that changes a mind: a resident's own decisions, each bounded, checked against its cause and logged."""
 import difflib
-import json
 import re
 from dataclasses import replace
 from datetime import datetime
 
-from .causal import Link, causal_log_odds
+from .causal import causal_log_odds
 from .engine import reading, stance, trust_weight
-from .layers import OTHER, SEED, SELF, Argument, Fact
+from .layers import OTHER, SELF, Argument
 from .recall import cosine
 from .v2 import MV
 
-MAX_TRUST_STEP = 0.1
 MAX_REVIEW_STEP = 0.1
 REPEAT_PUSH = 0.5
 TRUST_STEPS = {"much less": -0.06, "a bit less": -0.03, "the same": 0.0, "a bit more": 0.015, "much more": 0.03}
 TRUST_RANGE = (0.05, 0.95)
 TRUST_HALF_LIFE_DAYS = 30
 TRUST_NOISE = 0.001
-GOAL_BASIS_MIN = 0.5
-FLIP_AT = 0.15
 
 
 TOPIC_WORDS = {"water": ("water", "aquifer", "well", "drought", "cooling"),
@@ -49,10 +30,6 @@ def topics_in(text):
     """The topics a text's words touch."""
     t = str(text or "").lower()
     return [k for k, words in TOPIC_WORDS.items() if any(w in t for w in words)]
-
-
-class Rejected(Exception):
-    pass
 
 
 MAX_HEARD = 12
@@ -130,10 +107,6 @@ class Governor:
         self.log.append({"t": self.now, "action": action, "layer": layer, "target": target,
                          "old": old, "new": new, "causes": list(causes), "ok": ok, "reason": reason, "mv": MV})
 
-    def _reject(self, action, layer, target, reason, causes=()):
-        self._log(action, layer, target, None, None, causes, ok=False, reason=reason)
-        raise Rejected(reason)
-
     def stance(self, topic=None):
         """Where they stand, computed from their reasons and causal beliefs."""
         w = self.p.weights
@@ -146,55 +119,6 @@ class Governor:
         out = reading(self.p.arguments, w, causal_log_odds(self.p.causal, w.stakes_weight), w.stakes_weight)
         felt = [h["word"] for h in self.p.stance_history if h["kind"] == "felt"]
         return {**out, "felt": felt[-1] if felt else None}
-
-    def hear(self, arg):
-        """Take an argument the judge extracted (layers.Argument). Returns the stored record."""
-        if arg.source_role == SEED:
-            self._reject("hear", "L3", arg.topic, "seed arguments are fixed at build time", arg.memory_ids)
-        w, before = self.p.weights, self.stance()
-        strength = arg.strength
-        if arg.source_role == OTHER:
-            trust = self.p.relations.people.get(arg.source_person, {}).get("trust")
-            if trust is None:
-                trust = self.p.relations.messengers.get(arg.source_type, 0.5)
-            strength = _clamp(arg.strength * trust * w.stakes_weight.get(arg.topic, 0.0))
-        rec = replace(arg, strength=round(strength, 4), t=arg.t or self.now)
-        self.p.arguments.append(rec)
-        self._log("hear", "L3", arg.topic, round(before, 4), round(self.stance(), 4), arg.memory_ids,
-                  reason=f"strength {arg.strength} -> {rec.strength}")
-        return rec
-
-    def learn(self, fact, source, date=None, trust=0.5, memory_ids=()):
-        f = Fact(fact, source, date, _clamp(trust), tuple(memory_ids))
-        self.p.knowledge.append(f)
-        self._log("learn", "L4", fact, None, f.trust, memory_ids)
-        return f
-
-    def learn_link(self, src, dst, sign, strength, source, trust=0.5, memory_ids=()):
-        """Evidence that more `src` means more (sign +1) or less (sign -1) `dst`, from `source`
-        with the resident's trust in it. A new link starts as sure as that trust and their
-        openness allow; agreeing evidence firms up a link; contrary evidence weakens it, and
-        flips it once it falls below FLIP_AT. Built-in prior links resist change by `anchoring`."""
-        w, g, before = self.p.weights, self.p.causal, self.stance()
-        old = g.links.get((src, dst))
-        step = _clamp(trust * w.uptake / (w.uptake + (w.anchoring if old and old.source == "prior" else 1.0)))
-        if old is None:
-            new = Link(src, dst, sign, _clamp(strength), round(step, 4), source, tuple(memory_ids))
-        elif old.sign == sign:
-            new = replace(old, strength=round(old.strength + step * (strength - old.strength), 4),
-                          confidence=round(old.confidence + step * (1 - old.confidence), 4))
-        else:
-            conf = old.confidence * (1 - step)
-            new = (replace(old, confidence=round(conf, 4)) if conf >= FLIP_AT else
-                   Link(src, dst, sign, _clamp(strength), round(step * trust, 4), source, tuple(memory_ids)))
-        try:
-            g.add(new)
-        except ValueError as e:
-            self._reject("learn_link", "L4", f"{src} -> {dst}", str(e), memory_ids)
-        show = lambda l: None if l is None else [l.sign, l.strength, l.confidence]
-        self._log("learn_link", "L4", f"{src} -> {dst}", show(old), show(new), memory_ids,
-                  reason=f"from {source} (trust {trust}); stance {before:+.3f} -> {self.stance():+.3f}")
-        return new
 
     def held(self, claim, line, polarity, memory_ids=(), embed=None):
         """The place of a reason already held on the same side that says the same, by meaning (`embed`) or spelling, or None."""
@@ -301,56 +225,9 @@ class Governor:
             self._log("stance", "L3", "datacenter", before, after, mem, reason=why(review))
         return fresh
 
-    def note(self, memory_id, importance):
-        """Importance (1-10 scale) capped by reactivity."""
-        cap = 1 + 9 * self.p.weights.reactivity
-        new = min(importance, cap)
-        self._log("note", "memory", memory_id, importance, new, [memory_id],
-                  reason="capped by reactivity" if new < importance else "")
-        return new
-
-    def reconsider(self, topic=None, causes=()):
-        """Recompute the stance by formula and record it. The model never supplies the number."""
-        prev = [h for h in self.p.stance_history if h["kind"] == "stance" and h["topic"] == topic]
-        old = prev[-1]["private"] if prev else None
-        new = round(self.stance(topic), 4)
-        self.p.stance_history.append({"kind": "stance", "topic": topic, "private": new,
-                                      "t": self.now, "causes": list(causes)})
-        self._log("reconsider", "L3", topic, old, new, causes)
-        return new
-
-    def seek_info(self, topic, how, causes=()):
-        plan = {"seek_info": topic, "how": how, "t": self.now}
-        self.p.state.plans.append(plan)
-        self._log("seek_info", "L5", "plans", None, plan, causes)
-        return plan
-
-    def set_goal(self, goal, because, causes=()):
-        """`because` must name a value or stakes topic this person actually holds."""
-        basis = max(self.p.disposition.values.get(because, 0.0), self.p.weights.stakes_weight.get(because, 0.0))
-        if basis < GOAL_BASIS_MIN:
-            self._reject("set_goal", "L5", goal, f"goal does not follow from a held value or stake: {because!r}", causes)
-        self.p.state.goals.append({"goal": goal, "because": because, "t": self.now})
-        self._log("set_goal", "L5", "goals", None, goal, causes)
-
-    def adjust_trust(self, target, direction, step=MAX_TRUST_STEP, kind="person", causes=(), reason=""):
-        """direction +1 / -1; step bounded by MAX_TRUST_STEP."""
-        if direction not in (1, -1):
-            self._reject("adjust_trust", "L2", target, "direction must be +1 or -1", causes)
-        delta = direction * min(abs(step), MAX_TRUST_STEP)
-        if kind == "person":
-            entry = self.p.relations.people.setdefault(target, {"trust": 0.5, "closeness": 0.0})
-            old = entry["trust"]
-            entry["trust"] = new = round(_clamp(old + delta), 4)
-        else:
-            old = self.p.relations.messengers.get(target, 0.5)
-            self.p.relations.messengers[target] = new = round(_clamp(old + delta), 4)
-        self._log("adjust_trust", "L2", f"{kind}:{target}", old, new, causes, reason=reason)
-        return new
-
     def drift_apart(self, name, now):
         """When they meet again: trust has moved back toward where it started, for the time since they last talked."""
-        entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
+        entry = self.p.relations.people.setdefault(name, {"trust": 0.5})
         met, entry["met"] = entry.get("met"), str(now)
         if not met:
             return
@@ -367,7 +244,7 @@ class Governor:
         if not isinstance(word, str) or word not in TRUST_STEPS:
             self._log("trust", "L2", name, None, None, causes, ok=False, reason="no usable answer")
             return
-        entry = self.p.relations.people.setdefault(name, {"trust": 0.5, "closeness": 0.0})
+        entry = self.p.relations.people.setdefault(name, {"trust": 0.5})
         old, step = entry["trust"], TRUST_STEPS[word]
         if not step:
             return
@@ -378,47 +255,3 @@ class Governor:
         if new != old:
             entry["trust"] = new
             self._log("trust", "L2", name, old, new, causes, reason=f"{word}: {str(answer.get('why', ''))[:300]} [because: {line}]")
-
-    def nightly_drift(self, week, changes, causes=()):
-        """changes: {"big_five.O": 0.71, "values.environment": 0.6, "institutional_trust": 0.4}.
-        Each number may move at most drift_cap from its value at the start of `week`."""
-        d, cap = self.p.disposition, self.p.weights.drift_cap
-        if week != d.week:
-            d.week, d.week_start = week, {}
-        applied = {}
-        for path, value in changes.items():
-            section, _, key = path.partition(".")
-            holder = getattr(d, section, None) if key else None
-            if key and isinstance(holder, dict) and key in holder:
-                old = holder[key]
-            elif path == "institutional_trust":
-                old = d.institutional_trust
-            else:
-                self._reject("nightly_drift", "L1", path, "unknown L1 field", causes)
-            base = d.week_start.setdefault(path, old)
-            new = round(_clamp(value, base - cap, base + cap), 4)
-            if key:
-                holder[key] = new
-            else:
-                d.institutional_trust = new
-            applied[path] = new
-            self._log("nightly_drift", "L1", path, old, new, causes,
-                      reason="capped by drift_cap" if new != round(value, 4) else "")
-        return applied
-
-    def write(self, layer, name, value, causes=()):
-        if layer == "L0":
-            self._reject("write", "L0", name, "L0 identity is fixed", causes)
-        if layer == "L1":
-            self._reject("write", "L1", name, "L1 changes only through nightly_drift", causes)
-        if layer != "L5" or not hasattr(self.p.state, name):
-            self._reject("write", layer, name, "only L5 state fields can be written directly", causes)
-        old = getattr(self.p.state, name)
-        setattr(self.p.state, name, value)
-        self._log("write", "L5", name, old, value, causes)
-
-    def flush_log(self, path):
-        with open(path, "a") as f:
-            for e in self.log:
-                f.write(json.dumps(e) + "\n")
-        self.log.clear()

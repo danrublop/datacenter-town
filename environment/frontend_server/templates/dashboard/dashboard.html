@@ -9478,7 +9478,7 @@ const CTX_TABS = {
 const ctxTabs = (page) => CTX_TABS[page?.startsWith("agent:") ? "agents" : page] || {};
 const ctxTabOf = (page, tab) => tab in ctxTabs(page) ? tab : Object.keys(ctxTabs(page))[0];
 const CTX_TOPICS = {water: "Water", bills: "Bills", jobs_tax: "Jobs and taxes", noise_property: "Noise and property", developer: "The developer", environment: "Environment"};
-const CTX_WEIGHTS = {anchoring: "Anchoring", uptake: "Uptake", reactivity: "Reactivity", drift_cap: "Drift cap"};
+const CTX_WEIGHTS = {anchoring: "Anchoring", uptake: "Uptake", reactivity: "Reactivity"};
 const LP_NOTES = {"me.md": "w r?", "beliefs.md": "w r?", "causes.md": "w r?", "changes.md": "w r?", "people/<name>.md": "w r?", "plans.md": "r w?", "diary/<day>.md": "r? w?"};
 const LP_MIND = {"identity.json": "r", "beliefs.jsonl": "r", "causal.jsonl": "r"};
 const LP_TALK = {agent: {"identity.json": "r", "beliefs.jsonl": "r", "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r", "associative_memory/nodes.json": "r"}};
@@ -9967,7 +9967,6 @@ const AG_SOURCE = {survey: "Survey", guess: "Assumed", written: "Invented"};
 const agSrc = (kind) => `<span class="pv-src">${AG_SOURCE[kind]}</span>`;
 const agSide = (v) => v > 0 ? `<span class="pv-for">For</span>` : v < 0 ? `<span class="pv-against">Against</span>` : `<span class="pv-mixed">Mixed</span>`;
 const agValue = (k) => ctxCap(k === "green" ? "environment" : k);
-const agRanked = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
 const agBar = (label, v) => `<span>${esc(label)}</span><i style="--v:${v * 100}%"></i><span class="ctx-num">${v.toFixed(2)}</span>`;
 const agBars = (rows) => rows.map(([k, v]) => `<div class="ml-bar">${agBar(ctxCap(k), v)}</div>`).join("");
 const agScale = (now, was = now) => { const at = (s) => `left:${(s + 1) * 50}%`; return `<div class="ctx-scale">${was === now ? "" : `<i style="${at(was)}"></i>`}<i class="now" style="${at(now)}"></i></div>`; };
@@ -9999,14 +9998,12 @@ function miIdentity() {
     <h4>What's at stake ${agSrc("guess")}</h4><div>${(i.stakes || []).map(stake).join("") || none}</div>
     <h4>How much each topic matters ${agSrc("guess")}</h4><div>${miKeys("stakes").map((k) => miSlide(k, esc(CTX_TOPICS[k.slice(7)] || ctxCap(k.slice(7))))).join("")}</div>
     <h4>Big Five ${agSrc(asked)}</h4>${miTraits()}<h4>Values ${agSrc(asked)}</h4>${miValues()}
-    <h4>Worldview ${agSrc("guess")}</h4>${agBars([...agRanked(p.kahan), ["Institution trust", p.institutional_trust]])}
     <h4>Survey respondent${g.respondent ? ` ${esc(g.respondent)}` : ""}</h4>${g.respondent ? miFacts(about.map(([k, v]) => [esc(ctxCap(k)), esc(typeof v === "number" ? +v.toFixed(2) : v)])) : none}
     ${[g.dataset, p.note].filter(Boolean).map((t) => `<p><small>${esc(t)}</small></p>`).join("")}`;
 }
 function miRelations() {
   const p = ctx.info.profile, strays = miKeys("trust").filter((k) => miHome(k) === "relations.json");
-  return `<h3>Relations</h3><h4>Trust in people</h4>${agBars(Object.entries(p.people).map(([n, r]) => [n, r.trust ?? .5])) || "<p><small>None saved.</small></p>"}
-    <h4>Trust in messengers ${agSrc("guess")}</h4>${agBars(agRanked(p.messengers))}${miSection("Trust when each point was heard", "", miTrust(strays))}`;
+  return `<h3>Relations</h3><h4>Trust in people</h4>${agBars(Object.entries(p.people).map(([n, r]) => [n, r.trust ?? .5])) || "<p><small>None saved.</small></p>"}${miSection("Trust when each point was heard", "", miTrust(strays))}`;
 }
 const miKnowledge = () => `<h3>Knowledge</h3>${ctx.info.profile.knowledge.length ? `<ul>${ctx.info.profile.knowledge.map((k) => `<li><i>•</i>${esc(k.fact)} <small>from ${esc(k.source || "an unknown source")}</small></li>`).join("")}</ul>` : "<p><small>None saved.</small></p>"}`;
 

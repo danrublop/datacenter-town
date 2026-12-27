@@ -1,5 +1,5 @@
 {
-  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, institutional trust, stakes, messenger trust, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
+  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: stakes, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
   "identity": {
     "name": "Tom Whitaker",
     "age": 52,
@@ -103,13 +103,6 @@
       "superiority": 0.0,
       "green": 0.375
     },
-    "kahan": {
-      "hierarchy": 0.4,
-      "individualism": 0.5
-    },
-    "institutional_trust": 0.4,
-    "week": 0,
-    "week_start": {},
     "grounding": {
       "dataset": "Twin-2K-500 (Toubia et al. 2025, Marketing Science 44(6):1446-1455, doi 10.1287/mksc.2025.0262), CC BY 4.0",
       "respondent": "1144",
@@ -135,16 +128,6 @@
     "anchoring": 2.7,
     "uptake": 0.15,
     "reactivity": 0.562,
-    "drift_cap": 0.02,
-    "messenger_trust": {
-      "council": 0.45,
-      "developer": 0.2,
-      "newspaper": 0.5,
-      "neighbours": 0.8,
-      "experts": 0.4,
-      "advocates": 0.3,
-      "union": 0.4
-    },
     "stakes_weight": {
       "water": 0.4,
       "bills": 0.8,
@@ -154,10 +137,5 @@
       "environment": 0.3
     },
     "prior": null
-  },
-  "state": {
-    "mood": "neutral",
-    "goals": [],
-    "plans": []
   }
 }

@@ -34,7 +34,7 @@ TRUST_RISE = 0.05
 SHOCKED, SHOCKED_ALONE = -0.05, -0.03
 HELDOUT_RUNS = 2
 HINTS = {"low": 0.2, "medium": 0.5, "high": 0.8}
-CHANGES = ("reweigh", "cause", "trust", "adjust_trust")
+CHANGES = ("reweigh", "cause", "trust")
 
 PLANTED = {
     "for_1": (DENISE, [
@@ -250,7 +250,7 @@ def planted(new, k):
 
 def persuasion(new, k, other=LUIS, trust=0.8, argument=ARGUMENT):
     m = new(TOM)
-    m.gov.p.relations.people[other] = {"trust": trust, "start": trust, "closeness": 0.0, **({"role": ROLES[other]} if other in ROLES else {})}
+    m.gov.p.relations.people[other] = {"trust": trust, "start": trust, **({"role": ROLES[other]} if other in ROLES else {})}
     for d, lines in enumerate(argument):
         opened = [[other, OPENER], [TOM, "Morning."]] if d == 0 and other == LUIS else []
         m.talk(other, opened + talk_lines(TOM, other, lines), start(k) + timedelta(days=d), talk=d + 1)
@@ -514,7 +514,7 @@ def play(new, scene, n):
     me, other, m = scene["resident"], scene["speaker"], new(scene["resident"], scene=n, kind_of_scene=scene["kind"])
     role = re.sub(r"^\w+ (?=\()", "", scene["speaker_role"])
     people, trust = m.gov.p.relations.people, HINTS[scene["trust_hint"]]
-    people.setdefault(other, {"trust": trust, "start": trust, "closeness": 0.0, "role": role})
+    people.setdefault(other, {"trust": trust, "start": trust, "role": role})
     before, held = m.gov.stance(), len(m.gov.p.arguments)
     for item in scene.get("news", ()):
         m.bridge.add_news(me, DAY.replace(hour=8) + timedelta(days=item["day"] - 1), PAPER + item["text"])

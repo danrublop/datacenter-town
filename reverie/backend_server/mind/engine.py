@@ -73,7 +73,7 @@ def stance(args, w, topic=None, extra=0.0, care=None):
     return 2.0 / (1.0 + math.exp(-(log_odds(args, w, topic, care) + extra))) - 1.0
 
 
-def starting_weights(big_five, stakes, messenger_trust, drift_cap=0.02, prior=None):
+def starting_weights(big_five, stakes, prior=None):
     """A persona's weights. prior {persona_strength, draw_seed, draw}: v2's seeded priors; None: the first guess, which v1 and older runs keep."""
     o, n = big_five["O"], big_five["N"]
     if prior:
@@ -88,8 +88,6 @@ def starting_weights(big_five, stakes, messenger_trust, drift_cap=0.02, prior=No
         anchoring=round(anchoring, 3),
         uptake=round(uptake, 3),
         reactivity=round(reactivity, 3),
-        drift_cap=drift_cap,
-        messenger_trust=dict(messenger_trust),
         stakes_weight={t: stakes.get(t, 0.0) for t in TOPICS},
         prior=prior,
     )

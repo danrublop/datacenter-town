@@ -1,5 +1,5 @@
 {
-  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: Kahan position, institutional trust, stakes, messenger trust, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
+  "_note": "Big Five, value ratings (24 Agentic and Communal Values items + green score) and self-description come from a real Twin-2K-500 respondent (see disposition.grounding). GUESS: stakes, seed arguments, causal priors and the mapping from Big Five to weights. Home/family left null until the v2 town map exists.",
   "identity": {
     "name": "Luis Hernandez",
     "age": 41,
@@ -87,13 +87,6 @@
       "superiority": 0.75,
       "green": 0.292
     },
-    "kahan": {
-      "hierarchy": 0.1,
-      "individualism": -0.3
-    },
-    "institutional_trust": 0.5,
-    "week": 0,
-    "week_start": {},
     "grounding": {
       "dataset": "Twin-2K-500 (Toubia et al. 2025, Marketing Science 44(6):1446-1455, doi 10.1287/mksc.2025.0262), CC BY 4.0",
       "respondent": "448",
@@ -119,16 +112,6 @@
     "anchoring": 2.362,
     "uptake": 0.206,
     "reactivity": 0.803,
-    "drift_cap": 0.02,
-    "messenger_trust": {
-      "council": 0.5,
-      "developer": 0.4,
-      "newspaper": 0.45,
-      "neighbours": 0.6,
-      "experts": 0.45,
-      "advocates": 0.35,
-      "union": 0.9
-    },
     "stakes_weight": {
       "water": 0.2,
       "bills": 0.5,
@@ -138,10 +121,5 @@
       "environment": 0.2
     },
     "prior": null
-  },
-  "state": {
-    "mood": "neutral",
-    "goals": [],
-    "plans": []
   }
 }
