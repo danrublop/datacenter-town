@@ -35,10 +35,11 @@ class RunUsageTests(SimpleTestCase):
     self.call("run_gpt_generate_iterative_chat_utt", "Here is a brief description of Maya Okonkwo.", step=400)
     self.call("desk", "Choose what to do next.", source="desk")
     self.call("run_gpt_prompt_datacenter_stance", source="opinion_probe")
+    self.call("point_judge", source="point_judge", agent="Maya Okonkwo")
     self.call("embedding", kind="embedding", agent=None)
     self.call("desk", "Choose what to do next.", run="stg-parent")
     self.assertEqual(self.cells(), {("Maya Okonkwo", "talk", 1): 10, ("Tom Whitaker", "choice", 0): 10,
-                                    ("Tom Whitaker", "judge", 0): 10, (None, "embed", 0): 10})
+                                    ("Tom Whitaker", "judge", 0): 10, ("Maya Okonkwo", "judge", 0): 10, (None, "embed", 0): 10})
 
   def test_a_run_brings_its_own_people_and_clock(self):
     self.call("run_gpt_prompt_event_poignancy", step=400)

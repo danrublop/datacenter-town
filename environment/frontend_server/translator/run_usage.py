@@ -15,14 +15,14 @@ GROUPS = {
   "after": ("After chats", ("review_points", "review", "review_trust", "summarize_conversation", "planning_thought_on_convo", "memo_on_convo")),
   "night": ("Night", ("reflect", "ledger", "topics", "day")),
   "daily": ("Daily", ()),
-  "judge": ("Judge", ("datacenter_stance", "whisper_mention", "whisper_mention_check")),
+  "judge": ("Judge", ("datacenter_stance", "point_judge", "whisper_mention", "whisper_mention_check")),
   "embed": ("Embeddings", ("embedding",)),
 }
 UPKEEP = ("judge", "embed")
-LABELS = {**KINDS, "embedding": "Embeddings", "whisper_mention": "Whisper tracing", "whisper_mention_check": "Whisper tracing"}
+LABELS = {**KINDS, "embedding": "Embeddings", "point_judge": "Labelling the points made in a talk", "whisper_mention": "Whisper tracing", "whisper_mention_check": "Whisper tracing"}
 GROUP_OF = {kind: group for group, (_, kinds) in GROUPS.items() for kind in kinds}
 SOURCES = {"desk": ("choice", "Free-time, chat and night choices"), "mind_review": ("after", "After-chat review"),
-           "opinion_probe": ("judge", "Stance check by a judge"), "whisper_trace": ("judge", "Whisper tracing")}
+           "opinion_probe": ("judge", "Stance check by a judge"), "point_judge": ("judge", LABELS["point_judge"]), "whisper_trace": ("judge", "Whisper tracing")}
 JUDGED = (KINDS["datacenter_stance"], SOURCES["opinion_probe"][1])
 RUNS_KEPT = 4
 _runs = collections.OrderedDict()

@@ -9578,7 +9578,7 @@ function maker(model, provider) {
   const logo = MAKERS.find(([re]) => re.test(model))?.[1] || (provider === "ollama" ? "ollama" : null);
   return logo ? `<span class="maker" style="--logo: url(${PROVIDERS}${logo}.svg)" aria-hidden="true"></span>` : `<span class="maker" aria-hidden="true">${esc(model[0].toUpperCase())}</span>`;
 }
-const USE_STEPS = {step: "Daily life, chats and nights", desk: "Choices", mind_review: "After-chat review", opinion_probe: "Stance scoring", whisper_trace: "Whisper tracing", embedding: "Embeddings", other: "Other", loose: "Tests, not linked to a run"};
+const USE_STEPS = {step: "Daily life, chats and nights", desk: "Choices", mind_review: "After-chat review", opinion_probe: "Stance scoring", point_judge: "Labelling points", whisper_trace: "Whisper tracing", embedding: "Embeddings", other: "Other", loose: "Tests, not linked to a run"};
 const USE_COLS = {name: "Run", model: "Model", game: "Game time", secs: "Model time", pace: "Per game day", tokens: "Tokens", errors: "Failed"};
 const USE_HUES = ["talk", "choice", "night", "daily", "after", "judge"].map((k) => SPEND_COLORS[k]);
 const use = {raw: "", runs: [], cells: [], providers: {}, hue: new Map(), pick: null, run: new URLSearchParams(location.hash.slice(1)).get("urun"), sort: "last", down: true};

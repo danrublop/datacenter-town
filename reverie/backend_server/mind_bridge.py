@@ -86,6 +86,31 @@ topic, and whether it is for or against the datacenter. Then write each position
 The topics:
 {topics}"""
 
+JUDGE_V2 = """A company has proposed building a large datacenter in a town. {name} just had this talk:
+
+## The talk
+{transcript}
+
+## The reasons {name} already holds
+{reasons}
+
+## The points
+{name} wrote these points down after the talk. The notes in brackets can be wrong, so go by the quoted words and the talk around them.
+{points}
+
+## Your task
+Label each point, with why in under 15 words.
+- about_datacenter: yes if the quoted words are about the proposed datacenter, the company behind it, or what it would do
+  to the town, including what happened in another town with one. No for greetings, small talk and everyday life (someone's own bill, job, garden, home).
+- side: what the words, if true, say about the datacenter. "for" if they are a reason to want it or they make a worry about
+  it smaller (a limit, a guarantee, someone else paying). "against" if they are a reason not to want it or they make a
+  benefit of it smaller. "neither" if they give no reason either way. Who said it, and what {name} thinks, do not matter.
+- topic: the one it is mostly about:
+{topics}
+- new: yes if the words give a reason, fact, figure or commitment that the reasons {name} already holds do not say. No if
+  they only say one of those reasons again in other words, or only push (everyone wants it, don't be the last one,
+  trust me), or give no reason."""
+
 REVIEW_V2 = """## Where you begin
 {begin}
 
@@ -212,8 +237,8 @@ def _known_as(name):
 
 
 class MindBridge:
-    def __init__(self, names, sim_folder, facts="", embed=None, chosen=None):
-        self.facts = facts
+    def __init__(self, names, sim_folder, facts="", embed=None, chosen=None, judge=None):
+        self.facts, self.judge = facts, judge
         self.embed = functools.lru_cache(4096)(embed) if embed else None
         self.folder = os.path.join(sim_folder, "minds")
         self.govs, self.facts_in, self.put = {}, {}, set()
@@ -472,7 +497,7 @@ class MindBridge:
             "i_said": _list(POINT, 3)})))
         facts = [f for r in self.news_of(name)[-NEWS_SHOWN:] for f in self.news_facts(name, r, ask)]
         put = [f for f in facts if (name, f["news"], f["point"]) not in self.put and not self.from_paper(name, f)]
-        points, seen = [], {f["point"].lower() for f in facts}
+        quotes, points, seen = [], [], {f["point"].lower() for f in facts}
         dropped = lambda x, why: g._log("heard", "L3", x.get("topic"), None, None, [mem], ok=False,
                                         reason=f"{why}: {x.get('point')}")
         for x in a.get("points") if isinstance(a.get("points"), list) else []:
@@ -483,6 +508,14 @@ class MindBridge:
                 dropped(x, "same point again" if claim else "no point")
             elif not quoted(x.get("line"), lines_of(heard_lines, who, name)):
                 dropped(x, "not something they said")
+            else:
+                seen.add(claim.lower())
+                quotes.append(dict(x, speaker=who, point=claim))
+        for x, why in zip(quotes + put, self.label(name, utterances, quotes + put, mem)):
+            if why:
+                dropped(x, why)
+            elif x["speaker"] == v2.PAPER:
+                points.append(x)
             elif x.get("topic") == v2.OFF_TOPIC:
                 dropped(x, "not about the datacenter")
             elif side_of(x.get("side")) is None:
@@ -490,9 +523,8 @@ class MindBridge:
             elif any(self.same_fact(x, f) for f in facts if f in put or self.from_paper(name, f)):
                 dropped(x, "already in the paper")
             else:
-                seen.add(claim.lower())
-                points.append(dict(x, speaker=who, point=claim))
-        points, p, new = v2.shuffled(points + put, seed), g.p, []
+                points.append(x)
+        points, p, new = v2.shuffled(points, seed), g.p, []
         for x in points:
             twin = g.held(x["point"], x["line"], side_of(x["side"]), (mem,), self.embed)
             if twin is None or x["speaker"] == v2.PAPER:
@@ -504,7 +536,7 @@ class MindBridge:
         ends = [o for o, about in OUTCOMES.items() if about.topic in topics]
         links = {link_words(l): l for o in ends for path in p.causal.paths(ROOT, o) for l in path}
         prompt = sys + REVIEW_V2.format(
-            begin=self.begin(name), others=" and ".join(others), sources=" and ".join(others + [v2.PAPER] * bool(put)),
+            begin=self.begin(name), others=" and ".join(others), sources=" and ".join(others + [v2.PAPER] * any(x["speaker"] == v2.PAPER for x in points)),
             transcript=self.ego(name, utterances), reasons=self.reason_lines(name, labels, others, said, seed),
             causes="\n".join(f"- {words}; how sure you are: {v2.level_word(l.confidence, v2.SURE)}" for words, l in links.items()) or "(none)",
             who="\n".join(f"- {self.who_is(name, o)}" for o in others),
@@ -528,13 +560,37 @@ class MindBridge:
             r = self.parse(raw)
         review = self.from_words(r, points, labels, links, a.get("i_said")) if r else {}
         rated = {h["claim"] for h in review.get("heard", ())}
-        self.put |= {(name, f["news"], f["point"]) for f in put if f["point"] in rated}
+        self.put |= {(name, f["news"], f["point"]) for f in put if f["point"] in rated or f not in points}
         for x in points:
             if x["point"] not in rated:
                 dropped(x, "no rating")
         for o in others:
             self.ask_trust(name, o, utterances, lines_of(heard_lines, o, name), ask, mem, now)
         return review, raw
+
+    def label(self, name, utterances, points, mem):
+        """MIND_PROMPTS=v2: the judge's side and topic written over each point's own; returns why each is set aside, or None for each kept. Without an answer the resident's own labels stand."""
+        if not points or not self.judge:
+            return [None] * len(points)
+        g, yes_no = self.govs[name], _one_of(("yes", "no"))
+        prompt = JUDGE_V2.format(
+            name=name, transcript="\n".join(f"{u[0]}: {u[1]}" for u in utterances if len(u) >= 2), topics=v2.meanings(v2.TOPIC_MEANS),
+            reasons="\n".join(f"- {a.claim} ({'for' if a.polarity > 0 else 'against'} the datacenter)" for a in g.p.arguments if a.source_role != SELF and a.strength > 0) or "(none)",
+            points="\n".join(f'p{k}. {x["speaker"]} said: "{x["line"]}" [{x["point"]}]' for k, x in enumerate(points)))
+        one = _schema({"why": {"type": "string"}, "about_datacenter": yes_no, "side": _one_of(("for", "against", "neither")), "topic": _one_of(v2.TOPIC_MEANS), "new": yes_no})
+        labels, secs = self.judge(name, prompt, _schema({f"p{k}": one for k in range(len(points))}))
+        g._log("judge", "L5", "points", None, {"prompt": size(prompt), "secs": secs, "labels": labels}, [mem], ok=bool(labels),
+               reason="" if labels else "the judge gave no answer; the resident's own labels stand")
+        if not labels:
+            return [None] * len(points)
+        aside = []
+        for k, x in enumerate(points):
+            a = labels[f"p{k}"]
+            kept = (a["about_datacenter"], a["new"]) == ("yes", "yes") and side_of(a["side"]) and a["topic"] != v2.OFF_TOPIC
+            if kept:
+                x.update(side=a["side"], topic=a["topic"])
+            aside.append(None if kept else f"judge: {a['why']}")
+        return aside
 
     def news_facts(self, name, row, ask):
         """MIND_PROMPTS=v2: the facts for or against the datacenter in a news item, asked once per item with no persona in the prompt."""
@@ -1391,10 +1447,21 @@ Use an empty list for anything that didn't happen."""
 ## Your task
 Settled: the open items above that today's talks dealt with (kept, broken, answered or dropped).
 New: what was promised, conceded or asked today that isn't open above. Copy the line it was said in first, then say
-who and what in a few words. A concession is someone saying the other had a point, or moving from their own position.
-Telling someone what the paper says is not a concession.
+who and what in a few words. A concession is someone changing what they themselves said they think, such as "I was wrong
+about that". Agreeing with the other, passing on a fact, listening, or ending the talk is not a concession.
+Telling someone what the paper says is not a concession. Most days nobody concedes anything.
 Reasons: only a reason that one of the new points or the paper changed for you. Name the point or what the paper said, say
 why, then whether the reason counts less, the same or more for you than before. Most nights no reason changes."""
+    CONCEDED_V2 = """## The talk
+{talks}
+## The words
+{who} said: "{line}"
+
+## Your task
+In these words, does {who} change their own mind, taking back or softening an opinion {who} held before? Agreeing with the
+other person, passing on a fact or news (even news that some number or plan changed), thinking it over, being polite and
+ending the talk are all no.
+Say why in a few words, then answer yes or no."""
     LEDGER_WORDS = {"promise": "promised", "concession": "gave ground", "question": "still has to answer"}
     LEDGER_SHOWN = 5
     LEDGER_DAYS = 3
@@ -1410,6 +1477,14 @@ why, then whether the reason counts less, the same or more for you than before. 
         items = self.open_items(g, other)
         return "".join(f"{chr(65 + k)}. {n['text']} ({(n.get('created') or '')[:10]})\n" for k, n in enumerate(items)) \
             or "(Nothing.)\n"
+
+    def conceded(self, who, line, nodes):
+        """MIND_PROMPTS=v2: whether `who` changed their own mind in the line quoted, asked with no persona in the prompt."""
+        talks = "".join(f'{a}: "{b}"\n' for c in nodes for a, b in c.filling)
+        said = next(b for c in nodes for a, b in c.filling if a == who and quoted(line, [b]))
+        r = self.bridge.parse((self.ask_fast or self.ask)(self.CONCEDED_V2.format(talks=talks, who=who, line=said), max_tokens=250,
+                                                          format=_schema({"why": WHY, "changed": _one_of(("yes", "no"))})))
+        return r.get("changed") == "yes"
 
     def ledger(self, persona, g, other, reflection, talks, nodes, rid, day):
         """After the night's reflection on `other`: the resident's own model lists what was promised, conceded or
@@ -1474,12 +1549,15 @@ why, then whether the reason counts less, the same or more for you than before. 
             if 0 <= i < len(before) and before[i]["id"] not in settled:
                 before[i]["settled"] = str(day)
                 settled.append(before[i]["id"])
-        added = []
+        added, unconceded = [], []
         for k, it in enumerate([x for x in listed("new") if isinstance(x, dict)][:4]):
             kind, text = it.get("kind"), str(it.get("text") or "").strip().rstrip(".")
             by = other if other.split()[0].lower() in str(it.get("by") or "").lower() else "I"
             lines = [b for c in nodes for a, b in c.filling if a == (other if by == other else name)]
             if not isinstance(kind, str) or kind not in self.LEDGER_WORDS or not text or not quoted(it.get("line"), lines):
+                continue
+            if v2.ON and kind == "concession" and not self.conceded(other if by == other else name, it["line"], nodes):
+                unconceded.append(f"{by}: {text}")
                 continue
             if kind == "question":
                 by = "I" if by == other else other
@@ -1518,7 +1596,7 @@ why, then whether the reason counts less, the same or more for you than before. 
             gov.self_review({"my_reasons": moved}, self.bridge.nodes(), [rid], grounds=sides)
             self.bridge.log_stances(str(now))
         self._graph_log(name, {"t": str(now), "action": "ledger", "on": other, "settled": settled, "lapsed": lapsed,
-                               "new": added, **({"seed": seed} if v2.ON else {}),
+                               "new": added, **({"seed": seed, "not_conceded": unconceded} if v2.ON else {}),
                                "my_reasons": r.get("my_reasons") or [], "reweighed": moved})
 
     def morning(self, persona, wake_hour=None):

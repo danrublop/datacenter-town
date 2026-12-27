@@ -413,7 +413,7 @@ class ReverieServer:
     """The residents' v2 minds, or None on a map without town rules (the old map)."""
     if self.town_rules and self._minds is None:
       self._minds = MindBridge(list(self.personas), f"{fs_storage}/{self.sim_code}",
-                               facts_for_maze(self.maze.maze_name), embed=get_embedding_vector)
+                               facts_for_maze(self.maze.maze_name), embed=get_embedding_vector, judge=llm_client.judge)
       # Moments that matter (meeting someone, the start of the day) go to the resident's
       # own desk, thinking on; routine prompts stay as they are, thinking off.
       def ask(prompt, think=True, max_tokens=200, format=None):

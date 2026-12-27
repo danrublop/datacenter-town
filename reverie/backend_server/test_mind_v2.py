@@ -656,6 +656,134 @@ def test_a_night_uses_only_that_days_news():
   assert kw["format"]["properties"]["my_reasons"]["items"]["properties"]["because"]["enum"] == [RISE["fact"]]
 
 
+FITS = {"why": "w", "about_datacenter": "yes", "side": "for", "topic": "jobs_tax", "new": "yes"}
+
+
+def _judge(asked, **said):
+  return lambda name, prompt, schema: (asked.append(prompt) or {k: {**FITS, **said} for k in schema["properties"]}, 1.5)
+
+
+def test_the_judge_sets_aside_points_that_are_off_topic_sideless_or_not_new():
+  for said, kept in (({}, True), ({"about_datacenter": "no"}, False), ({"side": "neither"}, False), ({"topic": "none"}, False), ({"new": "no"}, False)):
+    b, asked = bridge(), []
+    b.judge = _judge(asked, **said)
+    gov, log, calls = _talk(b, JOBS["line"], [JOBS], {"heard": _rated(JOBS["point"])})
+    assert len(asked) == 1 and NOISE in asked[0] and f'"{JOBS["line"]}"' in asked[0]
+    assert any(a.claim == JOBS["point"] for a in gov.p.arguments) is kept, said
+    assert (JOBS["point"] in calls[1]["format"]["properties"]["heard"]["properties"]) is kept
+    assert [r["reason"] for r in log if r["reason"].startswith("judge: ")] == ([] if kept else ["judge: w: " + JOBS["point"]])
+    row = next(r for r in log if r["action"] == "judge")
+    assert row["ok"] and row["new"]["secs"] == 1.5 and row["new"]["prompt"] and row["new"]["labels"]["p0"]["side"] == said.get("side", "for")
+
+
+def test_the_judges_side_and_topic_replace_the_residents():
+  b, wrong = bridge(), {**JOBS, "side": "neither", "topic": "none"}
+  b.judge = _judge([])
+  gov, _, calls = _talk(b, JOBS["line"], [wrong], {"heard": _rated(JOBS["point"])})
+  kept = next(a for a in gov.p.arguments if a.claim == JOBS["point"])
+  assert (kept.polarity, kept.topic) == (1, "jobs_tax") and "(for the datacenter; Maya Okonkwo said" in calls[1]["prompt"]
+
+
+def test_a_change_against_the_side_the_judge_gave_is_refused():
+  change = {"my_reasons": [{"because": JOBS["point"], "reason": "It might lower property taxes", "why": "w", "counts": "more"}]}
+  for side, refused in (("for", False), ("against", True)):
+    b = bridge()
+    b.judge = _judge([], side=side)
+    _, log, _ = _talk(b, JOBS["line"], [JOBS], {"heard": _rated(JOBS["point"]), **change})
+    row = next(r for r in log if r["action"] == "reweigh")
+    assert row["ok"] is not refused and row["reason"].startswith("mismatch: ") is refused
+
+
+def test_a_failed_judge_call_leaves_the_residents_labels_and_is_logged():
+  b = bridge()
+  b.judge = lambda name, prompt, schema: (None, 2.0)
+  gov, log, _ = _talk(b, JOBS["line"], [JOBS], {"heard": _rated(JOBS["point"])})
+  assert any(a.claim == JOBS["point"] and a.polarity == 1 for a in gov.p.arguments)
+  assert [r["reason"] for r in log if r["action"] == "judge" and not r["ok"]] == ["the judge gave no answer; the resident's own labels stand"]
+
+
+def test_the_judge_is_asked_once_per_talk_and_not_without_points():
+  b, asked = bridge(), []
+  b.judge = _judge(asked)
+  _talk(b, "Cold one today.", [], {})
+  assert asked == []
+  b.seen.clear()
+  water = {**JOBS, "line": "the aquifer is huge", "point": "water is plentiful", "topic": "water"}
+  _talk(b, JOBS["line"] + " And the aquifer is huge.", [JOBS, water], {}, at="2023-02-13 15:00:00")
+  assert len(asked) == 1 and "p0. " in asked[0] and "p1. " in asked[0]
+
+
+def test_news_the_judge_finds_not_new_is_asked_about_once():
+  b, asked = bridge(), []
+  b.judge = _judge(asked, side="against", topic="bills", new="no")
+  b.news = [{"name": "Tom Whitaker", "time": "2023-02-13T08:00:00", "text": "You read in the local paper: " + RISE["line"]}]
+  for hour in (9, 15):
+    b.seen.clear()
+    gov, _, _ = _talk(b, "Cold one today.", [], {}, at=f"2023-02-13 {hour:02}:00:00", facts=[RISE])
+  assert len(asked) == 1 and not any(a.claim == RISE["fact"] for a in gov.p.arguments)
+
+
+def test_judge_calls_are_recorded_as_judge_usage_and_never_raise():
+  import subprocess
+  from unittest import mock
+  from llm import client
+  reply = {"structured_output": {"p0": FITS}, "modelUsage": {"claude-haiku-x": {}}, "usage": {"input_tokens": 5, "cache_read_input_tokens": 7, "output_tokens": 3}}
+  before = dict(client.usage.context)
+  for run, labels, row in ((mock.Mock(return_value=NS(stdout=json.dumps(reply))), {"p0": FITS}, ("claude-haiku-x", 12, 3, True)),
+                           (mock.Mock(return_value=NS(stdout=json.dumps({"is_error": True, "result": "limit"}))), None, ("haiku", 0, 0, False)),
+                           (mock.Mock(side_effect=subprocess.TimeoutExpired("claude", 1)), None, ("haiku", 0, 0, False))):
+    seen = []
+    record = lambda kind, provider, model, tokens_in, tokens_out, cached, secs, ok, error, seen=seen: seen.append((model, tokens_in, tokens_out, ok, dict(client.usage.context)))
+    with mock.patch.object(client.subprocess, "run", run), mock.patch.object(client.usage, "record", record), mock.patch.object(client.log, "exception"):
+      assert client.judge("Tom Whitaker", "p", {})[0] == labels
+    assert seen[0][:4] == row and (seen[0][4]["persona"], seen[0][4]["source"]) == ("Tom Whitaker", "point_judge")
+  assert client.usage.context == before
+
+
+def _night(talk, line, by, changed):
+  """Tom's ledger row after one talk with Maya where his model calls `line`, by `by`, a concession."""
+  b, asked = bridge(), []
+  def ask(p, **kw):
+    props = (kw.get("format") or {}).get("properties", {})
+    if "changed" in props:
+      return asked.append(p) or json.dumps({"why": "w", "changed": changed})
+    return json.dumps({"settled": [], "new": [{"line": line, "kind": "concession", "by": by, "text": "the noise is real"}], "my_reasons": []}) if props else "I keep thinking about it."
+  hook = DeskHook(b, ask, lambda t: [t.count("Maya"), 0.01], ask_fast=ask)
+  chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=talk)
+  hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14, 0)), a_mem=NS(seq_chat=[chat])))
+  rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "graph_log.jsonl"))]
+  return next(r for r in rows if r["action"] == "ledger"), asked
+
+
+def test_a_night_records_giving_ground_only_from_their_own_change_of_mind():
+  agrees, admits = "You're right, that noise will hurt the houses.", "I was wrong about that noise, it will hurt the houses."
+  talk = lambda line: [["Tom Whitaker", "The racket will drag prices down."], ["Maya Okonkwo", line]]
+  row, asked = _night(talk(agrees), agrees, "Maya Okonkwo", "no")
+  assert row["new"] == [] and row["not_conceded"] == ["Maya Okonkwo: the noise is real"] and f'Maya Okonkwo said: "{agrees}"' in asked[0]
+  row, _ = _night(talk(admits), admits, "Maya Okonkwo", "yes")
+  assert row["new"] == ["Maya Okonkwo gave ground: the noise is real"] and row["not_conceded"] == []
+  row, asked = _night(talk(admits), "The racket will drag prices down.", "Maya Okonkwo", "yes")
+  assert row["new"] == [] and not asked
+
+
+def test_held_out_scenes_are_scored_by_the_rules_given():
+  from mind.pressure import heldout_score
+  rules = {"measure": {"tolerance": 1e-9}, "reason_fit": {"accepted_topics": {"Ann": {"strong_trusted": ["water"], "strong_distrusted": ["water"]}}},
+           "kinds": {"strong_trusted": {"toward_min": 0.03, "toward_max": 0.15, "reason_fit_min": 1, "why": ""},
+                     "strong_distrusted": {"toward_min": -0.02, "below_strong_trusted_by_min": 0.01, "reason_fit_min": 1, "reason_fit_applies_if_abs_change_at_least": 0.01},
+                     "empty": {"abs_max": 0.01, "datacenter_reasons_cited_max": 0}},
+           "whole_set": {"scenes_passed_min": 3, "max_fails_per_resident": 0}}
+  scenes = [{"resident": "Ann", "speaker": "Bo", "kind": k, "expect": {"direction": d}} for k, d in
+            (("strong_trusted", "against"), ("strong_distrusted", "against"), ("empty", "none"))]
+  why = lambda topic, polarity=-1: [{"topic": topic, "polarity": polarity}]
+  failed = lambda *results: [x["failed"] for x in heldout_score(scenes, [{"kind": "scene", "scene": n, "net": net, "new_reasons": r} for n, (net, r) in enumerate(results)], rules)["each"]]
+  assert failed((-0.05, why("water")), (0.0, []), (0.0, [])) == [[], [], []]
+  assert failed((-0.05, why("bills")), (-0.045, why("water")), (0.02, why("water", 1))) == [["reason_fit_min"], ["below_strong_trusted_by_min"], ["abs_max", "datacenter_reasons_cited_max"]]
+  assert failed((0.05, why("water", 1))) == [["toward_min"], ["no result"], ["no result"]]
+  twice = [{"kind": "scene", "scene": 0, "net": net, "new_reasons": why("water")} for net in (-0.02, -0.06)]
+  assert heldout_score(scenes, twice, rules)["each"][0]["toward"] == 0.04
+
+
 def test_felt_stance_is_stored_beside_the_score():
   b = bridge()
   _talk(b, "It'll bring real permanent jobs.", [JOBS], {"heard": _rated(JOBS["point"]), "stance": "leaning against"})

@@ -7,7 +7,11 @@ Supports:
   - openai_compatible (Together, OpenRouter, local servers via base_url)
   - ollama (local models through Ollama's own API, with a per-call think switch)
 """
+import json
+import os
 import re
+import subprocess
+import tempfile
 import time
 import inspect
 from functools import lru_cache
@@ -126,6 +130,45 @@ def chat_completion(messages,
     log.exception("chat_completion FAILED provider=%s model=%s after %.2fs",
                   provider, model, time.time() - t0)
     raise
+
+
+CLAUDE = os.environ.get("CLAUDE_BIN", os.path.expanduser("~/.local/bin/claude"))
+JUDGE_SYSTEM = "You label what was said in a conversation. You do not say who is right. Answer with the JSON object only."
+
+
+def _claude_json(prompt, schema, model):
+  """(the schema-checked answer, the model's full name, (tokens in, out, cached)) from the Claude CLI, run with no tools, settings or saved session."""
+  cmd = [CLAUDE, "-p", "--model", model, "--output-format", "json", "--tools", "", "--system-prompt", JUDGE_SYSTEM,
+         "--safe-mode", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands",
+         "--json-schema", json.dumps(schema)]
+  out = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=120, cwd=tempfile.gettempdir())
+  reply = json.loads(out.stdout)
+  if reply.get("is_error") or not reply.get("structured_output"):
+    raise RuntimeError(f"claude: {reply.get('result')}")
+  used = reply.get("usage") or {}
+  cached = used.get("cache_read_input_tokens") or 0
+  tokens_in = (used.get("input_tokens") or 0) + (used.get("cache_creation_input_tokens") or 0) + cached
+  return reply["structured_output"], next(iter(reply.get("modelUsage") or {}), model), (tokens_in, used.get("output_tokens") or 0, cached)
+
+
+def judge(name, prompt, schema, model="haiku"):
+  """(Claude's labels for one talk of `name`'s, or None if the call failed, seconds), logged as Judge usage."""
+  was, t0 = dict(usage.context), time.time()
+  usage.context.update(persona=name, source="point_judge")
+  labels, tokens, error = None, (0, 0, 0), None
+  try:
+    labels, model, tokens = _claude_json(prompt, schema, model)
+  except Exception as e:
+    error = e
+    log.exception("judge call failed")
+  secs = round(time.time() - t0, 1)
+  try:
+    usage.record("chat", "claude_cli", model, *tokens, secs=secs, ok=error is None, error=error)
+    _trace_llm([{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": prompt}], json.dumps(labels) if labels else None,
+               "claude_cli", model, None, None, None, tokens, secs, ok=error is None, error=error, operation="point_judge")
+  finally:
+    usage.context.update(was)
+  return labels, secs
 
 
 def _openai_chat(messages, model, temperature, max_tokens, stop, api_key, base_url):

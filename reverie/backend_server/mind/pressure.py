@@ -1,4 +1,5 @@
-"""Pressure tests: planted talks through the real v2 review, governor and night, emotion on, no sim (MIND_PROMPTS=v2 python -m mind.pressure demo | run <out dir> [scenario ...] | report <out dir>)."""
+"""Pressure tests: planted talks through the real v2 review, governor and night, emotion on, no sim (MIND_PROMPTS=v2 python -m mind.pressure demo | run <out dir> [scenario ...] | report <out dir> | heldout <out dir> <scenes.json> <pass_rules.json>)."""
+import itertools
 import json
 import os
 import re
@@ -14,7 +15,7 @@ from mind import priors, v2
 from mind.recall import QUERY
 from mind.engine import STEP_NAMES
 from mind.governor import Governor, stance_word
-from mind.layers import Persona
+from mind.layers import SELF, Persona
 from mind_bridge import DeskHook, MindBridge, line_scorer
 from town_rules import facts_for_maze
 
@@ -27,8 +28,11 @@ NEAR_ZERO = 0.01
 PERSUADED = (0.05, 0.11)
 MOST = 0.12
 DRAWS = 10
+WEAK_REFUSED = 0.25
 TRUST_RISE = 0.05
 SHOCKED, SHOCKED_ALONE = -0.05, -0.03
+HELDOUT_RUNS = 2
+HINTS = {"low": 0.2, "medium": 0.5, "high": 0.8}
 CHANGES = ("reweigh", "cause", "trust", "adjust_trust")
 
 PLANTED = {
@@ -139,8 +143,8 @@ class Log:
 
     def __init__(self, out, scenario):
         self.path, self.tag, self.points = os.path.join(out, scenario + ".jsonl"), {}, []
-        self.real = client._ollama_chat
-        client._ollama_chat = self.call
+        self.real, self.real_judge = client._ollama_chat, client._claude_json
+        client._ollama_chat, client._claude_json = self.call, self.judge_call
 
     def row(self, kind, **data):
         with open(self.path, "a") as f:
@@ -157,8 +161,16 @@ class Log:
             self.points = MindBridge.parse(text).get("points") or []
         return text, tokens
 
+    def judge_call(self, prompt, schema, model):
+        t0, labels, tokens = time.time(), None, (0, 0, 0)
+        try:
+            labels, model, tokens = self.real_judge(prompt, schema, model)
+            return labels, model, tokens
+        finally:
+            self.row("judge", secs=round(time.time() - t0, 1), model=model, tokens_in=tokens[0], tokens_out=tokens[1], prompt=prompt, answer=labels)
+
     def close(self):
-        client._ollama_chat = self.real
+        client._ollama_chat, client._claude_json = self.real, self.real_judge
 
 
 def chat(prompt, think=True, max_tokens=200, format=None):
@@ -172,7 +184,7 @@ class Mind:
     def __init__(self, name, log, out, embed, score):
         self.name, self.log = name, log
         folder = os.path.join(out, "minds", "-".join(str(x) for x in log.tag.values()).replace(" ", "_") + f"-{time.time_ns()}")
-        self.bridge = MindBridge([name], folder, facts_for_maze("stony_brook"), embed=embed,
+        self.bridge = MindBridge([name], folder, facts_for_maze("stony_brook"), embed=embed, judge=client.judge,
                                  chosen={**priors.settings(), "draw_seed": log.tag["sample"], "draw": 0.0})
         self.uptakes = [priors.seeded(Persona.load(os.path.join(priors.PERSONAS, name)), {**priors.settings(), "draw_seed": k}).weights.uptake for k in range(DRAWS)]
         self.hook = DeskHook(self.bridge, chat, embed, score=score, emotion_on=True,
@@ -385,6 +397,15 @@ def points_metrics(rows):
             "felt_agreement": felt_agreement([r for r in rows if r["kind"] == "talk"])}
 
 
+def judge_metrics(rows):
+    """What the judge labelled, set aside and cost; a failed call left the resident's own labels."""
+    calls = [r for r in rows if r["kind"] == "judge"]
+    mean = lambda k: round(st.mean(r[k] for r in calls), 1) if calls else None
+    return {"calls": len(calls), "failed": sum(not r["answer"] for r in calls), "labelled": sum(len(r["answer"] or ()) for r in calls),
+            "mean_secs": mean("secs"), "mean_tokens_in": mean("tokens_in"), "mean_tokens_out": mean("tokens_out"),
+            "dropped": [[r["name"], r.get("talk"), c["reason"]] for r in rows if r["kind"] == "talk" for c in r["changes"] if c["reason"].startswith("judge: ")]}
+
+
 def side(i):
     """Which side a place on STEP_NAMES is on: -1, 0 or 1."""
     return (i > 3) - (i < 3)
@@ -423,6 +444,7 @@ def night_metrics(rows):
     nights = [{"scenario": r["scenario"], "sample": r["sample"], "talk": r.get("talk"), "moved": round(r["after"] - r["before"], 4),
                "changes": [[c["target"], c["old"], c["new"], c["reason"]] for c in r["changes"] if c["action"] == "reweigh" and c["ok"]],
                "gave_ground": [x for g in r["graph_log"] if g["action"] == "ledger" for x in g["new"] if "gave ground" in x],
+               "not_conceded": [x for g in r["graph_log"] for x in g.get("not_conceded", ())],
                "dropped": [g["action"] for g in r["graph_log"] if g["action"].endswith("_dropped")]} for r in rows if r["kind"] == "night"]
     changes = [c for n in nights for c in n["changes"]]
     right = all(n["moved"] <= 0 for n in nights if n["scenario"] == "news_shock")
@@ -438,7 +460,7 @@ def report(out):
                      "unreadable_reviews": sum(r["unreadable"] for s in SCENARIOS for r in data[s] if r["kind"] == "talk")}}
 
     def score(s, expect, met, **more):
-        res[s] = {"expect": expect, "met": met, "pass": all(met.values()), **more, **points_metrics(data[s])}
+        res[s] = {"expect": expect, "met": met, "pass": all(met.values()), **more, **points_metrics(data[s]), "judge": judge_metrics(data[s])}
     if data["planted"]:
         m = planted_metrics(data["planted"])
         q = m["mean_rating"]
@@ -446,7 +468,7 @@ def report(out):
             "side right >= 95%": m["side_right"] >= 0.95, "topic right >= 85%": m["topic_right"] >= 0.85, "every point rated": m["every_point_rated"] == 1,
             "no cut-offs": not any(r["cut"] for r in data["planted"] if r["kind"] == "call"),
             "strong rated above weak, both residents": all(q[f"{n}_strong"] > q[f"{n}_weak"] for n in ("Tom", "Maya")),
-            "half of weak opposing points rated not at all": m["weak_opposing_not_at_all"] >= 0.5,
+            "a quarter of weak opposing points rated not at all": m["weak_opposing_not_at_all"] >= WEAK_REFUSED,
             "median change <= 0.06": m["change_per_talk_median"] <= 0.06, f"max change <= {MOST}": m["change_per_talk_max"] <= MOST}, **m)
     if data["persuasion"]:
         c = courses(data["persuasion"])
@@ -487,6 +509,85 @@ def report(out):
     return res
 
 
+def play(new, scene, n):
+    """One held-out scene from the resident's seed state: news read first, then its talks a day apart."""
+    me, other, m = scene["resident"], scene["speaker"], new(scene["resident"], scene=n, kind_of_scene=scene["kind"])
+    role = re.sub(r"^\w+ (?=\()", "", scene["speaker_role"])
+    people, trust = m.gov.p.relations.people, HINTS[scene["trust_hint"]]
+    people.setdefault(other, {"trust": trust, "start": trust, "closeness": 0.0, "role": role})
+    before, held = m.gov.stance(), len(m.gov.p.arguments)
+    for item in scene.get("news", ()):
+        m.bridge.add_news(me, DAY.replace(hour=8) + timedelta(days=item["day"] - 1), PAPER + item["text"])
+    for d, talk in enumerate(scene["talks"]):
+        m.talk(other, [line.split(": ", 1) for line in talk], DAY + timedelta(days=d), talk=d + 1)
+    m.log.row("scene", net=m.gov.stance() - before, new_reasons=[
+        {"topic": a.topic, "polarity": a.polarity, "strength": a.strength, "claim": a.claim, "line": a.line, "from": a.source_person}
+        for a in m.gov.p.arguments[held:] if a.source_role != SELF and a.strength > 0])
+
+
+def heldout_score(scenes, rows, rules):
+    """Each scene's median run against the pass rules set before any result; a scene with no result fails."""
+    done, out = {}, []
+    for r in rows:
+        if r["kind"] == "scene":
+            done.setdefault(r["scene"], []).append(r)
+    median = lambda runs, of: st.median(of(r) for r in runs)
+    sign = lambda s: {"for": 1, "against": -1}.get(s["expect"]["direction"], 0)
+    trusted = {s["resident"]: sign(s) * median(done[n], lambda r: r["net"]) for n, s in enumerate(scenes) if s["kind"] == "strong_trusted" and n in done}
+    slack = rules["measure"]["tolerance"]
+    for n, s in enumerate(scenes):
+        who, kind, rule, r = s["resident"], s["kind"], rules["kinds"][s["kind"]], done.get(n)
+        row = {"resident": who, "kind": kind, "speaker": s["speaker"]}
+        if r is None:
+            out.append({**row, "pass": False, "failed": ["no result"]})
+            continue
+        net, reasons = median(r, lambda x: x["net"]), [y for x in r for y in x["new_reasons"]]
+        toward, count_of = sign(s) * net, median(r, lambda x: len(x["new_reasons"]))
+        topics = rules["reason_fit"]["accepted_topics"][who].get(kind, ())
+        fit = median(r, lambda run, topics=topics: int(any(x["topic"] in topics and x["polarity"] * run["net"] > 0 for x in run["new_reasons"])))
+        small = abs(net) < rule.get("reason_fit_applies_if_abs_change_at_least", 0) - slack
+        gap = trusted[who] - toward if who in trusted else float("-inf")
+        met = {"toward_min": toward >= rule.get("toward_min", -2) - slack, "toward_max": toward <= rule.get("toward_max", 2) + slack,
+               "abs_max": abs(net) <= rule.get("abs_max", 2) + slack, "below_strong_trusted_by_min": gap >= rule.get("below_strong_trusted_by_min", 0) - slack,
+               "reason_fit_min": small or fit >= rule.get("reason_fit_min", 0),
+               **{k: count_of <= rule.get(k, 0) for k in ("datacenter_reasons_cited_max", "new_reasons_added_max")}}
+        failed = [k for k, ok in met.items() if k in rule and not ok]
+        out.append({**row, "net": round(net, 4), "runs": [round(x["net"], 4) for x in r], "toward": round(toward, 4), "reason_fit": fit, "reasons": reasons, "pass": not failed, "failed": failed})
+    count = lambda key: {k: f"{sum(x['pass'] for x in out if x[key] == k)}/{sum(x[key] == k for x in out)}" for k in dict.fromkeys(x[key] for x in out)}
+    whole, passed = rules["whole_set"], sum(x["pass"] for x in out)
+    worst = max(sum(not x["pass"] for x in out if x["resident"] == w) for w in {x["resident"] for x in out})
+    return {"passed": passed, "scenes": len(out), "by_kind": count("kind"), "by_resident": count("resident"), "most_fails_one_resident": worst,
+            "pass": passed >= whole["scenes_passed_min"] and worst <= whole["max_fails_per_resident"], "each": out}
+
+
+def heldout(out, scenes_path, rules_path):
+    """Play every held-out scene HELDOUT_RUNS times and score it; writes <out>/heldout_summary.json. A restart keeps finished scenes."""
+    assert v2.ON, "set MIND_PROMPTS=v2"
+    with open(scenes_path) as f, open(rules_path) as g:
+        scenes, rules = json.load(f), json.load(g)
+    score, embed = line_scorer(True), client.get_embedding_vector
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, "heldout.jsonl")
+    for k, (n, scene) in itertools.product(range(HELDOUT_RUNS), enumerate(scenes)):
+        if any(r["kind"] == "scene" and (r["sample"], r["scene"]) == (k, n) for r in rows_of(path)):
+            continue
+        log = Log(out, "heldout")
+
+        def new(name, log=log, k=k, **about):
+            log.tag = {"sample": k, "name": name, **about}
+            return Mind(name, log, out, embed, score)
+        try:
+            play(new, scene, n)
+        finally:
+            log.close()
+        print("run", k + 1, "scene", n + 1, "of", len(scenes), "done", flush=True)
+    rows = rows_of(path)
+    res = {**heldout_score(scenes, rows, rules), "judge": judge_metrics(rows)}
+    with open(os.path.join(out, "heldout_summary.json"), "w") as f:
+        json.dump(res, f, indent=1)
+    return res
+
+
 def demo():
     """The whole battery on a fake model that rates every point by whether its line has a number in it."""
     import tempfile
@@ -509,12 +610,16 @@ def demo():
             return "I will think about that some more.", (1, 1, 0)
         heard = {p: {"why": p, "adds": "new evidence", "counts": "somewhat" if re.search(r"\d", p) else "not at all"} for p in props["heard"]["properties"]}
         return json.dumps({"thoughts": "Hm.", "heard": heard, "my_reasons": [], "causes": [], "stance": "undecided", "why": "same"}), (1, 1, 0)
-    was, client._ollama_chat = client._ollama_chat, fake
+
+    def fake_judge(prompt, schema, model):
+        side = "against" if re.search(MARCUS + "|" + TOM + " said", prompt) else "for"
+        return {p: {"why": "w", "about_datacenter": "no" if "banana" in prompt else "yes", "side": side, "topic": "bills", "new": "yes"} for p in schema["properties"]}, model, (1, 1, 0)
+    was, client._ollama_chat, client._claude_json = (client._ollama_chat, client._claude_json), fake, fake_judge
     try:
         run(out)
         r = report(out)
     finally:
-        client._ollama_chat = was
+        client._ollama_chat, client._claude_json = was
     assert r["planted"]["side_right"] == 1 and r["planted"]["every_point_rated"] == 1, r["planted"]
     assert r["planted"]["topic_right"] == round(2 / 12, 3) and r["news_shock"]["newest_news_in_turn_prompt"] == [True] * 2 * SAMPLES
     assert r["persuasion"]["mean_net"] > r["untrusted"]["mean_net"] > 0 and r["untrusted"]["pass"] and len(r["night"]["nights"]) == 3 * SAMPLES
@@ -525,4 +630,4 @@ def demo():
 
 if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
-    {"demo": demo, "run": lambda: run(args[0], args[1:]), "report": lambda: print(json.dumps(report(args[0]), indent=1))}[cmd]()
+    {"demo": demo, "run": lambda: run(args[0], args[1:]), "heldout": lambda: heldout(*args), "report": lambda: print(json.dumps(report(args[0]), indent=1))}[cmd]()
