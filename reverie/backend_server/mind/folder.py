@@ -20,6 +20,7 @@ import re
 
 from . import v2
 from .causal import OUTCOMES, ROOT
+from .engine import z
 from .governor import TRUST_STEPS
 from .layers import SEED
 from .priors import _resident, likeness, trust_propensity
@@ -86,6 +87,26 @@ STYLE = {
 def style_words(big_five):
     out = [high if big_five.get(k, 0.5) > 0.6 else low for k, (low, high) in STYLE.items()
            if abs(big_five.get(k, 0.5) - 0.5) > 0.1]
+    return " ".join(out) or "You can disagree without making it personal."
+
+
+TALK = {
+    "E": STYLE["E"],
+    "A": ("When you disagree, you say so and push back.", "When you disagree, you soften it or let it go to keep the peace."),
+    "C": ("You're loose about promises and details, and take what you hear as it comes.",
+          "You follow through on what you promised and check a fact before you repeat it."),
+}
+
+
+def leaning(big_five, k):
+    """-1, 0 or 1: clearly below, near or clearly above the average person on one trait."""
+    score = z(k, big_five.get(k))
+    return (score > 1 / 3) - (score < -1 / 3)
+
+
+def talk_words(big_five):
+    """MIND_PROMPTS=v2: how they talk, handle disagreement and follow through, against the average person."""
+    out = [pair[side > 0] for k, pair in TALK.items() if (side := leaning(big_five, k))]
     return " ".join(out) or "You can disagree without making it personal."
 
 

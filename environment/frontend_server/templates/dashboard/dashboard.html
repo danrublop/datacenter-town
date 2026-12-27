@@ -905,16 +905,14 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .us-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 @media (max-width: 1400px) { .us-key { column-gap: 6px; font-size: var(--fs-axis); } }
 .us-key i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
-.us-key .maker, .us-tip .maker, .tip-model .maker { width: 12px; height: 12px; }
-:is(.us-key, .us-tip, .us-name, .tip-model) .maker { color: var(--c, var(--ink-2)); }
-.tip-model { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.us-key .maker, .us-tip .maker { width: 12px; height: 12px; }
+:is(.us-key, .us-tip, .us-name) .maker { color: var(--c, var(--ink-2)); }
 .us-tip { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; color: var(--c); }
 .us-tip:not(:has(.maker))::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
 .us-chart { min-height: 90px; overflow: hidden; }
 .panning .us-chart { cursor: grabbing; }
 .us-chart svg { display: block; }
 .us-chart .us-hour { fill: transparent; }
-.us-chart .us-hour:hover { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
 .us-row { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 3px; width: 100%; padding: 5px var(--space-2); border: 0; border-radius: var(--radius-inner); background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-sub); text-align: left; cursor: pointer; }
 .us-row:hover { background: var(--row-hover); }
 .us-row[aria-pressed="true"] { background: var(--row-on); }
@@ -1803,8 +1801,9 @@ body { background: var(--panel); }
 .tn-table td:last-child { border-radius: 0 8px 8px 0; }
 .tn-table td:only-child { border-radius: 8px; }
 .tn-table td button { padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
-.tn-table tbody tr { cursor: pointer; scroll-margin-top: 40px; }
-.tn-table tbody tr:hover td { background: var(--row-hover); }
+.tn-table tbody tr { scroll-margin-top: 40px; }
+.tn-table tr:is([data-kg], [data-town-place], [data-uo-run]) { cursor: pointer; }
+.tn-table :is(tr:where([data-kg], [data-town-place], [data-uo-run]):hover td, td:has(> button:hover)) { background: var(--row-hover); }
 .tn-table tbody tr.on td { background: var(--row-on); }
 .tn-place { cursor: pointer; outline: none; }
 .tn-place > path:first-of-type { fill: var(--c); fill-opacity: .08; }
@@ -1845,7 +1844,7 @@ body { background: var(--panel); }
 #pv-pushes { margin-inline: calc(-1 * var(--space-2)); }
 #pv-pushes > h3 { padding-inline: var(--space-2); }
 #pv-pushes .side-row { gap: var(--space-2); font: inherit; color: var(--ink-2); }
-#pv-pushes div.side-row { cursor: default; }
+#pv-pushes div.side-row { background: none; cursor: default; }
 #pv-pushes .side-row > span:first-child { flex: 1; display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
 #pv-pushes .side-row > span:first-child > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #pv-pushes .side-row svg { width: 12px; height: 12px; stroke-width: 2; transition: transform 220ms ease-in-out; }
@@ -2085,7 +2084,6 @@ button.tn-step:is(:hover, :focus-visible) { background: var(--row-hover); }
 .tn-seen .uo-fail + .uo-fail { margin-top: var(--space-2); }
 .uo-chart svg { display: block; }
 .uo-day { fill: transparent; }
-.uo-day:hover { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
 .uo-list { display: grid; gap: 2px; margin-inline: calc(-1 * var(--space-2)); }
 .us-row small { width: 2.6em; color: var(--faint); font-size: var(--fs-meta); text-align: right; }
 div.uo-row { cursor: default; }
@@ -7644,7 +7642,7 @@ function mindSliders(base) {
     if (kind === "cause") { const [from, to, sign] = base.links[i]; return `How sure: ${from} → ${sign < 0 ? "less" : "more"} ${to}`; }
     return mindName({id: key});
   };
-  return (base.dots.find((x) => x.id === mind.open)?.keys || []).map((key) => ctxSlide(key, esc(name(key)), "", "", base.controls[key], `mind-${key}`)).join("");
+  return (base.dots.find((x) => x.id === mind.open)?.keys || []).map((key) => ctxSlide(key, esc(name(key)), "", base.controls[key], `mind-${key}`)).join("");
 }
 function mindTune() {
   $("mind-tune").innerHTML = mind.open ? mindSliders(mind.base) : "";
@@ -7796,13 +7794,13 @@ function spendSums(cells, by) {
   for (const c of cells) sums.set(c[by], (sums.get(c[by]) || 0) + c[at]);
   return sums;
 }
-function spendTip(title, cells, m, models) {
+function spendTip(title, cells, m) {
   const total = spendTotal(cells);
   const rows = [...spendSums(cells, 2)].filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
   const name = (k) => { const own = cells.filter((c) => c[2] === k), did = [...new Set(own.map((c) => c[4]).filter(Boolean))]; return {html: `<span class="us-tip" style="--c:${SPEND_COLORS[own[0][1]]}">${did.map((n) => maker(n)).join("")}${esc(k)}</span>`}; };
   const top = rows.slice(0, 8).map(([k, v]) => [name(k), `${esc(m.fmt(v))} <span class="tip-dim">${Math.round(v / total * 100)}%</span>`]);
   if (rows.length > 8) top.push([`${rows.length - 8} more`, esc(m.fmt(rows.slice(8).reduce((a, [, v]) => a + v, 0)))]);
-  return esc(tipTable(title, [...(models ? [["Model", models.map((n) => `<span class="tip-model" style="--c:${useHue(n)}">${maker(n)}${esc(n)}</span>`).join("")]] : []), [m.title, esc(m.fmt(total))], ...top]));
+  return esc(tipTable(title, [[m.title, esc(m.fmt(total))], ...top]));
 }
 function spendKey(v) {
   const {now} = v, sums = now && spendSums(now.cells, 1);
@@ -7811,14 +7809,14 @@ function spendKey(v) {
 function spendRows(v, m) {
   const {now} = v, rows = [...spendSums(now.cells.filter((c) => c[0] && !isUpkeep(v, c[1])), 0)].sort((a, b) => b[1] - a[1]).map(([n]) => {
     const i = Math.max(0, v.people.indexOf(n)) % STANCE_COLORS.length;
-    return {key: n, name: firstName(n), title: `<span style="color:${STANCE_COLORS[i]}">${esc(firstName(n))}</span>`, icon: `<img src="${FACES}face-${i}.png" alt="" style="--who:${STANCE_COLORS[i]}">`};
+    return {key: n, name: firstName(n), icon: `<img src="${FACES}face-${i}.png" alt="" style="--who:${STANCE_COLORS[i]}">`};
   });
-  if (now.cells.some((c) => !c[0] && !isUpkeep(v, c[1]))) rows.push({key: "", name: "No agent", title: "Not tied to an agent", icon: ""});
-  for (const g of now.groups) if (g.upkeep && now.cells.some((c) => c[1] === g.key)) rows.push({key: g.key, name: g.label, title: esc(g.label), icon: SPEND_ICONS[g.key]});
-  for (const r of rows) { r.cells = now.cells.filter(spendOf(v, r.key)); r.total = spendTotal(r.cells); r.models = [...new Set(r.cells.map((c) => c[4]).filter(Boolean))]; }
+  if (now.cells.some((c) => !c[0] && !isUpkeep(v, c[1]))) rows.push({key: "", name: "No agent", icon: ""});
+  for (const g of now.groups) if (g.upkeep && now.cells.some((c) => c[1] === g.key)) rows.push({key: g.key, name: g.label, icon: SPEND_ICONS[g.key]});
+  for (const r of rows) { r.cells = now.cells.filter(spendOf(v, r.key)); r.total = spendTotal(r.cells); }
   const top = Math.max(1e-9, ...rows.map((r) => r.total)), all = spendTotal(now.cells);
   return `${rows.map((r) =>
-    `<button class="us-row" type="button" data-us-agent="${esc(r.key)}" aria-pressed="${v.agent === r.key}" data-tip-html="${spendTip(r.title, r.cells, m, r.models)}"><span class="us-name">${r.icon}<span>${esc(r.name)}</span><b>${m.fmt(r.total)}</b><small>${esc(useShare(r.total, all))}</small></span>${spendBar(v, r.cells, top)}</button>`).join("")}
+    `<button class="us-row" type="button" data-us-agent="${esc(r.key)}" aria-pressed="${v.agent === r.key}"><span class="us-name">${r.icon}<span>${esc(r.name)}</span><b>${m.fmt(r.total)}</b><small>${esc(useShare(r.total, all))}</small></span>${spendBar(v, r.cells, top)}</button>`).join("")}
     ${now.split ? "" : `<div class="us-note">This older run kept no prompts, so chats and nights are counted under Daily and Choosing.</div>`}`;
 }
 function spendBar(v, cells, top) {
@@ -9465,17 +9463,11 @@ const CTX_TABS = {
 const ctxTabs = (page) => CTX_TABS[page?.startsWith("agent:") ? "agents" : page] || {};
 const ctxTabOf = (page, tab) => tab in ctxTabs(page) ? tab : Object.keys(ctxTabs(page))[0];
 const CTX_TOPICS = {water: "Water", bills: "Bills", jobs_tax: "Jobs and taxes", noise_property: "Noise and property", developer: "The developer", environment: "Environment"};
-const CTX_WEIGHTS = {anchoring: ["Anchoring", "how much their starting reasons count"], uptake: ["Uptake", "how much points they hear count"],
-  reactivity: ["Reactivity", "how easily they get worked up"], drift_cap: ["Drift cap", "how far traits may drift in a week"]};
+const CTX_WEIGHTS = {anchoring: "Anchoring", uptake: "Uptake", reactivity: "Reactivity", drift_cap: "Drift cap"};
 const LP_NOTES = {"me.md": "w r?", "beliefs.md": "w r?", "causes.md": "w r?", "changes.md": "w r?", "people/<name>.md": "w r?", "plans.md": "r w?", "diary/<day>.md": "r? w?"};
 const LP_MIND = {"identity.json": "r", "beliefs.jsonl": "r", "causal.jsonl": "r"};
 const LP_TALK = {agent: {...LP_MIND, "graph.jsonl": "r"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r", "associative_memory/nodes.json": "r"}};
 const LP_FOLDERS = {notes: "Their notes", agent: "Their data", persona: "Their memory", all: "Shared by everyone", town: "Town", run: "Run logs"};
-const LP_FILES = {"me.md": "who they are", "beliefs.md": "stance and reasons", "causes.md": "what leads to what", "changes.md": "how they changed, and why", "people/<name>.md": "trust, and notes on someone",
-  "plans.md": "what they mean to do", "diary/<day>.md": "their own words", "identity.json": "who they are", "beliefs.jsonl": "reasons and how much each counts", "causal.jsonl": "what leads to what", "relations.json": "trust in people",
-  "graph.jsonl": "memories and trends", "desk.jsonl": "log of desk choices", "turns.jsonl": "log of each reply", "mind_log.jsonl": "log of every change", "graph_log.jsonl": "log of each night",
-  "stances.jsonl": "log of stances", "news.jsonl": "news they read", "facts.txt": "what the town knows", "scratch.json": "status, plan and current activity", "associative_memory/nodes.json": "past chats and events", "conversations.jsonl": "every chat, word for word",
-  "spatial_memory.json": "places they know", "rules.txt": "the town's rules", "opinions.jsonl": "every score the judge gave"};
 const LP_SELF = {agent: LP_MIND, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}};
 const CTX_LOOPS = {
   chat: {steps: [
@@ -9612,11 +9604,10 @@ function useLoad(raw) {
 }
 const useHue = (model) => use.hue.get(model) || SPEND_COLORS.embed;
 const useShare = (v, all) => !all ? "" : v / all < .01 ? "<1%" : `${Math.round(v / all * 100)}%`;
-function useTip(title, cells, split) {
-  const all = useNow(cells), chat = cells.filter((c) => !c.embed && !c.est), est = useNow(cells.filter((c) => c.est)), secs = useSum(chat);
+function useTip(title, cells) {
+  const all = useNow(cells), est = useNow(cells.filter((c) => c.est));
   return esc(tipTable(title, [[MEASURES[usageMeasure].title, useFmt(all)],
-    ...(split ? useRank(cells, "model").map(([n, cs]) => [{html: `<span class="us-tip" style="--c:${useHue(n)}">${useMaker(n)}${esc(n)}</span>`}, `${useFmt(useNow(cs))} <span class="tip-dim">${esc(useShare(useNow(cs), all))}</span>`]) : []),
-    ...(split === "day" ? [] : [...Object.keys(MEASURES).filter((k) => k !== usageMeasure).map((k) => [MEASURES[k].title, MEASURES[k].fmt(useSum(cells, USE_FIELDS[k]))]), ...(secs ? [["Tokens written / s", (useSum(chat, "out") / secs).toFixed(1)]] : []), ["Failed calls", String(useSum(cells, "errors"))]]),
+    ...useRank(cells, "model").map(([n, cs]) => [{html: `<span class="us-tip" style="--c:${useHue(n)}">${useMaker(n)}${esc(n)}</span>`}, `${useFmt(useNow(cs))} <span class="tip-dim">${esc(useShare(useNow(cs), all))}</span>`]),
     ...(est ? [["Of which estimated", useFmt(est)]] : [])]));
 }
 const useRank = (cells, by) => useBy(cells, by).sort((a, b) => useNow(b[1]) - useNow(a[1]));
@@ -9624,7 +9615,7 @@ function useRows(cells, by) {
   const rows = useRank(cells, by), all = useNow(cells), top = Math.max(1e-9, ...rows.map(([, cs]) => useNow(cs)));
   return `<div class="uo-list">${rows.map(([key, cs]) => {
     const label = by === "model" ? key : USE_STEPS[key], n = useNow(cs);
-    return `<button class="us-row uo-row" type="button" data-uo-by="${by}" data-uo-key="${esc(key)}" aria-pressed="${use.pick?.by === by && use.pick.key === key}" data-tip-html="${useTip(esc(label), cs, by === "purpose")}">
+    return `<button class="us-row uo-row" type="button" data-uo-by="${by}" data-uo-key="${esc(key)}" aria-pressed="${use.pick?.by === by && use.pick.key === key}">
       <span class="us-name"${by === "model" ? ` style="--c:${useHue(key)}"` : ""}>${by === "model" ? useMaker(key) : ""}<span>${esc(label)}</span>${cs.some((c) => c.est) ? `<span class="pv-src">${cs.every((c) => c.est) ? "Estimate" : "Part estimate"}</span>` : ""}<b>${useFmt(n)}</b><small>${esc(useShare(n, all))}</small></span>
       <span class="us-bar">${useRank(cs, "model").map(([name, part]) => `<i style="--v:${useNow(part) / top * 100}%;--c:${useHue(name)}"></i>`).join("")}</span></button>`;
   }).join("")}</div>`;
@@ -9645,7 +9636,7 @@ function useShow(focus) {
   const fresh = !$("uo-tree"), run = use.runs.find((r) => r.name === use.run);
   useFrame();
   if (ctx.tab === "run" && !run) ctx.tab = "overview";
-  const row = (tab, label, note = "", name = "") => `<button class="side-row mi-file" type="button" data-uo-tab="${tab}"${name && ` data-uo-run="${esc(name)}" title="${esc(label)}"`} aria-current="${ctx.tab === tab && (!name || name === use.run) ? "page" : "false"}"><span>${esc(label)}</span>${note && `<small>${note}</small>`}</button>`;
+  const row = (tab, label, note = "", name = "") => `<button class="side-row mi-file" type="button" data-uo-tab="${tab}"${name && ` data-uo-run="${esc(name)}"`} aria-current="${ctx.tab === tab && (!name || name === use.run) ? "page" : "false"}"><span>${esc(label)}</span>${note && `<small>${note}</small>`}</button>`;
   if (fresh) delete drawn["uo-tree"];
   paint($("uo-tree"), miFolder("use/all", "All usage", [row("overview", "By day"), row("runs", "By run")]) + miFolder("use/runs", "Runs", use.runs.map((r) => row("run", runTitle(r.name), useFmt(useNow(r.cells)), r.name))));
   $("uo-main").classList.toggle("kg-full", ctx.tab === "runs");
@@ -9682,7 +9673,7 @@ function useDraw() {
     const x = L + slot * i, cs = byDay.get(d) || [];
     let y = B;
     const bars = useBy(cs, "model").sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99)).map(([n, part]) => { const h = useNow(part) / top * (B - T); y -= h; return `<rect x="${(x + (slot - w) / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${useHue(n)}"/>`; }).join("");
-    return `${bars}${i % every ? "" : `<text class="axis" x="${(x + slot / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${name(d, {month: "short", day: "numeric"})}</text>`}<rect class="uo-day" x="${x.toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${B - T}" data-tip-html="${useTip(name(d, {weekday: "short", month: "short", day: "numeric"}), cs, "day")}"/>`;
+    return `${bars}${i % every ? "" : `<text class="axis" x="${(x + slot / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${name(d, {month: "short", day: "numeric"})}</text>`}<rect class="uo-day" x="${x.toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${B - T}" data-tip-html="${useTip(name(d, {weekday: "short", month: "short", day: "numeric"}), cs)}"/>`;
   }).join("");
   const grid = Array.from({length: axis.ticks + 1}, (_, k) => k / axis.ticks).map((v) => { const y = B - v * (B - T); return `<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text class="axis y" x="${L - 8}" y="${y + 4}" text-anchor="end">${time ? `${+(v * axis.top).toFixed(2)}${unit === 60 ? "m" : "h"}` : axisNum(v * axis.top)}</text>`; }).join("");
   box.innerHTML = `<svg class="trail-axis" width="${W}" height="${H}" role="img" aria-label="${MEASURES[usageMeasure].title} per day: ${esc(days.map((d) => `${name(d, {month: "short", day: "numeric"})} ${useFmt(useNow(byDay.get(d) || []))}`).join(", "))}">${grid}${svg}</svg>`;
@@ -9692,7 +9683,7 @@ function useRuns() {
   const rows = [...use.runs].sort((a, b) => { const x = of(a), y = of(b); return x == null || y == null ? (x == null) - (y == null) : way * (typeof x === "string" ? x.localeCompare(y, undefined, {numeric: true}) : x - y); });
   $("uo-main").innerHTML = `<div class="tn-rows"><table class="tn-table kg-table"><colgroup><col>${[64, 92, 96, 108, 84, 68].map((w) => `<col style="width:${w}px">`).join("")}</colgroup><thead><tr>${Object.entries(USE_COLS).map(([k, label]) =>
     `<th class="${k === "name" ? "" : "num"}"${k === key ? ` aria-sort="${use.down ? "descending" : "ascending"}"` : ""}><button type="button" data-uo-sort="${k}">${label}</button></th>`).join("")}</tr></thead><tbody>${rows.map((r) =>
-    `<tr data-uo-run="${esc(r.name)}"><td><button type="button" title="${esc(runTitle(r.name))}">${esc(runTitle(r.name))}</button></td><td class="num">${r.models.map((n) => `<span title="${esc(n)}">${useMaker(n)}</span>`).join(" ")}</td><td class="num">${r.game ? useTime(r.game * 3600) : ""}</td><td class="num">${useTime(r.secs)}</td><td class="num">${r.pace == null ? "" : useTime(r.pace)}</td><td class="num">${num(r.tokens)}</td><td class="num${r.errors ? " uo-bad" : ""}">${r.errors}</td></tr>`).join("")}</tbody></table></div>`;
+    `<tr data-uo-run="${esc(r.name)}"><td><button type="button">${esc(runTitle(r.name))}</button></td><td class="num">${r.models.map((n) => `<span title="${esc(n)}">${useMaker(n)}</span>`).join(" ")}</td><td class="num">${r.game ? useTime(r.game * 3600) : ""}</td><td class="num">${useTime(r.secs)}</td><td class="num">${r.pace == null ? "" : useTime(r.pace)}</td><td class="num">${num(r.tokens)}</td><td class="num${r.errors ? " uo-bad" : ""}">${r.errors}</td></tr>`).join("")}</tbody></table></div>`;
   $("uo-main").querySelector(".tn-rows").scrollTop = at;
 }
 async function useRun(run) {
@@ -9709,11 +9700,11 @@ async function useRun(run) {
 }
 function useRunDraw(run) {
   const v = spendPage, {cells} = v.now, m = MEASURES[usageMeasure], all = spendTotal(cells);
-  const list = (by, tip) => {
+  const list = (by, model) => {
     const rows = [...spendSums(cells, by)].filter(([, n]) => n).sort((a, b) => b[1] - a[1]), top = Math.max(1e-9, ...rows.map(([, n]) => n));
-    return `<div class="uo-list">${rows.map(([name, n]) => { const own = cells.filter((c) => c[by] === name); return `<div class="us-row uo-row"${tip ? ` data-tip-html="${spendTip(esc(name || "Unknown"), own, m)}"` : ""}><span class="us-name"${tip && name ? ` style="--c:${useHue(name)}"` : ""}>${tip && name ? maker(name) : ""}<span>${esc(name || "Unknown")}</span><b>${m.fmt(n)}</b><small>${esc(useShare(n, all))}</small></span>${spendBar(v, own, top)}</div>`; }).join("")}</div>`;
+    return `<div class="uo-list">${rows.map(([name, n]) => { const own = cells.filter((c) => c[by] === name); return `<div class="us-row uo-row"><span class="us-name"${model && name ? ` style="--c:${useHue(name)}"` : ""}>${model && name ? maker(name) : ""}<span>${esc(name || "Unknown")}</span><b>${m.fmt(n)}</b><small>${esc(useShare(n, all))}</small></span>${spendBar(v, own, top)}</div>`; }).join("")}</div>`;
   };
-  $("uo-main").innerHTML = `<div class="mi-head"><div id="mi-head"><b>${esc(runTitle(run.name))}</b></div><div class="mi-acts"><button class="side-row" type="button" data-uo-open="${esc(run.name)}"${run.saved ? "" : ` disabled title="Its folder isn't in storage"`}>Open run</button></div>${spendMeasures()}</div>
+  $("uo-main").innerHTML = `<div class="mi-head"><div id="mi-head"><b>${esc(runTitle(run.name))}</b></div><div class="mi-acts"><button class="side-row" type="button" data-uo-open="${esc(run.name)}"${run.saved ? "" : " disabled"}>Open run</button></div>${spendMeasures()}</div>
     <div class="uo-body">${spendKey(v)}<div class="us-chart uo-chart" id="${v.box}"></div></div>`;
   $("uo-side").innerHTML = `<h3>Totals</h3>${miFacts([["Game time", run.game ? useTime(run.game * 3600) : ""], ["Model time", useTime(run.secs)], ["Per game day", run.pace == null ? "" : useTime(run.pace)], ["Tokens", num(run.tokens)], ["Failed", String(run.errors)]])}
     <h3>By agent</h3><div class="uo-list">${spendRows(v, m)}</div><h3>By model</h3>${list(4, true)}<h3>By step</h3>${list(2)}
@@ -9828,7 +9819,7 @@ function ctxTown() {
 }
 function townList() {
   const d = ctx.info, news = townNews(), paper = new Set(d.news.map((r) => r.text));
-  const file = (key, label, note = "") => `<button class="side-row mi-file" type="button" data-town-pick="${esc(key)}" title="${esc(label)}"><span>${esc(label)}</span>${note && `<small>${note}</small>`}</button>`;
+  const file = (key, label, note = "") => `<button class="side-row mi-file" type="button" data-town-pick="${esc(key)}"><span>${esc(label)}</span>${note && `<small>${note}</small>`}</button>`;
   const folder = (name, rows) => miFolder(`town/${name}`, name, rows);
   const item = (n) => file(n.key, whisperName(n.w), esc(ctxWhen(n.at).split(",")[0])), got = news.filter((n) => n.arrived), later = news.filter((n) => !n.arrived);
   const files = [["places.json", d.maze, d.places.length ? "places.json" : "Floor plan"], ["facts.txt", d.facts], ["rules.txt", d.rules]].filter(([, has]) => has).map(([key, , label = key]) => file(key, label));
@@ -9851,7 +9842,7 @@ function townShow(pick) {
 }
 function townSeen(seen) {
   const {part, steps} = TOWN_SEEN[seen];
-  const groups = Object.entries(CTX_LOOPS).map(([tab, loop]) => [CTX_TABS.loops[tab], loop.steps.flatMap(([title, , kind], k) => steps.includes(kind) ? [`<button class="tn-step" type="button" data-town-prompt="${tab}:${k + 1}" title="Open this prompt">${title}</button>`] : [])]);
+  const groups = Object.entries(CTX_LOOPS).map(([tab, loop]) => [CTX_TABS.loops[tab], loop.steps.flatMap(([title, , kind], k) => steps.includes(kind) ? [`<button class="tn-step" type="button" data-town-prompt="${tab}:${k + 1}">${title}</button>`] : [])]);
   return `<h3>When agents get this</h3>${part ? `<p class="tn-part">${part}</p>` : ""}<dl class="tn-steps">${groups.filter(([, rows]) => rows.length).map(([name, rows]) => `<dt>${name}</dt><dd>${rows.join("")}</dd>`).join("")}</dl>`;
 }
 function townPlace(pick) {
@@ -9917,7 +9908,7 @@ function townDraw() {
   const rooms = sectors.map((s) => {
     const name = s.name.trim(), who = owner[name], mine = rosterOrder().includes(who), l = labels.get(name), is = (x, y) => x >= 0 && y >= 0 && x < sectors.w && y < sectors.h && sectors.at(x, y) === name;
     const edges = sectors.edges.filter(([x, y, flat]) => is(x, y) || (flat ? is(x, y - 1) : is(x - 1, y)));
-    return `<g class="tn-place" role="button" tabindex="0" data-town-place="${esc(name)}" aria-label="${esc(name)}" aria-pressed="false" style="--c:${mine ? agentColor(who) : "var(--ink)"}"><title>${esc(name)}</title><path class="${mine ? "mine" : ""}" d="${planRoom(s, fit)}"/>${planWalls({edges}, fit)}${l ? l.lines.map((t, i) => `<text class="act-label" x="${(l.x + l.w / 2).toFixed(1)}" y="${(l.y + 12 + i * 12).toFixed(1)}" text-anchor="middle">${esc(t)}</text>`).join("") : ""}</g>`;
+    return `<g class="tn-place" role="button" tabindex="0" data-town-place="${esc(name)}" aria-label="${esc(name)}" aria-pressed="false" style="--c:${mine ? agentColor(who) : "var(--ink)"}"><path class="${mine ? "mine" : ""}" d="${planRoom(s, fit)}"/>${planWalls({edges}, fit)}${l ? l.lines.map((t, i) => `<text class="act-label" x="${(l.x + l.w / 2).toFixed(1)}" y="${(l.y + 12 + i * 12).toFixed(1)}" text-anchor="middle">${esc(t)}</text>`).join("") : ""}</g>`;
   });
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Floor plan of the town">${rooms.join("")}<path class="tn-outline"/></svg>`;
 }
@@ -9948,8 +9939,7 @@ $("ctx").addEventListener("keydown", (e) => {
 });
 
 const AG_SOURCE = {survey: "Survey", guess: "Assumed", written: "Invented"};
-const AG_FROM = {survey: "a real person's answers", guess: "our choice, not measured", written: "made up for this town"};
-const agSrc = (kind) => `<span class="pv-src" title="${ctxCap(AG_FROM[kind])}">${AG_SOURCE[kind]}</span>`;
+const agSrc = (kind) => `<span class="pv-src">${AG_SOURCE[kind]}</span>`;
 const agSide = (v) => v > 0 ? `<span class="pv-for">For</span>` : v < 0 ? `<span class="pv-against">Against</span>` : `<span class="pv-mixed">Mixed</span>`;
 const agValue = (k) => ctxCap(k === "green" ? "environment" : k);
 const agRanked = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
@@ -9961,17 +9951,16 @@ const agStakeSide = (s) => {
   const sides = new Set(ctx.info.profile.reasons.filter((r) => (s.reasons || []).includes(r.claim)).map((r) => Math.sign(r.polarity)));
   return sides.size ? agSide(sides.size > 1 ? 0 : [...sides][0]) : `<span class="pv-mixed">No side</span>`;
 };
-const agRow = (label, now, was = now, {n = 3, sign = true, bar = "", how = "", open = null, key = ""} = {}) => {
+const agRow = (label, now, was = now, {n = 3, sign = true, bar = "", open = null, key = ""} = {}) => {
   const say = (v) => sign ? ctxSigned(v, n) : v.toFixed(n), tag = open === null ? "div" : "button", moved = say(now) !== say(was);
-  return `<${tag} class="side-row${moved ? " moved" : ""}"${open === null ? "" : ` type="button" data-ag-open="${key}" aria-expanded="${open}"`} title="${esc([label.replace(/\.$/, ""), how, moved ? `was ${say(was)}` : ""].filter(Boolean).join(", "))}"><span><span>${esc(label)}</span>${open === null ? "" : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`}</span>${bar}<span class="ctx-num">${say(now)}</span></${tag}>`;
+  return `<${tag} class="side-row${moved ? " moved" : ""}"${open === null ? "" : ` type="button" data-ag-open="${key}" aria-expanded="${open}"`}${moved ? ` title="was ${say(was)}"` : ""}><span><span>${esc(label)}</span>${open === null ? "" : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`}</span>${bar}<span class="ctx-num">${say(now)}</span></${tag}>`;
 };
-const agPush = (r, top, more) => agRow(r.label, r.push, r.was, {how: r.how, bar: `<span class="pv-bar"><i style="--c:var(--${r.push < 0 ? "down" : "up"});${r.push < 0 ? "right" : "left"}:50%;width:${Math.abs(r.push) < .0005 ? 0 : `max(2px, ${Math.abs(r.push) / top * 50}%)`}"></i></span>`, ...more});
+const agPush = (r, top, more) => agRow(r.label, r.push, r.was, {bar: `<span class="pv-bar"><i style="--c:var(--${r.push < 0 ? "down" : "up"});${r.push < 0 ? "right" : "left"}:50%;width:${Math.abs(r.push) < .0005 ? 0 : `max(2px, ${Math.abs(r.push) / top * 50}%)`}"></i></span>`, ...more});
 const agFold = (open, rows) => `<div class="side-drop${open ? "" : " closed"}"><div class="side-sub">${rows.join("")}</div></div>`;
-const agTimes = (parts) => parts.map(([name, v]) => `${name} ${v.toFixed(2)}`).join(" x ");
 
 const miFacts = (rows) => `<dl class="facts">${rows.filter(([, v]) => v).map(([l, v]) => `<dt>${l}</dt><dd>${v}</dd>`).join("")}</dl>`;
-const miTraits = () => `<div>${miKeys("big_five").map((k) => miSlide(k, esc(BIG_FIVE.find(([x]) => x === k.slice(9))?.[1] || k.slice(9)), k.slice(9))).join("")}</div>`;
-const miValues = () => `<div class="mi-two">${miKeys("values").sort((a, b) => ctx.info.controls[b] - ctx.info.controls[a]).map((k) => miSlide(k, esc(agValue(k.slice(7))), agValue(k.slice(7)))).join("")}</div>`;
+const miTraits = () => `<div>${miKeys("big_five").map((k) => miSlide(k, esc(BIG_FIVE.find(([x]) => x === k.slice(9))?.[1] || k.slice(9)))).join("")}</div>`;
+const miValues = () => `<div class="mi-two">${miKeys("values").sort((a, b) => ctx.info.controls[b] - ctx.info.controls[a]).map((k) => miSlide(k, esc(agValue(k.slice(7))))).join("")}</div>`;
 function miIdentity() {
   const p = ctx.info.profile, i = p.identity, g = p.grounding || {}, asked = g.respondent ? "survey" : "guess", own = i.self_description || {}, none = "<p><small>None saved.</small></p>";
   const stake = (t) => {
@@ -9983,7 +9972,7 @@ function miIdentity() {
   return `<h3>Identity</h3><h4>About ${agSrc("written")}</h4>${miFacts([["Name", esc(i.name)], ["Age", esc(i.age)], ["Background", esc(i.background || "")], ["Traits", esc((i.traits || []).join(", "))], ["Routine", esc(i.routine || "")], ["Home", esc(i.home?.split(":").pop() || "")]])}
     <h4>In their own words ${agSrc(asked)}</h4>${miFacts([["Is", esc(own.actual || "")], ["Wants to be", esc(own.aspire || "")], ["Ought to be", esc(own.ought || "")]])}
     <h4>What's at stake ${agSrc("guess")}</h4><div>${(i.stakes || []).map(stake).join("") || none}</div>
-    <h4>How much each topic matters ${agSrc("guess")}</h4><div>${miKeys("stakes").map((k) => miSlide(k, esc(CTX_TOPICS[k.slice(7)] || ctxCap(k.slice(7))), k.slice(7))).join("")}</div>
+    <h4>How much each topic matters ${agSrc("guess")}</h4><div>${miKeys("stakes").map((k) => miSlide(k, esc(CTX_TOPICS[k.slice(7)] || ctxCap(k.slice(7))))).join("")}</div>
     <h4>Big Five ${agSrc(asked)}</h4>${miTraits()}<h4>Values ${agSrc(asked)}</h4>${miValues()}
     <h4>Worldview ${agSrc("guess")}</h4>${agBars([...agRanked(p.kahan), ["Institution trust", p.institutional_trust]])}
     <h4>Survey respondent${g.respondent ? ` ${esc(g.respondent)}` : ""}</h4>${g.respondent ? miFacts(about.map(([k, v]) => [esc(ctxCap(k)), esc(typeof v === "number" ? +v.toFixed(2) : v)])) : none}
@@ -10045,7 +10034,7 @@ function kgDraw() {
   $("mi-doc").querySelectorAll("th").forEach((th, i) => { if (i === by) th.setAttribute("aria-sort", way > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
   $("mi-doc").querySelector("tbody").innerHTML = rows.map((r) => `<tr${table === "link" ? "" : ` data-kg="${esc(r)}" class="${r === kg.at ? "on" : ""}"`}>${cols.map((c, i) => {
     const o = c[2] || {}, text = esc(show(c, r)), to = o.to === undefined ? i ? null : r : r[o.to];
-    return `<td class="${o.num ? "num" : ""}${o.wide ? " wide" : ""}">${to ? `<button type="button" data-kg="${esc(to)}" title="${text}">${text}</button>` : text}</td>`;
+    return `<td class="${o.num ? "num" : ""}${o.wide ? " wide" : ""}">${to ? `<button type="button" data-kg="${esc(to)}">${text}</button>` : text}</td>`;
   }).join("")}</tr>`).join("");
 }
 function kgPick(id) {
@@ -10070,9 +10059,9 @@ function kgRecord(id) {
   $("kg-side").scrollTop = 0;
 }
 
-function ctxSlide(key, label, title, cls = "", saved = ctx.info.controls[key], id = `ctx-${key}`) {
+function ctxSlide(key, label, cls = "", saved = ctx.info.controls[key], id = `ctx-${key}`) {
   const was = saved.toFixed(2);
-  return `<div class="ctx-slide ${cls}" data-key="${esc(key)}"><label for="${esc(id)}" title="${esc(title)}">${label}</label>
+  return `<div class="ctx-slide ${cls}" data-key="${esc(key)}"><label for="${esc(id)}">${label}</label>
     <input id="${esc(id)}" type="range" min="0" max="1" step="0.01"><output for="${esc(id)}"></output><button class="w-link" type="button" data-ctx-undo aria-label="Put back ${was}" title="Put back ${was}">↺</button></div>`;
 }
 const MI_DATA = {"identity.json": () => miIdentity(), "relations.json": () => miRelations(), "knowledge.jsonl": () => miKnowledge(), ...Object.fromEntries(Object.keys(KG_TABLES).map((t) => [kgPath(t), kgPage]))};
@@ -10099,16 +10088,16 @@ function miBlocks(text) {
   });
 }
 const miInline = (text) => esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
-function miSlide(key, label, title, note = "") {
+function miSlide(key, label, note = "") {
   const still = ctx.info.moves[key] ? "" : "no effect on stance";
-  return ctxSlide(key, `${label}${note || still ? `${key.startsWith("trust.") ? "<br>" : ""}<small>${[note, still].filter(Boolean).join(" · ")}</small>` : ""}`, title);
+  return ctxSlide(key, `${label}${note || still ? `${key.startsWith("trust.") ? "<br>" : ""}<small>${[note, still].filter(Boolean).join(" · ")}</small>` : ""}`);
 }
 function miSection(title, note, rows, cls = "") {
   return rows.length ? `<h4>${title}</h4>${note ? `<p><small>${note}</small></p>` : ""}<div class="${cls}">${rows.join("")}</div>` : "";
 }
 const miTrust = (keys) => keys.map((key) => {
   const first = +key.slice(6), a = ctx.info.arguments[first], points = ctx.info.now.evidence.find((e) => e.members[0] === first).members.map((i) => ctx.info.arguments[i].claim);
-  return miSlide(key, `${agSide(a.polarity)} · ${esc(ctxWhen(a.t))}`, `Trust in ${a.source_person}, ${ctxWhen(a.t)}`, `${a.trust == null ? "trust not recorded · " : ""}${points.map(esc).join(" · ")}`);
+  return miSlide(key, `${agSide(a.polarity)} · ${esc(ctxWhen(a.t))}`, `${a.trust == null ? "trust not recorded · " : ""}${points.map(esc).join(" · ")}`);
 });
 function miText(path) {
   const {info, written, saved} = ctx, data = {...info.written, ...written}[path], own = saved[path] || "", at = own.indexOf("## My notes");
@@ -10125,7 +10114,7 @@ function miSlots(path, blocks) {
 function miLine(b, key) {
   if (!key) return miInline(b.text);
   const [, text, side, who] = b.text.match(/^(.*) \((for|against), [\d.]+(?:, heard from (.*))?\)$/) || [], cause = b.text.replace(/ \(sure [\d.]+\)$/, ""), began = ctx.info.profile.reasons.find((r) => r.claim === ctx.info.arguments[key.slice(7)]?.claim);
-  return text ? miSlide(key, esc(text), text, `${agSide(side === "for" ? 1 : -1)}${who ? ` · heard from ${esc(who)}` : ""}${began && began.start !== began.strength ? ` · started at ${began.start.toFixed(2)}` : ""}`) : miSlide(key, esc(cause), cause);
+  return text ? miSlide(key, esc(text), `${agSide(side === "for" ? 1 : -1)}${who ? ` · heard from ${esc(who)}` : ""}${began && began.start !== began.strength ? ` · started at ${began.start.toFixed(2)}` : ""}`) : miSlide(key, esc(cause));
 }
 function miDoc() {
   const path = ctx.note, d = ctx.info, box = $("mi-doc"), data = d.written[path], whole = MI_DATA[path];
@@ -10148,7 +10137,7 @@ function miDoc() {
   const cut = blocks.findIndex((b) => b.text === "My notes");
   if (trust) html.splice(cut < 0 ? html.length : cut, 0, trust);
   const rest = [...miKeys("reason"), ...miKeys("cause")].filter((k) => miHome(k) === path && !placed.has(k));
-  box.innerHTML = html.join("") + miSection("More sliders", "", rest.map((k) => { const t = d.arguments[k.slice(7)]?.claim || k; return miSlide(k, esc(t), t); })) || `<p><small>This file is empty.</small></p>`;
+  box.innerHTML = html.join("") + miSection("More sliders", "", rest.map((k) => miSlide(k, esc(d.arguments[k.slice(7)]?.claim || k)))) || `<p><small>This file is empty.</small></p>`;
   ctxPaint(); miWords();
 }
 function miWords() {
@@ -10222,25 +10211,24 @@ function modelDraw() {
     const cells = (ctx.spent?.cells || []).filter((c) => c[0] === ctxAgent() && !["judge", "embed"].includes(c[1]) && c[4]);
     const used = useBy(cells.map((c) => ({model: c[4], tokens: c[5], calls: c[6], secs: c[7]})), "model");
     box.innerHTML = `<h3>Model</h3>${used.map(([n, cs]) => `${fold(`model:${n}`, `${maker(n)}<span>${esc(n)}</span>`, [["Calls", num(useSum(cs, "calls"))], ["Tokens", num(useSum(cs, "tokens"))], ["Per call", `${(useSum(cs) / useSum(cs, "calls")).toFixed(1)}s`], ...modelSpecs(n)])}`).join("") || "<small>This run recorded no model for them.</small>"}`;
-    for (const dt of box.querySelectorAll("dt")) if (["Window", "Temperature", "Top p", "Top k"].includes(dt.textContent)) dt.title = "Today's setting, the run didn't save its own";
     return;
   }
   const chat = Object.keys(models || {}).filter((n) => models[n].chats), past = use.cells.filter((c) => c.model === ctx.model && !c.embed && !c.est), secs = useSum(past);
-  box.innerHTML = `<h3 title="Used for ${esc(firstName(ctxAgent()))} in new runs. You can change it in the New run form">Model</h3>
+  box.innerHTML = `<h3>Model</h3>
     ${chat.length ? `<div class="ctx-pick"><button type="button" data-ctx-pick aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(ctx.model)}, choose a model">${maker(ctx.model)}${esc(ctx.model)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="convo-menu" role="listbox" aria-label="Models" hidden>${chat.map((n) => `<button class="who-opt" type="button" role="option" data-model="${esc(n)}" aria-selected="${n === ctx.model}" aria-pressed="${n === ctx.model}">${maker(n)}<span>${esc(n)}</span>${n === chosen ? "<small>default</small>" : ""}</button>`).join("")}</span></div>` : name(ctx.model)}
     ${fold("specs", "<span>Specs</span>", [...modelSpecs(ctx.model), ["Speed here", secs ? `${(useSum(past, "out") / secs).toFixed(1)} tokens a second` : "Not tried yet"]])}`;
 }
 function ctxMind(d) {
   if (!Object.keys(ctx.set).length) ctx.set = miKept();
-  Object.assign(ctx, {base: d.now, now: d.now, used: {}, written: {}, saved: {}, kg: null});
+  Object.assign(ctx, {base: d.now, now: d.now, written: {}, saved: {}, kg: null});
   const paths = miPaths(), order = ["me.md", "beliefs.md", "causes.md", "changes.md", "plans.md"], rank = (p) => (order.indexOf(p) + 1 || 9);
-  const file = (path, label) => `<button class="side-row mi-file" type="button" data-mi-file="${esc(path)}" title="${esc(path)}"><span>${esc(label)}</span></button>`;
+  const file = (path, label) => `<button class="side-row mi-file" type="button" data-mi-file="${esc(path)}"><span>${esc(label)}</span></button>`;
   const folders = [...new Set(paths.filter((p) => p.includes("/")).map((p) => p.split("/")[0]))].sort((a, b) => (b === "people") - (a === "people") || a.localeCompare(b));
   const odd = d.older_weights.map((k) => `${k.replace(/_/g, " ")} ${d.now.weights[k]}`).join(", ");
   ctxFrame(`<div class="ctx-body mi-page"><div class="mi-side">${ctxTop()}<nav class="mi-tree" aria-label="${esc(ctxAgent())}'s notes">${miFolder("notes", "notes", [...paths.filter((p) => !p.includes("/")).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((p) => file(p, p)),
       ...folders.map((f) => miFolder(`notes/${f}`, f, paths.filter((p) => p.startsWith(`${f}/`)).sort().map((p) => file(p, p.slice(f.length + 1))), undefined, 1))])}
       ${miFolder("data", "data", [...Object.keys(MI_DATA).filter((f) => !f.includes("/")).map((f) => file(f, f)), miFolder("graph.jsonl", "graph.jsonl", Object.keys(KG_TABLES).map((t) => `<button class="side-row mi-file" type="button" data-mi-file="${kgPath(t)}"><span>${KG_TABLES[t][0]}</span><small></small></button>`), undefined, 1)])}</nav></div>
-    <div class="mi-main" id="mi-main"><div class="mi-head"><div id="mi-head"></div><div class="mi-acts" id="mi-acts"><button class="side-row" type="button" id="ctx-reset" data-ctx-reset title="Back to the run's own values">Reset</button><button class="side-row" type="button" id="ctx-keep" data-mi-keep title="Keep these changes in this browser. The run itself stays as it is.">Save</button></div></div><div class="mi-doc" id="mi-doc" role="region" aria-label="File" tabindex="0"></div></div>
+    <div class="mi-main" id="mi-main"><div class="mi-head"><div id="mi-head"></div><div class="mi-acts" id="mi-acts"><button class="side-row" type="button" id="ctx-reset" data-ctx-reset>Reset</button><button class="side-row" type="button" id="ctx-keep" data-mi-keep>Save</button></div></div><div class="mi-doc" id="mi-doc" role="region" aria-label="File" tabindex="0"></div></div>
     <div class="tn-seen" id="kg-side" hidden></div><div class="pv-result" id="pv-result"><div id="ctx-result" aria-live="polite"></div><div class="ctx-col">
       <div id="pv-model"></div><div id="pv-pushes"></div>
       ${odd ? `<p><small>Weights from an older formula: ${esc(odd)}</small></p>` : ""}</div></div></div>`);
@@ -10266,32 +10254,27 @@ function ctxPaint() {
   for (const b of $("ctx").querySelectorAll("[data-mi-file]")) b.classList.toggle("edited", edited.has(b.dataset.miFile));
   $("ctx-reset").disabled = !n;
   $("ctx-keep").disabled = miSame(ctx.set, miKept());
-  const w = now.weights, at = (key) => ctx.used[key] ?? d.controls[key], care = (a) => now.care[a.topic] ?? 1;
   const rows = now.evidence.map((e, i) => {
-    const a = d.arguments[e.members[0]], part = {heard: e.heard, was: base.evidence[i].push, push: e.push};
-    if (!e.heard) return {...part, label: a.claim, how: agTimes([["strength", at(`reason.${e.members[0]}`)], ["care", care(a)], a.source_role === "seed" ? ["anchoring", w.anchoring] : a.source_role === "self" ? ["own words", 0] : ["uptake", w.uptake]])};
-    const points = 1 - e.members.reduce((left, m) => left * (1 - at(`reason.${m}`) * care(d.arguments[m])), 1);
-    return {...part, label: e.members.length > 1 ? `${firstName(a.source_person)}: ${e.members.length} points` : a.claim, how: `${a.source_person}, ${ctxWhen(a.t)}, ` + agTimes([d.prior ? ["trust weight", 1 + .73 * (at(`trust.${e.members[0]}`) - .5)] : ["trust", at(`trust.${e.members[0]}`)], ["points", points], ["uptake", w.uptake]])};
+    const a = d.arguments[e.members[0]];
+    return {heard: e.heard, was: base.evidence[i].push, push: e.push, label: e.heard && e.members.length > 1 ? `${firstName(a.source_person)}: ${e.members.length} points` : a.claim};
   });
   const own = rows.filter((r) => !r.heard), heard = rows.filter((r) => r.heard), before = Object.fromEntries(base.outcomes.map((o) => [o.name, o.push]));
-  const effects = now.outcomes.map((o) => ({label: `${o.effect > 0 ? "More" : "Less"} ${o.name}`, was: before[o.name] ?? 0, push: o.push, how: agTimes([["change", Math.abs(o.effect)], ["care", o.care]])})).sort((a, b) => Math.abs(b.push) - Math.abs(a.push));
+  const effects = now.outcomes.map((o) => ({label: `${o.effect > 0 ? "More" : "Less"} ${o.name}`, was: before[o.name] ?? 0, push: o.push})).sort((a, b) => Math.abs(b.push) - Math.abs(a.push));
   const sum = (label, list) => ({label, was: list.reduce((a, r) => a + r.was, 0), push: agSum(list)});
-  const groups = [["own", sum("Their reasons", own), own, "each is ln(1 + strength x care x anchoring)"], ["heard", sum("What others said", heard), heard, `each chat is ln(1 + ${d.prior ? "trust weight" : "trust"} x points x uptake)`],
-    ["expected", {label: "Effects they expect", was: base.expected, push: now.expected}, effects, "each is change x care"]].filter(([, , list]) => list.length);
+  const groups = [["own", sum("Their reasons", own), own], ["heard", sum("What others said", heard), heard],
+    ["expected", {label: "Effects they expect", was: base.expected, push: now.expected}, effects]].filter(([, , list]) => list.length);
   const top = Math.max(0.01, ...groups.flatMap(([, all, list]) => [all, ...list]).flatMap((r) => [Math.abs(r.was), Math.abs(r.push)]));
   const open = ctx.open ||= {}, same = base.stance === now.stance, box = $("pv-pushes"), focused = box.contains(document.activeElement) && document.activeElement.dataset.agOpen;
   const total = agSum(now.evidence) + now.expected, totalWas = agSum(base.evidence) + base.expected;
-  const openness = at("big_five.O"), stake = Math.max(0, ...miKeys("stakes").map(at));
-  const made = d.prior ? {anchoring: [w.anchoring, "the same for everyone"], uptake: [w.uptake, `openness and a personal draw of ${d.prior.draw.toFixed(2)}`]} : {anchoring: [.5 + 1.5 * (1 - openness) + stake, `0.5 + 1.5 x (1 − openness ${openness.toFixed(2)}) + highest stake ${stake.toFixed(2)}`], uptake: [.1 + .25 * openness, `0.1 + 0.25 x openness ${openness.toFixed(2)}`]};
-  const weight = ([k, v]) => agRow(CTX_WEIGHTS[k]?.[0] || ctxCap(k), v, base.weights[k], {sign: false, how: [CTX_WEIGHTS[k]?.[1], made[k] && (Math.abs(made[k][0] - v) < .001 ? made[k][1] : "saved by an older formula")].filter(Boolean).join(", ")});
-  const all = Object.entries(w), moving = all.filter(([k]) => d.moves[`weights.${k}`]), quiet = all.filter(([k]) => !d.moves[`weights.${k}`]);
+  const weight = ([k, v]) => agRow(CTX_WEIGHTS[k] || ctxCap(k), v, base.weights[k], {sign: false});
+  const all = Object.entries(now.weights), moving = all.filter(([k]) => d.moves[`weights.${k}`]), quiet = all.filter(([k]) => !d.moves[`weights.${k}`]);
   $("ctx-result").innerHTML = `<div class="ctx-stance"><b>${ctxSigned(now.stance)}</b><span>${esc(ctxCap(now.word))}</span>${same ? "" : `<span class="ctx-was">was ${ctxSigned(base.stance)}, ${esc(base.word)}</span>`}</div>
     ${agScale(now.stance, base.stance)}<div class="ctx-ends"><span>−1 against</span><span>0</span><span>for +1</span></div>`;
   const seen = d.recorded && Math.abs(d.recorded.stance - d.now.stance) > 0.00006;
-  box.innerHTML = `<h3>How it adds up</h3>${groups.map(([key, sum, list, rule]) => `${agPush(sum, top, {how: rule, open: !!open[key], key})}${agFold(open[key], list.map((r) => agPush(r, top)))}`).join("")}
-    ${agRow("Total", total, totalWas, {how: "stance = 2 ÷ (1 + e^−total) − 1"})}${seen ? agRow("Last recorded", d.recorded.stance, d.recorded.stance, {n: 2, how: `${ctxWhen(d.recorded.time)}, the formula or their mind changed after that`}) : ""}
+  box.innerHTML = `<h3>How it adds up</h3>${groups.map(([key, sum, list]) => `${agPush(sum, top, {open: !!open[key], key})}${agFold(open[key], list.map((r) => agPush(r, top)))}`).join("")}
+    ${agRow("Total", total, totalWas)}${seen ? agRow("Last recorded", d.recorded.stance, d.recorded.stance, {n: 2}) : ""}
     <h3>Weights ${agSrc("guess")}</h3>${moving.map(weight).join("")}${quiet.length ? `${agRow("No effect", 0, 0, {open: !!open.quiet, key: "quiet"}).replace(/<span class="ctx-num">.*?<\/span>/, "")}${agFold(open.quiet, quiet.map(weight))}` : ""}
-    <h3>Topic care</h3>${Object.entries(now.care).sort((a, b) => b[1] - a[1]).map(([k, v]) => agRow(CTX_TOPICS[k] || ctxCap(k), v, base.care[k], {n: 2, sign: false, how: "the same as its stake", bar: `<span class="pv-bar"><i style="--c:var(--muted);left:0;width:${v * 100}%"></i></span>`})).join("")}`;
+    <h3>Topic care</h3>${Object.entries(now.care).sort((a, b) => b[1] - a[1]).map(([k, v]) => agRow(CTX_TOPICS[k] || ctxCap(k), v, base.care[k], {n: 2, sign: false, bar: `<span class="pv-bar"><i style="--c:var(--muted);left:0;width:${v * 100}%"></i></span>`})).join("")}`;
   if (focused) box.querySelector(`[data-ag-open="${focused}"]`)?.focus({preventScroll: true});
 }
 async function ctxCompute() {
@@ -10300,7 +10283,7 @@ async function ctxCompute() {
   const key = ctx.key, d = await ctxGet("mind", {agent: ctxAgent(), from: ctx.from, set: JSON.stringify(ctx.set)});
   ctx.busy = false;
   if (ctx.key === key) {
-    if (d.error) toast(d.error); else { Object.assign(ctx, {now: d.now, used: d.changes, written: d.written}); ctxPaint(); miWords(); }
+    if (d.error) toast(d.error); else { Object.assign(ctx, {now: d.now, written: d.written}); ctxPaint(); miWords(); }
   }
   if (ctx.again) { ctx.again = false; if (ctx.tab === "mind" && ctxAgent() && ctx.now) ctxCompute(); }
 }
@@ -10402,7 +10385,7 @@ function loMain(problem) {
     if (!loCount(kind)) body = empty(`This run saved no prompt of this kind${lo.agent ? ` for ${esc(lo.agent)}` : ""}.`);
     else if (!call?.sections) body = empty(call?.error ? esc(call.error) : "Loading…");
     else {
-      head += `<span class="lo-from" title="${esc(call.model || "")}">${call.agent ? `<i style="--who:${agentColor(call.agent)}">${loFace(call.agent)}</i>${esc(call.agent)} · ` : ""}${esc(ctxWhen(call.time))}${call.model ? ` · ${maker(call.model)} ${esc(call.model)}` : ""}</span>
+      head += `<span class="lo-from">${call.agent ? `<i style="--who:${agentColor(call.agent)}">${loFace(call.agent)}</i>${esc(call.agent)} · ` : ""}${esc(ctxWhen(call.time))}${call.model ? ` · ${maker(call.model)} ${esc(call.model)}` : ""}</span>
         <span class="lo-turn"><button class="side-row side-fold" type="button" data-lo-step="-1" aria-label="Earlier prompt"${lo.at ? "" : " disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><span>${num(lo.at + 1)} of ${num(lo.calls.length)}</span><button class="side-row side-fold" type="button" data-lo-step="1" aria-label="Later prompt"${lo.at < lo.calls.length - 1 ? "" : " disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span>`;
       body = `<div class="mi-doc lo-doc" tabindex="0" role="region" aria-label="Prompt"><h3>${title}</h3>${loDoc(call.sections)}</div>${call.answer ? `<div class="lo-answer" tabindex="0" role="region" aria-label="The model's answer"><h4>The model answered</h4><pre>${esc(loAnswer(call.answer.trim()))}</pre></div>` : `<div class="lo-answer"><h4>No answer was saved</h4></div>`}`;
     }
@@ -10423,7 +10406,7 @@ function loSide() {
   const [, text, kind, files, given, asked] = dtStep(+ctx.dt), side = $("dt-side"), tag = dtTag(kind), helper = CTX_LOOPS[ctx.tab].flat || LP_HELPERS.includes(kind);
   side.innerHTML = `<h3>About this prompt</h3><p>${text}${tag && ` <span class="pv-src">${tag}</span>`}</p>
     ${given ? `<h3>What goes in and out</h3>${miFacts([["Asked of", helper ? "A helper, not the agent" : "The agent"], ["Gets", ctxCap(given)], ["Answers", ctxCap(asked)]])}` : ""}
-    ${Object.keys(files).length ? `<h3>Files it uses</h3><dl class="lo-files">${Object.keys(LP_FOLDERS).filter((f) => files[f]).map((f) => `<dt>${LP_FOLDERS[f]}</dt>${Object.entries(files[f]).map(([name, modes]) => `<dd title="${esc(`${name}: ${LP_FILES[name]}`)}">${esc(name)}</dd><dd>${LP_MODES[modes]}</dd>`).join("")}`).join("")}</dl>` : ""}`;
+    ${Object.keys(files).length ? `<h3>Files it uses</h3><dl class="lo-files">${Object.keys(LP_FOLDERS).filter((f) => files[f]).map((f) => `<dt>${LP_FOLDERS[f]}</dt>${Object.entries(files[f]).map(([name, modes]) => `<dd>${esc(name)}</dd><dd>${LP_MODES[modes]}</dd>`).join("")}`).join("")}</dl>` : ""}`;
   side.scrollTop = 0;
 }
 function ctxLoops() {

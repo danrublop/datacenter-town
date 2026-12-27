@@ -2,6 +2,7 @@
 import functools
 import glob
 import json
+import math
 import os
 import random
 import statistics
@@ -15,6 +16,9 @@ STRENGTHS = (0, 1, 3)
 IDEOLOGY = {"Very liberal": 1, "Liberal": 2, "Moderate": 3, "Conservative": 4, "Very conservative": 5}
 EDUCATION = {"College graduate/some postgrad": 0.5, "Postgraduate": 1.0}
 AGE_SPAN = 15
+START_ODDS, START_SLOPE = 1.4, 0.5
+CAP_SLOPE = 0.25
+MET_HALF = 5
 
 
 def settings(sim_folder=None):
@@ -55,6 +59,30 @@ def similarity(p, q):
 
 def starting_trust(p, q, strength=1):
     return round(max(0.2, min(0.8, logistic(strength * (trust_propensity(p) + 0.8 * similarity(p, q))))), 4)
+
+
+def _drawn(p, *when):
+    """0..1, the same each time it is asked about the same resident, run seed and moment."""
+    return random.Random("|".join(map(str, (p.weights.prior["draw_seed"], p.identity.name, *when)))).random()
+
+
+def _outgoing(p):
+    return p.weights.prior["persona_strength"] * z("E", p.disposition.big_five["E"])
+
+
+def walks_up(p, other, slot):
+    """Whether someone this outgoing goes over to `other` in this stretch of the day."""
+    return _drawn(p, "start", other, slot) < logistic(START_ODDS + START_SLOPE * _outgoing(p))
+
+
+def chats_a_day(p, other, day, cap):
+    """How many talks with `other` they are up for that day: `cap` for the average person, the fraction settled by a draw."""
+    return math.floor(cap * math.exp(CAP_SLOPE * _outgoing(p)) + _drawn(p, "cap", other, day))
+
+
+def partner_weight(p, other, met):
+    """How drawn they are to `other`: trust, up to doubled by how often they have talked."""
+    return p.relations.people.get(other, {}).get("trust", 0.5) * (1 + met / (met + MET_HALF))
 
 
 @functools.lru_cache(None)

@@ -8,6 +8,7 @@ not measured. Home and family are left null: the v2 town map is not designed.
 """
 import json
 import os
+import re
 
 from .causal import ROOT, CausalGraph, Link
 from .engine import starting_weights, stance
@@ -233,6 +234,14 @@ TWIN_NOTE = ("Big Five, value ratings (24 Agentic and Communal Values items + gr
              "Big Five to weights. Home/family left null until the v2 town map exists.")
 
 
+NO_ANSWER = re.compile(r"\s*(please (describe|write)\b.*|\W*|n\W?a\W*|(none|nothing|no answer|idk)\W*)", re.I | re.S)
+
+
+def answered(words):
+    """A respondent's own words, with any question that got its instructions or a placeholder back left empty."""
+    return {k: "" if NO_ANSWER.fullmatch(text) else text for k, text in words.items()}
+
+
 def build(name):
     with open(os.path.join(V1, name, "bootstrap_memory", "scratch.json")) as f:
         s = json.load(f)
@@ -242,7 +251,7 @@ def build(name):
     twin = json.load(open(TWIN)).get(name) if os.path.exists(TWIN) else None
     grounding, words, note = {}, None, NOTE
     if twin:
-        big_five, values, words, note = twin["big_five"], twin["values"], twin["own_words"], TWIN_NOTE
+        big_five, values, words, note = twin["big_five"], twin["values"], answered(twin["own_words"]), TWIN_NOTE
         grounding = {"dataset": json.load(open(TWIN))["_source"], "respondent": twin["pid"],
                      **{k: twin[k] for k in ("age_band", "sex", "education", "employment", "party", "ideology",
                                              "region", "household", "risk_aversion", "trust_game_sent",

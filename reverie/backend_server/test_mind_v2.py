@@ -730,7 +730,7 @@ def test_one_cause_moves_a_reflection_only_once():
 
 def test_a_note_counts_only_when_it_quotes_someone_and_trust_moves_only_on_their_words():
   said = "The company already broke its promise in Riverton"
-  chats = [NS(object="Maya Okonkwo", embedding_key="", filling=[["Maya Okonkwo", said + "."], ["Tom Whitaker", "The racket will ruin us all."]])]
+  chats = [NS(object="Maya Okonkwo", embedding_key="", created=datetime(2023, 2, 13, 7), filling=[["Maya Okonkwo", said + "."], ["Tom Whitaker", "The racket will ruin us all."]])]
   for note, counts in ((f'She said "{said}"', True), ("She admits the company breaks promises", False), ('I said "The racket will ruin us all"', False)):
     trust = {"trust": [{"because": note, "why": "she was open", "trust": "a bit more"}]}
     gov, log, asked, _ = _think(trust, {}, chats=chats, notes=note)
@@ -742,7 +742,7 @@ def test_the_trust_history_in_a_persons_file_is_not_the_residents_own_note():
   b, said = bridge(), "The company already broke its promise in Riverton"
   gov = b.govs["Tom Whitaker"]
   gov._log("trust", "L2", "Maya Okonkwo", 0.5, 0.515, reason=f"a bit more: w [because: {said}]")
-  chats = [NS(object="Maya Okonkwo", embedding_key="", filling=[["Maya Okonkwo", said + "."]])]
+  chats = [NS(object="Maya Okonkwo", embedding_key="", created=datetime(2023, 2, 13, 7), filling=[["Maya Okonkwo", said + "."]])]
   _, _, asked, _ = _think({}, {}, chats=chats, b=b)
   assert said not in asked[0][0] and asked[0][1]["my_reasons"]["items"]["properties"]["because"]["enum"] == [SIX["fact"]]
 
@@ -923,6 +923,181 @@ def test_b7_a_failed_v2_turn_stops_instead_of_falling_back():
   finally:
     rgp.ChatGPT_safe_generate_response_OLD = saved
   raise AssertionError("a broken v2 turn fell back to the v1 prompt")
+
+
+NUDGE = "You haven't thought over "
+
+
+def _moments(kind, script, news=None, chat=None, felt=None, rated=None, night=False):
+  """Tom's desk pages for one moment and the row logged for it, after an 8:00 news item and an 8:30 talk with Maya, if given."""
+  b, pages, lines = bridge(), [], iter(script)
+  def ask(prompt, format=None, **kw):
+    if format:
+      return "{}"
+    pages.append(prompt)
+    return next(lines)
+  hook, tom, at = DeskHook(b, ask, lambda t: [t.count("bill"), 0.01], ask_fast=ask), _persona("Tom Whitaker"), datetime(2023, 2, 13, 8, 30)
+  b.embed = hook.embed
+  if news:
+    b.add_news("Tom Whitaker", news, "You read in the local paper: " + RATE)
+  if chat:
+    tom.a_mem.seq_chat = [NS(object=chat, embedding_key="", created=at, filling=[[chat, "Bills will rise."]])]
+  if felt is not None:
+    hook.felt["Tom Whitaker"] = (felt, at, 60)
+  if rated is not None:
+    b.remember_told("Tom Whitaker", {"heard": [{"speaker": chat, "claim": "bills rise", "line": "Bills will rise.", "convinced": rated}]},
+                    {chat: ["Bills will rise."], "Tom Whitaker": ["Hm."]}, at)
+  if night:
+    b.graphs["Tom Whitaker"].add("reflection:x", "memory", "I thought about it.", [0, 1], created="2023-02-13 08:45:00", reflects_on="Maya Okonkwo")
+  hook._moment(kind, tom, hook._situation(tom, "You have some free time."), 2)
+  return pages, json.loads(open(os.path.join(b.folder, "Tom Whitaker", "desk.jsonl")).readlines()[-1])
+
+
+def test_a_free_moment_says_what_has_not_been_thought_over_and_logs_it():
+  read = "what the paper said this morning"
+  for kind in ("free", "morning"):
+    pages, row = _moments(kind, ["continue"], news="2023-02-13 08:00:00")
+    assert NUDGE + read + "." in pages[0] and row["nudge"] == NUDGE + read + "." and row["reflected"] is False
+  pages, row = _moments("free", ["reflect: six percent is a lot", "continue"], news="2023-02-13 08:00:00")
+  assert NUDGE in pages[0] and NUDGE not in pages[1] and row["reflected"] is True
+  assert NUDGE + "what the paper said yesterday." in _moments("free", ["continue"], news="2023-02-12 08:00:00")[0][0]
+  for quiet in ({}, {"news": "2023-02-13 08:00:00", "night": True}):
+    pages, row = _moments("free", ["continue"], **quiet)
+    assert NUDGE not in pages[0] and row["nudge"] is None
+  pages, row = _moments("meet", ["continue"], news="2023-02-13 08:00:00")
+  assert NUDGE not in pages[0] and "nudge" not in row
+
+
+def test_a_heated_or_telling_talk_is_worth_thinking_over_and_an_ordinary_one_is_not():
+  maya = "Maya Okonkwo"
+  for talk, shown in (({"felt": emotion.STIRRED_AT}, True), ({"felt": emotion.STIRRED_AT - 0.01}, False), ({"rated": 0.8}, True),
+                      ({"rated": 0.0}, True), ({"rated": 0.5}, False), ({}, False), ({"felt": 0.9, "night": True}, False)):
+    assert (NUDGE + f"your talk with {maya}." in _moments("free", ["continue"], chat=maya, **talk)[0][0]) is shown, talk
+  both = _moments("free", ["continue"], news="2023-02-13 08:00:00", chat=maya, felt=0.9)[0][0]
+  assert NUDGE + f"what the paper said this morning, or your talk with {maya}." in both
+
+
+def test_survey_instructions_are_not_a_residents_own_words():
+  from mind import seed_personas
+  words = {"actual": "I am a normal person who works", "aspire": "Please describe the type of person you aspire to be. Please write at least 3 sentences.",
+           "ought": " N/A "}
+  assert seed_personas.answered(words) == {"actual": words["actual"], "aspire": "", "ought": ""}
+  for name in TOWN:
+    own = Persona.load(os.path.join(seed_personas.OUT, name)).identity.self_description
+    assert own == seed_personas.answered(own) == seed_personas.build(name).identity.self_description, name
+
+
+def _town(extraversion, strength=1, met=(), trust=None):
+  """Tom at the square with this Extraversion, Maya and Luis there too, and his desk hook, which always says talk."""
+  b = MindBridge(["Tom Whitaker", "Maya Okonkwo", "Luis Hernandez"], tempfile.mkdtemp(), chosen={"persona_strength": strength, "draw_seed": 0})
+  tom = b.govs["Tom Whitaker"].p
+  tom.disposition.big_five["E"] = extraversion
+  for other, x in (trust or {}).items():
+    tom.relations.people[other]["trust"] = x
+  hook, people = DeskHook(b, lambda p: "", lambda t: [1, 0]), {}
+  hook.decide_talk = lambda *_: True
+  for name in b.govs:
+    q = people[name] = _persona(name)
+    q.name, q.desk_hook = name, hook
+    q.scratch.chatting_with, q.scratch.planned_path = None, []
+    q.a_mem.kw_to_chat = {}
+  for other, n in dict(met).items():
+    people["Tom Whitaker"].a_mem.kw_to_chat[other.lower()] = [NS(created=datetime(2023, 2, 1))] * n
+  return people, hook
+
+
+def _seen(*names):
+  return {f"{n} is here": {"curr_event": NS(subject=n), "events": [], "thoughts": []} for n in names}
+
+
+def _starts(extraversion, strength=1, chats=0, days=300, cap=2):
+  """How often in `days` mornings Tom walks up to Maya, after `chats` talks with her that day."""
+  from datetime import timedelta
+  from persona.cognitive_modules import plan
+  people, _ = _town(extraversion, strength)
+  tom, saved, n = people["Tom Whitaker"], plan.CHATS_PER_DAY, 0
+  plan.CHATS_PER_DAY = cap
+  try:
+    for day in range(days):
+      tom.scratch.curr_time = datetime(2023, 2, 13, 9) + timedelta(days=day)
+      tom.a_mem.kw_to_chat["maya okonkwo"] = [NS(created=tom.scratch.curr_time)] * chats
+      n += bool(plan._should_react(tom, _seen("Maya Okonkwo")["Maya Okonkwo is here"], people))
+  finally:
+    plan.CHATS_PER_DAY = saved
+  return n / days
+
+
+def test_extraverts_walk_up_more_often_and_may_chat_more_in_a_day():
+  quiet, usual, outgoing = (_starts(e) for e in (0.1, 0.4684, 0.9))
+  assert quiet + 0.05 < usual < outgoing - 0.03 and outgoing < 1, (quiet, usual, outgoing)
+  assert _starts(0.1, 3) < quiet and _starts(0.1, 0) == _starts(0.9, 0)
+  assert _starts(0.1, chats=2) == 0 < _starts(0.9, chats=2) and _starts(0.4684, chats=2) == 0
+  assert _starts(0.1, chats=1) < quiet and _starts(0.9, chats=9, cap=None) == outgoing
+
+
+def test_a_missed_moment_is_not_tried_again_every_step():
+  people, hook = _town(0.1)
+  tom, slots = people["Tom Whitaker"], []
+  for half_hour in (datetime(2023, 2, 13, h, m) for h in range(8, 20) for m in (0, 30)):
+    draws = set()
+    for second in range(0, 60, 10):
+      tom.scratch.curr_time = half_hour.replace(second=second)
+      draws.add(hook.walks_up(tom, "Maya Okonkwo"))
+    assert len(draws) == 1
+    slots += draws
+  assert set(slots) == {True, False}
+
+
+def test_a_partner_is_picked_by_trust_and_how_often_they_met():
+  import random
+  from persona.cognitive_modules import plan
+  def share(**kw):
+    people, _ = _town(0.5, **kw)
+    random.seed(1)
+    seen = _seen("Maya Okonkwo", "Luis Hernandez")
+    return sum(plan._choose_retrieved(people["Tom Whitaker"], dict(seen))["curr_event"].subject == "Maya Okonkwo" for _ in range(2000)) / 2000
+  even = {"Maya Okonkwo": 0.5, "Luis Hernandez": 0.5}
+  assert abs(share(trust=even) - 0.5) < 0.04
+  assert abs(share(trust={"Maya Okonkwo": 0.8, "Luis Hernandez": 0.2}) - 0.8) < 0.04
+  assert abs(share(trust=even, met={"Maya Okonkwo": 5}) - 0.6) < 0.04
+
+
+def test_a_run_without_seeded_priors_keeps_the_old_way_of_meeting():
+  people, hook = _town(0.1)
+  hook.bridge.govs["Tom Whitaker"].p.weights.prior = None
+  assert hook.walks_up(people["Tom Whitaker"], "Maya Okonkwo") and hook.chats_a_day(people["Tom Whitaker"], "Maya Okonkwo", 2) == 2
+  assert hook.partner_weights(people["Tom Whitaker"], ["Maya Okonkwo", "Luis Hernandez"]) is None
+
+
+def test_how_you_talk_carries_disagreement_and_follow_through():
+  def said(**big_five):
+    b = bridge()
+    b.govs["Tom Whitaker"].p.disposition.big_five.update(big_five)
+    hook = DeskHook(b, lambda p: "{}", lambda t: [t.count("noise"), 0.01])
+    hook.turn_memories = lambda *a, **k: ""
+    task = hook.turn_prompt(_persona("Tom Whitaker"), "Maya Okonkwo", [["Maya Okonkwo", "The noise will be fine."]], {}).split("## Your turn")[1]
+    return next(l for l in task.splitlines() if l.startswith("How you talk: "))
+  assert "push back" in said(A=0.3) and "soften" in said(A=0.95) and "disagree" not in said(A=0.7255, C=0.95)
+  assert "promise" in said(C=0.95) and "check" in said(C=0.95) and "loose" in said(C=0.4)
+  assert not any(c.isdigit() for c in said(A=0.3, C=0.95))
+
+
+def test_a_conscientious_resident_is_reminded_at_night_of_its_own_open_promises():
+  owed = "I promised: bring the noise report"
+  for c, reminded in ((0.95, True), (0.7337, False), (0.3, False)):
+    b, asked = bridge(), []
+    b.govs["Tom Whitaker"].p.disposition.big_five["C"] = c
+    ask = lambda p, asked=asked, **kw: asked.append(p) or (json.dumps({"settled": [], "new": [], "my_reasons": []}) if kw.get("format") else "I keep thinking about the noise.")
+    hook, g = DeskHook(b, ask, lambda t: [t.count("noise"), 0.01], ask_fast=ask), b.graphs["Tom Whitaker"]
+    for k, (text, kind, by) in enumerate(((owed, "promise", "I"), ("Maya Okonkwo promised: show the math", "promise", "Maya Okonkwo"))):
+      g.add(f"ledger:Maya Okonkwo:2023-02-12:{k}", "memory", text, [k, 1], created="2023-02-12 23:00:00")
+      g.nodes[f"ledger:Maya Okonkwo:2023-02-12:{k}"].update(id=f"ledger:{k}", ledger_with="Maya Okonkwo", ledger_kind=kind, by=by)
+    chat = NS(node_id="c1", object="Maya Okonkwo", created=datetime(2023, 2, 13, 11), filling=[["Maya Okonkwo", "No numbers yet."]])
+    hook.nightly(NS(scratch=NS(name="Tom Whitaker", curr_time=datetime(2023, 2, 14)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
+    assert len(asked) == 2
+    for prompt in asked:
+      line = [l for l in prompt.splitlines() if l.startswith("You keep your word")]
+      assert bool(line) is reminded and all("bring the noise report" in l and "show the math" not in l for l in line), prompt
 
 
 if __name__ == "__main__":

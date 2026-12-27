@@ -84,6 +84,8 @@ class Desk:
                   "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet")]
         if v2.ON and s.get("so_far"):
             lines.append(s["so_far"])
+        if s.get("nudge") and not any(cmd.startswith("reflect") for cmd, _ in done):
+            lines.append(s["nudge"])
         lines.append("")
         if mind:
             lines += ["Comes to mind:"] + [f"- ({m['ago']}) {m['text']}" for m in mind] + [""]

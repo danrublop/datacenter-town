@@ -771,7 +771,9 @@ def _choose_retrieved(persona, retrieved):
         and curr_event.subject != persona.name): 
       priority += [rel_ctx]
   if priority: 
-    return random.choice(priority)
+    hook = getattr(persona, "desk_hook", None)
+    weights = hook and hook.partner_weights(persona, [c["curr_event"].subject for c in priority])
+    return random.choices(priority, weights)[0]
 
   # Skip idle. 
   for event_desc, rel_ctx in retrieved.items(): 
@@ -826,7 +828,13 @@ def _should_react(persona, retrieved, personas):
     if target_persona.scratch.chatting_with_buffer.get(init_persona.name, 0) > 0:
       return False   # v2: they just chose not to talk to you
 
-    if CHATS_PER_DAY is not None and chats_today(init_persona, target_persona) >= CHATS_PER_DAY:
+    hook, cap = getattr(init_persona, "desk_hook", None), CHATS_PER_DAY
+    if hook:
+      cap = hook.chats_a_day(init_persona, target_persona.name, cap)
+    if cap is not None and chats_today(init_persona, target_persona) >= cap:
+      return False
+
+    if hook and not hook.walks_up(init_persona, target_persona.name):
       return False
 
     if generate_decide_to_talk(init_persona, target_persona, retrieved): 
