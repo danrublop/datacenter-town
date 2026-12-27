@@ -10,9 +10,16 @@ for (const [gap, fits] of [[17, false], [40, true]]) {
   assert.equal(size(dots[4]) === 14, fits, "dots shrink only when they would touch");
   assert.ok(Math.abs(size(dots[4]) / size(dots[2]) - Math.sqrt(3)) < 1e-9, "dots shrink together, so their sizes still compare");
 }
-const group = new Function(`${part(/const MIND_PARTS = [\s\S]*?\};/)}\n${part(/const MIND_GROUPS = .*/)}\n${part(/const mindKind = .*/)}\n${part(/const mindGroup = .*/)}\nreturn (x) => MIND_GROUPS[mindGroup(x)];`)();
-assert.deepEqual([{id: "topic.water"}, {id: "reason.0"}, {id: "reason.3", who: "Maya"}, {id: "effect.noise"}, {id: "care.water"}, {id: "stakes.water"}, {id: "anchoring"}, {id: "trust"}, {id: "big_five.C"}, {id: "worldview"}].map(group),
-  ["Topics", "Reasons", "Heard", "Effects", "Care", "Weights", "Weights", "Weights", "Traits", "Unused"], "every part is listed under its kind");
+const group = new Function(`${part(/const MIND_PARTS = [\s\S]*?\};/)}\n${part(/const MIND_GROUPS = .*/)}\n${part(/const mindGroup = .*/)}\nreturn (x) => MIND_GROUPS[mindGroup(x)];`)();
+assert.deepEqual([{id: "topic.water"}, {id: "reason.0"}, {id: "reason.3", who: "Maya"}, {id: "effect.noise"}, {id: "stakes.water"}, {id: "anchoring"}, {id: "trust"}, {id: "big_five.O"}].map(group),
+  ["Topics", "Reasons", "Heard", "Effects", "Care", "Weights", "Weights", "Traits"], "every part is listed under its kind");
+const mindShown = new Function("mind", `${part(/function mindShown\([\s\S]*?\n\}/)}\nreturn mindShown;`);
+const parts = {dots: [["stance", 0], ["reason.0", 1], ["trust", 0], ["effect.noise", 0]].map(([id, swing]) => ({id, swing})), peaks: [{id: "trust", swing: 1}], feeds: [["reason.0", "stance"], ["effect.noise", "stance"]]};
+for (const [open, ids] of [[null, ["stance", "reason.0", "trust"]], ["effect.noise", ["stance", "reason.0", "trust", "effect.noise"]]]) {
+  const shown = mindShown({open})(parts);
+  assert.deepEqual(shown.dots.map((x) => x.id), ids, "a part shows if it moves the score at any time in the run, or is open");
+  assert.equal(shown.feeds.length, ids.length - 2, "no line goes to a hidden part");
+}
 const pushes = (net) => Object.fromEntries(["water", "bills", "jobs_tax", "noise_property", "developer", "environment"].map((t, i) => [t, {reasons: net[i], heard: .1, causes: -.1}]));
 const agents = [{name: "A", pushes: pushes([-.5, -1, .8, 0, .2, -.3])}, {name: "B", pushes: pushes([0, 0, 2, 0, 0, 0])}];
 const bars = new Function("mindThen", "openAgent", `const view = "run", esc = String, info = String, INFO = {pushes: () => ""}, tipTable = () => "", mindHead = () => "", stanceTrackHtml = (mark) => mark;

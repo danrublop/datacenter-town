@@ -86,7 +86,7 @@ class ContextTests(SimpleTestCase):
     self.assertEqual(list(tom["trust"]), [MAYA])
     self.assertAlmostEqual(sum(x["push"] for x in tom["points"]), sum(sum(x.values()) for x in tom["pushes"].values()), places=12)
     self.assertEqual([(x["who"], x["trust"]) for x in tom["points"] if x["part"] == "heard"], [(MAYA, .3)] * 2)
-    self.assertEqual((tom["trust"][MAYA], set(tom["care"]), round(tom["stance"], 4)), (0.5, set(tom["pushes"]), tom["recorded"]))
+    self.assertEqual((tom["trust"][MAYA], round(tom["stance"], 4)), (0.5, tom["recorded"]))
     older = {n: round(context._stance(context.topic_pushes(self.layers.Persona.load(f"storage/run/minds/{n}"), "run")), 4) for n in (TOM, MAYA)}
     Path("storage/run/minds/stances.jsonl").write_text(json.dumps({"time": "t", "stance": older}) + "\n")
     d = self.get(context.context_minds)[1]
@@ -216,14 +216,14 @@ class ContextTests(SimpleTestCase):
         self.assertAlmostEqual(math.tanh(dots["stance"]["push"] / 2), dots["stance"]["value"], places=12)
         for t, push in topics.items():
           self.assertAlmostEqual(push, sum(x["push"] for k, x in dots.items() if k.startswith(("reason.", "effect.")) and x["topic"] == t), places=12)
-          self.assertEqual({dots[f"stakes.{t}"]["push"], dots[f"care.{t}"]["push"]}, {push})
+          self.assertEqual(dots[f"stakes.{t}"]["push"], push)
         self.assertFalse([k for k in dots if k.startswith("values.")])
         self.assertAlmostEqual(dots["big_five.O"]["push"], dots["anchoring"]["push"] + dots["uptake"]["push"], places=12)
 
   def test_shared_parts_sit_in_the_same_place_for_everyone(self):
     at = lambda dots: {k: x["at"] for k, x in dots.items() if not k.startswith("reason.")}
     tom, run = at(self.dots()), at(self.dots(formula="run"))
-    self.assertEqual(len(tom), 41)
+    self.assertEqual(len(tom), 29)
     self.assertEqual(tom, at(self.dots(MAYA)))
     self.assertEqual(run, {k: tom[k] for k in run})
     moved = self.dots(changes={"big_five.O": 1, "reason.0": 0})
@@ -242,14 +242,14 @@ class ContextTests(SimpleTestCase):
   def test_reasons_follow_care_only_in_todays_formula(self):
     for formula in context.FORMULAS:
       feeds = self.mind(changes={}, formula=formula)[1]["feeds"]
-      self.assertEqual(any(a.startswith("care.") and b.startswith("reason.") for a, b in feeds), formula == "today")
+      self.assertEqual(any(a.startswith("stakes.") and b.startswith("reason.") for a, b in feeds), formula == "today")
 
   def test_dot_sizes_are_how_far_each_part_moves_the_stance(self):
     for formula in context.FORMULAS:
       for name in (TOM, MAYA):
         dots, p = self.dots(name, formula=formula), context._mind("layers").Persona.load(f"storage/run/minds/{name}")
-        for key in ("big_five.C", "big_five.E", "big_five.A", "big_five.N", *mind_layout.UNUSED):
-          self.assertEqual((dots[key]["swing"], dots[key]["push"]), (0, 0), key)
+        self.assertEqual({k for k in dots if k.partition(".")[0] not in ("topic", "stakes", "effect", "reason")},
+                         {"big_five.O", "anchoring", "uptake", "trust", "stance"})
         self.assertTrue(all(0 <= x["swing"] < 2 for x in dots.values()))
         stance = dots["stance"]["value"]
         for key in [k for k in context._controls(p) if k in dots]:
@@ -263,7 +263,7 @@ class ContextTests(SimpleTestCase):
     dots = {x["id"]: x for x in now["dots"]}
     self.assertAlmostEqual(math.tanh(sum(x["push"] for k, x in dots.items() if k.startswith(("reason.", "effect."))) / 2), now["stance"], places=5)
     for topic, value in p.weights.stakes_weight.items():
-      self.assertEqual(dots[f"care.{topic}"]["value"], value)
+      self.assertEqual(dots[f"stakes.{topic}"]["value"], value)
     impact = context._mind("causal").expected_impact(p.causal, p.weights.stakes_weight)
     self.assertEqual({n: round(c, 4) for n, c in context._cares(p, "today")[1].items()}, {n: c for n, (_, c, _) in impact.items()})
 
@@ -384,7 +384,8 @@ class ContextTests(SimpleTestCase):
     self.assertEqual((start["at"], start["trust"][MAYA], end["trust"][MAYA]), ("start", trust, round(trust + .015, 4)))
     d = self.mind()[1]
     self.assertEqual((d["older_weights"], d["prior"]["draw_seed"]), ([], 4))
-    self.assertNotIn(["big_five.O", "anchoring"], self.mind(changes={}, formula="today")[1]["feeds"])
+    self.assertNotIn("anchoring", self.dots())
+    self.assertNotIn("anchoring", {end for link in self.mind(changes={}, formula="today")[1]["feeds"] for end in link})
 
   def test_inputs_are_checked_and_held_in_range(self):
     self.assertEqual(self.mind(changes={"big_five.O": 7})[1]["changes"], {"big_five.O": 1.0})

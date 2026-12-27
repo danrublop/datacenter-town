@@ -1911,8 +1911,6 @@ body { background: var(--panel); }
 .mm-dot { cursor: pointer; outline: none; }
 .mm-dot .hit { fill: transparent; }
 .mm-mark { fill: color-mix(in srgb, var(--c, var(--muted)) 80%, var(--panel)); stroke: var(--panel); }
-.mm-mark.none { fill: var(--panel); stroke: var(--muted); }
-.mm-mark.unused { fill: color-mix(in srgb, var(--faint) 45%, var(--panel)); }
 .mm-dot.changed .mm-mark { stroke: var(--amber); stroke-width: 1.5; }
 .mm-dot.hot .hit { stroke: var(--ink); }
 .mm-dot:is(:hover, .hot, :focus-visible, [aria-pressed="true"]) .mm-mark { stroke: var(--ink); stroke-width: 1.5; }
@@ -1929,8 +1927,6 @@ body { background: var(--panel); }
 #mind-facts .kn-top-row span { white-space: normal; }
 #mind-facts p { margin: var(--space-2) 0; }
 .mm-i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-.mm-i.none { background: none; box-shadow: inset 0 0 0 1px var(--muted); }
-.mm-i.unused { background: color-mix(in srgb, var(--faint) 45%, var(--panel)); }
 .mm-fact > :first-child { flex: none; }
 .mm-fact .mm-was { white-space: nowrap; }
 .mm-fact { display: flex; justify-content: space-between; gap: var(--space-2); min-height: 20px; }
@@ -7495,11 +7491,11 @@ const MIND_SELF_AXES = [...BIG_FIVE, ["T", "Trust"]].map(([k, l]) => [k, l, ...{
 const MIND_TOPICS = [["water", "Water"], ["bills", "Bills"], ["jobs_tax", "Jobs"], ["noise_property", "Noise"], ["developer", "Developer"], ["environment", "Environment"]];
 const MIND_TOPIC_NAMES = {jobs_tax: "Jobs and taxes", noise_property: "Noise and property"};
 const mindTopic = (k) => MIND_TOPICS.find(([t]) => t === k)?.[1] || ctxCap(k || "");
-const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons count. In older runs, set by openness and their top topic weight."], uptake: ["Uptake", "How much points heard in chats count. Set by openness and, in newer runs, a personal draw."],
-  trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."], worldview: ["Worldview", "Saved, but nothing uses it."], messenger_trust: ["Messenger trust", "Saved, but nothing uses it."]};
+const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons count. Set by openness and the topic they care about most."], uptake: ["Uptake", "How much points heard in chats count. Set by openness and, in newer runs, a personal draw."],
+  trust: ["Trust in others", "Average trust. Each heard point keeps the trust from when it was heard."]};
 const MIND_LABELS = 9;
 const MIND_KEY_H = 24;
-const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", care: "Care", weight: "Weights", big_five: "Traits", unused: "Unused"};
+const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", stakes: "Care", weight: "Weights", big_five: "Traits"};
 const mind = {sim: null, d: null, past: new Map(), shown: null, when: 1000, base: null, ask: 0, who: null, set: {}, now: null, open: null};
 const mindSim = () => view || liveSim;
 const mindSaved = () => mind.d?.agents?.find((x) => x.name === openAgent);
@@ -7574,25 +7570,25 @@ const mindScore = (x) => Math.round((x.stance + 1) * 50);
 function mindName(x) {
   const [kind, name] = x.id.split(".");
   if (kind === "topic") return mindTopic(name);
-  if (kind === "care") return `Care: ${mindTopic(name)}`;
-  if (kind === "stakes") return `${mindTopic(name)} weight`;
+  if (kind === "stakes") return `Care: ${mindTopic(name)}`;
   if (kind === "big_five") return BIG_FIVE.find(([k]) => k === name)[1];
   if (kind === "effect") return x.value ? `${(/level|bills|values/.test(name) ? ["Lower", "Higher"] : ["Less", "More"])[+(x.value > 0)]} ${name}` : ctxCap(name);
   return MIND_PARTS[kind]?.[0] || ctxCap(x.text);
 }
-const mindCareRule = () => mind.d.formula === "run" ? "Half topic weight, half their survey values, as in this run." : "The same as their topic weight.";
 function mindAbout(x) {
   const [kind, name] = x.id.split(".");
   if (kind === "topic") return "Everything below it on this topic, added up.";
-  if (kind === "care") return `How much they care about it. ${mindCareRule()}`;
-  if (kind === "stakes") return "How much this topic matters to them. Sets care. In older runs it is half of care, and their highest one also raises anchoring.";
-  if (kind === "big_five") return {O: "Shifts uptake, and in older runs anchoring.", N: "Only changes how easily they get worked up, when emotion is on."}[name] || "Only changes wording.";
+  if (kind === "stakes") return `How much they care about this topic.${mind.d.formula === "run" ? " In this run their survey values count for half of it." : ""}`;
+  if (kind === "big_five") return "Shifts uptake, and in older runs anchoring.";
   if (kind === "effect") return x.value ? "What they expect the datacenter to do." : "They expect no change here.";
   return MIND_PARTS[kind]?.[1] || (x.who ? `Heard from ${firstName(x.who)}.` : "A reason they started with.");
 }
 const mindPush = (x) => Math.abs(x.push) < .005 ? "None" : `${x.push < 0 ? "Against" : "For"} ${Math.abs(x.push).toFixed(2)}`;
 const mindReach = (x) => { const n = x.swing * 50; return !x.swing ? "Nothing" : n < 1 ? "Under 1 point" : `${Math.round(n)} point${Math.round(n) === 1 ? "" : "s"}`; };
-const mindKind = (x) => x.id in MIND_PARTS && !["anchoring", "uptake", "trust"].includes(x.id) ? "unused" : x.swing ? "" : "none";
+function mindShown(a) {
+  const shown = new Set([...a.dots, ...a.peaks].filter((x) => x.swing || ["stance", mind.open].includes(x.id)).map((x) => x.id));
+  return {...a, dots: a.dots.filter((x) => shown.has(x.id)), feeds: a.feeds.filter((ends) => ends.every((id) => shown.has(id)))};
+}
 const mindTone = (x) => Math.abs(x.push) < .005 ? "var(--muted)" : `var(--${x.push < 0 ? "down" : "up"})`;
 const MIND_CORE = 15;
 function mindSizes(dots, spot, unit) {
@@ -7612,7 +7608,7 @@ function mindMapHtml(base, a, W, H) {
   const lines = a.feeds.map(([from, to]) => { const on = mind.open && [from, to].includes(mind.open), [[x1, y1], [x2, y2]] = [spot[from], spot[to]]; return [on, `<line class="mm-link${["trust", "uptake"].includes(from) ? " heard" : ""}${on ? " on" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`]; }).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join("");
   const marks = dots.map((x) => {
     const [cx, cy] = spot[x.id].map((v) => v.toFixed(1)), r = size(x), name = mindName(x), changed = x.id in mind.set;
-    return `<g class="mm-dot${changed ? " changed" : ""}" role="button" tabindex="${x.id === focus ? 0 : -1}" data-mind-dot="${esc(x.id)}" aria-pressed="${x.id === mind.open}" aria-label="${esc(name)}"${mindTip(`${name}\n${x.swing ? `Can move the stance ${mindReach(x).toLowerCase()}` : mindAbout(x)}`)}><circle class="hit" cx="${cx}" cy="${cy}" r="${Math.max(8, r)}"/><circle class="mm-mark ${mindKind(x)}" style="--c:${mindTone(x)}" cx="${cx}" cy="${cy}" r="${r.toFixed(1)}"/></g>`;
+    return `<g class="mm-dot${changed ? " changed" : ""}" role="button" tabindex="${x.id === focus ? 0 : -1}" data-mind-dot="${esc(x.id)}" aria-pressed="${x.id === mind.open}" aria-label="${esc(name)}"${mindTip(`${name}\n${x.swing ? `Can move the stance ${mindReach(x).toLowerCase()}` : mindAbout(x)}`)}><circle class="hit" cx="${cx}" cy="${cy}" r="${Math.max(8, r)}"/><circle class="mm-mark" style="--c:${mindTone(x)}" cx="${cx}" cy="${cy}" r="${r.toFixed(1)}"/></g>`;
   }).join("");
   const taken = a.dots.filter((x) => size(x) >= 3).map((x) => { const [cx, cy] = spot[x.id], r = size(x); return [cx - r, cy - r, cx + r, cy + r, r > 8 ? 2 : 1]; }), labels = [];
   const label = (x, must, spare = 0, most = 24) => {
@@ -7631,12 +7627,12 @@ function mindMapHtml(base, a, W, H) {
   dots.slice(0, MIND_LABELS).filter((x) => x !== picked && x.swing).forEach((x, i) => label(x, false, i < 5 ? 1 : 0));
   return `<svg class="mm" width="${W}" height="${H}" role="group" aria-label="${esc(`Every part of the mind of ${a.name}. Arrow keys go from the biggest to the smallest`)}">${lines}${marks}<g${mindTip(`Stance ${mindScore(a)}/100\n${band.label}`)}><circle class="mm-core" style="--c:${band.color}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${MIND_CORE}"/><text class="mm-now" fill="${band.color}" x="${sx.toFixed(1)}" y="${(sy + 5).toFixed(1)}">${mindScore(a)}</text></g>${labels.join("")}${was}</svg>`;
 }
-const mindGroup = (x) => { const kind = x.id.split(".")[0]; return mindKind(x) === "unused" ? "unused" : x.who ? "heard" : kind in MIND_GROUPS ? kind : "weight"; };
-const mindSwatch = (kind, tone) => `<i class="mm-i ${kind}" style="--c:${tone}"></i>`;
-const mindKey = () => `<div class="kn-legend"><div class="kn-key">${[["", "var(--up)", "For"], ["", "var(--down)", "Against"], ["none", "", "No effect"], ["unused", "", "Unused"]].map(([kind, tone, text]) => `<span>${mindSwatch(kind, tone)}${text}</span>`).join("")}</div></div>`;
+const mindGroup = (x) => { const kind = x.id.split(".")[0]; return x.who ? "heard" : kind in MIND_GROUPS ? kind : "weight"; };
+const mindSwatch = (tone) => `<i class="mm-i" style="--c:${tone}"></i>`;
+const mindKey = () => `<div class="kn-legend"><div class="kn-key">${[["var(--up)", "For"], ["var(--down)", "Against"]].map(([tone, text]) => `<span>${mindSwatch(tone)}${text}</span>`).join("")}</div></div>`;
 function mindRowHtml(x) {
   const n = x.swing * 50, on = x.id === mind.open;
-  return `<button class="kn-top-row${on ? " on" : ""}" type="button" data-mind-row="${esc(x.id)}" aria-pressed="${on}" style="--c:${mindTone(x)}">${mindSwatch(mindKind(x), mindTone(x))}<span>${esc(mindName(x))}</span><b>${x.swing && n < 1 ? "&lt;1" : Math.round(n)}</b></button>`;
+  return `<button class="kn-top-row${on ? " on" : ""}" type="button" data-mind-row="${esc(x.id)}" aria-pressed="${on}" style="--c:${mindTone(x)}">${mindSwatch(mindTone(x))}<span>${esc(mindName(x))}</span><b>${x.swing && n < 1 ? "&lt;1" : Math.round(n)}</b></button>`;
 }
 function mindListHtml(a) {
   const dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing);
@@ -7650,7 +7646,7 @@ function mindFacts(base, a) {
   const next = a.feeds.filter(([from]) => from === x.id).map(([, to]) => to), own = next.filter((to) => to.startsWith("reason.")).length;
   const feeds = own ? [`${own} ${x.id === "anchoring" ? "reason" : "heard point"}${own === 1 ? "" : "s"}`] : next.map((to) => to === "stance" ? "Stance" : mindName(find(a, to)));
   return `<div class="kn-tops-head"><button class="side-row" type="button" data-mind-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>All parts</button>${undo}</div>${mindRowHtml(x)}<p>${esc(mindAbout(x))}</p>${x.value == null ? "" : row(x.id.startsWith("effect") ? "Expected change" : "Value", (y) => y.value.toFixed(2).replace("-", "−"))}
-    ${mindKind(x) === "unused" ? "" : row(x.topic ? "Pushes now" : "What it feeds", mindPush) + row("Can move stance", mindReach)}${feeds.length ? `<div class="mm-fact"><span>Feeds</span><span>${esc(feeds.join(", "))}</span></div>` : ""}`;
+    ${row(x.topic ? "Pushes now" : "What it feeds", mindPush)}${row("Can move stance", mindReach)}${feeds.length ? `<div class="mm-fact"><span>Feeds</span><span>${esc(feeds.join(", "))}</span></div>` : ""}`;
 }
 function mindSliders(base) {
   const name = (key) => {
@@ -7715,7 +7711,7 @@ function renderMind() {
     if (!want.dots.some((x) => x.id === mind.open)) mind.open = null;
     if (want.at !== was?.at) mindTune();
   }
-  const base = mindSaved() && (want?.dots ? want : mind.base), a = base && {...base, ...mind.now}, ready = a?.dots.length;
+  const base = mindSaved() && (want?.dots ? want : mind.base), a = base && (base.dots.length ? mindShown({...base, ...mind.now}) : base), ready = a?.dots.length;
   const held = document.activeElement?.closest?.("[data-mind-dot]")?.dataset.mindDot;
   paint($("mind-bar"), `<span class="kn-scope"><span class="kn-who">${facesHtml(rosterOrder(), (x) => `data-mind-agent="${esc(x)}"`, (x) => x === openAgent, (x) => tipName(x, true))}</span></span>`);
   rangePaint($("mind-side").querySelector(".kn-r2"), RANGES.mind.get());

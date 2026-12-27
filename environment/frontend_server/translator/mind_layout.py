@@ -2,7 +2,6 @@
 import functools
 import math
 
-UNUSED = ("worldview", "messenger_trust")
 STEPS = 400
 APART = 0.058
 ROOM = {"stance": 2.2, "topic": 1.4}
@@ -18,15 +17,13 @@ def feeds(causal, outcomes):
   """[from, to]: what feeds what in the calculation, for the parts every resident has. outcomes: the ones that count."""
   topics = dict.fromkeys(o.topic for o in causal.OUTCOMES.values())
   return [["big_five.O", "anchoring"], ["big_five.O", "uptake"],
-          *(e for t in topics for e in ([f"stakes.{t}", f"care.{t}"], [f"stakes.{t}", "anchoring"], [f"topic.{t}", "stance"])),
-          *(e for n in outcomes for e in ([f"care.{causal.OUTCOMES[n].topic}", f"effect.{n}"], [f"effect.{n}", f"topic.{causal.OUTCOMES[n].topic}"]))]
+          *(e for t in topics for e in ([f"stakes.{t}", "anchoring"], [f"topic.{t}", "stance"])),
+          *(e for n in outcomes for e in ([f"stakes.{causal.OUTCOMES[n].topic}", f"effect.{n}"], [f"effect.{n}", f"topic.{causal.OUTCOMES[n].topic}"]))]
 
 
 def _graph(causal):
-  """Every shared part, and the links with their lengths. Parts that feed nothing hang together off to the side."""
-  ends = [(a, b, 1.0) for a, b in feeds(causal, causal.OUTCOMES)]
-  aside = [*(f"big_five.{k}" for k in "CEAN"), *UNUSED]
-  ends += [("trust", "uptake", 0.7), ("(aside)", "stance", 2.4), *((k, "(aside)", 0.4) for k in aside)]
+  """Every shared part, and the links with their lengths."""
+  ends = [*((a, b, 1.0) for a, b in feeds(causal, causal.OUTCOMES)), ("trust", "uptake", 0.7)]
   return list(dict.fromkeys(k for a, b, _ in ends for k in (a, b))), ends
 
 
@@ -57,9 +54,7 @@ def shared_places(causal):
     np.fill_diagonal(pull, 0)
     np.fill_diagonal(pull, -pull.sum(axis=1))
     xy = spread @ pull @ xy
-  seen = [i for i, k in enumerate(names) if k[0] != "("]
-  xy = xy[seen]
-  room = np.array([[_apart(names[i], names[j]) for j in seen] for i in seen])
+  room = np.array([[_apart(a, b) for b in names] for a in names])
   for _ in range(STEPS):
     low, high = xy.min(axis=0), xy.max(axis=0)
     xy = (xy - low) / (high - low)
@@ -67,7 +62,7 @@ def shared_places(causal):
     gap = np.linalg.norm(way, axis=2) + np.eye(len(xy))
     xy = xy + (way / gap[..., None] * np.clip(room - gap, 0, None)[..., None] / 2 * (1 - np.eye(len(xy)))[..., None]).sum(axis=1)
   xy = (xy - xy.min(axis=0)) / (xy.max(axis=0) - xy.min(axis=0))
-  return {names[i]: (round(float(x), 4), round(float(y), 4)) for i, (x, y) in zip(seen, xy)}
+  return {k: (round(float(x), 4), round(float(y), 4)) for k, (x, y) in zip(names, xy)}
 
 
 def places(causal, own):
