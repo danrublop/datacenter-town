@@ -15,8 +15,8 @@ from .governor import Governor
 from .layers import SEED, Argument, Disposition, Fact, Identity, Persona, Relations
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V1 = os.path.join(HERE, "..", "..", "..", "environment", "frontend_server", "storage",
-                  "base_the_ville_datacenter_n8", "personas")
+BASE = os.path.join(HERE, "..", "..", "..", "environment", "frontend_server", "storage",
+                    "base_stony_brook_n8", "personas")
 OUT = os.path.join(HERE, "personas")
 NOTE = ("GUESS: Big Five, values, stakes, seed-argument strengths and "
         "starting weights are inferred from the v1 scratch.json one-liners and are uncalibrated. "
@@ -226,9 +226,8 @@ def answered(words):
 
 
 def build(name):
-    with open(os.path.join(V1, name, "bootstrap_memory", "scratch.json")) as f:
+    with open(os.path.join(BASE, name, "bootstrap_memory", "scratch.json")) as f:
         s = json.load(f)
-    s["learned"] = s["learned"].replace("the Ville", TOWN)
     bf, values, stakes, seeds = GUESSES[name]
     big_five = dict(zip("OCEAN", bf))
     twin = json.load(open(TWIN)).get(name) if os.path.exists(TWIN) else None

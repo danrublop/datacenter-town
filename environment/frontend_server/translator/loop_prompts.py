@@ -109,7 +109,7 @@ def system():
 
 def desk(kind):
   asked = []
-  hook = Fake(places=lambda world: {}, maze=None, bridge=Fake(folder="", system=lambda _: system()), so_far=lambda *_: blank("what they did so far today"), FREE=Fake(search=bool), FREE_EVERY_MIN=0, MORNING_STEPS=0, DECLINE_COOLDOWN=0,
+  hook = Fake(places=lambda world: {}, maze=None, bridge=Fake(folder="", system=lambda _: system(), govs=[NAME]), so_far=lambda *_: blank("what they did so far today"), goals_today=lambda *_: [blank("their goals for the day")], goals=lambda _: [], FREE=Fake(search=bool), FREE_EVERY_MIN=0, MORNING_STEPS=0, DECLINE_COOLDOWN=0,
               _moment=lambda kind, persona, s, *a, **k: asked.append({**s, "nudge": kind != "meet" and blank("news or a chat they haven't thought over yet")}))
   code = lift(BRIDGE, "_situation", "decide_talk", "free_time", "morning")
   hook._situation = partial(code._situation, hook)
@@ -216,7 +216,7 @@ PROMPTS = {
   "planning_thought_on_convo": lambda: sent("run_gpt_prompt_planning_thought_on_convo", resident(NAME), CHAT),
   "memo_on_convo": lambda: sent("run_gpt_prompt_memo_on_convo", resident(NAME), CHAT),
   "reflect": partial(with_identity, "REFLECT_V2"), "ledger": partial(with_identity, "LEDGER_V2"), "conceded": partial(constant, BRIDGE, "CONCEDED_V2", who=blank("speaker")),
-  "topics": partial(constant, "mind/graph.py", "NAME_PROMPT"), "day": day, "morning": partial(desk, "morning"), "free": partial(desk, "free"),
+  "topics": partial(constant, "mind/graph.py", "NAME_PROMPT"), "day": day, "goals": partial(with_identity, "GOALS_V2"), "morning": partial(desk, "morning"), "free": partial(desk, "free"),
   "think_over": partial(with_identity, "THINK_V2"), "thought_judge": partial(constant, BRIDGE, "JUDGE_THOUGHT_V2", "JUDGE_SIDE", "JUDGE_NEW"),
   **{name: partial(helper, name) for name in (
     "event_poignancy", "chat_poignancy", "event_triple", "decide_to_react", "action_sector", "action_arena", "action_game_object", "pronunciatio",

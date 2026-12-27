@@ -124,6 +124,9 @@ def _persona(name, act="Stony Brook:Town square:square:bench", doing="sitting on
   return NS(scratch=sc, a_mem=am)
 
 
+GOAL = json.dumps({"goals": [{"from": "Industrial noise would hurt nearby property values.", "goal": "ask the council about the noise."}]})
+
+
 def test_desk_hook_decides_and_plans():
   from mind_bridge import DeskHook
   b = bridge()
@@ -133,7 +136,7 @@ def test_desk_hook_decides_and_plans():
                  "plan: raise the noise at the meeting", "continue",
                  "continue"])
   pages = []
-  hook = DeskHook(b, lambda p: pages.append(p) or next(script), embed)
+  hook = DeskHook(b, lambda p, **kw: GOAL if kw else pages.append(p) or next(script), embed)
   tom, maya = _persona("Tom Whitaker"), _persona("Maya Okonkwo")
   assert hook.decide_talk(tom, maya) is True
   assert "Maya Okonkwo is right here with you now, sitting on a bench." in pages[0] and "Maya pushed the jobs argument" in pages[0]
@@ -141,11 +144,11 @@ def test_desk_hook_decides_and_plans():
   assert tom.scratch.chatting_with_buffer["Maya Okonkwo"] > 0
   hook.morning(tom, 7)
   assert "It is 7:00 AM" in pages[-1]
-  assert tom.scratch.daily_plan_req == "tends to errands. Your own plan for today: raise the noise at the meeting."
+  assert tom.scratch.daily_plan_req == "tends to errands. Your own plan for today: ask the council about the noise; raise the noise at the meeting."
   hook.morning(tom)
-  assert tom.scratch.daily_plan_req == "tends to errands."
+  assert tom.scratch.daily_plan_req == "tends to errands. Your own plan for today: ask the council about the noise."
   rows = [json.loads(l) for l in open(os.path.join(b.folder, "Tom Whitaker", "desk.jsonl"))]
-  assert [r["kind"] for r in rows] == ["meet", "meet", "morning", "morning"]
+  assert [r["kind"] for r in rows] == ["meet", "meet", "goals", "morning", "goals", "morning"]
   assert rows[0]["action"] == ["talk", "Maya Okonkwo"]
 
 
@@ -170,7 +173,7 @@ def test_a_morning_choice_to_go_waits_until_they_are_up():
   from datetime import datetime
   import persona.cognitive_modules.plan as plan
   from mind_bridge import DeskHook
-  hook = DeskHook(bridge(), lambda p: "go Lake park", lambda t: [0.1, 0.1, 0.1])
+  hook = DeskHook(bridge(), lambda p, **kw: GOAL if kw else "go Lake park", lambda t: [0.1, 0.1, 0.1])
   tom = _persona("Tom Whitaker")
   tom.s_mem = NS(tree={"Stony Brook": {"Lake park": {"park": {}}}})
   hook.morning(tom, 7)

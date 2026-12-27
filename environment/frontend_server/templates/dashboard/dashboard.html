@@ -9506,6 +9506,8 @@ const CTX_LOOPS = {
   morning: {steps: [
     ["Picks a wake-up time", "The first question of each new day.", "wake_up_hour", {...LP_SELF, persona: {"scratch.json": "r"}},
       "who they are, and their daily habits", "the hour they wake up"],
+    ["Sets goals", "One or two for the day, each from something they hold.", "goals", {notes: {"plans.md": "w"}, agent: {"identity.json": "r", "beliefs.jsonl": "r", "graph.jsonl": "r w", "desk.jsonl": "w"}, all: {"news.jsonl": "r"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r w"}},
+      "who they are, their stakes, main reasons and open promises", "one or two goals, and what each comes from"],
     ["Plans the morning", "Before the hourly schedule is made.", "morning", {notes: LP_NOTES, agent: {"identity.json": "r", "graph.jsonl": "r w?", "desk.jsonl": "w"}, town: {"facts.txt": "r"}, persona: {"scratch.json": "r w"}},
       "who they are, the time, plan, memories, notes, places they know", "one choice: start the day, or look first (8 at most)"],
     ["Plans the day", "Each morning, in broad strokes.", "daily_plan", {...LP_SELF, town: {"facts.txt": "r", "rules.txt": "r"}, persona: {"scratch.json": "r w"}},
@@ -9782,11 +9784,11 @@ const townFace = (name) => rosterOrder().includes(name) ? `<img src="${sprite(na
 const townPerson = (name) => `<span class="tn-person">${townFace(name)}${esc(name)}</span>`;
 const TOWN_NOTE = ["wake_up_hour", "daily_plan", "generate_hourly_schedule", "turn", "look", "closing", "review", "day", "task_decomp", "event_poignancy", "chat_poignancy"];
 const TOWN_SEEN = {
-  "facts.txt": {steps: [...TOWN_NOTE, "meet", "morning", "free", "review_points", "review_trust", "think_over", "reflect", "ledger"]},
+  "facts.txt": {steps: [...TOWN_NOTE, "meet", "goals", "morning", "free", "review_points", "review_trust", "think_over", "reflect", "ledger"]},
   "rules.txt": {steps: ["daily_plan", "generate_hourly_schedule", "action_sector", "action_arena"]},
   "places.json": {part: "Only the names and opening hours.", steps: ["morning", "free"]},
   plan: {part: "Only the names of places they know.", steps: ["action_sector"]},
-  news: {part: "Only agents who got it, and only their latest 5.", steps: [...TOWN_NOTE, "news_facts", "think_over", "reflect", "ledger"]},
+  news: {part: "Only agents who got it, and only their latest 5.", steps: [...TOWN_NOTE, "news_facts", "goals", "think_over", "reflect", "ledger"]},
   whisper: {part: "No fixed step. Agents who got it keep it as a memory, and it can come up in any prompt that uses memories.", steps: []},
   later: {part: "Not given to anyone yet.", steps: []}};
 function townDoc(text) {

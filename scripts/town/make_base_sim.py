@@ -11,7 +11,8 @@ the new town:
   - spatial memory lists every public place in town and their own home; others' homes they
     learn by seeing them (and may then enter, even where the rules say they shouldn't);
   - "the Ville" becomes "Stony Brook" in their scratch and memories, and the old map's
-    places become the Stony Brook places that play the same part (OLD_PLACES).
+    places become the Stony Brook places that play the same part (OLD_PLACES);
+  - Tom and Maya keep a daily routine that brings them to the same places at the same times (ROUTINES).
 """
 import json
 import os
@@ -29,6 +30,21 @@ MAP = "stony_brook"
 OLD_PLACES = {"Hobbs Cafe": "Seawolf Cafe", "Johnson Park": "Lake park",
               "The Willows Market and Pharmacy": "Setauket Market", "Harvey Oak Supply Store": "Brooks Supply",
               "Oak Hill College": "Emma Clark Library", "The Rose and Crown Pub": "Seawolf Cafe"}
+
+ROUTINES = {
+    "Tom Whitaker": {
+        "lifestyle": "Tom Whitaker goes to bed around 10pm and wakes up around 6am. He has coffee at Seawolf Cafe at 9am, shops at Setauket Market at 12pm, "
+                     "rests on a bench in Lake park at 3pm and sits under the big tree in the Town square at 6pm.",
+        "daily_plan_req": "Tom Whitaker reads the paper over coffee at Seawolf Cafe from 9am to 10am, does his errands at Setauket Market from 12pm to 1pm, "
+                          "rests on a bench in Lake park from 3pm to 4pm, sits under the big tree in the Town square from 6pm to 7pm, is at home in between, "
+                          "and raises concerns about the datacenter with anyone who will listen."},
+    "Maya Okonkwo": {
+        "lifestyle": "Maya Okonkwo goes to bed around midnight and wakes up around 7am. She works at Seawolf Cafe at 9am, buys lunch at Setauket Market at 12pm, "
+                     "rests on a bench in Lake park at 3pm and meets neighbors under the big tree in the Town square at 6pm.",
+        "daily_plan_req": "Maya Okonkwo works on her startup at Seawolf Cafe from 9am to 10am, buys lunch at Setauket Market from 12pm to 1pm, "
+                          "rests on a bench in Lake park from 3pm to 4pm, meets neighbors under the big tree in the Town square from 6pm to 7pm, "
+                          "works from home in between, and talks with residents about the datacenter proposal."}}
+
 
 def read_csv_row(path):
     return [v.strip() for v in open(path).read().split(",")]
@@ -102,6 +118,7 @@ def main():
         scratch_path = os.path.join(mem, "scratch.json")
         s = json.load(open(scratch_path))
         s["living_area"] = f"{world}:{homes[name]}:bedroom"
+        s.update(ROUTINES.get(name, {}))
         json.dump(s, open(scratch_path, "w"), indent=2)
         json.dump({world: known_places(tree, places, name)}, open(os.path.join(mem, "spatial_memory.json"), "w"),
                   indent=2)

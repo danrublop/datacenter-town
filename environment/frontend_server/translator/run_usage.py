@@ -11,7 +11,7 @@ from translator.dashboard import SIM_NAME, USAGE_FILE, _read_json, _read_jsonl, 
 
 GROUPS = {
   "talk": ("Talking", ("look", "turn", "closing")),
-  "choice": ("Choosing", ("meet", "free", "morning", "think_over")),
+  "choice": ("Choosing", ("meet", "free", "goals", "morning", "think_over")),
   "after": ("After chats", ("review_points", "news_facts", "review", "review_trust", "summarize_conversation", "planning_thought_on_convo", "memo_on_convo")),
   "night": ("Night", ("reflect", "ledger", "conceded", "topics", "day")),
   "daily": ("Daily", ()),

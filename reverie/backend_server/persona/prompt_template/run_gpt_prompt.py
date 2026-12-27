@@ -1289,6 +1289,8 @@ def run_gpt_prompt_new_decomp_schedule(persona,
     if over: 
       ret = ret[:count+1]
       ret[-1][1] -= over
+    elif ret_dur_sum < dur_sum:
+      ret += [[main_act_dur[-1][0], dur_sum - ret_dur_sum]]
 
     return ret
 

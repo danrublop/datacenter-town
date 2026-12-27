@@ -972,7 +972,7 @@ If you leave, say how you take your leave, the way you really would."""
         return {"now": now, "time": now.strftime("%-I:%M %p, %A %B %-d"), "place": place,
                 "sees": list(sees) or list(people), "people": list(people), "event": event, "places": places,
                 "places_shown": shown, "sector": addr[1] if len(addr) > 1 else None,
-                "name": persona.scratch.name, "so_far": self.so_far(persona.scratch.name, now),
+                "name": persona.scratch.name, "so_far": self.so_far(persona.scratch.name, now), "goals": self.goals_today(persona.scratch.name, now),
                 "system": self.bridge.system(persona.scratch.name)}
 
     def so_far(self, name, now):
@@ -1622,20 +1622,54 @@ Say why in a few words, then answer yes or no."""
                                "new": added, "seed": seed, "not_conceded": unconceded,
                                "my_reasons": r.get("my_reasons") or [], "reweighed": moved})
 
+    GOALS_V2 = """## Where you begin
+{begin}
+
+## Still open between you and others
+{open}
+## Your task
+It is {day}, a new day. Set yourself one or two goals for today: something you want to do, find out, or say to someone. Name
+what each comes from, then write the goal in a few plain words, starting with what you will do. Keep it to things you can do
+today, by yourself or by talking to someone."""
+
+    def goals(self, persona):
+        """The one or two goals the resident sets itself for the day, each from a stake, a reason or an open promise; they change no belief."""
+        name, now = persona.scratch.name, persona.scratch.curr_time
+        g, p, w = self.bridge.graphs[name], self.bridge.govs[name].p, self.bridge.govs[name].p.weights
+        owed = [n["text"] for n in g.nodes.values() if n.get("ledger_with") and not n.get("settled")]
+        reasons = sorted((a for a in p.arguments if a.source_role != SELF), key=lambda a: -abs(a.strength * gamma(a, w)))[:3]
+        begun = v2.shuffled([st["text"] for st in p.identity.stakes] + [a.claim for a in reasons] + owed, f"{name}|{now}|goals")
+        prompt = self.bridge.system(name) + self.GOALS_V2.format(
+            begin=self.bridge.begin(name), open="".join(f"- {t}\n" for t in owed) or "(Nothing.)\n", day=now.strftime("%A %B %-d"))
+        r = self.bridge.asked("goals for the day", name, prompt, self.quiet, lambda r: isinstance(r.get("goals"), list) and r["goals"] and r, max_tokens=400,
+                              format=_schema({"goals": _list(_schema({"from": _one_of(begun), "goal": POINT}), 2, 1)}))
+        folder, goals = self._folder(name), [{**x, "goal": x["goal"].strip().rstrip(".")} for x in r["goals"]]
+        for k, text in enumerate(x["goal"] for x in goals):
+            folder.write("plans.md", f"Goal: {text}", f"{now:%H:%M}")
+            g.add_memory(f"goal:{now}:{k}", f"My goal for {now:%A}: {text}", self.embed(text), now, 5, [], (), "inferred")
+        with open(os.path.join(self.bridge.folder, name, "desk.jsonl"), "a") as f:
+            f.write(json.dumps({"t": str(now), "kind": "goals", "goals": goals, "trace": [], "prompt": size(prompt), "mv": v2.MV}) + "\n")
+        return [x["goal"] for x in goals]
+
+    def goals_today(self, name, now):
+        path = os.path.join(self.bridge.folder, name, "desk.jsonl")
+        rows = map(json.loads, open(path)) if os.path.exists(path) else ()
+        return [x["goal"] for r in rows if r["kind"] == "goals" and r["t"][:10] == str(now)[:10] for x in r["goals"]]
+
     def morning(self, persona, wake_hour=None):
-        """The resident thinks its day over on waking; what it plans goes into the day's
-        plan requirement, which the original planner builds the schedule from."""
+        """The resident sets its goals and thinks its day over on waking; both go into the plan requirement its schedule is built from."""
         sc = persona.scratch
+        if sc.name not in self.bridge.govs:
+            return
         base = sc.daily_plan_req.split(" Your own plan for today:")[0]
         notes = os.path.join(self.bridge.folder, sc.name, "notes", "plans.md")
         plans = lambda: [l[2:].split(": ", 1)[-1] for l in
                          (open(notes).read().splitlines() if os.path.exists(notes) else []) if l.startswith("- ")]
+        goals = self.goals(persona)
         before = len(plans())
         s = self._situation(persona, "A new day is starting. Think about what you want to do with it.")
         if wake_hour is not None:
             s["time"] = sc.curr_time.replace(hour=int(wake_hour) % 24, minute=0).strftime("%-I:%M %p, %A %B %-d")
-        out = self._moment("morning", persona, s, self.MORNING_STEPS)
-        if out is None:
-            return
-        today = plans()[before:][-2:]
+        self._moment("morning", persona, s, self.MORNING_STEPS)
+        today = goals + plans()[before:][-2:]
         sc.daily_plan_req = base + (f" Your own plan for today: {'; '.join(today)}." if today else "")

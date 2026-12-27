@@ -123,7 +123,7 @@ def _lean(s):
 
 
 VERBS = {"is": "am", "has": "have", "goes": "go"}
-ALSO = re.compile(r"(, |\band )((?:and )?(?:often )?)(argues|cares|eats|keeps|reviews|spends|wakes|works)\b")
+ALSO = re.compile(r"(, |\band )((?:and )?(?:often )?)(argues|buys|cares|eats|keeps|meets|rests|reviews|shops|sits|spends|wakes|works)\b")
 TRUST_MOVE = re.compile(rf"(?:({'|'.join(TRUST_STEPS)}): )?(.*?)\s*(?:\[because: (.*?)\])?(?: \[asked .*\])?", re.S)
 APART = re.compile(r"\d+ days since they last talked")
 

@@ -41,6 +41,7 @@ def execute(persona, maze, personas, plan):
     # <target_tiles> is a list of tile coordinates where the persona may go 
     # to execute the current action. The goal is to pick one of them.
     target_tiles = None
+    walkable = lambda address: [t for t in maze.address_tiles[address] if maze.collision_maze[t[1]][t[0]] != collision_block_id]
 
     print ('aldhfoaf/????')
     print (plan)
@@ -79,7 +80,7 @@ def execute(persona, maze, personas, plan):
     elif "<random>" in plan: 
       # Executing a random location action.
       plan = ":".join(plan.split(":")[:-1])
-      target_tiles = maze.address_tiles[plan]
+      target_tiles = walkable(plan)
       target_tiles = random.sample(list(target_tiles), 1)
 
     else: 
@@ -91,7 +92,7 @@ def execute(persona, maze, personas, plan):
       if plan not in maze.address_tiles: 
         maze.address_tiles["Johnson Park:park:park garden"] #ERRORRRRRRR
       else: 
-        target_tiles = maze.address_tiles[plan]
+        target_tiles = walkable(plan)
 
     # There are sometimes more than one tile returned from this (e.g., a tabe
     # may stretch many coordinates). So, we sample a few here. And from that 

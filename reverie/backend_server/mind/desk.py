@@ -82,6 +82,8 @@ class Desk:
         lines += ["", f"About you: {personality_words(p.disposition.big_five)} {values_words(p.disposition.values, 3)}",
                   f"On the datacenter you are {_lean(gov.stance())}.",
                   "Your plan: " + (" / ".join(l.lstrip("- ") for l in plan if not l.startswith("#")) or "nothing written yet")]
+        if s.get("goals"):
+            lines.append("Your goals for today: " + "; ".join(s["goals"]) + ".")
         if s.get("so_far"):
             lines.append(s["so_far"])
         nudge = None if any(cmd.startswith("reflect") for cmd, _ in done) else s.get("nudge")

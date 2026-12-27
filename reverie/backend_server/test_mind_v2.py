@@ -1,6 +1,6 @@
 """Words -> numbers, mv=2 rows, seeded shuffling, the turn prompt and the desk page. Run: python test_mind_v2.py"""
 import os
-import json, math, tempfile
+import json, math, pickle, tempfile
 import run_settings
 from datetime import datetime
 from types import SimpleNamespace as NS
@@ -921,6 +921,41 @@ def test_b7_a_failed_v2_turn_stops_instead_of_falling_back():
   finally:
     rgp.ChatGPT_safe_generate_response_OLD = saved
   raise AssertionError("a broken v2 turn fell back to the v1 prompt")
+
+
+def test_morning_goals_reach_the_plan_and_the_desk_and_change_no_belief():
+  b, pages, asked = bridge(), [], []
+  tom, name, now = _persona("Tom Whitaker"), "Tom Whitaker", datetime(2023, 2, 14)
+  promise = "I promised: to ask about the trucks"
+  b.graphs[name].add_memory("ledger:x", promise, [0, 1], now, 7, ["Maya Okonkwo"], [], "inferred")
+  b.graphs[name].nodes["ledger:x"].update(ledger_with="Maya Okonkwo", ledger_kind="promise", by="I")
+  goals = ["ask the council about the water numbers", "change Maya's mind about jobs"]
+
+  def ask(prompt, format=None, think=False, **kw):
+    if not format:
+      pages.append(prompt)
+      return "continue"
+    asked.append((prompt, format, think))
+    return json.dumps({"goals": [{"from": promise, "goal": g + "."} for g in goals]})
+  hook, sure = DeskHook(b, ask, lambda t: [1, 0.01], ask_fast=ask), lambda: pickle.dumps((b.govs[name].p, b.govs[name].log))
+  tom.scratch.curr_time, before = now, sure()
+  hook.morning(tom, 6)
+  assert sure() == before
+  (prompt, schema, think), = asked
+  rule = schema["properties"]["goals"]
+  stakes = [st["text"] for st in b.govs[name].p.identity.stakes]
+  assert not think and promise in prompt and (rule["minItems"], rule["maxItems"]) == (1, 2)
+  assert {promise, *stakes} <= set(rule["items"]["properties"]["from"]["enum"])
+  assert tom.scratch.daily_plan_req.endswith("Your own plan for today: " + "; ".join(goals) + ".")
+  assert all(f"Goal: {g}" in hook._folder(name).read("plans.md") for g in goals)
+  shown = "Your goals for today: " + "; ".join(goals) + "."
+  tom.scratch.curr_time, tom.scratch.act_description = now.replace(hour=15), "relaxing"
+  hook.free_time(tom)
+  assert len(pages) == 2 and all(shown in page for page in pages)
+  tom.scratch.curr_time = now.replace(day=15)
+  assert "goals for today" not in hook._desk(name, tom).page(hook._situation(tom, "You have some free time."), [])
+  rows = [json.loads(l) for l in open(os.path.join(b.folder, name, "desk.jsonl"))]
+  assert [r["kind"] for r in rows] == ["goals", "morning", "free"] and [x["goal"] for x in rows[0]["goals"]] == goals
 
 
 NUDGE = "You haven't thought over "

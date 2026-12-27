@@ -64,7 +64,7 @@ def test_me_md_tells_the_whole_identity_in_the_first_person():
                                   "noise, and utility rates closely. I have lived in Stony Brook for decades.")
     assert "- The house is most of what I have saved; I am counting on selling it to retire in ten years or so. (noise, traffic and what homes are worth; against the datacenter)" in me
     assert me.count("; for the datacenter)") == 1 and all(st["text"] in me for st in gov.p.identity.stakes)
-    assert "stubborn, protective, straightforward" in me and "I go to bed around 10pm, wake up around 6am, and spend mornings" in me
+    assert "stubborn, protective, straightforward" in me and "I go to bed around 10pm and wake up around 6am. I have coffee at Seawolf Cafe at 9am, shop at" in me
     assert "Full-time employment; Some college, no degree; Republican; Conservative; a household of 3" in me
     assert "My family" not in me and "What shaped me" not in me
     assert me.index("## My temperament") > me.index("## My life") > me.index("## What's at stake for me")

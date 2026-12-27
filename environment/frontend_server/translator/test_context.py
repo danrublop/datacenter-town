@@ -467,14 +467,14 @@ class ContextTests(SimpleTestCase):
     self.assertFalse([k for k, text in prompts.items() if "!<INPUT" in text or "⟦" not in text])
     asked_as = {"turn": "run_gpt_generate_iterative_chat_utt", "closing": "run_gpt_generate_iterative_chat_utt", "point_judge": "point_judge", "thought_judge": "point_judge",
                 "review": "mind_review", "review_points": "mind_review", "review_trust": "mind_review", "news_facts": "mind_review"}
-    for kind in (*asked_as, "meet", "morning", "free", "think_over", "reflect", "ledger", "conceded", "topics"):
+    for kind in (*asked_as, "meet", "goals", "morning", "free", "think_over", "reflect", "ledger", "conceded", "topics"):
       source, operation = "step", asked_as.get(kind, "desk")
       self.assertEqual(context.prompt_kind(source, operation, prompts[kind]), kind)
 
   def test_the_page_shows_the_prompts_a_run_sends(self):
     prompts = {k: v[0]["sections"] for k, v in json.loads(context.context_loops(RequestFactory().get("/")).content).items()}
     text = {k: "".join(s["title"] + s["text"] for s in v) for k, v in prompts.items()}
-    for kind in ("meet", "turn", "look", "closing", "review_points", "review", "review_trust", "reflect", "ledger", "think_over", "morning", "free"):
+    for kind in ("meet", "turn", "look", "closing", "review_points", "review", "review_trust", "reflect", "ledger", "think_over", "goals", "morning", "free"):
       self.assertIn("who they are, in their own words", text[kind], kind)
     self.assertIn("## Your turn", text["turn"])
     self.assertIn("this is your last line", text["closing"])

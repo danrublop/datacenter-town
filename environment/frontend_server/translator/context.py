@@ -558,7 +558,7 @@ KINDS = {
   "meet": "Meeting someone: talk or not", "look": "Looking in memory before answering", "turn": "Saying the next line",
   "closing": "Last line as the other leaves", "review_points": "After a chat: listing their points",
   "review": "After a chat: private review", "review_trust": "After a chat: trust in the other", "reflect": "Night: thinking someone over", "ledger": "Night: promises and reasons",
-  "topics": "Night: naming memory trends", "day": "Night: new status and plan", "morning": "Morning: planning the day",
+  "topics": "Night: naming memory trends", "day": "Night: new status and plan", "morning": "Morning: planning the day", "goals": "Morning: goals for the day",
   "free": "Free time: where to go", "think_over": "Alone: what a thought changes", "summarize_conversation": "Summing up the chat",
   "news_facts": "Listing the facts in the news", "point_judge": "Labelling the points made in a talk", "thought_judge": "Checking the changes a thought makes",
   "conceded": "Checking whether someone gave ground",
@@ -570,12 +570,12 @@ KINDS = {
   "act_obj_event_triple": "Turning an object into a memory entry", "task_decomp": "Splitting a task into steps",
   "wake_up_hour": "Morning: picking a wake-up time", "daily_plan": "Morning: the day in broad strokes",
   "generate_hourly_schedule": "Morning: filling in the hours", "datacenter_stance": "Stance check by a judge"}
-OWN = list(KINDS)[:14]
+OWN = list(KINDS)[:15]
 OPERATION = re.compile(r"^run_gpt_(?:prompt_|generate_)?")
 EVENT = re.compile(r"^You see: .*\n(.*)", re.M)
 ASKED = (("review_points", "## Your task\nGo through what "), ("review_trust", "## Your task\nAfter this talk, do you trust "),
          ("think_over", "## Your task\nYou are alone, thinking this over "), ("news_facts", "List each fact in it that speaks for or against the datacenter."),
-         ("conceded", "In these words, does "), ("ledger", "onight you thought this over about "), ("topics", "These memories of yours seem to go together:"),
+         ("goals", "Set yourself one or two goals for today"), ("conceded", "In these words, does "), ("ledger", "onight you thought this over about "), ("topics", "These memories of yours seem to go together:"),
          ("reflect", " is over. Today you talked with "), ("reflect", " that you didn't expect?"))
 
 
