@@ -24,9 +24,10 @@ import datetime
 import pickle
 import time
 import math
+import argparse
 import os
+import random
 import shutil
-import sys
 import traceback
 import uuid
 
@@ -43,6 +44,7 @@ from sim_logging import get_logger, setup_logging
 from dashboard_bridge import CommandFeed, record_result, write_state, load_settings
 from llm import usage
 import run_env
+import run_settings
 import whisper_plan
 from whisper_trace import WhisperTrace
 from town_rules import EncounterLog, TownRules, RuleLog, facts_for_maze
@@ -69,7 +71,8 @@ class ReverieServer:
   def __init__(self, 
                fork_sim_code,
                sim_code,
-               agent_models=None):
+               agent_models=None,
+               settings=None):
     setup_logging()
     # Persona construction loads existing memory nodes. Do not let a logger
     # left by another server instance mistake that bootstrap work for new
@@ -82,6 +85,7 @@ class ReverieServer:
     # simulation, where the first simulation is "hand-crafted".
     self.fork_sim_code = fork_sim_code
     fork_folder = f"{fs_storage}/{self.fork_sim_code}"
+    run_settings.use(run_settings.for_run(fork_folder, settings, agent_models))
 
     # <sim_code> indicates our current simulation. The first step here is to 
     # copy everything that's in <fork_sim_code>, but edit its 
@@ -140,6 +144,9 @@ class ReverieServer:
     # literally translates to the number of moves our personas made in terms
     # of the number of tiles. 
     self.step = reverie_meta['step']
+    random.seed(f"{run_settings.current['mind']['draw_seed']}|{self.step}")
+    if run_settings.current["run"]["dev_replay"]:
+      replay_routines()
 
     # SETTING UP PERSONAS IN REVERIE
     # <personas> is a dictionary that takes the persona's full name as its 
@@ -229,11 +236,11 @@ class ReverieServer:
     # scheduled, and redelivers anything its parent sent after its last save.
     self.whispers = whisper_plan.Plan(sim_folder)
     self.whispers.forget_unsaved()
-    # Dev only: scheduled town news (DEV_NEWS = a .jsonl of {"id", "text", "targets", "at"}), told as whispers.
     self.news_ids = set()   # whispers that are news: once read, part of what the resident knows (MindBridge.add_news)
-    if os.environ.get("DEV_NEWS"):
+    news_file = run_settings.news_path(run_settings.current)
+    if news_file:
       have = {w["id"] for w in self.whispers.whispers()}
-      with open(os.environ["DEV_NEWS"]) as f:
+      with open(news_file) as f:
         news = [json.loads(l) for l in f if l.strip()]
       self.news_ids = {n["id"] for n in news}
       whisper_plan.append(self.whispers.path,
@@ -304,7 +311,7 @@ class ReverieServer:
     to any agent's memory, so probing does not change the run it is watching.
     Agents with no clock yet have not stepped and have nothing to read.
     """
-    model = run_env.chat_model(globals().get("chat_model"))
+    model = run_env.chat_model()
     caller = {k: usage.context[k] for k in ("persona", "source")}
     readings = []
     for name, persona in self.personas.items():
@@ -413,7 +420,8 @@ class ReverieServer:
     """The residents' v2 minds, or None on a map without town rules (the old map)."""
     if self.town_rules and self._minds is None:
       self._minds = MindBridge(list(self.personas), f"{fs_storage}/{self.sim_code}",
-                               facts_for_maze(self.maze.maze_name), embed=get_embedding_vector, judge=llm_client.judge)
+                               facts_for_maze(self.maze.maze_name), embed=get_embedding_vector,
+                               judge=llm_client.judge if run_settings.current["models"]["judge"] else None)
       # Moments that matter (meeting someone, the start of the day) go to the resident's
       # own desk, thinking on; routine prompts stay as they are, thinking off.
       def ask(prompt, think=True, max_tokens=200, format=None):
@@ -426,7 +434,7 @@ class ReverieServer:
           return f"<think>{why}</think>{text}" if why else text   # the desk keeps its reasoning in desk.jsonl
         finally:
           usage.context["source"] = was
-      feel = globals().get("emotion", False)   # utils.py: emotion = True turns emotion on
+      feel = run_settings.current["mind"]["emotion"]
       hook = DeskHook(self._minds, ask, get_embedding_vector, # room for the ledger's JSON (at 200 tokens, with its quotes, it was cut off every night); one-line steps stop sooner
                       ask_fast=lambda prompt, max_tokens=700, **kw: ask(prompt, think=False, max_tokens=max_tokens, **kw),
                       score=line_scorer(feel), emotion_on=feel)
@@ -825,7 +833,7 @@ class ReverieServer:
 
           # Settings come from the dashboard and apply mid-run.
           settings = load_settings()
-          opinion_every = settings.get("opinion_steps") or 0
+          opinion_every = run_settings.current["measure"]["opinion_steps"]
           if opinion_every and self.step % opinion_every == 0:
             self.probe_opinions()
           every = settings.get("autosave_steps") or 0
@@ -1156,85 +1164,26 @@ if __name__ == '__main__':
   # rs.open_server()
 
   setup_logging()
-  # The dashboard launches:
-  #   reverie.py <fork> <new sim> [--history <csv>] [--run <steps>]
-  # History loads first, then the run starts. With no arguments, ask in the
-  # terminal as before.
-  args = sys.argv[1:]
-  initial_commands = []
-  if "--history" in args:
-    i = args.index("--history")
-    initial_commands += [f"call -- load history {args[i + 1]}"]
-    args = args[:i] + args[i + 2:]
-  if "--run" in args:
-    i = args.index("--run")
-    initial_commands += [f"run {int(args[i + 1])}"]
-    args = args[:i] + args[i + 2:]
-  agent_models = None
-  if "--models" in args:
-    i = args.index("--models")
-    agent_models = json.loads(args[i + 1])
-    args = args[:i] + args[i + 2:]
-  if len(args) == 2:
-    origin, target = args
-  else:
-    origin = input("Enter the name of the forked simulation: ").strip()
-    target = input("Enter the name of the new simulation: ").strip()
+  cli = argparse.ArgumentParser(description="Starts a run from a base simulation, or goes on with a saved run. Asks for the names left out.")
+  cli.add_argument("names", nargs="*", metavar="name", help="the simulation to start from, then the new run's name")
+  cli.add_argument("--settings", help="a settings file like research/town.toml, the default")
+  cli.add_argument("--days", type=float, help="run this many days, save and stop")
+  cli.add_argument("--run", type=int, help="run this many steps, then wait for commands")
+  cli.add_argument("--history", help="seed memories to load first (a csv under the maps' assets)")
+  cli.add_argument("--models", type=json.loads, help="JSON: agent name to a chat model of its own")
+  args = cli.parse_args()
+  if len(args.names) not in (0, 2):
+    cli.error("give both names, or neither")
+  origin, target = args.names or (input("Enter the name of the forked simulation: ").strip(),
+                                  input("Enter the name of the new simulation: ").strip())
   target = run_env.run_name(target)
   log.info("User selected fork=%s target=%s (run_env=%s)", origin, target,
            run_env.RUN_ENV)
 
-  rs = ReverieServer(origin, target, agent_models)
-  rs.open_server(initial_commands)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  rs = ReverieServer(origin, target, args.models, args.settings)
+  commands = [f"call -- load history {args.history}"] if args.history else []
+  if args.run:
+    commands += [f"run {args.run}"]
+  if args.days:
+    commands += [f"run {round(args.days * 86400 / rs.sec_per_step)}", "fin"]
+  rs.open_server(commands)

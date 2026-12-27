@@ -32,7 +32,7 @@ vm.runInContext(/function noData\([\s\S]*?\n\}/.exec(html)[0], context);
 vm.runInContext(script, context);
 const run = (code) => vm.runInContext(code, context);
 // A saved run with no readings doesn't promise future ones.
-context.data = {sim: {}, opinions: [], settings: {opinion_steps: 360}};
+context.data = {sim: {settings: {opinion_steps: 360}}, opinions: []};
 context.view = "mock-ui";
 run("renderStance()");
 assert.match(element("stance").innerHTML, /No stance readings in this run\./);

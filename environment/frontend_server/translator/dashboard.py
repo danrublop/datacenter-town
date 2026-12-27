@@ -2192,8 +2192,7 @@ def dashboard_whisper_cancel(request, whisper_id):
   return JsonResponse({"whispers": _whispers(sim)})
 
 
-DEFAULT_SETTINGS = {"autosave_steps": 360, "budget_usd": None,
-                    "opinion_steps": 0}
+DEFAULT_SETTINGS = {"autosave_steps": 360, "budget_usd": None}
 
 
 # Same as reverie/backend_server/run_env.py. Git tracks prod-* runs only.
@@ -2240,14 +2239,6 @@ def dashboard_settings(request):
     if not 0 <= steps <= 100000:
       return JsonResponse({"error": "Auto-save must be between 0 (off) and 100000 steps."}, status=400)
     new["autosave_steps"] = steps
-  if "opinion_steps" in body:
-    try:
-      steps = int(body["opinion_steps"] or 0)
-    except (TypeError, ValueError):
-      return JsonResponse({"error": "Stance readings need a whole number of steps."}, status=400)
-    if not 0 <= steps <= 100000:
-      return JsonResponse({"error": "Stance readings must be between 0 (off) and 100000 steps."}, status=400)
-    new["opinion_steps"] = steps
   if "budget_usd" in body:
     raw = body["budget_usd"]
     if raw in (None, ""):

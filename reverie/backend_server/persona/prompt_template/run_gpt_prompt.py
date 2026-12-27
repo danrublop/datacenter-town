@@ -3058,12 +3058,12 @@ def run_gpt_generate_iterative_chat_utt(maze, init_persona, target_persona, retr
   fail_safe = get_fail_safe() 
   # Stony Brook on a local reasoning model: each turn is thought through, not recited.
   # not a goodbye (77 s of thinking each in a run, for "I have to go")
-  think = LOCAL and "stony_brook" in prompt_template and "is leaving now:" not in curr_context
+  think = local() and "stony_brook" in prompt_template and "is leaving now:" not in curr_context
   # v2: what the last line cues, and a few inner steps (mind/turn.py); not for a goodbye, which is written for itself
   if hook and "stony_brook" in prompt_template and "is leaving now:" not in curr_context:
     try:
       prompt, felt_think = hook.turn(init_persona, target_persona.scratch.name, curr_chat, prompt)
-      think = think if felt_think is None else LOCAL and felt_think
+      think = think if felt_think is None else local() and felt_think
     except Exception:   # a model or embedding failure never stops the run: the plain turn instead
       get_logger("mind").exception("desk_hook.turn failed for %s", init_persona.scratch.name)
   said = getattr(hook, "said", {}).pop(init_persona.scratch.name, None) if hook else None
@@ -3346,26 +3346,7 @@ def run_gpt_prompt_datacenter_stance(persona, statements, test_input=None,
   return result, [output, prompt, gpt_param, prompt_input, fail_safe]
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# Dev only: replay routine answers instead of asking the model again (see dev_replay.py).
-if globals().get("dev_replay"):
+def replay_routines():
+  """Dev only: routine answers come from earlier runs instead of the model (dev_replay.py)."""
   from dev_replay import install
-  DEV_REPLAY = install(globals(), f"{fs_storage}/_dev_replay.json")
+  install(globals(), f"{fs_storage}/_dev_replay.json")

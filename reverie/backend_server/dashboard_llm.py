@@ -212,7 +212,7 @@ def key(_):
   try:
     from llm import client as c
     g = vars(c)
-    compat = g.get("embedding_provider", "openai").lower() == "openai_compatible"
+    compat = c.run_settings.current["models"]["embedding_provider"] == "openai_compatible"
     c._openai_client(base_url=g.get("openai_compatible_base_url") or None if compat else None,
                      api_key=(g.get("openai_compatible_api_key") if compat else None) or g.get("openai_api_key")).models.list()
     return {"ok": True}

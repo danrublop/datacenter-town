@@ -6,15 +6,19 @@ Preserves the historical function names used across cognitive modules.
 import json
 import time
 
+import run_settings
 from utils import *
 from llm.client import chat_completion, get_embedding_vector, extract_json_output
 
 
 # Local models (Qwen3 says never decode greedily): at most 3 tries, retries vary the answer
 # instead of repeating it. Cloud runs (the old map's research setup) keep the original 5 / as set.
-LOCAL = globals().get("llm_provider") == "ollama"
-MAX_TRIES = 3 if LOCAL else 5
-RETRY_TEMPERATURE = 0.7 if LOCAL else 0
+def local():
+  return run_settings.current["models"]["chat_provider"] == "ollama"
+
+
+def max_tries():
+  return 3 if local() else 5
 
 
 def plain(text):
@@ -53,7 +57,7 @@ def _user_messages(prompt):
 def ChatGPT_single_request(prompt):
   temp_sleep()
   try:
-    return chat_completion(_user_messages(prompt), model=chat_model)
+    return chat_completion(_user_messages(prompt))
   except Exception as e:
     print(f"ChatGPT ERROR: {e}")
     return "ChatGPT ERROR"
@@ -62,8 +66,7 @@ def ChatGPT_single_request(prompt):
 def GPT4_request(prompt):
   temp_sleep()
   try:
-    model = globals().get("gpt4_model", chat_model)
-    return chat_completion(_user_messages(prompt), model=model)
+    return chat_completion(_user_messages(prompt))
   except Exception as e:
     print(f"ChatGPT ERROR: {e}")
     return "ChatGPT ERROR"
@@ -76,7 +79,7 @@ def ChatGPT_request(prompt, temperature=None, think=False):
     kwargs = {} if temperature is None else {"temperature": temperature}
     if think:
       kwargs["think"] = think
-    return chat_completion(_user_messages(prompt), model=chat_model, **kwargs)
+    return chat_completion(_user_messages(prompt), **kwargs)
   except Exception as e:
     print(f"ChatGPT ERROR: {e}")
     return "ChatGPT ERROR"
@@ -99,7 +102,7 @@ def GPT4_safe_generate_response(prompt,
     print("CHAT GPT PROMPT")
     print(prompt)
 
-  for i in range(min(repeat, MAX_TRIES)):
+  for i in range(min(repeat, max_tries())):
     try:
       curr_gpt_response = extract_json_output(plain(GPT4_request(prompt)).strip())
       if func_validate(curr_gpt_response, prompt=prompt):
@@ -133,7 +136,7 @@ def ChatGPT_safe_generate_response(prompt,
     print("CHAT GPT PROMPT")
     print(prompt)
 
-  for i in range(min(repeat, MAX_TRIES)):
+  for i in range(min(repeat, max_tries())):
     try:
       curr_gpt_response = extract_json_output(
                             plain(ChatGPT_request(prompt, temperature)).strip())
@@ -160,7 +163,7 @@ def ChatGPT_safe_generate_response_OLD(prompt,
     print("CHAT GPT PROMPT")
     print(prompt)
 
-  for i in range(min(repeat, MAX_TRIES)):
+  for i in range(min(repeat, max_tries())):
     try:
       # a retry doesn't think again: a turn re-asked for a repeated line spent its full thinking 3 times
       curr_gpt_response = plain(ChatGPT_request(prompt, think=think and i == 0)).strip()
@@ -188,7 +191,6 @@ def GPT_request(prompt, gpt_parameter):
     stop = gpt_parameter.get("stop")
     return chat_completion(
       _user_messages(prompt),
-      model=chat_model,
       temperature=temperature,
       max_tokens=max_tokens,
       stop=stop,
@@ -223,11 +225,11 @@ def safe_generate_response(prompt,
   if verbose:
     print(prompt)
 
-  for i in range(min(repeat, MAX_TRIES)):
+  for i in range(min(repeat, max_tries())):
     # The same prompt at temperature 0 gives the same answer, so a retry is only worth
     # making with some randomness.
     param = gpt_parameter if i == 0 else {**gpt_parameter,
-                                          "temperature": max(gpt_parameter.get("temperature", 0), RETRY_TEMPERATURE)}
+                                          "temperature": max(gpt_parameter.get("temperature", 0), 0.7 if local() else 0)}
     curr_gpt_response = plain(GPT_request(prompt, param))
     if func_validate(curr_gpt_response, prompt=prompt):
       return func_clean_up(curr_gpt_response, prompt=prompt)
@@ -238,12 +240,11 @@ def safe_generate_response(prompt,
   return fell_back(prompt, fail_safe_response)
 
 
-def get_embedding(text, model=None):
+def get_embedding(text):
   text = text.replace("\n", " ")
   if not text:
     text = "this is blank"
-  emb_model = model or globals().get("embedding_model", "text-embedding-3-small")
-  return get_embedding_vector(text, model=emb_model)
+  return get_embedding_vector(text)
 
 
 if __name__ == '__main__':

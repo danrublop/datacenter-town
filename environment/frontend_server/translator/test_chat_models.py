@@ -40,9 +40,9 @@ class ModelTests(SimpleTestCase):
         with self.assertRaises(ValueError):
           chat_models.picked(bad, ["Tom", "Maya"])
 
-  def test_the_model_for_new_runs_follows_the_run_mode(self):
+  def test_the_model_for_new_runs_comes_from_the_settings_file(self):
     with tempfile.TemporaryDirectory() as folder:
-      path = Path(folder, "utils.py")
-      for mode, name in (("staging", "small"), ("production", "big")):
-        path.write_text(f'openai_api_key = "secret"\nrun_env = "{mode}"\nchat_model = "big"\nstaging_chat_model = "small"\n')
-        self.assertEqual(chat_models.chosen(str(path)), name)
+      path = Path(folder, "town.toml")
+      path.write_text('[models]\nchat = "big"\n')
+      with mock.patch.object(chat_models, "SETTINGS", path):
+        self.assertEqual(chat_models.chosen(), "big")

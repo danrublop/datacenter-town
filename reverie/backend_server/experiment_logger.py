@@ -22,6 +22,7 @@ import uuid
 from datetime import datetime, timezone
 
 import run_env
+import run_settings
 from mind import priors, v2
 
 
@@ -261,24 +262,18 @@ class ExperimentLogger:
       return False
 
   def write_manifest(self, extra=None):
-    try:
-      from utils import llm_provider, chat_model, embedding_provider, embedding_model
-    except Exception:
-      llm_provider = chat_model = embedding_provider = embedding_model = None
-
     manifest = {
       "sim_code": self.sim_code,
       "fork_sim_code": self.fork_sim_code,
       "scenario_id": self.scenario_id,
       "persona_names": self.persona_names,
       "created_at": datetime.now(timezone.utc).isoformat(),
-      "llm_provider": llm_provider,
-      "chat_model": run_env.chat_model(chat_model),
+      "settings": run_settings.current,
+      "news_sha256": run_settings.news_hash(run_settings.current),
+      "chat_model": run_env.chat_model(),
       "run_env": run_env.RUN_ENV,
       "mind_prompts": "v2" if v2.ON else "v1",
       "priors": priors.settings(self.sim_folder) if v2.ON else None,
-      "embedding_provider": embedding_provider,
-      "embedding_model": embedding_model,
       "code": _git_state(),
       "cognitive_trace": {
         "enabled": self.trace_enabled,

@@ -112,10 +112,10 @@ def desk(kind):
 
 def sent(function, *people, **given):
   asked = []
-  tools = lift("persona/prompt_template/gpt_structure.py", "generate_prompt", "ChatGPT_safe_generate_response", MAX_TRIES=1, plain=str,
+  tools = lift("persona/prompt_template/gpt_structure.py", "generate_prompt", "ChatGPT_safe_generate_response", max_tries=lambda: 1, plain=str,
                extract_json_output=str, fell_back=lambda *_: None, ChatGPT_request=lambda prompt, *_: asked.append(prompt) or "")
   keep = lambda prompt, *_, **__: asked.append(prompt) or {}
-  run = getattr(lift(GPT, function, generate_prompt=lambda values, path: tools.generate_prompt(values, ROOT / path), debug=False, LOCAL=False,
+  run = getattr(lift(GPT, function, generate_prompt=lambda values, path: tools.generate_prompt(values, ROOT / path), debug=False, local=lambda: False,
                      ChatGPT_safe_generate_response=tools.ChatGPT_safe_generate_response, safe_generate_response=keep,
                      ChatGPT_safe_generate_response_OLD=keep, **given), function)
   try:

@@ -1,0 +1,25 @@
+[mind]
+prompts = "v2"
+emotion = false
+persona_strength = 1
+draw_seed = 0
+
+[chat]
+cooldown_steps = 180
+per_day = 2
+
+[models]
+chat_provider = "ollama"
+chat = "qwen3:8b"
+embedding_provider = "openai_compatible"
+embedding = "nomic-embed-text"
+judge = "haiku"
+context = 8192
+think_budget = 4000
+
+[measure]
+opinion_steps = 0
+
+[run]
+dev_replay = false
+news_file = ""

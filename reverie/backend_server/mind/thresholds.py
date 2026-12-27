@@ -5,6 +5,7 @@ it; new = the q-quantile of the same pairs embedded with prefixes. Run from reve
 import glob, json, os, sys
 import numpy as np
 sys.path.insert(0, os.getcwd())
+import run_settings
 import utils
 from llm.client import _openai_client
 from mind.layers import Persona
@@ -20,7 +21,7 @@ def embed(texts, prefix=""):
     for i in range(0, len(texts), 128):
         calls[0] += 1
         r = client.embeddings.create(input=[prefix + t.replace("\n", " ") for t in texts[i:i + 128]],
-                                     model=utils.embedding_model)
+                                     model=run_settings.current["models"]["embedding"])
         out += [d.embedding for d in r.data]
     m = np.array(out)
     return m / np.linalg.norm(m, axis=1, keepdims=True)

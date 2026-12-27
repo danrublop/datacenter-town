@@ -3,6 +3,7 @@ Run: python test_mind_v2.py   (this file sets the switch before importing the si
 import os
 os.environ["MIND_PROMPTS"] = "v2"
 import json, math, tempfile
+import run_settings
 from datetime import datetime
 from types import SimpleNamespace as NS
 
@@ -1026,15 +1027,15 @@ def _starts(extraversion, strength=1, chats=0, days=300, cap=2):
   from datetime import timedelta
   from persona.cognitive_modules import plan
   people, _ = _town(extraversion, strength)
-  tom, saved, n = people["Tom Whitaker"], plan.CHATS_PER_DAY, 0
-  plan.CHATS_PER_DAY = cap
+  tom, chat, n = people["Tom Whitaker"], run_settings.current["chat"], 0
+  saved, chat["per_day"] = chat["per_day"], cap
   try:
     for day in range(days):
       tom.scratch.curr_time = datetime(2023, 2, 13, 9) + timedelta(days=day)
       tom.a_mem.kw_to_chat["maya okonkwo"] = [NS(created=tom.scratch.curr_time)] * chats
       n += bool(plan._should_react(tom, _seen("Maya Okonkwo")["Maya Okonkwo is here"], people))
   finally:
-    plan.CHATS_PER_DAY = saved
+    chat["per_day"] = saved
   return n / days
 
 
@@ -1043,7 +1044,7 @@ def test_extraverts_walk_up_more_often_and_may_chat_more_in_a_day():
   assert quiet < usual < outgoing, (quiet, usual, outgoing)
   assert _starts(0.1, 3) < quiet and _starts(0.1, 0) == _starts(0.9, 0)
   assert _starts(0.1, chats=2) < _starts(0.4684, chats=2) < _starts(0.9, chats=2) and _starts(0.4684, chats=3) == 0
-  assert _starts(0.1, chats=1) < quiet and _starts(0.9, chats=9, cap=None) == outgoing
+  assert _starts(0.1, chats=1) < quiet and _starts(0.9, chats=9, cap=0) == outgoing
 
 
 def _talks_a_day(seeded, days=600, encounters=4):
@@ -1055,14 +1056,14 @@ def _talks_a_day(seeded, days=600, encounters=4):
   if not seeded:
     for g in b.govs.values():
       g.p.weights.prior = None
-  hook, rng, saved = DeskHook(b, lambda p: "", lambda t: [1, 0]), random.Random(1), plan.CHATS_PER_DAY
+  hook, rng, chat = DeskHook(b, lambda p: "", lambda t: [1, 0]), random.Random(1), run_settings.current["chat"]
   hook.decide_talk = lambda *_: rng.random() < 52 / 89
   people, started = {n: _persona(n) for n in TOWN}, dict.fromkeys(TOWN, 0)
   for n, q in people.items():
     q.name, q.desk_hook, q.a_mem.kw_to_chat = n, hook, {}
     q.scratch.chatting_with, q.scratch.planned_path = None, []
   random.seed(1)
-  plan.CHATS_PER_DAY = 2
+  saved, chat["per_day"] = chat["per_day"], 2
   try:
     for day in range(days):
       for m in sorted(rng.sample(range(0, 14 * 60), encounters)):
@@ -1077,7 +1078,7 @@ def _talks_a_day(seeded, days=600, encounters=4):
             for x, y in ((n, other), (other, n)):
               people[x].a_mem.kw_to_chat.setdefault(y.lower(), []).insert(0, NS(created=now))
   finally:
-    plan.CHATS_PER_DAY = saved
+    chat["per_day"] = saved
   return {n: k / days for n, k in started.items()}
 
 

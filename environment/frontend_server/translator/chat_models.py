@@ -1,16 +1,18 @@
 """The chat models on this machine, and the settings the simulation runs them with."""
 import json
-import re
+import tomllib
 import urllib.request
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.http import JsonResponse
 
-from translator.dashboard import BACKEND_DIR, _run_env
+from translator.dashboard import BACKEND_DIR
 from translator.loop_prompts import lift
 
 OLLAMA = "http://localhost:11434"
+SETTINGS = Path(BACKEND_DIR, "..", "..", "research", "town.toml")
 
 
 def _ollama(path, body=None):
@@ -31,11 +33,13 @@ def installed():
   return {m["name"].removesuffix(":latest"): {**_specs(m["name"], m["digest"]), "bytes": m["size"]} for m in _ollama("/api/tags")["models"]}
 
 
-def chosen(utils_path=f"{BACKEND_DIR}/utils.py"):
-  """The model new runs use, read as text because utils.py also holds the API keys."""
-  name = "staging_chat_model" if _run_env(utils_path) == "staging" else "chat_model"
-  found = re.search(rf"^{name}\s*=\s*[\"']([^\"']+)", Path(utils_path).read_text(), re.M)
-  return found and found[1]
+def defaults():
+  return tomllib.loads(SETTINGS.read_text())["models"]
+
+
+def chosen():
+  """The model new runs use."""
+  return defaults()["chat"]
 
 
 def picked(models, people):
@@ -57,9 +61,10 @@ def picked(models, people):
 
 
 def settings():
-  code = lift("llm/client.py", "NUM_CTX", "THINK_BUDGET", "ollama_options")
+  models = defaults()
+  code = lift("llm/client.py", "ollama_options", run_settings=SimpleNamespace(current={"models": models}))
   plain, thinking = (code.ollama_options(0, 0, think) for think in (False, True))
-  return {"window": code.NUM_CTX, "budget": code.THINK_BUDGET, "plain": plain, "thinking": thinking}
+  return {"window": models["context"], "budget": models["think_budget"], "plain": plain, "thinking": thinking}
 
 
 def dashboard_models(request):

@@ -218,7 +218,7 @@ def test_laws_and_repeats():
     assert "isn't here" in results[0] and "already did exactly that" in results[2] and "no place called" in results[3]
 
 
-def test_thinks_when_it_matters():
+def test_the_desk_answers_without_thinking():
     desk = Desk(tom(), [], embed)
     s = {"now": NOW, "time": "7:00", "place": "home", "sees": []}
     script = iter(["read beliefs.md", "plan: raise the noise", "write diary/02-13: noisy day ahead", "continue"])
@@ -226,8 +226,8 @@ def test_thinks_when_it_matters():
     slow = lambda p: used.append("think") or next(script)
     fast = lambda p: used.append("fast") or next(script)
     out = desk.moment(slow, s, ask_fast=fast, max_inner=6)
-    assert used == ["think", "think", "fast", "fast"] and out["action"] == ("continue", "")
-    assert [t["think"] for t in out["trace"]] == [True, True, False, False]
+    assert used == ["fast"] * 4 and out["action"] == ("continue", "")
+    assert [t["think"] for t in out["trace"]] == [False] * 4
 
 
 def test_write_cannot_escape_through_dotdot():

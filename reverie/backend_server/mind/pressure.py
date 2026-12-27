@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
 
 import llm.client as client
+import run_settings
 from mind import priors, v2
 from mind.recall import QUERY
 from mind.engine import STEP_NAMES
@@ -153,9 +154,9 @@ class Log:
     def call(self, messages, model, temperature, max_tokens, stop, think, format=None):
         t0 = time.time()
         text, tokens = self.real(messages, model, temperature, max_tokens, stop, think, format)
-        room = max_tokens + (client.THINK_BUDGET if think else 0)
+        room = max_tokens + (run_settings.current["models"]["think_budget"] if think else 0)
         self.row("call", secs=round(time.time() - t0, 1), think=bool(think), tokens_in=tokens[0], tokens_out=tokens[1],
-                 cut=tokens[1] >= room or sum(tokens[:2]) >= client.NUM_CTX, messages=messages,
+                 cut=tokens[1] >= room or sum(tokens[:2]) >= run_settings.current["models"]["context"], messages=messages,
                  thinking=client.last_thinking, answer=text)
         if format and "points" in format["properties"]:
             self.points = MindBridge.parse(text).get("points") or []

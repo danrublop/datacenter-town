@@ -2409,10 +2409,6 @@ div.uo-row:hover { background: none; }
         <input id="s-autosave" type="number" min="0" max="100000" step="1" inputmode="numeric">
       </div>
       <div class="s-field">
-        <div class="s-text"><label for="s-opinion">Stance reading every</label><div class="hint" id="s-opinion-span"></div></div>
-        <input id="s-opinion" type="number" min="0" max="100000" step="1" inputmode="numeric">
-      </div>
-      <div class="s-field">
         <div class="s-text"><label for="s-budget">Spending cap (USD)</label><div class="hint" id="s-budget-hint"></div></div>
         <input id="s-budget" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="No cap">
       </div>
@@ -5179,7 +5175,7 @@ function renderStance() {
   stanceDrawnWhisper = focus.whisper;
   const rows = data?.opinions || [];
   const sim = data?.sim;
-  const every = data?.settings?.opinion_steps || 0;
+  const every = sim?.settings?.opinion_steps || 0;
   stancePts = [];
   stanceGaps = [];
   stanceGeom = null;
@@ -7414,7 +7410,7 @@ function openRun(fork) {
   const env = start ? data?.run_env : data?.sim?.run_env;
   $("r-intro").textContent = !start && s === "running" ? "A run is going now. This one starts when it ends." : "";
   const about = [start ? "Start fresh begins at a starting point; Continue a run picks up where a saved run stopped. Either way it's a copy, so the original stays as it is." : "Loads seed memories and runs more steps.",
-    env === "staging" ? "Staging: a cheaper model and a default spending cap, so results aren't comparable with production." : start ? "Production: named prod-… and can be committed to git." : ""];
+    env === "staging" ? "Staging: a default spending cap, and the run stays out of git." : start ? "Production: named prod-… and can be committed to git." : ""];
   $("r-info").dataset.tip = [start ? "New run" : `Run ${data.liveSim}`, ...about].filter(Boolean).join("\n");
   $("r-info").setAttribute("aria-label", $("r-info").dataset.tip);
   $("r-go").textContent = start ? "Start" : "Run";
@@ -8035,7 +8031,6 @@ function renderSettings() {
 function openSettings() {
   const st = data?.settings || {};
   $("s-autosave").value = st.autosave_steps ?? 360;
-  $("s-opinion").value = st.opinion_steps ?? 0;
   $("s-budget").value = st.budget_usd ?? "";
   const spent = view ? null : data?.sim?.run_cost;
   $("s-budget-hint").textContent = spent != null ? `${usd(spent)} spent so far` : "Stops and saves at the cap";
@@ -8043,16 +8038,11 @@ function openSettings() {
   $("s-error").textContent = "";
   slideOpen("settings");
 }
-function stepsSpan(input, out) {
-  const n = parseInt($(input).value, 10) || 0;
-  $(out).textContent = n ? `steps · ${spanLabel(n, data?.sim?.sec_per_step)} of game time` : "steps · off";
-}
 function updateAutosaveSpan() {
-  stepsSpan("s-autosave", "s-autosave-span");
-  stepsSpan("s-opinion", "s-opinion-span");
+  const n = parseInt($("s-autosave").value, 10) || 0;
+  $("s-autosave-span").textContent = n ? `steps · ${spanLabel(n, data?.sim?.sec_per_step)} of game time` : "steps · off";
 }
 $("s-autosave").oninput = updateAutosaveSpan;
-$("s-opinion").oninput = updateAutosaveSpan;
 $("btn-settings").onclick = openSettings;
 $("btn-budget-edit").onclick = openSettings;
 // Enter in a field runs the dialog's main action, not Cancel (the form's first button).
@@ -8063,7 +8053,7 @@ for (const [form, go] of [["run-form", "r-go"], ["settings-form", "s-go"]]) {
 }
 $("s-go").onclick = async () => {
   const res = await fetch("/dashboard/settings/", {method: "POST", body: JSON.stringify({
-    autosave_steps: $("s-autosave").value, opinion_steps: $("s-opinion").value,
+    autosave_steps: $("s-autosave").value,
     budget_usd: $("s-budget").value.trim()})});
   const body = await res.json();
   if (!res.ok) { $("s-error").textContent = body.error; return; }

@@ -33,11 +33,11 @@ async function main() {
       partners: stage && i < 2 ? 1 : 0,
     }));
     const step = stage ? 720 : 0;
-    return {status: "idle", run_env: "staging", settings: {opinion_steps: 360},
+    return {status: "idle", run_env: "staging",
       sims: [{name: "fixture-saved", step: 720, maze: "the_ville_datacenter"}], results: [],
       sim: {sim_code: saved ? "fixture-saved" : "fixture-live", pid: 123, step,
         sec_per_step: 10, curr_time: time, persona_order: names, roster: names.map(agent),
-        agent: agent(selected || names[0]), start_step: 0, run_env: "staging"},
+        agent: agent(selected || names[0]), start_step: 0, run_env: "staging", settings: {opinion_steps: 360}},
       conversations: [], events: [],
       opinions: stage ? [0, 100, null].map((score, i) => ({name: names[0], score,
         category: score === 0 ? bands[0].category : bands[6].category,

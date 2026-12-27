@@ -2,29 +2,15 @@
 # utils.py is gitignored.
 
 # --- LLM provider ---
-# openai | anthropic | openai_compatible
-llm_provider = "openai"
-chat_model = "gpt-4o"
-# Optional override for the legacy GPT4_* helpers
-gpt4_model = "gpt-4o"
-
-# Embeddings (OpenAI or openai_compatible recommended)
-embedding_provider = "openai"
-embedding_model = "text-embedding-3-small"
-
+# Which models a run uses is set in research/town.toml, with every other behaviour setting.
 openai_api_key = "<Your OpenAI API key>"
 anthropic_api_key = ""
 # Together / OpenRouter / local OpenAI-compatible endpoint
 openai_compatible_base_url = ""
 openai_compatible_api_key = ""
-# Or llm_provider = "ollama" for local models (e.g. chat_model = "qwen3:8b"); its own API
-# lets reasoning models think only on calls that ask for it.
 ollama_base_url = "http://localhost:11434"
 
 key_owner = "<Your Name>"
-
-# v2 residents' emotion layer (mind/emotion.py): off by default
-emotion = False
 
 # --- Paths (leave as-is for standard checkout) ---
 maze_assets_loc = "../../environment/frontend_server/static_dirs/assets"
@@ -47,16 +33,11 @@ capture_prints = True    # also write print()/stderr output to the log file
 
 # --- Run environment (run_env.py) ---
 # "staging" (the default, also when this line is missing): for trying
-# code cheaply. Every chat call uses staging_chat_model, runs get
-# staging_budget_usd as their spending cap unless one is set on the
-# dashboard, and new run names start with "stg-". A different model
-# behaves differently, so staging results aren't comparable with
-# production runs.
-# "production": the models above, for real experiments. Production run
-# names start with "prod-", and git tracks those runs; staging runs stay
-# out of git.
+# code cheaply. Runs get staging_budget_usd as their spending cap unless
+# one is set on the dashboard, and new run names start with "stg-".
+# "production": for real experiments. Production run names start with
+# "prod-", and git tracks those runs; staging runs stay out of git.
 run_env = "staging"
-staging_chat_model = "gpt-4o-mini"
 staging_budget_usd = 1.00
 
 # Experiment logging
@@ -75,14 +56,3 @@ cognitive_checkpoint_every_n_steps = 0
 # Keep the highest-ranked candidates for each scored retrieval. Selected
 # memories are always among these because retrieval itself selects from the top.
 cognitive_trace_retrieval_candidate_limit = 50
-
-# Dev only: replay routine planner answers (schedule, task breakdown, rooms, importance) per
-# resident instead of asking the model again, saved across runs. Never for research runs.
-dev_replay = False
-
-# Steps before the same two residents can chat again (800, the original, = 2h13m at 10 s/step).
-# Lower it in a dev sandbox so two residents meet often; leave it for research runs.
-# chat_cooldown_steps = 800
-# At most this many chats a day between the same two residents (None, the original, = no cap).
-# A dev sandbox caps it so days end after a few conversations; leave it for research runs.
-# chats_per_day = None

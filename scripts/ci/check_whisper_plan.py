@@ -155,7 +155,7 @@ def stub_load(personas, whispers):
 
 reverie.load_history_via_whisper = stub_load
 reverie.write_state = lambda *args, **kwargs: None
-reverie.load_settings = lambda: {"opinion_steps": 0, "autosave_steps": 0, "budget_usd": None}
+reverie.load_settings = lambda: {"autosave_steps": 0, "budget_usd": None}
 
 
 def add(path, id_, targets, text, at=None):
@@ -286,7 +286,7 @@ with tempfile.TemporaryDirectory() as tmp:
   check(rs.deliver_due_whispers() is True and len(heard) == 2,
         f"raising the cap must release what was waiting: {heard}")
   reverie.usage.run_cost = 0.0
-  reverie.load_settings = lambda: {"opinion_steps": 0, "autosave_steps": 0, "budget_usd": None}
+  reverie.load_settings = lambda: {"autosave_steps": 0, "budget_usd": None}
 
   # -- Already delivering means too late to edit --------------------------------
   statuses = []

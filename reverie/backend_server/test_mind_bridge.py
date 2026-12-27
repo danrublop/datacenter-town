@@ -1,5 +1,6 @@
 """python3 test_mind_bridge.py   (no LLM: each resident's review is faked)"""
 import json, os, re, tempfile
+os.environ["MIND_PROMPTS"] = "v1"
 from mind.governor import stance_word
 from mind_bridge import MindBridge
 
@@ -1056,7 +1057,7 @@ V1_HASHES = {"review": "722e4560316fb637", "desk": "a777fe48b99bc825", "turn_fin
 def test_v1_prompts_unchanged():
   import hashlib
   from mind import v2
-  assert not v2.ON, "run the tests with MIND_PROMPTS unset (v1)"
+  assert not v2.ON, "these are the v1 prompts"
   got = {k: hashlib.sha256(p.encode()).hexdigest()[:16] for k, p in _v1_prompts().items()}
   assert got == V1_HASHES, {k: got[k] for k in got if got[k] != V1_HASHES[k]}
 

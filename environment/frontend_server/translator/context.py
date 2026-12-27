@@ -29,14 +29,19 @@ class Unavailable(Exception):
   pass
 
 
+def _load(name, path, **spec):
+  if name not in sys.modules:
+    found = importlib.util.spec_from_file_location(name, path, **spec)
+    module = importlib.util.module_from_spec(found)
+    sys.modules[name] = module
+    found.loader.exec_module(module)
+
+
 def _mind(part):
-  if "mind" not in sys.modules:
-    spec = importlib.util.spec_from_file_location("mind", MIND_DIR / "__init__.py", submodule_search_locations=[str(MIND_DIR)])
-    if not (MIND_DIR / "engine.py").exists():
-      raise Unavailable("The simulation's mind code isn't in this copy, so nothing can be computed.")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["mind"] = module
-    spec.loader.exec_module(module)
+  if not (MIND_DIR / "engine.py").exists():
+    raise Unavailable("The simulation's mind code isn't in this copy, so nothing can be computed.")
+  _load("run_settings", MIND_DIR.parent / "run_settings.py")
+  _load("mind", MIND_DIR / "__init__.py", submodule_search_locations=[str(MIND_DIR)])
   return importlib.import_module(f"mind.{part}")
 
 

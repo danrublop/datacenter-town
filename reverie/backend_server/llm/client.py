@@ -22,6 +22,7 @@ from sim_logging import get_logger
 from llm import usage
 from experiment_logger import get_experiment_logger
 import run_env
+import run_settings
 from mind import v2
 
 log = get_logger("llm")
@@ -46,18 +47,6 @@ def _trace_llm(messages, response, provider, model, temperature, max_tokens,
     logger.log_llm(messages, response, provider, model, temperature,
                    max_tokens, stop, tokens, seconds, ok=ok, error=error,
                    operation=operation)
-
-
-def _chat_model_name(override: Optional[str] = None) -> str:
-  if override:
-    return override
-  return globals().get("chat_model", "gpt-4o")
-
-
-def _embedding_model_name(override: Optional[str] = None) -> str:
-  if override:
-    return override
-  return globals().get("embedding_model", "text-embedding-3-small")
 
 
 def _openai_client(base_url: Optional[str] = None, api_key: Optional[str] = None):
@@ -88,9 +77,8 @@ def chat_completion(messages,
   if len(messages) == 1 and v2.SYSTEM_END in (messages[0].get("content") or ""):   # MIND_PROMPTS=v2 resident calls
     system, user = messages[0]["content"].split(v2.SYSTEM_END, 1)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-  provider = (provider or globals().get("llm_provider", "openai")).lower()
-  # Staging runs use a cheaper model for every chat call (run_env.py).
-  model = run_env.chat_model(_chat_model_name(model), usage.context.get("persona"), usage.context.get("source"))
+  provider = provider or run_settings.current["models"]["chat_provider"]
+  model = model or run_env.chat_model(usage.context.get("persona"), usage.context.get("source"))
   prompt_chars = sum(len(m.get("content") or "") for m in messages)
   operation = _trace_operation()
   t0 = time.time()
@@ -151,9 +139,9 @@ def _claude_json(prompt, schema, model):
   return reply["structured_output"], next(iter(reply.get("modelUsage") or {}), model), (tokens_in, used.get("output_tokens") or 0, cached)
 
 
-def judge(name, prompt, schema, model="haiku"):
+def judge(name, prompt, schema):
   """(Claude's labels for one talk of `name`'s, or None if the call failed, seconds), logged as Judge usage."""
-  was, t0 = dict(usage.context), time.time()
+  was, t0, model = dict(usage.context), time.time(), run_settings.current["models"]["judge"]
   usage.context.update(persona=name, source="point_judge")
   labels, tokens, error = None, (0, 0, 0), None
   try:
@@ -189,13 +177,7 @@ def _openai_chat(messages, model, temperature, max_tokens, stop, api_key, base_u
   return resp.choices[0].message.content or "", tokens
 
 
-THINK_BUDGET = 4000   # extra tokens a reasoning model may spend thinking before it answers
-
-
 last_thinking = ""   # the latest Ollama call's reasoning, for callers that keep it (the desk log)
-
-
-NUM_CTX = 8192   # Ollama's default 4096 < prompt + full think; 12k swapped on a 16 GB Mac
 
 
 @lru_cache(maxsize=None)
@@ -209,9 +191,10 @@ def can_think(model, base):
 
 def ollama_options(temperature, max_tokens, think):
   """Qwen3's model card: never decode greedily (it loops and repeats); these are its settings."""
+  models = run_settings.current["models"]
   return {"temperature": max(temperature or 0, 0.6 if think else 0.7), "top_p": 0.95 if think else 0.8,
-          "top_k": 20, "num_predict": max_tokens + (THINK_BUDGET if think else 0),
-          "num_ctx": NUM_CTX}
+          "top_k": 20, "num_predict": max_tokens + (models["think_budget"] if think else 0),
+          "num_ctx": models["context"]}
 
 
 def _ollama_chat(messages, model, temperature, max_tokens, stop, think, format=None):
@@ -235,9 +218,9 @@ def _ollama_chat(messages, model, temperature, max_tokens, stop, think, format=N
   r = _json.load(urllib.request.urlopen(req, timeout=900))
   global last_thinking
   content, last_thinking = r["message"].get("content") or "", r["message"].get("thinking") or ""
-  if r.get("prompt_eval_count", 0) + options["num_predict"] > NUM_CTX:   # Ollama drops the overflow silently
+  if r.get("prompt_eval_count", 0) + options["num_predict"] > options["num_ctx"]:   # Ollama drops the overflow silently
     log.warning("prompt too big for the context: %s prompt + %s answer tokens > num_ctx %s",
-                r.get("prompt_eval_count"), options["num_predict"], NUM_CTX)
+                r.get("prompt_eval_count"), options["num_predict"], options["num_ctx"])
   if r.get("done_reason") == "length" or not content.strip():
     log.warning("ollama answer cut off or empty: done_reason=%s think=%s eval=%s",
                 r.get("done_reason"), think, r.get("eval_count"))
@@ -284,9 +267,8 @@ def _anthropic_chat(messages, model, temperature, max_tokens, stop):
 NOMIC_TASKS = ("search_document: ", "search_query: ", "clustering: ", "classification: ")
 
 
-def get_embedding_vector(text: str, model: Optional[str] = None) -> List[float]:
-  provider = globals().get("embedding_provider", "openai").lower()
-  model = _embedding_model_name(model)
+def get_embedding_vector(text: str) -> List[float]:
+  provider, model = (run_settings.current["models"][k] for k in ("embedding_provider", "embedding"))
   text = (text or "this is blank").replace("\n", " ")
   if "nomic" in model.lower() and not text.startswith(NOMIC_TASKS):
     text = "search_document: " + text

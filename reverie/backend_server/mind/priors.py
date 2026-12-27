@@ -8,11 +8,12 @@ import random
 import statistics
 from dataclasses import replace
 
+import run_settings
+
 from .engine import ANCHORING, logistic, starting_weights, z
 from .layers import SEED, Persona
 
 PERSONAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "personas")
-STRENGTHS = (0, 1, 3)
 IDEOLOGY = {"Very liberal": 1, "Liberal": 2, "Moderate": 3, "Conservative": 4, "Very conservative": 5}
 EDUCATION = {"College graduate/some postgrad": 0.5, "Postgraduate": 1.0}
 AGE_SPAN = 15
@@ -22,15 +23,12 @@ MET_HALF = 5
 
 
 def settings(sim_folder=None):
-    """{persona_strength, draw_seed}: what the run's saved minds started with, else PERSONA_STRENGTH (0, 1 or 3) and DRAW_SEED."""
+    """{persona_strength, draw_seed}: what the run's saved minds started with, else what run_settings says."""
     for path in sorted(glob.glob(os.path.join(glob.escape(str(sim_folder)), "minds", "*", "identity.json"))) if sim_folder else ():
         with open(path) as f:
             prior = json.load(f)["weights"].get("prior")
         return prior and {k: prior[k] for k in ("persona_strength", "draw_seed")}
-    strength, seed = int(os.environ.get("PERSONA_STRENGTH", 1)), int(os.environ.get("DRAW_SEED", 0))
-    if strength not in STRENGTHS:
-        raise ValueError(f"PERSONA_STRENGTH must be one of {STRENGTHS}, not {strength}")
-    return {"persona_strength": strength, "draw_seed": seed}
+    return {k: run_settings.current["mind"][k] for k in ("persona_strength", "draw_seed")}
 
 
 def trust_propensity(p):

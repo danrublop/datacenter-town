@@ -35,7 +35,7 @@ def test_each_agent_uses_its_own_model_but_the_judge_does_not():
   run_env.agent_models = {"Tom": "small"}
   for agent, source, model in (("Tom", "step", "small"), ("Tom", "desk", "small"), ("Maya", "step", usual), (None, "step", usual),
                                ("Tom", "opinion_probe", usual), ("Tom", "whisper_trace", usual)):
-    assert calls_made(agent, source)[-1][1]["model"] == (model if model != "usual" else client._chat_model_name()), (agent, source)
+    assert calls_made(agent, source)[-1][1]["model"] == model, (agent, source)
 
 
 def test_a_model_that_cannot_think_is_not_asked_to():

@@ -17,13 +17,7 @@ from persona.prompt_template.run_gpt_prompt import *
 from persona.cognitive_modules.retrieve import *
 from persona.cognitive_modules.converse import *
 from experiment_logger import get_experiment_logger
-import utils as _utils
-# Steps before the same two can chat again (800 = 2h13m at 10 s/step, the original).
-# Dev sandboxes lower it in utils.py so two residents meet often.
-CHAT_COOLDOWN = getattr(_utils, "chat_cooldown_steps", 800)
-# Dev sandboxes can cap how often the same two chat in one day (None = no cap, the original),
-# so a day ends after a few conversations: chats cost the time, the rest of a day is cached.
-CHATS_PER_DAY = getattr(_utils, "chats_per_day", None)
+import run_settings
 
 
 def chats_today(persona, other):
@@ -35,7 +29,6 @@ def chats_today(persona, other):
       break
     n += 1
   return n
-from sim_logging import get_logger
 from sim_logging import get_logger
 
 log = get_logger("plan")
@@ -828,7 +821,7 @@ def _should_react(persona, retrieved, personas):
     if target_persona.scratch.chatting_with_buffer.get(init_persona.name, 0) > 0:
       return False   # v2: they just chose not to talk to you
 
-    hook, cap = getattr(init_persona, "desk_hook", None), CHATS_PER_DAY
+    hook, cap = getattr(init_persona, "desk_hook", None), run_settings.current["chat"]["per_day"] or None
     if hook:
       cap = hook.chats_a_day(init_persona, target_persona.name, cap)
     if cap is not None and chats_today(init_persona, target_persona) >= cap:
@@ -1002,13 +995,13 @@ def _chat_react(maze, persona, focused_event, reaction_mode, personas):
       act_event = (p.name, "chat with", target_persona.name)
       chatting_with = target_persona.name
       chatting_with_buffer = {}
-      chatting_with_buffer[target_persona.name] = CHAT_COOLDOWN
+      chatting_with_buffer[target_persona.name] = run_settings.current["chat"]["cooldown_steps"]
     elif role == "target": 
       act_address = f"<persona> {init_persona.name}"
       act_event = (p.name, "chat with", init_persona.name)
       chatting_with = init_persona.name
       chatting_with_buffer = {}
-      chatting_with_buffer[init_persona.name] = CHAT_COOLDOWN
+      chatting_with_buffer[init_persona.name] = run_settings.current["chat"]["cooldown_steps"]
 
     act_pronunciatio = "💬" 
     act_obj_description = None

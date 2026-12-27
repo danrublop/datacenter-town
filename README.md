@@ -76,14 +76,13 @@ Edit `reverie/backend_server/utils.py` (it is gitignored, so keys stay local):
 
 | Setting | What to set |
 |---------|-------------|
-| `llm_provider` | `openai`, `anthropic`, or `openai_compatible` |
-| `chat_model` | e.g. `gpt-4o`, or a Claude model name when using Anthropic |
-| `embedding_model` | default `text-embedding-3-small` |
 | `openai_api_key` / `anthropic_api_key` | keys for the providers you use |
 | `openai_compatible_base_url` / `openai_compatible_api_key` | only for Together, OpenRouter, or a local server |
 | `log_level` | `INFO` normally, `DEBUG` to see each agent's perceive/retrieve/plan/reflect/execute stages |
 
 Leave the path settings (`fs_storage`, `maze_assets_loc`, etc.) as they are.
+
+Everything that changes how a run behaves (models, emotion, persona strength, chat limits, judge) is in `research/town.toml`. Each run records it in `run_manifest.json`, and a run can only be continued with the same settings.
 
 ### Step 3. Start the environment server (terminal 1)
 

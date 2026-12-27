@@ -21,7 +21,7 @@ import time
 import traceback
 from datetime import datetime
 
-import utils
+import run_settings
 from utils import fs_temp_storage
 from llm import usage
 from sim_logging import get_logger
@@ -35,11 +35,7 @@ SETTINGS_FILE = f"{DASH_DIR}/settings.json"
 # autosave_steps: save every N steps during a run (0 = off).
 # budget_usd: stop and save once this run's estimated API cost reaches it
 # (None = no cap). Written by the dashboard, re-read after every step.
-# opinion_steps: read every agent's position on the datacenter every N steps
-# (0 = off). 360 steps is one game hour. Off by default: the probe now runs after
-# the run (opinion_probe_offline.py) on a different model; "Probe now" still works.
-DEFAULT_SETTINGS = {"autosave_steps": 360, "budget_usd": None,
-                    "opinion_steps": 0}
+DEFAULT_SETTINGS = {"autosave_steps": 360, "budget_usd": None}
 _settings_cache = {"mtime": None, "value": dict(DEFAULT_SETTINGS)}
 
 # Recent LLM calls per persona: the closest thing to watching an agent think.
@@ -273,8 +269,8 @@ def write_state(rs, status, run_left=0, force=True):
     "curr_time": rs.curr_time.strftime("%B %d, %Y, %H:%M:%S"),
     "sec_per_step": rs.sec_per_step, "updated_at": time.time(),
     "run_env": run_env.RUN_ENV,
-    "chat_model": run_env.chat_model(getattr(utils, "chat_model", None)),
-    "settings": load_settings(), "run_cost": usage.run_cost,
+    "chat_model": run_env.chat_model(),
+    "settings": {**load_settings(), "opinion_steps": run_settings.current["measure"]["opinion_steps"]}, "run_cost": usage.run_cost,
     "last_autosave": getattr(rs, "last_autosave", None),
     "budget_hit": getattr(rs, "budget_hit", False),
     "persona_order": list(rs.personas.keys()),

@@ -53,8 +53,8 @@ def ask_review(name, prompt, think=True, max_tokens=900, format=None):
 
 MODEL = os.environ.get("SCENARIO_MODEL")
 if MODEL:
-    import run_env
-    run_env.STAGING_CHAT_MODEL = MODEL
+    import run_settings
+    run_settings.current["models"]["chat"] = MODEL
 
 
 def ask(prompt, think=True, max_tokens=200, format=None):
