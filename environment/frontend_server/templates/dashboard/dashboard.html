@@ -1961,7 +1961,7 @@ body { background: var(--panel); }
 .tn-step { box-sizing: border-box; margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; line-height: 24px; text-align: left; }
 button.tn-step { cursor: pointer; transition: background-color 120ms ease-out; }
 button.tn-step:is(:hover, :focus-visible) { background: var(--row-hover); }
-.mi-file > small { flex: none; color: var(--faint); font-size: var(--fs-meta); font-weight: var(--w-regular); }
+.mi-file > small { flex: none; font-size: var(--fs-meta); font-weight: var(--w-regular); }
 .mi-side { position: relative; z-index: 5; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
 .mi-side > .mi-tree { flex: 1; }
 .mi-top:not(:has(.ctx-pick)) + .mi-tree { padding-top: 11px; }
@@ -1978,7 +1978,11 @@ button.tn-step:is(:hover, :focus-visible) { background: var(--row-hover); }
 .mi-tree > .side-drop { margin-block: 2px; }
 .mi-tree .side-row { font: inherit; }
 .mi-tree .side-row[aria-current="page"] { background: var(--row-on); }
-.mi-folder { color: var(--muted); }
+.mi-page :is(.mi-tree .side-row, .who-opt, .seg button, tr:is([data-kg], [data-town-place]) td) { color: var(--faint); }
+.mi-page :is(.mi-tree .side-row:hover, .who-opt:hover, .seg button:hover, tr:is([data-kg], [data-town-place]):hover td) { color: var(--muted); }
+.mi-page :is(.mi-tree .side-row:is([aria-current="page"], [aria-expanded="true"]), .who-opt[aria-pressed="true"], .seg button[aria-pressed="true"], tr.on:is([data-kg], [data-town-place]) td, .mi-top .ctx-pick > button) { color: var(--ink-2); }
+.mi-page tr:is([data-kg], [data-town-place]) td button { color: inherit; }
+.mi-page .seg button[aria-pressed="true"] { background: var(--row-on); }
 .mi-folder[aria-expanded="true"] > svg:first-child, .mi-folder[aria-expanded="false"] > svg:nth-child(2) { display: none; }
 .mi-file > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-file.edited::after, .mi-folder[aria-expanded="false"]:has(+ .side-drop .edited)::after { content: ""; flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--amber); }
@@ -2043,7 +2047,7 @@ button.tn-step:is(:hover, :focus-visible) { background: var(--row-hover); }
 .pv-result > :first-child { flex: none; padding: 14px var(--space-5) 0; }
 .pv-result > .ctx-col { flex: 1; }
 .pv-result .ctx-ends { margin-bottom: var(--space-2); }
-.lo-who small { margin-left: auto; color: var(--faint); font-size: var(--fs-meta); }
+.lo-who small { margin-left: auto; font-size: var(--fs-meta); }
 .lo-page mark { padding: 0 3px; border-radius: 4px; background: var(--row-on); color: var(--ink-2); }
 .lo-page .mi-head > .lo-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lo-from .maker { width: 12px; height: 12px; vertical-align: -2px; }
