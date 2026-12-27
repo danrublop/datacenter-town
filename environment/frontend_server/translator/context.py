@@ -338,8 +338,11 @@ def mind_dots(p, formula):
   return {"dots": [{**x, "at": at[k]} for k, x in dots.items()], "feeds": [e for e in links if e[0] in dots and e[1] in dots]}
 
 
+GAME_TIME = "%B %d, %Y, %H:%M:%S"
+
+
 def _when(text):
-  for form in ("%B %d, %Y, %H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+  for form in (GAME_TIME, "%Y-%m-%d %H:%M:%S"):
     try:
       return datetime.strptime(str(text), form)
     except ValueError:
@@ -425,11 +428,43 @@ def _minds_reply(sim, folders, start, stamp, names, at):
   for n, p in minds.items():
     past = at and steps.get(n)
     if past:
-      p = next(q for t, q in reversed(past) if t <= at)
-    agents.append({"name": n, "at": None if not past else "start" if at == datetime.min else at.strftime("%B %d, %Y, %H:%M:%S"),
+      p = _mind_at(past, at)
+    agents.append({"name": n, "at": None if not past else "start" if at == datetime.min else at.strftime(GAME_TIME),
+                   "times": [t.strftime(GAME_TIME) for t, _ in steps[n][1:]] if steps.get(n) else None,
                    "trust": {o: r.get("trust", 0.5) for o, r in p.relations.people.items() if o in names},
                    "recorded": known.get(n), **mind_sum(p, formula)})
   return {"formula": formula, "matches": matches, "top": top, "agents": agents}
+
+
+@functools.lru_cache(maxsize=64)
+def _peaks(sim, folders, start, stamp, name, formula):
+  minds, steps = _run_minds(sim, folders, start, stamp)[:2]
+  out = {}
+  for p in [*(q for _, q in steps.get(name) or ()), minds[name]]:
+    for x in mind_dots(p, formula)["dots"]:
+      old = out.setdefault(x["id"], {k: x[k] for k in ("id", "at", "swing")})
+      old["swing"] = max(old["swing"], x["swing"])
+  return list(out.values())
+
+
+def _mind_at(steps, at):
+  return next(p for t, p in reversed(steps) if t <= at)
+
+
+def _asked_time(request):
+  if "at" not in request.GET:
+    return None
+  at = datetime.min if request.GET["at"] == "start" else _when(request.GET["at"])
+  if not at:
+    raise ValueError("That isn't a game time.")
+  return at
+
+
+def _saved_minds(sim, names, start):
+  folders = tuple((n, str(MIND_DIR / "personas" / n if start else Path(f"storage/{sim}/minds/{n}"))) for n in names)
+  folders = tuple((n, f) for n, f in folders if os.path.exists(f"{f}/identity.json"))
+  files = [f"storage/{sim}/minds/stances.jsonl", *(f"{folder}/{f}" for _, folder in folders for f in MIND_FILES)]
+  return folders, tuple((os.stat(f).st_mtime_ns, os.stat(f).st_size) if os.path.exists(f) else None for f in files)
 
 
 def context_minds(request, sim):
@@ -437,16 +472,14 @@ def context_minds(request, sim):
   meta = _meta(sim)
   if not meta:
     return _error(f"No saved run named {sim}.")
-  start, at = request.GET.get("from") == "start", datetime.min if request.GET.get("at") == "start" else _when(request.GET.get("at"))
-  if "at" in request.GET and not at:
-    return _error("That isn't a game time.", 400)
-  names = tuple(meta.get("persona_names", []))
-  folders = tuple((n, str(MIND_DIR / "personas" / n if start else Path(f"storage/{sim}/minds/{n}"))) for n in names)
-  folders = tuple((n, f) for n, f in folders if os.path.exists(f"{f}/identity.json"))
+  start, names = request.GET.get("from") == "start", tuple(meta.get("persona_names", []))
+  try:
+    at = _asked_time(request)
+  except ValueError as e:
+    return _error(str(e), 400)
+  folders, stamp = _saved_minds(sim, names, start)
   if not folders:
     return _error("This run saved no minds." if not start else "There are no starting personas for this run.")
-  files = [f"storage/{sim}/minds/stances.jsonl", *(f"{folder}/{f}" for _, folder in folders for f in MIND_FILES)]
-  stamp = tuple((os.stat(f).st_mtime_ns, os.stat(f).st_size) if os.path.exists(f) else None for f in files)
   try:
     return JsonResponse(_minds_reply(sim, folders, start, stamp, names, at))
   except Unavailable as e:
@@ -479,7 +512,12 @@ def context_mind(request, sim):
         return JsonResponse({"text": notes.read(request.GET["file"])})
       except (ValueError, OSError):
         return _error("That file isn't in their notes.")
-    p = _mind("layers").Persona.load(str(folder))
+    p, at = _mind("layers").Persona.load(str(folder)), _asked_time(request)
+    folders, stamp = _saved_minds(sim, tuple(meta["persona_names"]), start)
+    run = (sim, folders, start, stamp)
+    steps = at and _run_minds(*run)[1].get(name)
+    if steps:
+      p = _mind_at(steps, at)
     controls = _controls(p)
     changes = parse_changes(request.GET.get("set"), controls)
   except Unavailable as e:
@@ -490,7 +528,8 @@ def context_mind(request, sim):
                                if name in (r.get("stance") or {})]
   changed = changed_persona(p, changes)
   if request.GET.get("formula") in FORMULAS:
-    return JsonResponse({**mind_sum(changed, request.GET["formula"]), **mind_dots(changed, request.GET["formula"])})
+    return JsonResponse({**mind_sum(changed, request.GET["formula"]), **mind_dots(changed, request.GET["formula"]),
+                         "peaks": _peaks(*run, name, request.GET["formula"])})
   reply = {"has": has, "controls": controls, "changes": changes, "now": stance_parts(changed)}
   if "set" in request.GET:
     before = _written(p)

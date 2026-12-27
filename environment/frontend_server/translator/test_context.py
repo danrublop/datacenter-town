@@ -133,6 +133,22 @@ class ContextTests(SimpleTestCase):
     self.assertGreaterEqual(end["top"], max(abs(sum(x.values())) for pushes in after for x in pushes.values()))
     self.assertEqual(self.get(context.context_minds, at="noon")[0], 400)
 
+  def test_the_map_at_an_earlier_time_keeps_its_places_and_scale(self):
+    self.log_a_run(self.REVIEWS)
+    self.assertEqual([context._when(t) for t in self.tom_at("start")[1]["times"]], [context._when(when) for when, _ in self.REVIEWS])
+    maps = [self.get(context.context_mind, agent=TOM, formula="today", set="{}", **({"at": when} if when else {}))[1]
+            for when in ("start", *(when for when, _ in self.REVIEWS), None)]
+    self.assertEqual(maps[-2]["dots"], maps[-1]["dots"])
+    self.assertLess(len(maps[0]["dots"]), len(maps[-1]["dots"]))
+    for when, d in zip(("start", *(when for when, _ in self.REVIEWS)), maps):
+      self.assertEqual(d["pushes"], self.tom_at(when)[1]["pushes"])
+      self.assertEqual(d["peaks"], maps[-1]["peaks"])
+      peaks = {x["id"]: x for x in d["peaks"]}
+      for x in d["dots"]:
+        self.assertEqual(x["at"], peaks[x["id"]]["at"])
+        self.assertLessEqual(x["swing"], peaks[x["id"]]["swing"])
+    self.assertEqual(self.get(context.context_mind, agent=TOM, at="noon")[0], 400)
+
   def test_a_log_that_does_not_give_the_saved_mind_shows_the_end(self):
     self.log_a_run(self.REVIEWS)
     log = Path(f"storage/run/minds/{TOM}/mind_log.jsonl")

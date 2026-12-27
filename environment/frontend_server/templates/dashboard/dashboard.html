@@ -1201,7 +1201,7 @@ dialog .row { display: flex; justify-content: flex-end; gap: var(--space-2); mar
 /* The arc is open at the bottom, so the name tucks up into it. */
 .kn-dial-box { display: flex; flex-direction: column; align-items: center; }
 .kn-dial-box > .kn-ctl-name { position: relative; z-index: 1; margin-top: -7px; }
-.kn-dial-box.off { opacity: .4; }
+:is(.kn-dial-box, .kn-r2).off { opacity: .4; }
 .kn-ctl-name { font-size: var(--fs-axis); color: var(--muted); white-space: nowrap; }
 /* The dials' names with a tight line box, so the text sits as low as the zoom buttons' bottom. */
 .kn-foot .kn-ctl-name { line-height: 1.1; }
@@ -1893,9 +1893,6 @@ body { background: var(--panel); }
 #p-mind .kn-body { margin-inline: var(--inner-x) 0; }
 #p-mind #mind-bar::after { display: none; }
 #mind-map { position: relative; min-width: 0; min-height: 0; container-type: inline-size; }
-.mt-id { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-sub); white-space: nowrap; }
-.mt-id .mt-who { width: auto; margin-left: var(--space-2); }
-.mt-id .kn-info { flex: none; margin-left: 0; translate: none; }
 .mt-hex { position: relative; min-height: 24px; }
 .pf-who { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: center; }
 .pf-who > .mt-hex { position: static; }
@@ -1924,7 +1921,7 @@ body { background: var(--panel); }
 .mm-label.mm-was { fill: var(--amber); }
 .mm-now { font-size: 14px; font-weight: var(--w-medium); text-anchor: middle; }
 .mm-core { fill: var(--panel); stroke: var(--c); stroke-width: 2; }
-#mind-facts { color: var(--muted); line-height: 16px; }
+#mind-facts { margin-top: 1.5px; color: var(--muted); line-height: 16px; }
 #mind-side .kn-tops-head { min-height: 26px; }
 #mind-side .kn-tops-acts > span { padding-right: var(--space-2); }
 #mind-facts .side-row { width: auto; min-height: 26px; gap: var(--space-2); margin-left: calc(-1 * var(--space-1)); padding-inline: 0 var(--space-2); color: var(--muted); font-size: inherit; }
@@ -2259,7 +2256,7 @@ div.uo-row:hover { background: none; }
         </div>
         <div id="w-list"></div>
       </div>
-      <div class="pane" id="p-mind" hidden><div class="convo-bar" id="mind-bar"></div><div class="kn-body"><aside class="kn-rail"><div class="kn-lens" id="mind-side" role="group" aria-label="Parts of the mind" hidden><div id="mind-facts"></div><div class="kn-tops" id="mind-list"></div><div class="kn-tops" id="mind-tune" hidden></div></div></aside><div id="mind-map"></div></div></div>
+      <div class="pane" id="p-mind" hidden><div class="convo-bar reader-bar kn-top" id="mind-bar"></div><div class="kn-body"><aside class="kn-rail"><div class="kn-lens" id="mind-side" role="group" aria-label="Parts of the mind"><div id="mind-facts"></div><div class="kn-tops" id="mind-list"></div><div class="kn-tops" id="mind-tune" hidden></div></div></aside><div id="mind-map"></div></div></div>
     </section>
   </div>
   <div class="col-side">
@@ -7503,29 +7500,42 @@ const MIND_PARTS = {anchoring: ["Anchoring", "How much their starting reasons co
 const MIND_LABELS = 9;
 const MIND_KEY_H = 24;
 const MIND_GROUPS = {topic: "Topics", reason: "Reasons", heard: "Heard", effect: "Effects", care: "Care", weight: "Weights", big_five: "Traits", unused: "Unused"};
-const mind = {sim: null, d: null, past: new Map(), shown: null, ask: 0, who: null, set: {}, now: null, open: null};
+const mind = {sim: null, d: null, past: new Map(), shown: null, when: 1000, base: null, ask: 0, who: null, set: {}, now: null, open: null};
 const mindSim = () => view || liveSim;
 const mindSaved = () => mind.d?.agents?.find((x) => x.name === openAgent);
 const mindGet = (sim, q) => fetch(`/dashboard/context/${encodeURIComponent(sim)}/minds/${q}`).then((r) => r.json()).catch(() => ({error: "The dashboard server didn't answer."}));
-function mindThen(at) {
+function mindPast(at) {
   if (!at || !mind.d?.agents || mind.d.start) return mind.d;
   if (!mind.past.has(at)) {
     const key = mind.sim;
     mind.past.set(at, null);
     mindGet(mindSim(), `?${new URLSearchParams({at})}`).then((d) => {
       if (key !== mind.sim) return;
-      if (d.error) { mind.past.delete(at); return; }
+      if (d.error) { mind.past.delete(at); if (at === mindAt()) toast(d.error); return; }
       mind.past.set(at, d);
+      renderMind();
       renderAgent();
     });
   }
-  return mind.shown = mind.past.get(at) || mind.shown;
+  return mind.past.get(at);
 }
+const mindThen = (at) => at ? mind.shown = mindPast(at) || mind.shown : mind.d;
+function mindWhen() {
+  const from = timeAtStep(0), to = parseGameTime(data?.sim?.curr_time);
+  return new Date(+from + mind.when / 1000 * (to - from));
+}
+function mindAt() {
+  const times = mindSaved()?.times;
+  if (!times || mind.when >= 1000) return null;
+  const at = times.findLast((t) => parseGameTime(t) <= mindWhen()) || "start";
+  return at === times.at(-1) ? null : at;
+}
+const mindWant = () => mindPast(mindAt())?.agents?.find((x) => x.name === openAgent);
 async function mindLoad() {
   const sim = mindSim(), live = !view && (data?.status === "running" || data?.status === "idle"), key = `${sim}|${live ? data?.sim?.step : ""}`;
   if (!sim || mind.sim === key) return;
   const ask = ++mind.ask;
-  if (mind.sim?.split("|")[0] !== sim) mind.d = mind.shown = null;
+  if (mind.sim?.split("|")[0] !== sim) Object.assign(mind, {d: null, shown: null, base: null, when: 1000});
   mind.sim = key;
   mind.past.clear();
   let d = await mindGet(sim, "");
@@ -7538,20 +7548,27 @@ async function mindLoad() {
 }
 async function mindTry() {
   if (mind.busy) { mind.again = true; return; }
+  const {who, d} = mind, at = mindAt(), base = mindWant();
+  if (!base) return;
   mind.busy = true;
-  const {who, d} = mind, base = mindSaved(), set = base.dots ? {...mind.set} : {}, q = new URLSearchParams({agent: openAgent, set: JSON.stringify(set), formula: d.formula, ...(d.start ? {from: "start"} : {})});
+  const set = base.dots ? {...mind.set} : {}, q = new URLSearchParams({agent: openAgent, set: JSON.stringify(set), formula: d.formula, ...(at ? {at} : {}), ...(d.start ? {from: "start"} : {})});
   const now = await fetch(`/dashboard/context/${encodeURIComponent(mindSim())}/mind/?${q}`).then((r) => r.json()).catch(() => ({error: "The dashboard server didn't answer. Try again."}));
   mind.busy = false;
   if (now.error) { toast(now.error); base.dots ||= []; }
   else if (!base.dots) { Object.assign(base, now); if (Object.keys(mind.set).length) mind.again = true; }
-  else if (mind.who === who) mind.now = Object.keys(mind.set).length ? now : null;
+  else if (mind.who === who && mindAt() === at) mind.now = Object.keys(mind.set).length ? now : null;
   renderMind();
-  if (mind.again) { mind.again = false; if (mindSaved()) mindTry(); }
+  if (mind.again) { mind.again = false; mindTry(); }
 }
 function mindSet(key, v) {
-  if (v === undefined || v === mindSaved().controls[key]) delete mind.set[key]; else mind.set[key] = v;
-  ctxSlides($("mind-tune"), mind.set, mindSaved().controls);
+  if (v === undefined || v === mind.base.controls[key]) delete mind.set[key]; else mind.set[key] = v;
+  ctxSlides($("mind-tune"), mind.set, mind.base.controls);
   mindTry();
+}
+function mindReset() {
+  Object.assign(mind, {set: {}, now: null});
+  renderMind();
+  if (mind.open) ctxSlides($("mind-tune"), {}, mind.base.controls);
 }
 const mindScore = (x) => Math.round((x.stance + 1) * 50);
 function mindName(x) {
@@ -7579,17 +7596,18 @@ const mindKind = (x) => x.id in MIND_PARTS && !["anchoring", "uptake", "trust"].
 const mindTone = (x) => Math.abs(x.push) < .005 ? "var(--muted)" : `var(--${x.push < 0 ? "down" : "up"})`;
 const MIND_CORE = 15;
 function mindSizes(dots, spot, unit) {
-  const full = new Map(dots.map((x) => [x.id, x.id === "stance" ? MIND_CORE : x.swing ? Math.max(2, unit * Math.sqrt(x.swing)) : 3]));
+  const full = (x) => x.id === "stance" ? MIND_CORE : x.swing ? Math.max(2, unit * Math.sqrt(x.swing)) : 3;
   let fit = 1;
   dots.forEach((a, i) => dots.slice(0, i).forEach((b) => {
     const core = [a, b].some((x) => x.id === "stance") ? MIND_CORE : 0, gap = Math.hypot(spot[a.id][0] - spot[b.id][0], spot[a.id][1] - spot[b.id][1]);
-    fit = Math.min(fit, (gap - 1 - core) / (full.get(a.id) + full.get(b.id) - core));
+    fit = Math.min(fit, (gap - 1 - core) / (full(a) + full(b) - core));
   }));
-  return (x) => x.id === "stance" ? MIND_CORE : full.get(x.id) * fit;
+  return (x) => x.id === "stance" ? MIND_CORE : full(x) * fit;
 }
 function mindMapHtml(base, a, W, H) {
-  const dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing), spot = Object.fromEntries(a.dots.map((x) => [x.id, [16 + x.at[0] * (W - 32), 16 + x.at[1] * (H - 32)]]));
-  const size = mindSizes(a.dots, spot, Math.min(W, H) * .045);
+  const dots = a.dots.filter((x) => x.id !== "stance").sort((x, y) => y.swing - x.swing), spot = Object.fromEntries(a.peaks.map((x) => [x.id, [16 + x.at[0] * (W - 32), 16 + x.at[1] * (H - 32)]]));
+  const swing = new Map(dots.map((x) => [x.id, x.swing]));
+  const size = mindSizes(a.peaks.map((x) => ({...x, swing: Math.max(x.swing, swing.get(x.id) || 0)})), spot, Math.min(W, H) * .045);
   const focus = dots.some((x) => x.id === mind.at) ? mind.at : dots[0].id;
   const lines = a.feeds.map(([from, to]) => { const on = mind.open && [from, to].includes(mind.open), [[x1, y1], [x2, y2]] = [spot[from], spot[to]]; return [on, `<line class="mm-link${["trust", "uptake"].includes(from) ? " heard" : ""}${on ? " on" : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`]; }).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join("");
   const marks = dots.map((x) => {
@@ -7644,16 +7662,19 @@ function mindSliders(base) {
   };
   return (base.dots.find((x) => x.id === mind.open)?.keys || []).map((key) => ctxSlide(key, esc(name(key)), "", "", base.controls[key], `mind-${key}`)).join("");
 }
+function mindTune() {
+  $("mind-tune").innerHTML = mind.open ? mindSliders(mind.base) : "";
+  $("mind-tune").scrollTop = 0;
+  markListEnd($("mind-tune"));
+  ctxSlides($("mind-tune"), mind.set, mind.base.controls);
+}
 function mindOpen(id) {
   const was = mind.open;
   mind.open = id;
   if (id) mind.at = id;
   renderMind();
-  $("mind-tune").innerHTML = id ? mindSliders(mindSaved()) : "";
-  $("mind-tune").scrollTop = 0;
-  markListEnd($("mind-tune"));
-  if (id) ctxSlides($("mind-tune"), mind.set, mindSaved().controls);
-  else mindListRow(was)?.scrollIntoView({block: "nearest"});
+  mindTune();
+  if (!id) mindListRow(was)?.scrollIntoView({block: "nearest"});
   markListEnd($("mind-list"));
 }
 const mindListRow = (id) => [...$("mind-list").querySelectorAll("[data-mind-row]")].find((b) => b.dataset.mindRow === id);
@@ -7688,24 +7709,24 @@ function renderMind() {
   if (mind.who !== who) { Object.assign(mind, {who, set: {}, now: null, open: null}); $("mind-tune").innerHTML = ""; }
   if ($("p-mind").hidden) return;
   mindLoad();
-  $("mind-side").hidden = !mindSaved()?.dots?.length;
-  $("mind-list").hidden = !!mind.open;
-  $("mind-tune").hidden = !mind.open;
-  const d = mind.d;
-  if (!d || d.error) { paint($("mind-bar"), ""); return paint(map, emptyMsg(d ? esc(d.error) : "Loading…")); }
-  const base = mindSaved(), a = base && {...base, ...mind.now};
-  const note = d.start ? "This run saved no minds, so this is the starting persona." : `Their mind at the end of the run, ${d.formula === "run" ? "in the formula that run used (the Agents page uses today's, so its total can differ)" : d.matches ? "worked out as the run did" : "in today's formula; the run recorded slightly different numbers"}. The score on the agent card's Stance tab is a judge's reading instead.`;
-  const band = a && stanceBand(Math.round((a.stance + 1) * 50)), how = a && (d.start ? `Starting persona, ${band.label.toLowerCase()}\n${note}` : `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 on the stance chart's scale\nWorked out from their mind, not read by the judge, so it can sit in a different band from the chart. ${note}`);
-  const tried = mind.now ? `${band.label}, ${Math.round((a.stance + 1) * 50)}/100 with your changes\nIt was ${Math.round((base.stance + 1) * 50)}/100. Nothing is saved.` : how;
-  const id = a ? `<span class="kn-faces mt-who"><button type="button" data-mind-agent="${esc(a.name)}" aria-pressed="true" style="--who:${agentColor(a.name)}" aria-label="${esc(a.name)}"${mindTip(a.name)}><img src="${sprite(a.name)}" alt=""></button></span>${d.start ? `<span class="convo-date">Starting persona</span>` : `<span style="color:${band.color}"${mindTip(tried)}>${esc(band.label)}</span>`}${info(`${tried} Linked parts sit close together. Bigger dots count more. Pick one to try a change.`)}` : "";
-  const ready = a?.dots?.length, held = document.activeElement?.closest?.("[data-mind-dot]")?.dataset.mindDot;
-  const body = !a ? emptyMsg(`No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.`)
-    : ready ? mindMapHtml(base, a, map.clientWidth - 8, map.clientHeight - MIND_KEY_H) + mindKey() : emptyMsg(a.dots ? "The map couldn't be worked out." : "Loading…");
-  paint($("mind-bar"), `<span class="mt-id">${id}</span>`);
-  paint(map, body);
+  const d = mind.d, want = mindWant(), was = mind.base;
+  if (want?.dots?.length && want !== was) {
+    mind.base = want;
+    if (!want.dots.some((x) => x.id === mind.open)) mind.open = null;
+    if (want.at !== was?.at) mindTune();
+  }
+  const base = mindSaved() && (want?.dots ? want : mind.base), a = base && {...base, ...mind.now}, ready = a?.dots.length;
+  const held = document.activeElement?.closest?.("[data-mind-dot]")?.dataset.mindDot;
+  paint($("mind-bar"), `<span class="kn-scope"><span class="kn-who">${facesHtml(rosterOrder(), (x) => `data-mind-agent="${esc(x)}"`, (x) => x === openAgent, (x) => tipName(x, true))}</span></span>`);
+  rangePaint($("mind-side").querySelector(".kn-r2"), RANGES.mind.get());
+  $("mind-facts").hidden = !ready;
+  $("mind-list").hidden = !ready || !!mind.open;
+  $("mind-tune").hidden = !ready || !mind.open;
+  paint(map, ready ? mindMapHtml(base, a, map.clientWidth - 8, map.clientHeight - MIND_KEY_H) + mindKey()
+    : emptyMsg(!d ? "Loading…" : d.error ? esc(d.error) : !mindSaved() ? `No mind saved for ${esc(openAgent ? firstName(openAgent) : "this agent")}.` : a ? "The map couldn't be worked out." : "Loading…"));
   if (held && !map.contains(document.activeElement)) mindDot(held)?.focus();
   if (ready) { paint($("mind-facts"), mindFacts(base, a)); paint($("mind-list"), mindListHtml(a)); markListEnd($("mind-list")); }
-  if (a && !base.dots && !mind.busy) mindTry();
+  if (want && !want.dots && !mind.busy) mindTry();
 }
 $("p-mind").addEventListener("click", (e) => {
   const cell = e.target.closest("[data-mind-agent]"), dot = e.target.closest("[data-mind-dot]"), row = e.target.closest("[data-mind-row], [data-mind-back]"), undo = e.target.closest("[data-ctx-undo]");
@@ -7717,10 +7738,13 @@ $("p-mind").addEventListener("click", (e) => {
     (was ? mindListRow(was) : $("mind-facts").querySelector("[data-mind-back]"))?.focus();
   }
   else if (mind.open && e.target.closest(".mm")) mindOpen(null);
-  if (e.target.closest("[data-mind-reset]")) { Object.assign(mind, {set: {}, now: null}); renderMind(); if (mind.open) ctxSlides($("mind-tune"), {}, mindSaved().controls); }
+  if (e.target.closest("[data-mind-reset]")) mindReset();
   if (cell) { openAgentPanel(cell.dataset.mindAgent); $("p-mind").querySelector(`[data-mind-agent="${CSS.escape(cell.dataset.mindAgent)}"]`)?.focus(); }
 });
-$("p-mind").addEventListener("input", (e) => mindSet(e.target.closest(".ctx-slide").dataset.key, +e.target.value));
+$("p-mind").addEventListener("input", (e) => {
+  if (e.target.closest(".kn-r2")) { mind.when = +e.target.value; mindReset(); }
+  else mindSet(e.target.closest(".ctx-slide").dataset.key, +e.target.value);
+});
 $("p-mind").addEventListener("keydown", (e) => {
   const dot = e.target.closest("[data-mind-dot]"), step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
   if (e.key === "Escape" && mind.open) { e.stopPropagation(); const id = mind.open; mindOpen(null); mindDot(id)?.focus(); }
@@ -8503,7 +8527,7 @@ function whenFromZoom(ms) {
   knowWhen = ms ? [f(ms[0]), f(ms[1])] : [0, 1];
   chartsZoom(ms);
   const box = $("p-refl").querySelector('.kn-r2[data-range="when"]');
-  if (box) { const [a, b] = box.querySelectorAll("input"), r = RANGES.when.get(); a.value = r[0]; b.value = r[1]; rangePaint(box, r); }
+  if (box) rangePaint(box, RANGES.when.get());
   knowRedraw(); whenRedraw();
   clearTimeout(whenT); whenT = setTimeout(() => { knowRev++; renderMemory(); }, 150);  // the map once the zoom settles
 }
@@ -8513,12 +8537,19 @@ const whenRedraw = () => { stanceRedraw(); if (!knowTRaf) knowTRaf = requestAnim
 const RANGES = {
   when: {name: "When", min: 0, max: 1000, get: () => knowWhen.map((t) => Math.round(t * 1000)), set: (r) => { knowWhen = r.map((t) => t / 1000); },
     text: (r) => { if (r[0] <= 0 && r[1] >= 1000) return "Whole run"; const at = (t) => dayTime(new Date(know.t0 + t / 1000 * (know.t1 - know.t0))); return `${at(r[0])} – ${at(r[1])}`; }},
+  mind: {name: "When", min: 0, max: 1000, get: () => [mind.when], off: () => !mindSaved()?.times,
+    text: ([t]) => !mindSaved() ? "" : mind.d.start ? "Starting persona" : !mindSaved().times ? `${view ? "End of run" : "Latest"} only` : t < 1000 ? dayTime(mindWhen()) : view ? "End of run" : "Now"},
 };
-function rangeHtml(key) {
-  const g = RANGES[key], [lo, hi] = g.get(), pc = (v) => `${((v - g.min) / (g.max - g.min) * 100).toFixed(1)}%`;
-  return `<div class="kn-r2" data-range="${key}"><div class="kn-r2-head"><span class="kn-ctl-name">${g.name}</span><b>${esc(g.text([lo, hi]))}</b></div>
-    <div class="kn-r2-track" style="--lo:${pc(lo)};--hi:${pc(hi)}"><input type="range" min="${g.min}" max="${g.max}" value="${lo}" aria-label="${g.name}, from"><input type="range" min="${g.min}" max="${g.max}" value="${hi}" aria-label="${g.name}, to"></div></div>`;
+function rangeFill(g, r) {
+  const pc = (v) => `${((v - g.min) / (g.max - g.min) * 100).toFixed(1)}%`;
+  return `--lo:${pc(r.length > 1 ? r[0] : g.min)};--hi:${pc(r.at(-1))}`;
 }
+function rangeHtml(key) {
+  const g = RANGES[key], r = g.get();
+  return `<div class="kn-r2" data-range="${key}"><div class="kn-r2-head"><span class="kn-ctl-name">${g.name}</span><b>${esc(g.text(r))}</b></div>
+    <div class="kn-r2-track" style="${rangeFill(g, r)}">${r.map((v, i) => `<input type="range" min="${g.min}" max="${g.max}" value="${v}" aria-label="${g.name}${r.length > 1 ? [", from", ", to"][i] : ""}">`).join("")}</div></div>`;
+}
+$("mind-side").insertAdjacentHTML("afterbegin", rangeHtml("mind"));
 $("p-refl").addEventListener("input", (e) => {
   const box = e.target.closest(".kn-r2");
   if (!box) return;
@@ -8533,9 +8564,11 @@ $("p-refl").addEventListener("input", (e) => {
   knowRedraw(); whenRedraw();
 });
 function rangePaint(box, r) {
-  const g = RANGES[box.dataset.range], pc = (v) => `${((v - g.min) / (g.max - g.min) * 100).toFixed(1)}%`;
+  const g = RANGES[box.dataset.range], off = !!g.off?.();
+  box.classList.toggle("off", off);
+  box.querySelectorAll("input").forEach((input, i) => { input.value = r[i]; input.disabled = off; });
   box.querySelector(".kn-r2-head b").textContent = g.text(r);
-  box.querySelector(".kn-r2-track").style.cssText = `--lo:${pc(r[0])};--hi:${pc(r[1])}`;
+  box.querySelector(".kn-r2-track").style.cssText = rangeFill(g, r);
 }
 $("p-refl").addEventListener("change", (e) => { if (e.target.closest(".kn-r2")) { knowCtlHeld = false; lensDialDone(); } });
 $("p-refl").addEventListener("pointerdown", (e) => { if (e.target.closest(".kn-r2 input")) knowCtlHeld = true; }, true);
@@ -8977,8 +9010,10 @@ function knowShell(msg) {
 // A face per agent, each switching that agent's memories on or off (Option-click: only theirs, or everyone's again;
 // Shift-click: only the run of faces from the last one clicked, as in a file browser).
 function knowFaces(agents, inert = false) {
-  return `<span class="kn-faces">${agents.map((a) => `<button type="button"${inert ? " disabled" : ` data-know-who="${esc(a)}"`} aria-pressed="${!knowOff.has(a)}" style="--who:${agentColor(a)}" data-tip-html="${esc(`${tipName(a, true)}<br>Click to ${knowOff.has(a) ? "show" : agents.every((x) => x === a || knowOff.has(x)) ? "show everyone" : "hide"}`)}" aria-label="${esc(a)}"><img src="${sprite(a)}" alt=""></button>`).join("")}</span>`;
+  return facesHtml(agents, (a) => inert ? "disabled" : `data-know-who="${esc(a)}"`, (a) => !knowOff.has(a),
+    (a) => `${tipName(a, true)}<br>Click to ${knowOff.has(a) ? "show" : agents.every((x) => x === a || knowOff.has(x)) ? "show everyone" : "hide"}`);
 }
+const facesHtml = (agents, attr, on, tip) => `<span class="kn-faces">${agents.map((a) => `<button type="button" ${attr(a)} aria-pressed="${on(a)}" style="--who:${agentColor(a)}" data-tip-html="${esc(tip(a))}" aria-label="${esc(a)}"><img src="${sprite(a)}" alt=""></button>`).join("")}</span>`;
 // Why the map is empty: a live run writes its memories' embeddings when it saves; a saved run that has none never will.
 // The map places memories from the embeddings a run saves, so a live run shows none until its first save.
 const knowNone = () => noData("memories");
