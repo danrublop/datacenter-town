@@ -969,7 +969,6 @@ details.log-err pre { margin: 2px 0 var(--space-2); font-size: var(--fs-meta); c
 .stance .axis.y { fill: var(--faint); font-weight: var(--w-regular); }
 .stance-plot .axis-word { fill: var(--faint); font-weight: var(--w-regular); }
 .stance .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.stance .mind-line { fill: none; stroke-width: 1; opacity: .7; }
 .stance .sleep-gap { fill: none; stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; opacity: .6; }
 .stance .unrated-gap { fill: none; stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; opacity: .3; }
 .stance .last { stroke: var(--panel); stroke-width: 1.5; }
@@ -4780,15 +4779,12 @@ const STANCE_EVENT_MARKS = {
 let stancePts = [];
 // Dotted overnight bridges, for their tooltip.
 let stanceGaps = [];
-let stanceMinds = {};
-const mindRow = (name, step) => { const at = (stanceMinds[name] || []).filter((m) => m.step <= step).pop(); return at ? [["Mind", tipStance(Math.round(at.v))]] : []; };
 
 // Key row under the time axis: the dotted lines and the selected agent's marks; given a zoom, its range heads them.
 function stanceKey(y) {
   const items = [
     [`<path class="sleep-gap" stroke="var(--muted)" d="M0 ${y - 4}h16"/>`, 16, "No reading"],
   ];
-  if (data?.mind_stances?.length) items.unshift([`<path class="mind-line" stroke="var(--muted)" d="M0 ${y - 4}h16"/>`, 16, "Mind"]);
   if (selected) {
     const mark = (k) => `<path class="mark key-mark" d="${STANCE_EVENT_MARKS[k] ? STANCE_EVENT_MARKS[k].d(5, y - 4) : `M5 ${y - 9.5}L10 ${y - 0.5}L0 ${y - 0.5}Z`}"/>`;
     items.push([mark("convo"), 10, "Chat"], [mark("midrun_whisper"), 10, "Whisper"], [mark("reflection"), 10, "Reflection"]);
@@ -5007,12 +5003,11 @@ function stanceHover(ev) {
     // The time under the pointer, so the tooltip follows a drag along the bridge.
     const a = parseGameTime(gap.from), b = parseGameTime(gap.to);
     const f = Math.max(0, Math.min(1, (loc.x - gap.x1) / ((gap.x2 - gap.x1) || 1)));
-    const step = g ? g.stepAt(loc.x) : 0, at = gap.kind === "mind" ? g.dateAt(step) : a && b ? new Date(a.getTime() + f * (b - a)) : null;
+    const step = g ? g.stepAt(loc.x) : 0, at = a && b ? new Date(a.getTime() + f * (b - a)) : null;
     const when = at ? `${at.toLocaleDateString(undefined, {weekday: "short"})} ${at.toTimeString().slice(0, 5)}` : stanceWhen(gap.from);
-    const score = gap.kind === "solid" ? gap.score100 : gap.kind === "mind" ? stanceAtStep(gap.name, step) : null, band = score == null ? null : stanceBand(score);
+    const score = gap.kind === "solid" ? gap.score100 : null, band = score == null ? null : stanceBand(score);
     const rows = [
       ...(band ? [["Stance", `<span style="color:${band.color}">${score}</span>/100`], ["Position", esc(band.label)]] : []),
-      ...mindRow(gap.name, step),
       ["When", esc(when)],
       ...stanceActRows(ev, gap.name, g ? Math.round(g.stepAt(loc.x)) : null)];
     if (gap.skipped?.length) {
@@ -5045,7 +5040,6 @@ function stanceHover(ev) {
     html = tipTable(name, [
       ["Stance", `<span style="color:${band.color}">${v}</span>/100${raw}`],
       ["Position", esc(band.label)],
-      ...mindRow(best.name, best.step),
       ...(best.prev == null ? [] : [["Change", stanceChangeHtml(v - best.prev)]]),
       ["When", when],
       ...stanceActRows(ev, best.name, best.step),
@@ -5166,7 +5160,6 @@ function renderStance() {
   const every = data?.settings?.opinion_steps || 0;
   stancePts = [];
   stanceGaps = [];
-  stanceMinds = {};
   stanceGeom = null;
   if (!rows.length) {
     const empty = drawn.stance;
@@ -5243,16 +5236,7 @@ function renderStance() {
   // Bridge skipped readings with a dotted line (asleep, or no usable rating); break only on a scale change.
   const drawnSeries = series.map((s) => {
     let d = "", pen = false, method = null, last = null, gap = null, sleep = "", unrated = "", prev = null, skipped = [];
-    const segs = [], thoughts = t0 ? (data.mind_stances || []).filter((r) => r.stance[s.name] != null).map((r) => ({
-      step: X0 + ((parseGameTime(r.time) || new Date(r.time.replace(" ", "T"))) - t0) / 1000 / sps, v: (r.stance[s.name] + 1) * 50})) : [];
-    stanceMinds[s.name] = thoughts;
-    let mindD = "";
-    thoughts.forEach((m, i) => {
-      const from = Math.max(x0, m.step), to = Math.min(x1, thoughts[i + 1]?.step ?? x1), y = +(PLOT_B - m.v / 100 * (PLOT_B - PLOT_T)).toFixed(1);
-      if (from > x1 || to <= from) return;
-      mindD += `${mindD ? "L" : "M"}${px(from).toFixed(1)} ${y}H${px(to).toFixed(1)}`;
-      stanceGaps.push({kind: "mind", x1: px(from), y1: y, x2: px(to), y2: y, name: s.name, color: s.color});
-    });
+    const segs = [];
     for (const p of s.points) {
       const ordinate = stanceY(p);
       if (ordinate == null) {
@@ -5329,7 +5313,7 @@ function renderStance() {
       if (y != null) marks += `<path class="mark" fill="${s.color}" d="${STANCE_EVENT_MARKS.midrun_whisper.d(+px(got.step).toFixed(1), y)}"/>`;
     }
     const dots = segs.flat().map((p) => `<circle class="dot" cx="${p.x}" cy="${p.y}" r="2" fill="${s.color}"/>`).join("");
-    return {s, d: d.trim(), mindD, sleep, unrated, marks: dots + marks, last};
+    return {s, d: d.trim(), sleep, unrated, marks: dots + marks, last};
   });
 
   const labelled = drawnSeries.filter((r) => r.last).sort((a, b) => a.last.y - b.last.y);
@@ -5339,7 +5323,7 @@ function renderStance() {
     labelled[i].ly = Math.min(labelled[i].ly, i < labelled.length - 1 ? labelled[i + 1].ly - gapY : PLOT_B - 2);
   }
 
-  svg += drawnSeries.map(({s, d, mindD, sleep, unrated, marks, last, ly}) => {
+  svg += drawnSeries.map(({s, d, sleep, unrated, marks, last, ly}) => {
     const dim = dimmed(s.name) ? " dim" : "";
     let end = "";
     if (last) {
@@ -5348,7 +5332,7 @@ function renderStance() {
         <path class="leader" stroke="${s.color}" d="M${(last.x + 4).toFixed(1)} ${last.y}L${PLOT_R + 5} ${ly.toFixed(1)}"/>
         <text class="end-label" x="${PLOT_R + 8}" y="${(ly + 4).toFixed(1)}"><tspan class="end-name" fill="${s.color}">${esc(s.first)}</tspan> <tspan class="end-value">${esc(shown)}</tspan></text>`;
     }
-    return `<g class="series${dim}${s.name === selected ? " picked" : ""}" data-name="${esc(s.name)}">${mindD ? `<path class="mind-line" stroke="${s.color}" d="${mindD}"/>` : ""}<path class="line" stroke="${s.color}" d="${d}"/>${sleep ? `<path class="sleep-gap" stroke="${s.color}" d="${sleep}"/>` : ""}${unrated ? `<path class="unrated-gap" stroke="${s.color}" d="${unrated}"/>` : ""}${marks}${end}</g>`;
+    return `<g class="series${dim}${s.name === selected ? " picked" : ""}" data-name="${esc(s.name)}"><path class="line" stroke="${s.color}" d="${d}"/>${sleep ? `<path class="sleep-gap" stroke="${s.color}" d="${sleep}"/>` : ""}${unrated ? `<path class="unrated-gap" stroke="${s.color}" d="${unrated}"/>` : ""}${marks}${end}</g>`;
   }).join("");
 
   // What's open in the Memory tab: a rule at its time.
