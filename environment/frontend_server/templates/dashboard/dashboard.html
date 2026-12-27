@@ -20,7 +20,7 @@
   --panel: #ffffff;
   --hover: color-mix(in srgb, var(--paper) 55%, var(--panel));
   --row-hover: color-mix(in srgb, var(--ink) 3%, var(--panel));
-  --row-on: var(--paper);
+  --row-on: color-mix(in srgb, var(--ink) 7%, var(--panel));
   --ink: #1f2328;
   --ink-2: #3f454c;
   --muted: #5f6670;
@@ -238,7 +238,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: var(--fs-head); font-weight: var(--w-medium); white-space: nowrap; transition: color 120ms ease-out, background-color 120ms ease-out;
 }
 .tab:hover { color: var(--muted); }
-.tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: var(--ink-2); background: var(--row-on); border-radius: 8px; }
+.tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: var(--ink-2); background: var(--paper); border-radius: 8px; }
 :is(#activity, #console-card) > .tabs { position: relative; }
 /* Starts one card inset after the last tab and shrinks to the space the tabs leave, so the row never overflows the card. */
 .tabs-search { flex: 0 1 280px; min-width: 0; margin: 0 auto 0 var(--space-3); display: flex; padding: 0; overflow: hidden; }
