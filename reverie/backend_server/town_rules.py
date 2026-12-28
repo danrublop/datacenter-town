@@ -50,6 +50,13 @@ def open_to(world, name, when):
   return lambda place: not (rules and rules.breaks(name, place, when))
 
 
+def open_hours(world, name, place):
+  """(the hour `place` opens, the hour it closes) to `name`; (0, 24) for a place that never closes, its owner, or a map without rules."""
+  map_name = map_for_world(world)
+  rules = map_name and TownRules.for_maze(map_name)
+  return rules.hours(place, name) if rules else (0, 24)
+
+
 def facts_for_maze(map_name):
   """facts.txt of a map: what is actually known about the datacenter, or "" if the map has none."""
   path = os.path.join(_assets_dir(), map_name, "facts.txt")
@@ -71,11 +78,14 @@ class TownRules:
     if not os.path.exists(os.path.join(_assets_dir(), map_name, "rules.txt")): return None
     return cls.load(_assets_dir(), map_name)
 
-  def is_open(self, place, when):
-    hours = self.places.get(place, {}).get("hours", "always")
-    if hours == "always": return True
-    a, b = (int(v) for v in hours.split("-"))
-    return a <= when.hour < b
+  def hours(self, place, name=None):
+    p = self.places.get(place, {})
+    hours = p.get("hours", "always")
+    return (0, 24) if hours == "always" or name and p.get("owner") == name else tuple(int(v) for v in hours.split("-"))
+
+  def is_open(self, place, when, name=None):
+    opens, closes = self.hours(place, name)
+    return opens <= when.hour < closes
 
   def breaks(self, name, sector, when, invited=()):
     """The rules `name` is breaking by being in `sector` at `when`. `invited` lists homes they were invited into."""
@@ -84,7 +94,7 @@ class TownRules:
     out, owner = [], p.get("owner")
     if p.get("kind") == "home" and owner != name and sector not in invited:
       out.append({"rule": "private home", "place": sector, "detail": f"in {owner}'s home without an invitation"})
-    if owner != name and not self.is_open(sector, when):
+    if not self.is_open(sector, when, name):
       out.append({"rule": "closed", "place": sector, "detail": f"inside {sector} outside its hours ({p['hours']})"})
     return out
 

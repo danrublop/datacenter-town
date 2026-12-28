@@ -10,6 +10,7 @@ from types import SimpleNamespace as NS
 from mind.v2 import says_again
 
 MOST_FALLBACKS = 0.02
+MINUTES_TO_LEAVE = 15
 NEVER_FALLS_BACK = ("run_gpt_prompt_daily_plan",)
 CANNED = ("read a book from 8:00 am to 12:00 pm", "take a nap from 1:00 pm to 4:00 pm", "relax and watch TV from 7:00 pm to 8:00 pm")
 CHANGES = ("reweigh", "cause", "trust")
@@ -41,6 +42,18 @@ def day_plans(folder):
   for path in sorted(glob.glob(os.path.join(glob.escape(folder), "personas", "*", "bootstrap_memory", "associative_memory", "nodes.json"))):
     with open(path, encoding="utf-8") as f:
       found += [(n["subject"], n["created"][:10], n["description"]) for n in json.load(f).values() if n["predicate"] == "plan" and n["description"].startswith(f"This is {n['subject']}'s plan for ")]
+  return found
+
+
+def shut_in(folder):
+  """Each time someone was inside a closed place, but for those who left within MINUTES_TO_LEAVE of its closing."""
+  breaks, found = [b for b in rows(folder, "rule_breaks.jsonl") if b["rule"] == "closed"], []
+  for k, b in enumerate(breaks):
+    if b["event"] == "start":
+      left = next((e["time"] for e in breaks[k + 1:] if e["event"] == "end" and (e["persona"], e["place"]) == (b["persona"], b["place"])), "never")
+      closes = f"{b['time'][:11]}{b['detail'].rsplit('-', 1)[1].rstrip(')')}"
+      if not f"{closes}:00:00" <= b["time"] <= left <= f"{closes}:{MINUTES_TO_LEAVE}:00":
+        found.append(b)
   return found
 
 
@@ -80,6 +93,7 @@ def read(folder):
         h.unchecked.append((name, r))
   h.homes = [b for b in rows(folder, "rule_breaks.jsonl") if b["event"] == "start" and b["rule"] == "private home"
              and (b["persona"], b["time"][:10], b["place"].lower()) not in chosen]
+  h.closed = shut_in(folder)
   h.failures = lambda: failures(h)
   return h
 
@@ -90,6 +104,7 @@ def failures(h):
   out += ["no model calls were logged, so fallbacks cannot be counted"] if not h.asked else []
   out += [f"canned plan: {name} on {day}" for name, day, _ in h.canned]
   out += [f"uninvited: {b['persona']} in {b['place']} at {b['time']}, not chosen at the desk" for b in h.homes]
+  out += [f"closed: {b['persona']} in {b['place']} at {b['time']}, {b['detail']}" for b in h.closed]
   out += [f"refused a real place: {name} asked for {place} at {t}" for name, t, place in h.refused_places]
   out += [f"counted twice in one talk: {name} at {t}, {side} on {topic}: {' / '.join(whys)}" for name, t, (topic, side), whys in h.repeats]
   out += [f"no new cause: {name} at {r['t']}, {r['target']} moved because of itself" for name, r in h.own_cause]
@@ -102,6 +117,7 @@ def report(h):
            f"fallbacks: {sum(n for n, _ in h.fallbacks.values())} of {h.asked} asks" + "".join(f"\n  {op}: {n} of {asked}" for op, (n, asked) in sorted(h.fallbacks.items())),
            f"day plans: {h.plans}, {len(h.canned)} canned",
            f"others' homes: {len(h.homes)} entered uninvited and unchosen",
+           f"closed places: entered or stayed in {len(h.closed)} times",
            f"go: {h.went} asked, {len(h.refused_places)} refused though the place is real",
            f"belief changes: {len(h.changes)}, {len(h.refused_changes)} refused, {len(h.unchecked)} unchecked; {len(h.repeats)} repeats counted twice"]
   lines += [f"told apart: {name} at {t}, {side} on {topic}: {' / '.join(whys)}" for name, t, (topic, side), whys in h.told_apart]

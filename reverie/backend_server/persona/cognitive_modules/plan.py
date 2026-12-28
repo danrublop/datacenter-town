@@ -18,6 +18,7 @@ from persona.cognitive_modules.retrieve import *
 from persona.cognitive_modules.converse import *
 from experiment_logger import get_experiment_logger
 from opinion_probe import is_asleep
+from town_rules import open_hours
 import run_settings
 
 
@@ -703,6 +704,9 @@ def _determine_action(persona, maze):
   act_world = maze.access_tile(persona.scratch.curr_tile)["world"]
   # act_sector = maze.access_tile(persona.scratch.curr_tile)["sector"]
   act_sector = generate_action_sector(act_desp, persona, maze)
+  left = until_closing(persona, act_sector)
+  if left is not None:
+    act_dura = min(int(act_dura), left)
   act_arena = generate_action_arena(act_desp, persona, maze, act_world, act_sector)
   act_address = f"{act_world}:{act_sector}:{act_arena}"
   act_game_object = generate_action_game_object(act_desp, act_address,
@@ -1054,15 +1058,25 @@ def _go_react(persona, place, minutes=30):
                            None, None, None, None, None, None, (None, None, None))
 
 
+def until_closing(persona, place):
+  """The minutes until `place` closes to the resident today; None if it never closes."""
+  now, (_, closes) = persona.scratch.curr_time, open_hours(next(iter(persona.s_mem.tree)), persona.scratch.name, place)
+  return None if closes == 24 else closes * 60 - now.hour * 60 - now.minute
+
+
 def desk_go(persona):
-  """v2: walk where the resident chose to go at its desk. A choice made on waking waits until it is up; one made mid-chat is dropped."""
+  """v2: walk where the resident chose to go at its desk. A choice made before it is up or the place opens waits; one made mid-chat or after closing is dropped."""
   sc = persona.scratch
   go = getattr(sc, "desk_go", None)
   if not go or "sleep" in (sc.act_description or "") or is_asleep(persona):
     return
+  if sc.curr_time.hour < open_hours(next(iter(persona.s_mem.tree)), sc.name, go)[0]:
+    return
   sc.desk_go = None
-  if sc.act_event[1] != "chat with" and sc.curr_time.hour < 23:
-    _go_react(persona, go)
+  left = until_closing(persona, go)
+  minutes = 30 if left is None else min(30, left)
+  if sc.act_event[1] != "chat with" and sc.curr_time.hour < 23 and minutes > 0:
+    _go_react(persona, go, minutes)
 
 
 def plan(persona, maze, personas, new_day, retrieved): 
