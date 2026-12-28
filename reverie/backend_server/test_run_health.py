@@ -1,4 +1,5 @@
 """python test_run_health.py: the run-health report fails the Dec 27 trial for each of its faults."""
+import json
 import os
 import shutil
 import subprocess
@@ -31,6 +32,18 @@ def test_a_repeat_stays_counted_after_a_later_talk_rewrites_the_belief():
     run = shutil.copytree(TRIAL, os.path.join(tmp, "run"))
     os.remove(os.path.join(run, "minds", "Maya Okonkwo", "beliefs.jsonl"))
     assert [(name, t[-8:]) for name, t, *_ in run_health.read(run).repeats] == [("Maya Okonkwo", "12:16:50")]
+
+
+def test_a_note_about_planning_is_not_a_day_plan():
+  with tempfile.TemporaryDirectory() as tmp:
+    run = shutil.copytree(TRIAL, os.path.join(tmp, "run"))
+    path = os.path.join(run, "personas", "Tom Whitaker", "bootstrap_memory", "associative_memory", "nodes.json")
+    with open(path) as f:
+      nodes = json.load(f)
+    nodes["node_note"] = {**next(iter(nodes.values())), "predicate": "plan", "description": "Tom Whitaker is planning to call the town council"}
+    with open(path, "w") as f:
+      json.dump(nodes, f)
+    assert run_health.read(run).plans == 4
 
 
 def test_the_report_names_each_change_and_ends_in_a_failing_exit():
