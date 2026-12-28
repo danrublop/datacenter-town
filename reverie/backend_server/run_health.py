@@ -38,7 +38,7 @@ def day_plans(folder):
   found = []
   for path in sorted(glob.glob(os.path.join(glob.escape(folder), "personas", "*", "bootstrap_memory", "associative_memory", "nodes.json"))):
     with open(path, encoding="utf-8") as f:
-      found += [(n["subject"], n["created"][:10], n["description"]) for n in json.load(f).values() if n["predicate"] == "plan"]
+      found += [(n["subject"], n["created"][:10], n["description"]) for n in json.load(f).values() if n["predicate"] == "plan" and n["description"].startswith(f"This is {n['subject']}'s plan for ")]
   return found
 
 
