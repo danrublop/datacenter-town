@@ -1,7 +1,9 @@
 """python test_run_health.py: the run-health report fails the Dec 27 trial for each of its faults."""
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace as NS
 
 import reverie
@@ -19,9 +21,16 @@ def test_the_trial_run_fails_on_every_fault_it_had():
   assert [(name, day) for name, day, _ in health.canned] == [("Maya Okonkwo", "2023-02-14")] and health.plans == 4, health.canned
   assert [(b["persona"], b["place"]) for b in health.homes] == [("Tom Whitaker", place) for place in ("Okonkwo house", "Rahman house", "Rahman house")]
   assert sorted(place for _, _, place in health.refused_places) == ["Brooks Supply", "Lake park", "Rahman house", "Town square"] and health.went == 9
-  assert [(name, claims) for name, _, claims in health.repeats] == [("Maya Okonkwo", ["No data on taxes", "No tax numbers"])], health.repeats
+  assert [(name, t[-8:], topic, side, len(whys)) for name, t, (topic, side), whys in health.repeats] == [("Maya Okonkwo", "12:16:50", "jobs_tax", "against", 2)], health.repeats
   assert len(health.unchecked) == 7 and len(health.refused_changes) == 1, (health.unchecked, health.refused_changes)
   assert len(health.failures()) >= 7
+
+
+def test_a_repeat_stays_counted_after_a_later_talk_rewrites_the_belief():
+  with tempfile.TemporaryDirectory() as tmp:
+    run = shutil.copytree(TRIAL, os.path.join(tmp, "run"))
+    os.remove(os.path.join(run, "minds", "Maya Okonkwo", "beliefs.jsonl"))
+    assert [(name, t[-8:]) for name, t, *_ in run_health.read(run).repeats] == [("Maya Okonkwo", "12:16:50")]
 
 
 def test_the_report_names_each_change_and_ends_in_a_failing_exit():
