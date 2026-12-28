@@ -32,7 +32,7 @@ def follows_routine(prompt, format=None):
     options = re.findall(r"Area options: \{(.*?)\}", prompt)[-1].split(", ")
     return next((o for o in options if o in going[1]), re.findall(r"lives in \{(.*?)\}", prompt)[-1]) + "}"
   using = re.search(r"Current activity: ([^\n]*)\nObjects available: \{([^\n]*)\}\n[^\n]*:$", prompt.strip())
-  if format is None and using:
+  if using:
     return next((o for o in using[2].split(", ") if o in using[1]), using[2].split(", ")[0])
   return resident(prompt, format)
 

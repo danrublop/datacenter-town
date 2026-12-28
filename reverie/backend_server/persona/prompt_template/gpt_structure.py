@@ -191,6 +191,7 @@ def GPT_request(prompt, gpt_parameter):
       temperature=temperature,
       max_tokens=max_tokens,
       stop=stop,
+      format=gpt_parameter.get("format"),
     )
   except Exception as e:
     print(f"TOKEN LIMIT EXCEEDED / LLM ERROR: {e}")
