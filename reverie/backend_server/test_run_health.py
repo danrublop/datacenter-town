@@ -1,4 +1,4 @@
-"""python test_run_health.py: the run-health report fails the Dec 27 trial for each of its faults."""
+"""python test_run_health.py: the run-health report fails the Dec 27 and Dec 28 trials for each of their faults."""
 import json
 import os
 import shutil
@@ -13,6 +13,7 @@ from fake_town import Town
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRIAL = os.path.join(HERE, "fixtures", "trial_run")
+TRIAL_2 = os.path.join(HERE, "fixtures", "trial2_run")
 
 
 def test_the_trial_run_fails_on_every_fault_it_had():
@@ -51,6 +52,13 @@ def test_the_report_names_each_change_and_ends_in_a_failing_exit():
   assert out.returncode == 1 and "FAIL" in out.stdout, out
   assert "It brings high-skill jobs and investment to the region." in out.stdout and "Focus on taxes" in out.stdout, out.stdout
   assert subprocess.run([sys.executable, "run_health.py", "/nowhere"], cwd=HERE, capture_output=True).returncode == 2
+
+
+def test_refused_changes_are_reported_and_are_no_failure():
+  health = run_health.read(TRIAL_2)
+  assert len(health.refused_changes) == 5 and not any("refused:" in f for f in health.failures()), health.failures()
+  text = run_health.report(health)
+  assert "14, 5 refused" in text and text.count(": refused |") == 5, text
 
 
 def test_every_save_logs_the_report():

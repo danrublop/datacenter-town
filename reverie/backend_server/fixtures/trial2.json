@@ -1,0 +1,201 @@
+{
+ "talk": {
+  "time": "February 13, 2023, 10:08:10",
+  "step": 409,
+  "speakers": [
+   "Tom Whitaker",
+   "Maya Okonkwo"
+  ],
+  "utterances": [
+   [
+    "Tom Whitaker",
+    "Look, the cooling water's just another line item that could balloon costs. You talk about managing it like it's a minor tweak, but what if it's the first domino in a chain that cracks the budget? My mortgage doesn't care about 'smart planning'—it's due every month."
+   ],
+   [
+    "Maya Okonkwo",
+    "Look, the cooling water isn’t a guaranteed problem—it’s a challenge we can solve with smart engineering. If we route the system to reuse lake water instead of draining it, it cuts costs *and* aligns with our environmental goals. That’s not just managing the budget; it’s reinventing it."
+   ],
+   [
+    "Tom Whitaker",
+    "Look, I get the promise of jobs, but where's the proof it won't just raise my electric bills and drain my savings?"
+   ],
+   [
+    "Maya Okonkwo",
+    "Take it from a town that actually pulled this off: Oregon’s datacenter reused lake water for cooling, cut their energy bills by 30%, and boosted local tech startups. You’d be paying less, not more. Have you heard of anything like that here?"
+   ],
+   [
+    "Tom Whitaker",
+    "You say Oregon saved money, but how do we know that won’t just be a one-off? What if the datacenter here siphons water and hikes my rates instead of cutting them? You’d have to show me the math, not just another success story."
+   ],
+   [
+    "Maya Okonkwo",
+    "I can show you the studies from Oregon and other towns that detail the cost savings from water reuse. Let me pull the reports and we can go over the numbers together—no more guesses."
+   ],
+   [
+    "Tom Whitaker",
+    "Oregon's a different town with different rates and costs. You can't just take that example and apply it here. I need real numbers, not just stories. I'm meeting a neighbor and the council tomorrow—maybe they'll have better answers."
+   ],
+   [
+    "Maya Okonkwo",
+    "I get that Oregon's different, but the principles of water reuse and cost savings are universal. Let's dig into the numbers together—maybe we can find a way that works for both the town and the residents. I’ll bring the reports tomorrow, but I need you to meet me at the library at noon. We’ll sort this out."
+   ],
+   [
+    "Tom Whitaker",
+    "Look, Oregon's a different town with different rates. You want to talk universal principles? Show me the math from here, not a textbook example. I’ve got a neighbor and the council to talk to tomorrow—maybe they’ll have answers you don’t."
+   ],
+   [
+    "Maya Okonkwo",
+    "Fine, then let's talk about the math here. I'll get the local utility reports and the water usage data from the town's own records. We can compare it to the Oregon numbers and see if it actually makes sense for us. You're not the only one who needs to be sure."
+   ]
+  ],
+  "review": [
+   {
+    "points": [
+     {
+      "speaker": "Tom Whitaker",
+      "line": "Look, the cooling water's just another line item that could balloon costs. You talk about managing it like it's a minor tweak, but what if it's the first domino in a chain that cracks the budget? My mortgage doesn't care about 'smart planning'—it's due every month.",
+      "point": "Cooling water could increase costs",
+      "topic": "bills",
+      "side": "against"
+     },
+     {
+      "speaker": "Tom Whitaker",
+      "line": "Look, I get the promise of jobs, but where's the proof it won't just raise my electric bills and drain my savings?",
+      "point": "Jobs may raise bills",
+      "topic": "bills",
+      "side": "against"
+     },
+     {
+      "speaker": "Tom Whitaker",
+      "line": "You say Oregon saved money, but how do we know that won’t just be a one-off? What if the datacenter here siphons water and hikes my rates instead of cutting them? You’d have to show me the math, not just another success story.",
+      "point": "Oregon example may not apply here",
+      "topic": "none",
+      "side": "against"
+     },
+     {
+      "speaker": "Tom Whitaker",
+      "line": "Oregon's a different town with different rates and costs. You can't just take that example and apply it here. I need real numbers, not just stories. I'm meeting a neighbor and the council tomorrow—maybe they'll have better answers.",
+      "point": "Local context matters",
+      "topic": "none",
+      "side": "against"
+     },
+     {
+      "speaker": "Tom Whitaker",
+      "line": "Look, Oregon's a different town with different rates. You want to talk universal principles? Show me the math from here, not a textbook example. I’ve got a neighbor and the council to talk to tomorrow—maybe they’ll have answers you don’t.",
+      "point": "Need local data, not just theory",
+      "topic": "none",
+      "side": "against"
+     }
+    ],
+    "i_said": [
+     "Water reuse cuts costs",
+     "Water reuse aligns with environmental goals",
+     "Oregon example shows cost savings are real and replicable in other towns with similar systems"
+    ]
+   },
+   {
+    "thoughts": "Okay, let me think through this. Tom's points are valid, but I still believe in the datacenter. The Oregon example is a real case, but I need to verify if it applies here. I'll show him the math. Jobs and investment are crucial, but I need to address his fears about bills. The cooling water is a real cost, but the reuse plan can manage it. I'm leaning for, but I need to be more concrete with the data to convince him. Let me gather the local numbers and compare them to Oregon's. If the math checks out, he'll see it's not a gamble. I'll meet him at the library and show the reports. If the data's",
+    "heard": {
+     "Oregon example may not apply here": {
+      "why": "Tom's right—Oregon's a different town with different rates and costs. The principles of water reuse and cost savings are universal, but I need local data to prove it here. Without seeing the math, I can't fully convince him. The idea that it's a 'one-off' makes me question if the savings are real.",
+      "counts": "a little"
+     },
+     "Jobs may raise bills": {
+      "why": "Tom's concern is valid. More datacenter means more power demand, which could lead to grid upgrades and higher bills. But I can show that the reuse system cuts costs and offsets those expenses. He needs to see the numbers, not just promises.",
+      "counts": "a lot"
+     }
+    },
+    "my_reasons": [],
+    "causes": [
+     {
+      "because": "Jobs may raise bills",
+      "belief": "more datacenter raises power demand",
+      "why": "Tom's right—more datacenters mean more power demand. I'm certain about that. But if we reuse lake water, it could cut energy costs and offset the demand. The math needs to show that.",
+      "sure": "more sure"
+     },
+     {
+      "because": "Jobs may raise bills",
+      "belief": "more power demand raises grid upgrades",
+      "why": "More power demand will likely lead to grid upgrades. I'm probably right about that. But if the datacenter is designed to reuse water, it might reduce the need for upgrades. The math will show.",
+      "sure": "same"
+     }
+    ],
+    "stance": "leaning for",
+    "why": "I still believe the datacenter brings high-skill jobs and investment, and the cooling water issue can be managed with reuse. Tom's points are valid, but I need to show him the local math to prove it. If the numbers check out, he'll see it's not a gamble. I'll meet him at the library and show the rep"
+   },
+   {
+    "line": "Look, Oregon's a different town with different rates. You want to talk universal principles? Show me the math from here, not a textbook example.",
+    "why": "Tom Whitaker is being skeptical and insists on seeing local data rather than relying on an example from another town. He's not dismissing the idea outright, but he's not convinced by the Oregon example either. He's asking for proof that applies specifically to our situation, which shows he's trying,",
+    "trust": "a bit less"
+   }
+  ],
+  "judge": {
+   "p0": {
+    "why": "Restates cooling water as a costly line item; repeats Maya's existing cost concern.",
+    "about_datacenter": "yes",
+    "side": "against",
+    "topic": "water",
+    "new": "no"
+   },
+   "p1": {
+    "why": "Datacenter might raise electric bills; a bill-increase concern not in prior points.",
+    "about_datacenter": "yes",
+    "side": "against",
+    "topic": "bills",
+    "new": "yes"
+   },
+   "p2": {
+    "why": "Doubts Oregon savings as a one-off; warns datacenter could siphon water and raise rates.",
+    "about_datacenter": "yes",
+    "side": "against",
+    "topic": "bills",
+    "new": "yes"
+   },
+   "p3": {
+    "why": "Says Oregon's rates and costs differ, so its savings may not apply here.",
+    "about_datacenter": "yes",
+    "side": "against",
+    "topic": "bills",
+    "new": "no"
+   },
+   "p4": {
+    "why": "Repeats that Oregon's rates differ; asks for local math, not theory.",
+    "about_datacenter": "yes",
+    "side": "against",
+    "topic": "bills",
+    "new": "no"
+   }
+  },
+  "again": {
+   "p0": "none",
+   "p1": "none",
+   "p2": "p1",
+   "p3": "p2",
+   "p4": "p3"
+  }
+ },
+ "night": {
+  "my_reasons": [
+   {
+    "because": "Oregon example may not apply here",
+    "reason": "Oregon example may not apply here (from Tom Whitaker)",
+    "why": "Tom is now more focused on local data, which is what I need to convince him with. This shifts the conversation from a generic example to actual numbers, which is more convincing for him.",
+    "counts": "more"
+   },
+   {
+    "because": "Oregon example may not apply here",
+    "reason": "Jobs may raise bills (from Tom Whitaker)",
+    "why": "Tom is worried that the datacenter could raise his bills, which is a valid concern. This means I need to be more focused on showing how the datacenter could actually lower bills, not just create more costs.",
+    "counts": "same"
+   }
+  ]
+ },
+ "day": {
+  "goals": [
+   "Call the county assessor to ask for the last five years of property tax data for my neighborhood",
+   "Talk to my neighbor about how the datacenter might affect their home value and if they’re worried about noise"
+  ],
+  "plan": "{\n  \"plan\": [\n    {\"time\": \"6:00 am\", \"doing\": \"Wake up and complete the morning routine\"},\n    {\"time\": \"9:00 am to 10:00 am\", \"doing\": \"Read the paper over coffee at Seawolf Cafe\"},\n    {\"time\": \"12:00 pm to 1:00 pm\", \"doing\": \"Do errands at Setauket Market\"},\n    {\"time\": \"3:00 pm to 4:00 pm\", \"doing\": \"Rest on a bench in Lake park\"},\n    {\"time\": \"6:00 pm to 7:00 pm\", \"doing\": \"Sit under the big tree in the Town square\"},\n    {\"time\": \"8:00 pm\", \"doing\": \"Go to bed\"}\n  ],\n  \"goals\": {\n    \"Call the county assessor to ask for the last five years of property tax data for my neighborhood\": \"9:00 pm\",\n    \"Talk to my neighbor about how the datacenter might affect their home value and if they’re worried about noise\": \"10:00 am\"\n  }\n}",
+  "go": "Emma Clark Library"
+ }
+}
