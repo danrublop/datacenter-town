@@ -87,6 +87,12 @@ def test_a_reason_that_moved_itself_is_a_failure():
   assert any(f.startswith("no new cause: Maya Okonkwo at 2023-02-14") for f in health.failures()), health.failures()
 
 
+def test_walking_into_a_closed_place_is_a_failure_and_leaving_at_closing_is_not():
+  assert [(b["persona"], b["time"][11:16]) for b in run_health.read(TRIAL_2).closed] == [("Tom Whitaker", "06:15")]
+  assert any(f.startswith("closed: Tom Whitaker in Emma Clark Library") for f in run_health.read(TRIAL_2).failures())
+  assert [(b["persona"], b["time"][8:16]) for b in run_health.read(TRIAL).closed] == [("Maya Okonkwo", "13T22:12"), ("Tom Whitaker", "14T07:55"), ("Maya Okonkwo", "14T08:46")]
+
+
 def test_every_save_logs_the_report():
   said = []
   with Town().models() as town:

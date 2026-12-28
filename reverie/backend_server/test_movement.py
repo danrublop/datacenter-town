@@ -1,5 +1,7 @@
 """python test_movement.py: residents walk only where they chose, by what the trial's residents really answered."""
 import datetime
+import json
+import os
 
 from fake_town import Town
 from mind.desk import parse
@@ -7,6 +9,8 @@ from persona.cognitive_modules import plan
 from persona.prompt_template import run_gpt_prompt as prompts
 
 TOM, MAYA = "Tom Whitaker", "Maya Okonkwo"
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "trial2.json"), encoding="utf-8") as f:
+  TRIAL_2 = json.load(f)
 KNOWN = "Town square, Whitaker house, Okonkwo house, Rahman house, Emma Clark Library, Lake park"
 
 
@@ -58,6 +62,34 @@ def test_a_go_chosen_at_midnight_waits_until_waking():
       assert went == ["Lake park"] and tom.scratch.desk_go is None
     finally:
       plan._go_react = real
+
+
+def goes(tom, place, *when):
+  """Where Tom walks at each (day, hour, minute), and for how long, after choosing `place` at his desk."""
+  went, real = [], plan._go_react
+  tom.scratch.f_daily_schedule, tom.scratch.desk_go = [["sleeping", 360], ["resting", 1080]], place
+  tom.scratch.act_description, tom.scratch.act_event = "resting", (TOM, "is", "resting")
+  plan._go_react = lambda person, there, minutes=30: went.append((there, f"{person.scratch.curr_time:%d %H:%M}", minutes))
+  try:
+    for day, hour, minute in when:
+      tom.scratch.curr_time = datetime.datetime(2023, 2, day, hour, minute)
+      plan.desk_go(tom)
+  finally:
+    plan._go_react = real
+  return went
+
+
+def test_a_place_chosen_before_it_opens_is_walked_to_once_it_is_open():
+  library = TRIAL_2["day"]["go"]
+  with Town().models() as town:
+    _, tom = resident(town, TOM, 14, 6)
+    assert library == "Emma Clark Library"
+    assert goes(tom, library, (14, 6, 0), (14, 8, 59), (14, 9, 0), (14, 9, 1)) == [(library, "14 09:00", 30)]
+    assert goes(tom, library, (14, 19, 45)) == [(library, "14 19:45", 15)]
+    assert goes(tom, library, (14, 20, 5), (15, 9, 0)) == []
+    assert goes(tom, "Lake park", (14, 6, 0)) == [("Lake park", "14 06:00", 30)]
+    assert goes(tom, "Whitaker house", (14, 6, 0)) == [("Whitaker house", "14 06:00", 30)]
+    assert goes(tom, "Okonkwo house", (14, 7, 0)) == [("Okonkwo house", "14 07:00", 30)]
 
 
 def test_an_evening_of_walking_home_is_one_walk_then_home_then_bed():
