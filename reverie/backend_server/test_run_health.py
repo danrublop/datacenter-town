@@ -81,6 +81,12 @@ def test_points_the_judge_told_apart_are_no_repeat_but_are_shown():
     assert "told apart: Tom Whitaker" in run_health.report(health)
 
 
+def test_a_reason_that_moved_itself_is_a_failure():
+  health = run_health.read(TRIAL_2)
+  assert [(name, r["target"]) for name, r in health.own_cause] == [("Maya Okonkwo", "Oregon example may not apply here")], health.own_cause
+  assert any(f.startswith("no new cause: Maya Okonkwo at 2023-02-14") for f in health.failures()), health.failures()
+
+
 def test_every_save_logs_the_report():
   said = []
   with Town().models() as town:

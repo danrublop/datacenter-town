@@ -142,6 +142,22 @@ def test_two_points_on_one_topic_that_the_judge_tells_apart_both_count():
   assert sorted(bills_worries(b)) == ["Jobs may raise bills", "Oregon example may not apply here"]
 
 
+def test_a_point_is_no_cause_for_itself_overnight():
+  b, _ = second_trial(dict.fromkeys(TRIAL_2["talk"]["again"], "none"))
+  maya, point = b.govs[MAYA], "Oregon example may not apply here"
+  before = next(a.strength for a in maya.p.arguments if a.claim == point)
+
+  def ask(prompt, format=None, **_):
+    fields = (format or {}).get("properties", {})
+    return json.dumps({"settled": [], "new": [], **TRIAL_2["night"]} if "settled" in fields else {"why": "w", "changed": "no"}) if fields else "I keep thinking about the numbers."
+  chat = NS(node_id="c1", object=TOM, created=datetime(2023, 2, 13, 10, 8, 10), filling=TRIAL_2["talk"]["utterances"])
+  n0 = len(maya.log)
+  DeskHook(b, ask, embed, ask_fast=ask).nightly(NS(scratch=NS(name=MAYA, curr_time=datetime(2023, 2, 14)), a_mem=NS(seq_chat=[chat], add_thought=lambda *_: NS(node_id="n1"))))
+  moves = [r for r in maya.log[n0:] if r["action"] == "reweigh"]
+  assert [(r["target"], r["ok"]) for r in moves] == [(point, False)] and moves[0]["reason"].startswith("its own cause"), moves
+  assert next(a.strength for a in maya.p.arguments if a.claim == point) == before
+
+
 def test_the_battery_takes_emotion_from_the_settings():
   from mind import pressure
   settings = copy.deepcopy(run_settings.current)
