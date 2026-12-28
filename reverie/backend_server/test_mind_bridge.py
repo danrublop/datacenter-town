@@ -179,7 +179,7 @@ def test_a_morning_choice_to_go_waits_until_they_are_up():
   hook.morning(tom, 7)
   assert tom.scratch.desk_go == "Lake park"
   went = []
-  plan._go_react = lambda p, place: went.append(place)
+  plan._go_react = lambda p, place, *_: went.append(place)
   tom.scratch.act_event, tom.scratch.act_description = ("Tom", "is", "sleeping"), "sleeping"
   plan.desk_go(tom)
   assert went == [] and tom.scratch.desk_go == "Lake park"

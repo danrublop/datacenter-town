@@ -3,6 +3,7 @@ import datetime
 import json
 import os
 
+import fake_town
 from fake_town import Town
 from mind.desk import parse
 from persona.cognitive_modules import plan
@@ -53,7 +54,7 @@ def test_a_go_chosen_at_midnight_waits_until_waking():
     tom.scratch.f_daily_schedule = [["sleeping", 360], ["waking up", 60], ["resting", 1020]]
     tom.scratch.act_description, tom.scratch.act_event = "walking home (planning to talk to his neighbors)", (TOM, "is", "walking home")
     tom.scratch.desk_go, went = "Lake park", []
-    real, plan._go_react = plan._go_react, lambda person, place: went.append(place)
+    real, plan._go_react = plan._go_react, lambda person, place, *_: went.append(place)
     try:
       plan.desk_go(tom)
       assert went == [] and tom.scratch.desk_go == "Lake park"
@@ -90,6 +91,18 @@ def test_a_place_chosen_before_it_opens_is_walked_to_once_it_is_open():
     assert goes(tom, "Lake park", (14, 6, 0)) == [("Lake park", "14 06:00", 30)]
     assert goes(tom, "Whitaker house", (14, 6, 0)) == [("Whitaker house", "14 06:00", 30)]
     assert goes(tom, "Okonkwo house", (14, 7, 0)) == [("Okonkwo house", "14 07:00", 30)]
+
+
+def test_an_activity_in_a_shop_ends_when_it_closes():
+  def answer(prompt, format=None):
+    said = fake_town.resident(prompt, format)
+    return "Emma Clark Library}" if "Emma Clark Library" in prompt.rsplit("Area options: {", 1)[-1].split("}")[0] and said.startswith("They should go") else said
+  with Town(answer).models() as town:
+    rs, tom = resident(town, TOM, 13, 19, 40)
+    tom.s_mem.get_str_accessible_sectors = lambda world: KNOWN
+    tom.scratch.f_daily_schedule = [["resting", 1180], ["reading the paper", 55], ["sleeping", 205]]
+    plan._determine_action(tom, rs.maze)
+    assert (tom.scratch.act_address.split(":")[1], tom.scratch.act_duration) == ("Emma Clark Library", 20), tom.scratch.act_address
 
 
 def test_an_evening_of_walking_home_is_one_walk_then_home_then_bed():
