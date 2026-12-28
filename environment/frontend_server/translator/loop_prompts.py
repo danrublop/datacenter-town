@@ -6,6 +6,7 @@ import difflib
 import json
 import logging
 import os
+import random
 import re
 from functools import lru_cache, partial
 from pathlib import Path
@@ -22,7 +23,8 @@ BLANKS = {
   "earlier": "what the other said before", "news": "news they read", "open": "what is still open", "talks": "today's chats",
   "reflection": "tonight's thought", "memories": "memories", "points": "the points", "claims": "the points, each quoted", "sources": "other",
   "thought": "what they thought", "items": "points, facts and notes that bear on it", "changes": "the changes they want to make",
-  "line": "the words", "again": "what a point heard before adds"}
+  "line": "the words", "again": "what a point heard before adds", "known": "the reasons they hold and the other points",
+  "scene": "what they just talked or thought about"}
 
 
 def blank(words):
@@ -35,6 +37,11 @@ NAME, OTHER = blank("name"), blank("other")
 class Fields(dict):
   def __missing__(self, key):
     return blank(BLANKS.get(key, key))
+
+
+class Hour(str):
+  def __int__(self):
+    return 7
 
 
 class Clock:
@@ -187,6 +194,7 @@ def helper(name):
                              planned_path=[], get_str_name=lambda who=one: who.name, get_str_firstname=lambda: blank("first name"),
                              get_str_daily_plan_req=lambda: blank("plan for the day"), get_f_daily_schedule_hourly_org_index=lambda: 0,
                              f_daily_schedule_hourly_org=[[blank(what), 60] for what in ("what they are doing now", "what comes next", "what comes after that")])
+  me.desk_hook = Fake(goals_today=lambda *_: [blank("their goals for the day")])
   me.scratch.planned_path = [1]
   vars(me.scratch).update(daily_req=[blank("their plan for the day, item by item")], get_str_lifestyle=lambda: blank("daily habits"), get_str_curr_date_str=lambda: blank("date"))
   me.s_mem = Fake(get_str_accessible_sectors=lambda _: blank("places they know"), get_str_accessible_arena_game_objects=lambda _: blank("objects in the room"),
@@ -197,13 +205,15 @@ def helper(name):
             "decide_to_react": (me, them, near), "action_sector": (f"{doing} ({exact})", me, town),
             "action_arena": (f"{doing} ({exact})", me, town, "stony_brook", blank("the place they picked")),
             "action_game_object": (exact, me, town, ""), "pronunciatio": (exact, me), "act_obj_desc": (thing, f"{doing} ({exact})", me),
-            "act_obj_event_triple": (thing, blank("the state it is in"), me), "task_decomp": (me, exact, blank("minutes")), "wake_up_hour": (me,), "daily_plan": (me, blank("wake-up hour")),
-            "generate_hourly_schedule": (me, blank("the hour to fill in"), [blank("what they do then")], [blank("each hour")]),
+            "act_obj_event_triple": (thing, blank("the state it is in"), me), "task_decomp": (me, exact, blank("minutes")), "wake_up_hour": (me,), "daily_plan": (me, Hour(blank("wake-up hour"))),
+            "generate_hourly_schedule": (me, blank("the hour to fill in"), [blank("what they do then")], [blank("each hour"), blank("the hour to fill in")]),
             "datacenter_stance": (me, blank("what they said and remember about the datacenter, oldest first, each with its date"))}[name]
   tools = lift(GPT, "town_template", "with_town_rules", "_newest", "stance_iss", **IN_TOWN,
                rules_for_world=lambda _: blank("the town's rules, word for word"))
   moments = Fake(datetime=Fake(strptime=lambda *_: Clock()), timedelta=lambda **_: None)
-  return sent(f"run_gpt_prompt_{name}", *people, datetime=moments, STANCE_SCORING_VERSION=0,
+  return sent(f"run_gpt_prompt_{name}", *people, datetime=moments, STANCE_SCORING_VERSION=0, random=random, open_to=lambda *_: bool,
+              bed_hour=lambda _: 24, hours_in=lambda _: (), hour_label=str, own_items=list, in_day_order=list, at_time=lambda goal, _: goal,
+              planned_for=lambda *_: blank("what the plan says for this hour"),
               get_random_alphanumeric=lambda: blank("random letters"), **vars(tools))
 
 
@@ -217,7 +227,7 @@ PROMPTS = {
   "memo_on_convo": lambda: sent("run_gpt_prompt_memo_on_convo", resident(NAME), CHAT),
   "reflect": partial(with_identity, "REFLECT_V2"), "ledger": partial(with_identity, "LEDGER_V2"), "conceded": partial(constant, BRIDGE, "CONCEDED_V2", who=blank("speaker")),
   "topics": partial(constant, "mind/graph.py", "NAME_PROMPT"), "day": day, "goals": partial(with_identity, "GOALS_V2"), "morning": partial(desk, "morning"), "free": partial(desk, "free"),
-  "think_over": partial(with_identity, "THINK_V2"), "thought_judge": partial(constant, BRIDGE, "JUDGE_THOUGHT_V2", "JUDGE_SIDE", "JUDGE_NEW"),
+  "think_over": partial(with_identity, "THINK_V2"), "thought_judge": partial(constant, BRIDGE, "JUDGE_THOUGHT_V2", "JUDGE_CHANGES_V2", "JUDGE_FITS", "JUDGE_SIDE", "JUDGE_NEW"),
   **{name: partial(helper, name) for name in (
     "event_poignancy", "chat_poignancy", "event_triple", "decide_to_react", "action_sector", "action_arena", "action_game_object", "pronunciatio",
     "act_obj_desc", "act_obj_event_triple", "task_decomp", "wake_up_hour", "daily_plan", "generate_hourly_schedule", "datacenter_stance")}}
