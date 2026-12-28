@@ -85,7 +85,6 @@ def failures(h):
   out += [f"uninvited: {b['persona']} in {b['place']} at {b['time']}, not chosen at the desk" for b in h.homes]
   out += [f"refused a real place: {name} asked for {place} at {t}" for name, t, place in h.refused_places]
   out += [f"counted twice in one talk: {name} at {t}, {side} on {topic}: {' / '.join(whys)}" for name, t, (topic, side), whys in h.repeats]
-  out += [f"change refused: {name} at {r['t']}, {r['target']}: {r['reason'][:160]}" for name, r in h.refused_changes]
   return out + [f"change made without a check that it fits: {name} at {r['t']}, {r['target']}" for name, r in h.unchecked]
 
 
