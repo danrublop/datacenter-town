@@ -11,6 +11,8 @@ from persona.prompt_template import run_gpt_prompt as prompts
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "day_plans.json"), encoding="utf-8") as f:
   TRIAL = json.load(f)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "trial2.json"), encoding="utf-8") as f:
+  TRIAL_2 = json.load(f)["day"]
 STOPS = ("Seawolf Cafe", "Setauket Market", "Lake Park", "Town square")
 CANNED = ("take a nap", "read a book", "watch tv")
 NEXT_DAY = datetime.datetime(2023, 2, 14)
@@ -56,6 +58,31 @@ def test_a_plan_is_asked_for_in_a_set_form_with_a_time_for_every_goal():
   free = schema["properties"]["goals"]["properties"][goals[0]]["enum"]
   assert "11:00 am" in free and not {"6:00 am", "9:00 am", "12:00 pm"} & set(free), free
   assert all(goal in prompt for goal in goals)
+
+
+def test_bed_is_at_the_residents_bedtime_and_every_goal_is_before_it():
+  asked = []
+  with Town(lambda prompt, format=None: asked.append(prompt) or TRIAL_2["plan"]).models() as town:
+    rs = town.start()
+    hook, tom = rs.minds() and rs.personas["Tom Whitaker"].desk_hook, rs.personas["Tom Whitaker"]
+    tom.scratch.curr_time, hook.goals_today = NEXT_DAY, lambda *_: TRIAL_2["goals"]
+    day = prompts.run_gpt_prompt_daily_plan(tom, 6)[0]
+  hours = {item: min(prompts.hours_in(item)) for item in day}
+  bed = next(hour for item, hour in hours.items() if "bed" in item.lower())
+  assert bed == 22 and day[-1] == "Go to bed at 10:00 pm", day
+  assert all(any(item.startswith(goal) and 6 < hour < bed for item, hour in hours.items()) for goal in TRIAL_2["goals"]), day
+  assert "until going to bed at 10:00 pm" in asked[0], asked[0][-900:]
+
+
+def test_nobody_goes_to_bed_and_then_makes_a_call():
+  def answer(prompt, format=None):
+    hour = re.search(r"-- (\d\d:00 [AP]M)\] Activity: \w+ is$", prompt)[1]
+    return {"08:00 PM": "going to bed", "09:00 PM": "calling the county assessor"}.get(hour, f"busy at {hour}")
+  with Town(answer).models() as town:
+    tom = town.start().personas["Tom Whitaker"]
+    tom.scratch.curr_time, tom.scratch.daily_req = NEXT_DAY, ["rest at 3:00 pm"]
+    evening = plan.generate_hourly_schedule(tom, 6)[-3:]
+  assert evening == [["spending time at home", 60], ["calling the county assessor", 60], ["sleeping", 120]], evening
 
 
 def test_a_plan_nobody_could_read_is_the_residents_own_routine():
