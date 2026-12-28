@@ -4,7 +4,8 @@ import json
 import os
 import re
 
-from fake_town import Town
+from fake_town import Town, embed
+from persona.cognitive_modules import plan
 from persona.prompt_template import gpt_structure
 from persona.prompt_template import run_gpt_prompt as prompts
 
@@ -23,8 +24,7 @@ def day_plan(name, answer):
     person.scratch.curr_time = NEXT_DAY
     hook.goals_today = lambda *_: TRIAL["goals"][name]
     gpt_structure.FALLBACKS.clear()
-    plan = prompts.run_gpt_prompt_daily_plan(person, 7)[0]
-    return plan, list(gpt_structure.FALLBACKS)
+    return prompts.run_gpt_prompt_daily_plan(person, 7)[0], list(gpt_structure.FALLBACKS)
 
 
 def has(plan, *words):
@@ -79,14 +79,29 @@ def test_the_morning_goals_are_asked_with_yesterday_in_view():
     person.scratch.curr_time = NEXT_DAY - datetime.timedelta(days=1)
     hook.goals(person)
     noon = NEXT_DAY - datetime.timedelta(hours=12)
-    graph.add_memory(f"told:{noon}:Tom Whitaker:0", told, [1.0], noon, 6, ["Tom Whitaker"], (), "told")
-    graph.add_memory(f"said:{noon}:0", f"I told Tom Whitaker: {said}", [1.0], noon, 5, ["Tom Whitaker"], (), "told")
-    graph.add_memory("reflection:Tom Whitaker:2023-02-13", TRIAL["reflection"], [1.0], NEXT_DAY, 8, ["Tom Whitaker"], (), "inferred")
+    graph.add_memory(f"told:{noon}:Tom Whitaker:0", told, embed(told), noon, 6, ["Tom Whitaker"], (), "told")
+    graph.add_memory(f"said:{noon}:0", f"I told Tom Whitaker: {said}", embed(said), noon, 5, ["Tom Whitaker"], (), "told")
+    graph.add_memory("reflection:Tom Whitaker:2023-02-13", TRIAL["reflection"], embed(TRIAL["reflection"]), NEXT_DAY, 8, ["Tom Whitaker"], (), "inferred")
     graph.nodes["reflection:Tom Whitaker:2023-02-13"].update(reflects_on="Tom Whitaker")
     person.scratch.curr_time = NEXT_DAY
     hook.goals(person)
   first, second = asked
   assert all(text in second and text not in first for text in (told, said, TRIAL["reflection"], "My goal for Monday: see the plan")), second
+
+
+def test_each_hour_is_asked_with_what_the_plan_says_for_it():
+  goal, asked = TRIAL["goals"]["Maya Okonkwo"][1], []
+
+  def answer(prompt, format=None):
+    asked.append(prompt)
+    return "doing it"
+  with Town(answer).models() as town:
+    person = town.start().personas["Maya Okonkwo"]
+    person.scratch.curr_time = NEXT_DAY
+    person.scratch.daily_req = ["wake up and complete the morning routine at 7:00 am", "Work from home from 4:00 pm to 6:00 pm", f"{goal} at 4:00 pm", "Meet neighbors under the big tree in the Town square from 6:00 pm to 7:00 pm"]
+    plan.generate_hourly_schedule(person, 7)
+  says = {re.search(r"-- (\d\d:00 [AP]M)\] Activity: \w+ is$", p)[1]: re.findall(r"plan for this hour: (.*)", p) for p in asked}
+  assert says["04:00 PM"] == [goal] and says["05:00 PM"] == ["Work from home"] and says["06:00 PM"] == ["Meet neighbors under the big tree in the Town square"] and says["08:00 PM"] == [], says
 
 
 if __name__ == "__main__":
