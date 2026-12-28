@@ -18,6 +18,7 @@ from persona.prompt_template import gpt_structure
 
 BASE = "base_stony_brook_n8"
 STORAGE = os.path.join(run_settings.ROOT, "environment", "frontend_server", "storage")
+SQUARE = (44, 31)
 TRACED = {"cognitive_trace_enabled": True, "cognitive_trace_capture_prompts": True}
 
 
@@ -113,7 +114,7 @@ class Town:
     with open(f"{base}/environment/0.json") as f:
       places = json.load(f)
     for k, name in enumerate(people):
-      places[name].update(x=places[people[0]]["x"] + k, y=places[people[0]]["y"])
+      places[name].update(x=SQUARE[0] + k, y=SQUARE[1])
     with open(f"{base}/environment/0.json", "w") as f:
       json.dump(places, f)
 

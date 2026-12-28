@@ -46,6 +46,7 @@ from dashboard_bridge import CommandFeed, record_result, write_state, load_setti
 from llm import usage
 import run_env
 import run_settings
+import run_health
 import run_state
 import whisper_plan
 from whisper_trace import WhisperTrace
@@ -294,6 +295,11 @@ class ReverieServer:
       self.write_state(draft)
       self.experiment_logger.write_checkpoint(self.step, self.curr_time, draft, reason="save")
     log.info("Save complete for %s", self.sim_code)
+    try:
+      health = run_health.read(f"{fs_storage}/{self.sim_code}")
+      (log.warning if health.failures() else log.info)("%s", run_health.report(health))
+    except Exception:
+      log.exception("The run was saved, but its health could not be read")
 
 
   def probe_opinions(self):

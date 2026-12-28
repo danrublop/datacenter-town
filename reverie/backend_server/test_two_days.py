@@ -35,6 +35,8 @@ def lived_in(prompt, format=None):
     for point in answer["heard"].values():
       point["counts"] = "a lot"
     return json.dumps(answer)
+  if "trust" in asked:
+    return json.dumps({**fits(format), "trust": "the same"})
   if "settled" in asked:
     return json.dumps({"settled": [], "my_reasons": [], "new": [{"line": SAID, "kind": "promise", "by": "me", "text": "to ask about the trucks"}]})
   return dated(prompt, format).replace("the noise worries me", SAID)

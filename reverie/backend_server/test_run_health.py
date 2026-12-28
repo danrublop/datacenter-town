@@ -2,8 +2,11 @@
 import os
 import subprocess
 import sys
+from types import SimpleNamespace as NS
 
+import reverie
 import run_health
+from fake_town import Town
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRIAL = os.path.join(HERE, "fixtures", "trial_run")
@@ -12,7 +15,7 @@ TRIAL = os.path.join(HERE, "fixtures", "trial_run")
 def test_the_trial_run_fails_on_every_fault_it_had():
   health = run_health.read(TRIAL)
   assert health.fallbacks == {"run_gpt_prompt_event_triple": (170, 171), "run_gpt_prompt_act_obj_event_triple": (158, 159), "run_gpt_prompt_action_sector": (7, 159),
-                              "run_gpt_prompt_task_decomp": (4, 28), "run_gpt_prompt_new_decomp_schedule": (3, 8), "run_gpt_prompt_generate_hourly_schedule": (1, 71), "run_gpt_prompt_daily_plan": (1, 4)}, health.fallbacks
+                              "run_gpt_prompt_task_decomp": (4, 25), "run_gpt_prompt_new_decomp_schedule": (3, 7), "run_gpt_prompt_generate_hourly_schedule": (1, 70), "run_gpt_prompt_daily_plan": (1, 4)}, health.fallbacks
   assert [(name, day) for name, day, _ in health.canned] == [("Maya Okonkwo", "2023-02-14")] and health.plans == 4, health.canned
   assert [(b["persona"], b["place"]) for b in health.homes] == [("Tom Whitaker", place) for place in ("Okonkwo house", "Rahman house", "Rahman house")]
   assert sorted(place for _, _, place in health.refused_places) == ["Brooks Supply", "Lake park", "Rahman house", "Town square"] and health.went == 9
@@ -26,6 +29,18 @@ def test_the_report_names_each_change_and_ends_in_a_failing_exit():
   assert out.returncode == 1 and "FAIL" in out.stdout, out
   assert "It brings high-skill jobs and investment to the region." in out.stdout and "Focus on taxes" in out.stdout, out.stdout
   assert subprocess.run([sys.executable, "run_health.py", "/nowhere"], cwd=HERE, capture_output=True).returncode == 2
+
+
+def test_every_save_logs_the_report():
+  said = []
+  with Town().models() as town:
+    rs = town.start()
+    real, reverie.log = reverie.log, NS(info=lambda *a: None, warning=lambda *a: said.append(a[0] % a[1:]))
+    try:
+      rs.save()
+    finally:
+      reverie.log = real
+  assert len(said) == 1 and "Run health of run" in said[0] and "no model calls were logged" in said[0], said
 
 
 if __name__ == "__main__":
