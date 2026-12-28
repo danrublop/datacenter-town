@@ -1,4 +1,4 @@
-"""Pressure tests: planted talks through the real v2 review, governor and night, emotion on, no sim (python -m mind.pressure demo | run <out dir> [scenario ...] | report <out dir> | heldout <out dir> <scenes.json> <pass_rules.json>)."""
+"""Pressure tests: planted talks through the real v2 review, governor and night, emotion as research/town.toml sets it, no sim (python -m mind.pressure demo | run <out dir> [scenario ...] | report <out dir> | heldout <out dir> <scenes.json> <pass_rules.json>)."""
 import itertools
 import json
 import os
@@ -179,6 +179,11 @@ def chat(prompt, think=True, max_tokens=200, format=None):
                                   think=think, format=format)
 
 
+def emotion_on():
+    """Whether the runs being tested have emotion on."""
+    return run_settings.current["mind"]["emotion"]
+
+
 class Mind:
     """One resident's fresh mind, with the sim's own bridge, hook and emotion scorer."""
 
@@ -188,7 +193,7 @@ class Mind:
         self.bridge = MindBridge([name], folder, facts_for_maze("stony_brook"), embed=embed, judge=client.judge,
                                  chosen={**priors.settings(), "draw_seed": log.tag["sample"], "draw": 0.0})
         self.uptakes = [priors.seeded(Persona.load(os.path.join(priors.PERSONAS, name)), {**priors.settings(), "draw_seed": k}).weights.uptake for k in range(DRAWS)]
-        self.hook = DeskHook(self.bridge, chat, embed, score=score, emotion_on=True,
+        self.hook = DeskHook(self.bridge, chat, embed, score=score, emotion_on=emotion_on(),
                              ask_fast=lambda p, max_tokens=700, **kw: chat(p, think=False, max_tokens=max_tokens, **kw))
         self.gov, self.graph = self.bridge.govs[name], self.bridge.graphs[name]
         self.graph.sync_mind(self.gov, self.hook.embed)
@@ -200,7 +205,7 @@ class Mind:
         return [round(Governor(replace(p, weights=replace(p.weights, uptake=u))).stance(), 4) for u in self.uptakes]
 
     def talk(self, other, lines, when, **about):
-        """A scripted talk: each line heard moves its emotions, then its own model reviews the talk."""
+        """A scripted talk: each line heard moves its emotions when they are on, then its own model reviews the talk."""
         heard = {}
         for who, line in lines:
             heard.setdefault(who, []).append(line)
@@ -209,14 +214,14 @@ class Mind:
         trusted = people[other]["trust"]
         for k, (who, line) in enumerate(lines):
             when += timedelta(minutes=1)
-            if who != self.name:
+            if who != self.name and self.hook.emotion_on:
                 felt.append(self.hook._feel(self.name, other, lines[:k + 1], line, self.hook.embed(QUERY + line), when, self.graph)[1]["arousal"])
         stamp, mem = f"{when}", f"conversation@{when}"
         self.gov.now = stamp
         self.log.points = []
         ask = lambda _name, p, think=True, max_tokens=900, format=None: chat(p, think, max_tokens, format)
         review = self.bridge.review_v2(self.name, [other], lines, heard, (), ask, stamp, mem, when)
-        uptake = self.hook.uptakes(self.name, [other], when)
+        uptake = self.hook.uptakes(self.name, [other], when) if self.hook.emotion_on else {}
         self.bridge.take_in(self.name, review, heard, mem, when, uptake)
         self.graph.sync_mind(self.gov, self.hook.embed)
         self.me.a_mem.seq_chat.insert(0, NS(node_id=mem, object=other, created=when, filling=lines, description="talk"))
@@ -292,7 +297,7 @@ SCENARIOS = {"planted": planted, "news_shock": news_shock, "persuasion": persuas
 
 def run(out, names=None):
     """Run the scenarios in order; stop the battery if the first planted sample gets too many sides wrong."""
-    score, embed = line_scorer(True), client.get_embedding_vector
+    score, embed = line_scorer(emotion_on()), client.get_embedding_vector
     os.makedirs(out, exist_ok=True)
     for scenario in names or SCENARIOS:
         for k in range(SAMPLES):
@@ -455,7 +460,7 @@ def report(out):
     """Score what has finished against the brief's pass rules; writes <out>/summary.json."""
     data = {s: finished(out, s) for s in SCENARIOS}
     calls = [r for s in SCENARIOS for r in data[s] if r["kind"] == "call"]
-    res = {"setup": {"model": "qwen3:8b", "prompts": "v2", "emotion": True, "samples": SAMPLES, "calls": len(calls),
+    res = {"setup": {"model": "qwen3:8b", "prompts": "v2", "emotion": emotion_on(), "samples": SAMPLES, "calls": len(calls),
                      "model_minutes": round(sum(r["secs"] for r in calls) / 60, 1), "cut_off_calls": sum(r["cut"] for r in calls),
                      "unreadable_reviews": sum(r["unreadable"] for s in SCENARIOS for r in data[s] if r["kind"] == "talk")}}
 
@@ -564,7 +569,7 @@ def heldout(out, scenes_path, rules_path):
     """Play every held-out scene HELDOUT_RUNS times and score it; writes <out>/heldout_summary.json. A restart keeps finished scenes."""
     with open(scenes_path) as f, open(rules_path) as g:
         scenes, rules = json.load(f), json.load(g)
-    score, embed = line_scorer(True), client.get_embedding_vector
+    score, embed = line_scorer(emotion_on()), client.get_embedding_vector
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, "heldout.jsonl")
     for k, (n, scene) in itertools.product(range(HELDOUT_RUNS), enumerate(scenes)):
@@ -614,7 +619,7 @@ def demo():
 
     def fake_judge(prompt, schema, model):
         side = "against" if re.search(MARCUS + "|" + TOM + " said", prompt) else "for"
-        return {p: {"why": "w", "about_datacenter": "no" if "banana" in prompt else "yes", "side": side, "topic": "bills", "new": "yes"} for p in schema["properties"]}, model, (1, 1, 0)
+        return {p: {"why": "w", "about_datacenter": "no" if "banana" in prompt else "yes", "side": side, "topic": "bills", "new": "yes", "fits": "yes"} for p in schema["properties"]}, model, (1, 1, 0)
     fakes = {(client, "_ollama_chat"): fake, (client, "_claude_json"): fake_judge, (client, "get_embedding_vector"): fake_town.embed,
              (sys.modules[__name__], "line_scorer"): lambda _: emotion.stand_in_score}
     real = {(module, name): getattr(module, name) for module, name in fakes}

@@ -41,8 +41,8 @@ JUDGE_SIDE = """- side: what the words, if true, say about the datacenter. "for"
   it smaller (a limit, a guarantee, someone else paying). "against" if they are a reason not to want it or they make a
   benefit of it smaller. "neither" if they give no reason either way. Who said it, and what {name} thinks, do not matter.
 """
-JUDGE_NEW = """- new: yes if the words give a reason, fact, figure or commitment that the reasons {name} already holds do not say. No if
-  they only say one of those reasons again in other words, or only push (everyone wants it, don't be the last one,
+JUDGE_NEW = """- new: yes if the words give a reason, fact, figure or commitment that {known} do not say. No if
+  they only say one of those again in other words, or only push (everyone wants it, don't be the last one,
   trust me), or give no reason."""
 
 JUDGE_V2 = """A company has proposed building a large datacenter in a town. {name} just had this talk:
@@ -65,7 +65,7 @@ Label each point, with why in under 15 words.
 {topics}
 """ + JUDGE_NEW
 
-JUDGE_THOUGHT_V2 = """A company has proposed building a large datacenter in a town. {name} was alone, thinking this over: "{thought}"
+JUDGE_CHANGES_V2 = """A company has proposed building a large datacenter in a town. {scene}
 
 ## The reasons {name} already holds
 {reasons}
@@ -76,9 +76,11 @@ JUDGE_THOUGHT_V2 = """A company has proposed building a large datacenter in a to
 
 ## Your task
 Label each change, with why in under 15 words.
-""" + JUDGE_SIDE + JUDGE_NEW + """
-- fits: yes if the words are a good reason for this very change, in this direction. No if they have nothing to do with it, or
+"""
+JUDGE_FITS = """- fits: yes if the words are a good reason for this very change, in this direction. No if they have nothing to do with it, or
   would change it the other way."""
+JUDGE_THOUGHT_V2 = JUDGE_CHANGES_V2 + JUDGE_SIDE + JUDGE_NEW + "\n" + JUDGE_FITS
+JUDGE_TALK_V2 = JUDGE_CHANGES_V2 + JUDGE_FITS
 
 REVIEW_V2 = """## Where you begin
 {begin}
@@ -427,6 +429,8 @@ class MindBridge:
         """Apply a resident's review of a talk to its mind and remember what it was told."""
         grounds = {h["claim"]: (side_of(h["side"]), None) for h in review.get("heard", ()) if h["speaker"] == v2.PAPER and h["convinced"] > 0}
         heard = {**heard_lines, v2.PAPER: [r["text"] for r in self.news_of(name)[-NEWS_SHOWN:]]}
+        items = {h["claim"]: h for h in review.get("heard", ()) if h["convinced"] > 0}
+        review = self.fitting(name, f"{name} just talked with {' and '.join(o for o in heard_lines if o != name)}.", review, items, mem)
         fresh = self.govs[name].self_review(review, [mem], heard, uptake, self.embed, grounds)
         if getattr(self, "hook", None):
             self.hook.after_review(name, [o for o in heard_lines if o != name])
@@ -524,8 +528,8 @@ class MindBridge:
             return [None] * len(points)
         g, yes_no = self.govs[name], _one_of(("yes", "no"))
         prompt = JUDGE_V2.format(
-            name=name, transcript="\n".join(f"{u[0]}: {u[1]}" for u in utterances if len(u) >= 2), topics=v2.meanings(v2.TOPIC_MEANS),
-            reasons="\n".join(f"- {a.claim} ({'for' if a.polarity > 0 else 'against'} the datacenter)" for a in g.p.arguments if a.source_role != SELF and a.strength > 0) or "(none)",
+            name=name, known=f"the reasons {name} already holds and the points listed before it", transcript="\n".join(f"{u[0]}: {u[1]}" for u in utterances if len(u) >= 2), topics=v2.meanings(v2.TOPIC_MEANS),
+            reasons=self.held_reasons(name),
             points="\n".join(f'p{k}. {x["speaker"]} said: "{x["line"]}" [{x["point"]}]' for k, x in enumerate(points)))
         one = _schema({"why": {"type": "string"}, "about_datacenter": yes_no, "side": _one_of(("for", "against", "neither")), "topic": _one_of(v2.TOPIC_MEANS), "new": yes_no})
         labels, secs = self.judge(name, prompt, _schema({f"p{k}": one for k in range(len(points))}))
@@ -538,6 +542,11 @@ class MindBridge:
                 x.update(side=a["side"], topic=a["topic"])
             aside.append(None if kept else f"judge: {a['why']}")
         return aside
+
+    def held_reasons(self, name, but=()):
+        """The reasons a resident holds, with the words each was heard in, for the judge."""
+        return "\n".join(f"- {a.claim} ({'for' if a.polarity > 0 else 'against'} the datacenter" + (f"; {a.source_person} said: \"{a.line}\")" if a.line else ")")
+                         for a in self.govs[name].p.arguments if a.source_role != SELF and a.strength > 0 and a.claim not in but) or "(none)"
 
     def past(self, name):
         """The rows of the resident's mind log the run has saved."""
@@ -555,8 +564,24 @@ class MindBridge:
                 who = next((w for w, lines in {**said, v2.PAPER: [r["text"] for r in news]}.items() if quoted(line, lines)), None)
                 if who and not any(quoted(line, [x["line"]]) for x in items):
                     items.append({"speaker": who, "point": note[:200], "line": line, "topic": (topics_in(line) or [None])[0], "side": None})
-        spent = " ".join(r["reason"] for r in self.past(name) + self.govs[name].log if r["ok"] and r["action"] in ("reweigh", "cause", "trust"))
+        spent = self.spent(name, "reweigh", "cause", "trust")
         return [x for x in items if not any(f"[because: {x[k]}]" in spent for k in ("point", "line"))][-THINK_SHOWN:]
+
+    def spent(self, name, *actions):
+        """The words of every change of these kinds the resident has made; each ends in "[because: <what it cites>]"."""
+        return " ".join(r["reason"] for r in self.past(name) + self.govs[name].log if r["ok"] and r["action"] in actions)
+
+    def moves(self, name, words):
+        """The reason and cause changes of a review as the rows judge_changes takes."""
+        return ([("reweigh", "L3", self.govs[name].p.arguments[m["number"] - 1].claim[:80], m["step"], m) for m in words.get("my_reasons") or ()] +
+                [("cause", "L4", f"{c['from']} -> {c['to']}", c["step"], c) for c in words.get("causes") or ()])
+
+    def fitting(self, name, scene, review, items, mem):
+        """A review with only the changes the judge finds the words they cite fit; what cites nothing is left for the governor to refuse."""
+        asked = [x for x in self.moves(name, review) if x[-1].get("because") in items]
+        kept = self.judge_changes(name, scene, asked, items, mem, JUDGE_TALK_V2) if self.judge else range(len(asked))
+        refused = {id(x[-1]) for k, x in enumerate(asked) if k not in kept}
+        return {**review, **{kind: [m for m in review.get(kind) or () if id(m) not in refused] for kind in ("my_reasons", "causes")}}
 
     def reflect_review(self, name, thought, notes, said, ask, now, mem):
         """A thought the resident chose to think over may move a reason, an expected effect or trust one step, only because of something citable."""
@@ -581,8 +606,7 @@ class MindBridge:
                 "trust": _list(_schema({"because": _one_of([k for k, x in items.items() if x["speaker"] != v2.PAPER]), "why": WHY,
                                         "trust": _one_of(TRUST_STEPS)}), 1)}))
             words = self.from_words(r, [], labels, links)
-            asked = [("reweigh", "L3", g.p.arguments[m["number"] - 1].claim[:80], m["step"], m) for m in words["my_reasons"]]
-            asked += [("cause", "L4", f"{c['from']} -> {c['to']}", c["step"], c) for c in words["causes"]]
+            asked = self.moves(name, words)
             asked += [("trust", "L2", items[t["because"]]["speaker"], t["trust"], t) for t in r.get("trust") or []
                       if t.get("because") in items and items[t["because"]]["speaker"] != v2.PAPER and TRUST_STEPS.get(t.get("trust"))]
             for action, layer, what, _, m in asked:
@@ -590,7 +614,7 @@ class MindBridge:
                     g._log(action, layer, what, None, None, [mem], ok=False, reason=f"no cause named: {m['why']}")
             asked = [x for x in asked if x[-1]["because"] in items]
             g._log("prompt", "L5", "reflect_review", None, {**size(prompt), "seed": seed}, [mem])
-            kept, sides = self.judge_changes(name, thought, asked, items, mem), {}
+            kept, sides = self.judge_changes(name, f'{name} was alone, thinking this over: "{thought}"', asked, items, mem), {}
             for k, (action, _, who, _, m) in enumerate(asked):
                 x = items[m["because"]]
                 if k in kept and action == "trust":
@@ -606,7 +630,7 @@ class MindBridge:
         if any(e["action"] == "stance" for e in g.log[n0:]):
             self.log_stances(str(now))
 
-    def judge_changes(self, name, thought, asked, items, mem):
+    def judge_changes(self, name, scene, asked, items, mem, page=JUDGE_THOUGHT_V2):
         """{number of each change the judge lets through: the side of the words it cites}; the rest are logged as refused."""
         g, yes_no = self.govs[name], _one_of(("yes", "no"))
         labels = None
@@ -615,15 +639,14 @@ class MindBridge:
             lines = [f"c{k}. {verb[action].format(what, step, name)}, because {items[m['because']]['speaker']} said: \"{items[m['because']]['line']}\""
                      for k, (action, _, what, step, m) in enumerate(asked)]
             cited = {m["because"] for *_, m in asked}
-            prompt = JUDGE_THOUGHT_V2.format(name=name, thought=thought, changes="\n".join(lines), reasons="\n".join(
-                f"- {a.claim} ({'for' if a.polarity > 0 else 'against'} the datacenter)" for a in g.p.arguments
-                if a.source_role != SELF and a.strength > 0 and a.claim not in cited) or "(none)")
-            one = _schema({"why": {"type": "string"}, "side": _one_of(("for", "against", "neither")), "new": yes_no, "fits": yes_no})
+            prompt = page.format(name=name, scene=scene, known=f"the reasons {name} already holds", changes="\n".join(lines), reasons=self.held_reasons(name, cited))
+            rules = {"side": _one_of(("for", "against", "neither")), "new": yes_no, "fits": yes_no}
+            one = _schema({"why": {"type": "string"}, **{k: rule for k, rule in rules.items() if f"- {k}: " in page}})
             labels, secs = self.judge(name, prompt, _schema({f"c{k}": one for k in range(len(asked))}))
-            g._log("judge", "L5", "reflection", None, {"prompt": size(prompt), "secs": secs, "labels": labels}, [mem])
+            g._log("judge", "L5", "changes", None, {"prompt": size(prompt), "secs": secs, "labels": labels}, [mem])
         kept = {}
         for k, (action, layer, what, _, m) in enumerate(asked):
-            a = labels[f"c{k}"] if labels else {"why": "no side given", "side": items[m["because"]]["side"], "new": "yes", "fits": "yes"}
+            a = {"why": "no side given", "side": items[m["because"]]["side"], "new": "yes", "fits": "yes", **(labels[f"c{k}"] if labels else {})}
             if (a["new"], a["fits"]) == ("yes", "yes") and (side_of(a["side"]) or action == "trust"):
                 kept[k] = side_of(a["side"])
             else:
@@ -708,7 +731,7 @@ class MindBridge:
             if mid in g.nodes:
                 g.nodes[mid]["rated"] = v2.level_word(took)
             if h.get("claim") in fresh:
-                g.nodes[mid].update(new_point=h["claim"], topic=fresh[h["claim"]], point_side=side_of(h.get("side")))
+                g.nodes[mid].update(new_point=h["claim"], line=line, topic=fresh[h["claim"]], point_side=side_of(h.get("side")))
         others = [o for o in heard_lines if o != name]
         for i, x in enumerate(review.get("i_said") or []):
             if isinstance(x, str) and x.strip() and others:
@@ -1560,8 +1583,9 @@ Say why in a few words, then answer yes or no."""
         opened = dict(v2.shuffled([(f"{n['text']} ({(n.get('created') or '')[:10]})", k) for k, n in enumerate(before)], seed))
         heard = [n for i, n in g.nodes.items() if n.get("new_point")
                  and i.startswith("told:") and f":{other}:" in i and (n.get("created") or "")[:10] == str(day)]
-        points = {n["new_point"]: n["topic"] for n in heard}
-        named = [*points, *(f["point"] for f in facts)]
+        spent = self.bridge.spent(name, "reweigh", "cause")
+        points = {n["new_point"]: n["topic"] for n in heard if f"[because: {n['new_point']}]" not in spent}
+        named = [*points, *(f["point"] for f in facts if f"[because: {f['point']}]" not in spent)]
         labels = self.bridge.reason_labels(name, [other], said, seed, {*points.values(), *(f["topic"] for f in facts)})
         prompt = self.bridge.system(name) + self.LEDGER_V2.format(
             other=other, reflection=reflection, talks=talks, news=news,
@@ -1617,7 +1641,10 @@ Say why in a few words, then answer yes or no."""
             gov.now = str(now)
             trust = gov.p.relations.people.get(other, {}).get("trust", 0.5)
             sides = {**{f["point"]: (side_of(f["side"]), None) for f in facts}, **{n["new_point"]: (n.get("point_side") or 0, trust) for n in heard}}
-            gov.self_review({"my_reasons": moved}, [rid], grounds=sides)
+            items = {**{f["point"]: f for f in facts}, **{n["new_point"]: {"speaker": other, "line": n.get("line") or n["text"], "side": "for" if (n.get("point_side") or 0) > 0 else "against"} for n in heard}}
+            sides, items = ({k: v for k, v in x.items() if k in named} for x in (sides, items))
+            kept = self.bridge.fitting(name, f'{name} was alone at night, thinking over the day with {other}: "{reflection}"', {"my_reasons": moved}, items, rid)
+            gov.self_review(kept, [rid], grounds=sides)
             self.bridge.log_stances(str(now))
         self._graph_log(name, {"t": str(now), "action": "ledger", "on": other, "settled": settled, "lapsed": lapsed,
                                "new": added, "seed": seed, "not_conceded": unconceded,

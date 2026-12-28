@@ -86,7 +86,9 @@ def night(fit):
     if "settled" not in fields:
       return json.dumps({"why": "w", "changed": "no"}) if fields else "I keep thinking about the taxes."
     seen.extend(fields["my_reasons"].get("items", {"properties": {"because": {"enum": []}}})["properties"]["because"]["enum"])
-    return json.dumps(TRIAL["night"]["ledger"])
+    answer = copy.deepcopy(TRIAL["night"]["ledger"])
+    answer["my_reasons"][0]["counts"] = "less"
+    return json.dumps(answer)
   hook, maya = DeskHook(b, ask, embed, ask_fast=ask), b.govs[MAYA]
   chats = [NS(node_id=f"c{k}", object=TOM, created=datetime(2023, 2, 13, 9 + 3 * k), filling=t["utterances"]) for k, t in enumerate((MORNING, NOON))]
   n0 = len(maya.log)
@@ -99,7 +101,9 @@ def test_a_night_change_is_checked_for_fit_and_never_uses_a_point_twice():
     citable, rows, asked = night(fit)
     assert "Focus on taxes" not in citable and "No data on taxes" in citable, citable
     assert len(asked) == 1 and re.search(r"c0\. .*high-skill jobs", asked[0]), asked
-    assert rows and all(r["reason"].startswith("judge: ") for r in rows) is (fit == "no"), rows
+    jobs, again = sorted(rows, key=lambda r: "datacenter for its" in r["reason"] or r["reason"].startswith("no cause"))
+    assert jobs["ok"] is (fit == "yes") and jobs["reason"].startswith("judge: ") is (fit == "no"), rows
+    assert not again["ok"] and again["reason"].startswith("no cause named"), rows
 
 
 def test_the_battery_takes_emotion_from_the_settings():

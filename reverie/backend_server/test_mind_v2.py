@@ -770,7 +770,7 @@ def test_a_night_reflection_is_saved_once_as_a_memory_of_its_chats():
   assert [i for i, n in b.graphs["Tom Whitaker"].nodes.items() if n["kind"] == "memory" and "bills" in n["text"]] == ["reflection:Maya Okonkwo:2023-02-13"]
 
 
-FITS = {"why": "w", "about_datacenter": "yes", "side": "for", "topic": "jobs_tax", "new": "yes"}
+FITS = {"why": "w", "about_datacenter": "yes", "side": "for", "topic": "jobs_tax", "new": "yes", "fits": "yes"}
 
 
 def _judge(asked, **said):
