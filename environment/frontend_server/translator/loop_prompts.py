@@ -212,7 +212,7 @@ def helper(name):
                rules_for_world=lambda _: blank("the town's rules, word for word"))
   moments = Fake(datetime=Fake(strptime=lambda *_: Clock()), timedelta=lambda **_: None)
   return sent(f"run_gpt_prompt_{name}", *people, datetime=moments, STANCE_SCORING_VERSION=0, random=random, open_to=lambda *_: bool,
-              bed_hour=lambda _: 24, hours_in=lambda _: (), hour_label=str, own_items=list, in_day_order=list, at_time=lambda goal, _: goal,
+              bed_hour=lambda _: 24, hours_in=lambda _: (), bed_at_bedtime=list, hour_label=lambda _: blank("bedtime"), own_items=list, in_day_order=list, at_time=lambda goal, _: goal,
               planned_for=lambda *_: blank("what the plan says for this hour"),
               get_random_alphanumeric=lambda: blank("random letters"), **vars(tools))
 

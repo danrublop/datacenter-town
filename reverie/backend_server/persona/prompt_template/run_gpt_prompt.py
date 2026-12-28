@@ -130,6 +130,15 @@ def bed_hour(lifestyle):
   return hour if hour > 12 else hour + 24
 
 
+TO_BED = re.compile(r"\b(?:go(?:es|ing)?|get(?:s|ting)?|head(?:s|ing)?|off) to (?:bed|sleep)\b", re.I)
+
+
+def bed_at_bedtime(items, bed):
+  """A day's plan with going to bed, if it names it, at the resident's own bedtime."""
+  up = [item for item in items if not TO_BED.search(item)]
+  return up + [f"Go to bed at {hour_label(bed)}"] * (len(up) < len(items))
+
+
 def at_time(doing, time):
   """What someone does with its time after it: "rest at 3:00 pm", "work from 9:00 am to 10:00 am"."""
   times = [m[0] for m in TIME_OF_DAY.finditer(time)]
@@ -291,10 +300,11 @@ def run_gpt_prompt_daily_plan(persona,
     prompt_input += [persona.scratch.get_str_firstname()]
     prompt_input += [f"{str(wake_up_hour)}:00 am"]
     prompt_input += ["".join(f"\n- {goal}" for goal in goals) or "\n(none)"]
+    prompt_input += [hour_label(bed)]
     return prompt_input
 
   def __func_clean_up(gpt_response, prompt=""):
-    return plan_items(gpt_response)
+    return bed_at_bedtime(plan_items(gpt_response), bed)
 
   def __func_validate(gpt_response, prompt=""):
     try: return len(__func_clean_up(gpt_response, prompt="")) > 0
@@ -308,7 +318,8 @@ def run_gpt_prompt_daily_plan(persona,
 
   hook = getattr(persona, "desk_hook", None)
   goals = hook.goals_today(persona.scratch.name, persona.scratch.curr_time) if hook else []
-  awake = range(int(wake_up_hour) + 1, bed_hour(persona.scratch.lifestyle))
+  bed = bed_hour(persona.scratch.lifestyle)
+  awake = range(int(wake_up_hour) + 1, bed)
   routine_hours = hours_in(persona.scratch.lifestyle)
   free = [hour_label(h) for h in awake if h not in routine_hours] or [hour_label(h) for h in awake]
   text = lambda size: {"type": "string", "maxLength": size}

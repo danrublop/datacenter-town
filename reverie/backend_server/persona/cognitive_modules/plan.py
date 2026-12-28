@@ -136,7 +136,7 @@ def generate_hourly_schedule(persona, wake_up_hour):
         else: 
           n_m1_activity += [run_gpt_prompt_generate_hourly_schedule(
                           persona, curr_hour_str, n_m1_activity, hour_str)[0]]
-  n_m1_activity = home_once(n_m1_activity)
+  n_m1_activity = ["spending time at home" if count < bed - 1 and TO_BED.search(activity) else activity for count, activity in enumerate(home_once(n_m1_activity))]
   
   # Step 1. Compressing the hourly schedule to the following format: 
   # The integer indicates the number of hours. They should add up to 24. 
