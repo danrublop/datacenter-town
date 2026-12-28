@@ -13,8 +13,8 @@ STEP = 600
 def dated(prompt, format=None):
   """A resident whose day plan names the day it was made for."""
   day = re.search(r"Today is \w+ (\w+ \d+)", prompt)
-  if format is None and "in broad-strokes" in prompt and day and "status above" not in prompt:
-    return f" wake up at 7:00 am, 2) look back on {day[1]} at 9:00 am, 3) rest at 9:00 pm"
+  if format and "plan" in format["properties"]:
+    return json.dumps({"plan": [{"time": "9:00 am", "doing": f"look back on {day[1]}"}, {"time": "9:00 pm", "doing": "resting"}], "goals": fits(format)["goals"]})
   return resident(prompt, format)
 
 

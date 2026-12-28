@@ -892,6 +892,7 @@ class DeskHook:
     SHOWN = 3
     SAME_AT = 0.92
     MORNING_STEPS = 8
+    DAY_EVENTS = 10
     TURN_BUDGETS = {"begin": 200, "memories": 300, "already": 90, "conversation": 500}
     TURN_MAX = 3000
     NUDGE_CHARS = 160
@@ -1626,11 +1627,23 @@ Say why in a few words, then answer yes or no."""
 {begin}
 
 ## Still open between you and others
-{open}
+{open}{yesterday}
 ## Your task
 It is {day}, a new day. Set yourself one or two goals for today: something you want to do, find out, or say to someone. Name
 what each comes from, then write the goal in a few plain words, starting with what you will do. Keep it to things you can do
 today, by yourself or by talking to someone."""
+
+    YESTERDAY = "what happened yesterday"
+
+    def yesterday(self, persona):
+        """What the resident thought last night, meant to do, was told and said yesterday, and what it said about tomorrow, as lines; "" on its first day."""
+        name, now = persona.scratch.name, persona.scratch.curr_time
+        day, nodes = str(now.date() - timedelta(days=1)), self.bridge.graphs[name].nodes.items()
+        thought = [n["text"] for _, n in nodes if n.get("reflects_on") and (n.get("created") or "") >= str(now.date())]
+        events = [n["text"] for i, n in nodes if i.startswith(("goal:", "told:", "said:")) and (n.get("created") or "").startswith(day)][-self.DAY_EVENTS:]
+        ahead = [f'I said to {c.object}: "{line}"' for c in persona.a_mem.seq_chat if str(c.created).startswith(day)
+                 for who, line in c.filling or () if who == name and re.search(r"\btomorrow\b", line, re.I)]
+        return "".join(f"- {t}\n" for t in thought + events + ahead[-2:])
 
     def goals(self, persona):
         """The one or two goals the resident sets itself for the day, each from a stake, a reason or an open promise; they change no belief."""
@@ -1638,9 +1651,11 @@ today, by yourself or by talking to someone."""
         g, p, w = self.bridge.graphs[name], self.bridge.govs[name].p, self.bridge.govs[name].p.weights
         owed = [n["text"] for n in g.nodes.values() if n.get("ledger_with") and not n.get("settled")]
         reasons = sorted((a for a in p.arguments if a.source_role != SELF), key=lambda a: -abs(a.strength * gamma(a, w)))[:3]
-        begun = v2.shuffled([st["text"] for st in p.identity.stakes] + [a.claim for a in reasons] + owed, f"{name}|{now}|goals")
+        yesterday = self.yesterday(persona)
+        begun = v2.shuffled([st["text"] for st in p.identity.stakes] + [a.claim for a in reasons] + owed + [self.YESTERDAY] * bool(yesterday), f"{name}|{now}|goals")
         prompt = self.bridge.system(name) + self.GOALS_V2.format(
-            begin=self.bridge.begin(name), open="".join(f"- {t}\n" for t in owed) or "(Nothing.)\n", day=now.strftime("%A %B %-d"))
+            begin=self.bridge.begin(name), open="".join(f"- {t}\n" for t in owed) or "(Nothing.)\n", day=now.strftime("%A %B %-d"),
+            yesterday=f"\n## Yesterday\n{yesterday}Go on from it: do not ask again for what you already did or learned.\n" if yesterday else "")
         r = self.bridge.asked("goals for the day", name, prompt, self.quiet, lambda r: isinstance(r.get("goals"), list) and r["goals"] and r, max_tokens=400,
                               format=_schema({"goals": _list(_schema({"from": _one_of(begun), "goal": POINT}), 2, 1)}))
         folder, goals = self._folder(name), [{**x, "goal": x["goal"].strip().rstrip(".")} for x in r["goals"]]

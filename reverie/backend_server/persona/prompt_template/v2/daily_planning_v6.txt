@@ -6,9 +6,11 @@ Variables:
 !<INPUT 2>! -- Reverie date time now
 !<INPUT 3>! -- Persona first names
 !<INPUT 4>! -- wake_up_hour
+!<INPUT 5>! -- today's goals
 
 <commentblockmarker>###</commentblockmarker>
 !<INPUT 0>!
 
 In general, !<INPUT 1>!
-Today is !<INPUT 2>!. Here is !<INPUT 3>!'s plan today in broad-strokes (with the time of the day. e.g., have a lunch at 12:00 pm, watch TV from 7 to 8 pm): 1) wake up and complete the morning routine at !<INPUT 4>!, 2)
+Today is !<INPUT 2>!. Write !<INPUT 3>!'s plan for today in broad strokes, in the order of the day, from after the morning routine at !<INPUT 4>! until going to bed. Keep to the routine above. For each part of the day give the time (like "9:00 am to 10:00 am"), then what !<INPUT 3>! is doing and where, in a few plain words. Then give each of these goals of !<INPUT 3>!'s a time today when nothing else is planned:!<INPUT 5>!
+Answer with a JSON object: {"plan": [{"time": "...", "doing": "..."}], "goals": {"<goal>": "<time>"}}

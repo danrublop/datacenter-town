@@ -101,16 +101,79 @@ def revised_schedule_lines(prompt, gpt_response):
 TIME_OF_DAY = re.compile(r"\b\d{1,2}(:\d\d)?\s*(am|pm|a\.m\.|p\.m\.)", re.I)
 
 
+CLOCK_HEADING = re.compile(rf"^\W*(?:\d{{1,2}}[.)]\s+)?\W*({TIME_OF_DAY.pattern})(?:\s*(?:-|–|—|to)\s*({TIME_OF_DAY.pattern}))?\s*[-–—:]*\s*(.*)$", re.I)
+CLOCK_HOURS = re.compile(r"\b(\d{1,2})(?::\d\d)?\s*(am|pm)\b(?:\s*(?:to|-|–)\s*(\d{1,2})(?::\d\d)?\s*(am|pm)\b)?", re.I)
+
+
+def hour_of(clock, half):
+  """The hour from 0 to 23 of a clock time like 6 pm."""
+  return int(clock) % 12 + 12 * (half.lower() == "pm")
+
+
+def hour_label(hour):
+  """An hour of the day as "6:00 pm"."""
+  return f"{(hour - 1) % 12 + 1}:00 {'am' if hour % 24 < 12 else 'pm'}"
+
+
+def hours_in(text):
+  """The hours of the day a routine's times take up."""
+  return {h for a, half, b, end in CLOCK_HOURS.findall(text)
+          for h in range(hour_of(a, half), max((hour_of(b, end) or 24) if b else 0, hour_of(a, half) + 1))}
+
+
+def bed_hour(lifestyle):
+  """The first whole hour after bedtime, counted from the day's own midnight; 24 if the lifestyle names none."""
+  bed = re.search(r"goes to (?:bed|sleep) (?:\w+ )?(midnight|(\d{1,2})(?::(\d\d))?\s*(am|pm))", lifestyle, re.I)
+  if not bed or bed[1].lower() == "midnight":
+    return 24
+  hour = hour_of(bed[2], bed[4]) + (int(bed[3] or 0) > 0)
+  return hour if hour > 12 else hour + 24
+
+
+def at_time(doing, time):
+  """What someone does with its time after it: "rest at 3:00 pm", "work from 9:00 am to 10:00 am"."""
+  times = [m[0] for m in TIME_OF_DAY.finditer(time)]
+  return doing if TIME_OF_DAY.search(doing) or not times else f"{doing} at {times[0]}" if len(times) == 1 else f"{doing} from {times[0]} to {times[1]}"
+
+
+def planned_for(items, hour):
+  """What the day's plan says for an hour: the latest item to start among those that cover it, without its time; None if none does."""
+  covering = [(min(taken), k) for k, taken in enumerate(map(hours_in, items)) if hour in taken]
+  return re.sub(rf"\s+(?:at|from)\s+{TIME_OF_DAY.pattern}(?:\s*(?:to|-|–)\s*{TIME_OF_DAY.pattern})?$", "", items[max(covering)[1]], flags=re.I) if covering else None
+
+
+def in_day_order(items):
+  """Plan items by the hour each starts; one that names no hour stays behind the one before it."""
+  hour, placed = 0, []
+  for item in items:
+    first = CLOCK_HOURS.search(item)
+    hour = hour_of(first[1], first[2]) if first else hour
+    placed.append((hour, item))
+  return [item for _, item in sorted(placed, key=lambda x: x[0])]
+
+
 def plan_items(gpt_response):
-  """The items of a broad day plan. The prompt ends "1) wake up ... at 6:00 am, 2)" for a
-  completion model to continue on one line; a chat model writes a numbered list on new lines,
-  often restarting at 1) and adding a preamble. Items are the numbered pieces that say a time
-  of day (the prompt asks for one), so preambles and comments drop out."""
-  pieces = re.split(r"(?:^|\n|[,;]\s*)\s*\(?\d{1,2}[\).](?:\s+|$)", gpt_response.strip())
-  items = [p.strip().split("\n")[0].strip().strip("*").strip().rstrip(",.;").strip() for p in pieces]
-  items = [p for p in items if p and TIME_OF_DAY.search(p) and len(p) < 160
-           and not p.lower().startswith("wake up and complete the morning routine")]
-  return items[:12]
+  """The items of a broad day plan: JSON {plan, goals}, headings by the clock, a numbered list, or a completion of "2)"."""
+  start = gpt_response.find("{")
+  if start >= 0:
+    try:
+      day = json.JSONDecoder().raw_decode(gpt_response[start:])[0]
+      items = [at_time(x["doing"].strip().rstrip("."), x["time"]) for x in day["plan"] if TIME_OF_DAY.search(x["time"])]
+      return in_day_order(own_items(items) + [at_time(goal, time) for goal, time in day["goals"].items()]) if items else []
+    except (ValueError, KeyError, TypeError, AttributeError):
+      pass
+  lines = [line.strip() for line in gpt_response.split("\n") if line.strip()]
+  headed = [(m, lines[k + 1:k + 2]) for k, m in enumerate(map(CLOCK_HEADING.match, lines)) if m]
+  if len(headed) > 1:
+    return own_items([at_time((m[7] or "".join(after)).strip(" *_."), f"{m[1]} {m[4] or ''}") for m, after in headed])
+  first, *numbered = re.split(r"(?:^|\n|[,;]\s*)\s*\(?\d{1,2}[\).](?:\s+|$)", gpt_response.strip())
+  return own_items(([first] if TIME_OF_DAY.search(first) else []) + numbered)
+
+
+def own_items(items):
+  """Plan items cut to what is done and when, without empty ones, comments or the morning routine."""
+  items = [re.split(r"\s[–—]\s", p.strip().split("\n")[0])[0].strip("* ").rstrip(",.;").strip() for p in items]
+  return [p for p in items if p and len(p) < 160 and not p.lower().startswith("wake up and complete the morning routine")][:12]
 
 
 META = re.compile(r"^(it (looks|seems)|here is|here's|based on|i can|i'm|sure|note:|it appears|(the|this|that|your)\b.*\bschedule\b)", re.I)
@@ -227,6 +290,7 @@ def run_gpt_prompt_daily_plan(persona,
     prompt_input += [persona.scratch.get_str_curr_date_str()]
     prompt_input += [persona.scratch.get_str_firstname()]
     prompt_input += [f"{str(wake_up_hour)}:00 am"]
+    prompt_input += ["".join(f"\n- {goal}" for goal in goals) or "\n(none)"]
     return prompt_input
 
   def __func_clean_up(gpt_response, prompt=""):
@@ -237,21 +301,23 @@ def run_gpt_prompt_daily_plan(persona,
     except: 
       return False
 
-  def get_fail_safe(): 
-    fs = ['wake up and complete the morning routine at 6:00 am', 
-          'eat breakfast at 7:00 am', 
-          'read a book from 8:00 am to 12:00 pm', 
-          'have lunch at 12:00 pm', 
-          'take a nap from 1:00 pm to 4:00 pm', 
-          'relax and watch TV from 7:00 pm to 8:00 pm', 
-          'go to bed at 11:00 pm'] 
-    return fs
+  def get_fail_safe():
+    routine = persona.scratch.daily_plan_req.split(" Your own plan for today:")[0]
+    own = plan_items(routine) if re.search(r"\b2\. ", routine) else own_items(re.split(r"[,;]\s+", routine))
+    return in_day_order(own + [at_time(goal, hour) for goal, hour in zip(goals, free)])
 
-
-  
-  gpt_param = {"engine": "text-davinci-003", "max_tokens": 800, 
+  hook = getattr(persona, "desk_hook", None)
+  goals = hook.goals_today(persona.scratch.name, persona.scratch.curr_time) if hook else []
+  awake = range(int(wake_up_hour) + 1, bed_hour(persona.scratch.lifestyle))
+  routine_hours = hours_in(persona.scratch.lifestyle)
+  free = [hour_label(h) for h in awake if h not in routine_hours] or [hour_label(h) for h in awake]
+  text = lambda size: {"type": "string", "maxLength": size}
+  form = lambda fields: {"type": "object", "properties": fields, "required": list(fields)}
+  gpt_param = {"engine": "text-davinci-003", "max_tokens": 1000, 
                "temperature": 1, "top_p": 1, "stream": False,
-               "frequency_penalty": 0, "presence_penalty": 0, "stop": None}
+               "frequency_penalty": 0, "presence_penalty": 0, "stop": None,
+               "format": form({"plan": {"type": "array", "items": form({"time": text(30), "doing": text(120)}), "minItems": 4, "maxItems": 10},
+                               "goals": form({goal: {"type": "string", "enum": free} for goal in goals})})}
   prompt_template = "persona/prompt_template/v2/daily_planning_v6.txt"
   prompt_input = create_prompt_input(persona, wake_up_hour, test_input)
   prompt = generate_prompt(prompt_input, prompt_template)
@@ -311,8 +377,9 @@ def run_gpt_prompt_generate_hourly_schedule(persona,
     prompt_ending += f" -- {curr_hour_str}] Activity:"
     prompt_ending += f" {persona.scratch.get_str_firstname()} is"
 
-    if intermission2: 
-      intermission2 = f"\n{intermission2}"
+    planned = planned_for(persona.scratch.daily_req, hour_str.index(curr_hour_str))
+    if planned:
+      intermission2 = f"\n{persona.scratch.get_str_firstname()}'s plan for this hour: {planned}"
 
     prompt_input = []
     prompt_input += [schedule_format]
@@ -835,7 +902,7 @@ def run_gpt_prompt_action_game_object(action_description,
   def __func_clean_up(gpt_response, prompt=""):
     return named_option(gpt_response, options)
 
-  gpt_param = {"engine": "text-davinci-003", "max_tokens": 15, 
+  gpt_param = {"engine": "text-davinci-003", "max_tokens": 40, 
                "temperature": 0, "top_p": 1, "stream": False,
                "frequency_penalty": 0, "presence_penalty": 0, "stop": None}
   prompt_template = "persona/prompt_template/v1/action_object_v2.txt"
@@ -844,7 +911,7 @@ def run_gpt_prompt_action_game_object(action_description,
                                      temp_address, 
                                      test_input)
   options = prompt_input[1].split(", ")
-  gpt_param["format"] = {"type": "string", "enum": options}
+  gpt_param["format"] = {"type": "object", "properties": {"object": {"type": "string", "enum": options}}, "required": ["object"]}
   prompt = generate_prompt(prompt_input, prompt_template)
 
   fail_safe = random.choice(options)
