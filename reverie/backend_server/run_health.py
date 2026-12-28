@@ -7,6 +7,8 @@ import sys
 from collections import defaultdict
 from types import SimpleNamespace as NS
 
+from mind.v2 import says_again
+
 MOST_FALLBACKS = 0.02
 NEVER_FALLS_BACK = ("run_gpt_prompt_daily_plan",)
 CANNED = ("read a book from 8:00 am to 12:00 pm", "take a nap from 1:00 pm to 4:00 pm", "relax and watch TV from 7:00 pm to 8:00 pm")
@@ -47,7 +49,7 @@ def read(folder):
   fell, asked = fallbacks(folder)
   plans = day_plans(folder)
   h = NS(folder=folder, fallbacks=fell, asked=asked, plans=len(plans), canned=[p for p in plans if any(c in p[2] for c in CANNED)],
-         went=0, refused_places=[], repeats=[], refused_changes=[], unchecked=[], changes=[])
+         went=0, refused_places=[], repeats=[], told_apart=[], refused_changes=[], unchecked=[], changes=[])
   chosen = set()
   for name in sorted(os.listdir(os.path.join(folder, "minds"))) if os.path.isdir(os.path.join(folder, "minds")) else ():
     for moment in rows(folder, "minds", name, "desk.jsonl"):
@@ -60,10 +62,12 @@ def read(folder):
     log = rows(folder, "minds", name, "mind_log.jsonl")
     for r in (r for r in log if r["action"] == "judge" and r["target"] == "points"):
       kept = defaultdict(list)
-      for a in r["new"]["labels"].values():
-        if (a["about_datacenter"], a["new"]) == ("yes", "yes") and a["side"] != "neither" and a["topic"] != "none":
-          kept[a["topic"], a["side"]].append(a["why"])
-      h.repeats += [(name, r["t"], key, whys) for key, whys in kept.items() if len(whys) > 1]
+      for k, a in r["new"]["labels"].items():
+        if (a["about_datacenter"], a["new"]) == ("yes", "yes") and a["side"] != "neither" and a["topic"] != "none" and not says_again(r["new"]["labels"], k):
+          kept[a["topic"], a["side"]].append(a)
+      for key, same in kept.items():
+        if len(same) > 1:
+          (h.told_apart if all("again" in a for a in same) else h.repeats).append((name, r["t"], key, [a["why"] for a in same]))
     checked = {r["t"] for r in log if r["action"] == "judge" and r["target"] in ("changes", "reflection")}
     for r in (r for r in log if r["action"] in CHANGES):
       h.changes.append((name, r))
@@ -96,6 +100,7 @@ def report(h):
            f"others' homes: {len(h.homes)} entered uninvited and unchosen",
            f"go: {h.went} asked, {len(h.refused_places)} refused though the place is real",
            f"belief changes: {len(h.changes)}, {len(h.refused_changes)} refused, {len(h.unchecked)} unchecked; {len(h.repeats)} repeats counted twice"]
+  lines += [f"told apart: {name} at {t}, {side} on {topic}: {' / '.join(whys)}" for name, t, (topic, side), whys in h.told_apart]
   for name, r in h.changes:
     why, _, cited = r["reason"].partition(" [because: ")
     lines.append(f"  {name} {r['t']} {r['action']} {r['target']}: " + (f"{r['old']} -> {r['new']}" if r["ok"] else "refused") + f' | "{cited.rstrip("]")}" | {why[:200]}')

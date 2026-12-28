@@ -221,7 +221,7 @@ CHAT = blank("the chat")
 PROMPTS = {
   "meet": partial(desk, "meet"), "turn": turn, "look": look, "closing": partial(turn, True),
   "summarize_conversation": lambda: sent("run_gpt_prompt_summarize_conversation", resident(NAME), [[NAME, blank("what they said")], [OTHER, blank("what they said")]]),
-  "review_points": partial(with_identity, "POINTS_V2"), "news_facts": partial(constant, BRIDGE, "NEWS_FACTS"), "point_judge": partial(constant, BRIDGE, "JUDGE_V2", "JUDGE_SIDE", "JUDGE_NEW"),
+  "review_points": partial(with_identity, "POINTS_V2"), "news_facts": partial(constant, BRIDGE, "NEWS_FACTS"), "point_judge": partial(constant, BRIDGE, "JUDGE_V2", "JUDGE_SIDE", "JUDGE_NEW", "JUDGE_AGAIN"),
   "review": partial(with_identity, "REVIEW_V2"), "review_trust": partial(with_identity, "TRUST_V2"),
   "planning_thought_on_convo": lambda: sent("run_gpt_prompt_planning_thought_on_convo", resident(NAME), CHAT),
   "memo_on_convo": lambda: sent("run_gpt_prompt_memo_on_convo", resident(NAME), CHAT),

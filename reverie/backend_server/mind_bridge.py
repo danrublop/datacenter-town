@@ -45,6 +45,11 @@ JUDGE_NEW = """- new: yes if the words give a reason, fact, figure or commitment
   they only say one of those again in other words, or only push (everyone wants it, don't be the last one,
   trust me), or give no reason."""
 
+JUDGE_AGAIN = """
+- again: the earlier point in this list that gives the same worry or the same benefit, even in other words, with another
+  example or with more doubt; none if no earlier one does. New jobs and new tax money are two benefits; higher bills said
+  twice is one worry."""
+
 JUDGE_V2 = """A company has proposed building a large datacenter in a town. {name} just had this talk:
 
 ## The talk
@@ -63,7 +68,7 @@ Label each point, with why in under 15 words.
   to the town, including what happened in another town with one. No for greetings, small talk and everyday life (someone's own bill, job, garden, home).
 """ + JUDGE_SIDE + """- topic: the one it is mostly about:
 {topics}
-""" + JUDGE_NEW
+""" + JUDGE_NEW + JUDGE_AGAIN
 
 JUDGE_CHANGES_V2 = """A company has proposed building a large datacenter in a town. {scene}
 
@@ -531,16 +536,17 @@ class MindBridge:
             name=name, known=f"the reasons {name} already holds and the points listed before it", transcript="\n".join(f"{u[0]}: {u[1]}" for u in utterances if len(u) >= 2), topics=v2.meanings(v2.TOPIC_MEANS),
             reasons=self.held_reasons(name),
             points="\n".join(f'p{k}. {x["speaker"]} said: "{x["line"]}" [{x["point"]}]' for k, x in enumerate(points)))
-        one = _schema({"why": {"type": "string"}, "about_datacenter": yes_no, "side": _one_of(("for", "against", "neither")), "topic": _one_of(v2.TOPIC_MEANS), "new": yes_no})
-        labels, secs = self.judge(name, prompt, _schema({f"p{k}": one for k in range(len(points))}))
+        one = lambda k: _schema({"why": {"type": "string"}, "about_datacenter": yes_no, "side": _one_of(("for", "against", "neither")), "topic": _one_of(v2.TOPIC_MEANS), "new": yes_no,
+                                 "again": _one_of(["none", *(f"p{j}" for j in range(k))])})
+        labels, secs = self.judge(name, prompt, _schema({f"p{k}": one(k) for k in range(len(points))}))
         g._log("judge", "L5", "points", None, {"prompt": size(prompt), "secs": secs, "labels": labels}, [mem])
         aside = []
         for k, x in enumerate(points):
-            a = labels[f"p{k}"]
-            kept = (a["about_datacenter"], a["new"]) == ("yes", "yes") and side_of(a["side"]) and a["topic"] != v2.OFF_TOPIC
+            a, again = labels[f"p{k}"], v2.says_again(labels, f"p{k}")
+            kept = not again and (a["about_datacenter"], a["new"]) == ("yes", "yes") and side_of(a["side"]) and a["topic"] != v2.OFF_TOPIC
             if kept:
                 x.update(side=a["side"], topic=a["topic"])
-            aside.append(None if kept else f"judge: {a['why']}")
+            aside.append(None if kept else f"judge: says {again} again: {a['why']}" if again else f"judge: {a['why']}")
         return aside
 
     def held_reasons(self, name, but=()):

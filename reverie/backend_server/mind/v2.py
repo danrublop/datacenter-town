@@ -27,6 +27,12 @@ def meanings(means):
     return "\n".join(f"- {w}: {m}" for w, m in means.items())
 
 
+def says_again(labels, k):
+    """The earlier point of the talk the judge says point `k` repeats on the same topic and side, or None."""
+    again = labels[k].get("again")
+    return again if again in labels and all(labels[again][f] == labels[k][f] for f in ("about_datacenter", "side", "topic")) else None
+
+
 def level_word(x, scale=LEVELS):
     """A 0..1 number -> the nearest word, how a current value is shown. A word answered back unchanged is no change."""
     return min(scale, key=lambda w: abs(scale[w] - x))
