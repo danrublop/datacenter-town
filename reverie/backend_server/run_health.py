@@ -57,12 +57,13 @@ def read(folder):
         h.went += row.get("verb") == "go"
         known = re.search(r"Places: (.*?)\.?$", row.get("result") or "") if row.get("verb") == "go" and row.get("rejected") else None
         h.refused_places += [(name, moment["t"], place) for place in (known[1].split(", ") if known else ()) if place and place.lower() in row["answer"].lower()]
-    told = defaultdict(list)
-    for a in rows(folder, "minds", name, "beliefs.jsonl"):
-      if a["kind"] == "argument" and a.get("line"):
-        told[(a["t"], a["source_person"], a["topic"], a["polarity"])].append(a["claim"])
-    h.repeats += [(name, key, claims) for key, claims in told.items() if len(claims) > 1]
     log = rows(folder, "minds", name, "mind_log.jsonl")
+    for r in (r for r in log if r["action"] == "judge" and r["target"] == "points"):
+      kept = defaultdict(list)
+      for a in r["new"]["labels"].values():
+        if (a["about_datacenter"], a["new"]) == ("yes", "yes") and a["side"] != "neither" and a["topic"] != "none":
+          kept[a["topic"], a["side"]].append(a["why"])
+      h.repeats += [(name, r["t"], key, whys) for key, whys in kept.items() if len(whys) > 1]
     checked = {r["t"] for r in log if r["action"] == "judge" and r["target"] in ("changes", "reflection")}
     for r in (r for r in log if r["action"] in CHANGES):
       h.changes.append((name, r))
@@ -83,7 +84,7 @@ def failures(h):
   out += [f"canned plan: {name} on {day}" for name, day, _ in h.canned]
   out += [f"uninvited: {b['persona']} in {b['place']} at {b['time']}, not chosen at the desk" for b in h.homes]
   out += [f"refused a real place: {name} asked for {place} at {t}" for name, t, place in h.refused_places]
-  out += [f"counted twice in one talk: {name} at {t}, {who} on {topic}: {' / '.join(claims)}" for name, (t, who, topic, _), claims in h.repeats]
+  out += [f"counted twice in one talk: {name} at {t}, {side} on {topic}: {' / '.join(whys)}" for name, t, (topic, side), whys in h.repeats]
   out += [f"change refused: {name} at {r['t']}, {r['target']}: {r['reason'][:160]}" for name, r in h.refused_changes]
   return out + [f"change made without a check that it fits: {name} at {r['t']}, {r['target']}" for name, r in h.unchecked]
 
