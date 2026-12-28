@@ -13,6 +13,8 @@ from mind_bridge import DeskHook, MindBridge
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "trial_talks.json"), encoding="utf-8") as f:
   TRIAL = json.load(f)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "trial2.json"), encoding="utf-8") as f:
+  TRIAL_2 = json.load(f)
 TOM, MAYA = "Tom Whitaker", "Maya Okonkwo"
 MORNING, NOON, EVENING = TRIAL["talks"]
 JOBS = "It brings high-skill jobs and investment to the region."
@@ -104,6 +106,40 @@ def test_a_night_change_is_checked_for_fit_and_never_uses_a_point_twice():
     jobs, again = sorted(rows, key=lambda r: "datacenter for its" in r["reason"] or r["reason"].startswith("no cause"))
     assert jobs["ok"] is (fit == "yes") and jobs["reason"].startswith("judge: ") is (fit == "no"), rows
     assert not again["ok"] and again["reason"].startswith("no cause named"), rows
+
+
+def second_trial(again):
+  """Maya after the second trial's 10:08 talk, with the judge's labels from the run; `again` answers which earlier point each repeats."""
+  b, asked = bridge()
+  real, talk = b.judge, TRIAL_2["talk"]
+
+  def judge(name, prompt, schema):
+    if "p0" not in schema["properties"]:
+      return real(name, prompt, schema)
+    asked.append((prompt, schema))
+    return {k: {field: {**talk["judge"][k], "again": again[k]}[field] for field in one["properties"]} for k, one in schema["properties"].items()}, 1.0
+  b.judge = judge
+  answers = [json.dumps(r) for r in talk["review"]]
+  b.after_conversation({**talk, "speakers": [MAYA, TOM]}, datetime(2023, 2, 13, 10, 8, 10), lambda name, prompt, **_: answers.pop(0) if name == MAYA else json.dumps({"points": [], "i_said": [], "heard": {}, "line": "", "why": "w", "trust": "the same"}))
+  return b, asked
+
+
+def bills_worries(b):
+  return [a.claim for a in b.govs[MAYA].p.arguments if a.source_person == TOM and a.topic == "bills"]
+
+
+def test_a_worry_said_again_with_another_example_counts_once_in_a_talk():
+  b, asked = second_trial(TRIAL_2["talk"]["again"])
+  assert bills_worries(b) == ["Jobs may raise bills"], bills_worries(b)
+  page, schema = asked[0]
+  assert schema["properties"]["p2"]["properties"]["again"]["enum"] == ["none", "p0", "p1"] and "- again: " in page
+  dropped = [r["reason"] for r in changes(b.govs[MAYA], "heard") if not r["ok"] and "Oregon example" in r["reason"]]
+  assert dropped and dropped[0].startswith("judge: says p1 again"), dropped
+
+
+def test_two_points_on_one_topic_that_the_judge_tells_apart_both_count():
+  b, _ = second_trial(dict.fromkeys(TRIAL_2["talk"]["again"], "none"))
+  assert sorted(bills_worries(b)) == ["Jobs may raise bills", "Oregon example may not apply here"]
 
 
 def test_the_battery_takes_emotion_from_the_settings():

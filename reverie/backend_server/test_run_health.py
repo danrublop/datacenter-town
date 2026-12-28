@@ -61,6 +61,26 @@ def test_refused_changes_are_reported_and_are_no_failure():
   assert "14, 5 refused" in text and text.count(": refused |") == 5, text
 
 
+def test_points_the_judge_told_apart_are_no_repeat_but_are_shown():
+  with tempfile.TemporaryDirectory() as tmp:
+    run = shutil.copytree(TRIAL_2, os.path.join(tmp, "run"))
+    before = [(name, topic) for name, _, (topic, _), _ in run_health.read(run).repeats]
+    assert before == [("Maya Okonkwo", "bills"), ("Tom Whitaker", "jobs_tax")], before
+    for name, again in (("Maya Okonkwo", {"p2": "p1"}), ("Tom Whitaker", {})):
+      path = os.path.join(run, "minds", name, "mind_log.jsonl")
+      with open(path, encoding="utf-8") as f:
+        log = [json.loads(line) for line in f]
+      for r in log:
+        if r["action"] == "judge" and r["target"] == "points":
+          for k, a in r["new"]["labels"].items():
+            a["again"] = again.get(k, "none")
+      with open(path, "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(r) + "\n" for r in log)
+    health = run_health.read(run)
+    assert health.repeats == [] and [(name, topic) for name, _, (topic, _), _ in health.told_apart] == [("Tom Whitaker", "jobs_tax")], health.told_apart
+    assert "told apart: Tom Whitaker" in run_health.report(health)
+
+
 def test_every_save_logs_the_report():
   said = []
   with Town().models() as town:
