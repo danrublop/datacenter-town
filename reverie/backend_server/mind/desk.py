@@ -29,6 +29,8 @@ plan: <plan>             decide what you'll do (it goes in plans.md)
 talk <name>              start talking with someone you can see
 go <place>               walk somewhere
 continue                 keep doing what you're doing"""
+TOWARDS = re.compile(r"^(?:(?:to|with)\s+)?(?:the\s+)?", re.I)
+OPEN_HOURS = re.compile(r"\s*\(open [^)]*\)$", re.I)
 VERB = re.compile(r"^\s*[-*>`]*\s*(read|search|write|reflect|plan|talk|go|continue)\b[:\s]*(.*)$", re.I)
 
 
@@ -54,7 +56,8 @@ def parse(answer):
     for line in strip_thinking(answer).splitlines():
         m = VERB.match(line.strip().strip("`"))
         if m:
-            return m.group(1).lower(), m.group(2).strip().strip("`").strip()
+            verb, arg = m.group(1).lower(), m.group(2).strip().strip("`").strip()
+            return verb, OPEN_HOURS.sub("", TOWARDS.sub("", arg)) if verb in ("go", "talk") else arg
     return None, (answer or "").strip()[:200]
 
 

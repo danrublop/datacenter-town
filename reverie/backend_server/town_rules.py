@@ -43,6 +43,13 @@ def rules_for_world(world):
   return open(path).read() if path and os.path.exists(path) else None
 
 
+def open_to(world, name, when):
+  """A test of whether `name` may be in a place at `when` by the town's customs; everywhere passes on a map without rules."""
+  map_name = map_for_world(world)
+  rules = map_name and TownRules.for_maze(map_name)
+  return lambda place: not (rules and rules.breaks(name, place, when))
+
+
 def facts_for_maze(map_name):
   """facts.txt of a map: what is actually known about the datacenter, or "" if the map has none."""
   path = os.path.join(_assets_dir(), map_name, "facts.txt")

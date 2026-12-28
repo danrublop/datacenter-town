@@ -17,6 +17,7 @@ from persona.prompt_template.run_gpt_prompt import *
 from persona.cognitive_modules.retrieve import *
 from persona.cognitive_modules.converse import *
 from experiment_logger import get_experiment_logger
+from opinion_probe import is_asleep
 import run_settings
 
 
@@ -86,6 +87,15 @@ def generate_first_daily_plan(persona, wake_up_hour):
   return run_gpt_prompt_daily_plan(persona, wake_up_hour)[0]
 
 
+GOING_HOME = re.compile(r"\b(walk|head|return|driv|go|com)(e|s|es|ing)?\b.*(?<!from )(?<!at )\bhome\b", re.I)
+
+
+def home_once(activities):
+  """An hour spent on the way home is followed by being there, not by another hour on the way."""
+  return ["spending time at home" if k and GOING_HOME.search(activity) and GOING_HOME.search(activities[k - 1]) else activity
+          for k, activity in enumerate(activities)]
+
+
 def generate_hourly_schedule(persona, wake_up_hour): 
   """
   Based on the daily req, creates an hourly schedule -- one hour at a time. 
@@ -112,6 +122,7 @@ def generate_hourly_schedule(persona, wake_up_hour):
               "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", 
               "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM",
               "08:00 PM", "09:00 PM", "10:00 PM", "11:00 PM"]
+  bed = bed_hour(persona.scratch.lifestyle)
   n_m1_activity = []
   diversity_repeat_count = 3
   for i in range(diversity_repeat_count): 
@@ -119,12 +130,12 @@ def generate_hourly_schedule(persona, wake_up_hour):
     if len(n_m1_activity_set) < 5: 
       n_m1_activity = []
       for count, curr_hour_str in enumerate(hour_str): 
-        if wake_up_hour > 0: 
+        if count < wake_up_hour or count >= bed:
           n_m1_activity += ["sleeping"]
-          wake_up_hour -= 1
         else: 
           n_m1_activity += [run_gpt_prompt_generate_hourly_schedule(
                           persona, curr_hour_str, n_m1_activity, hour_str)[0]]
+  n_m1_activity = home_once(n_m1_activity)
   
   # Step 1. Compressing the hourly schedule to the following format: 
   # The integer indicates the number of hours. They should add up to 24. 
@@ -1047,7 +1058,7 @@ def desk_go(persona):
   """v2: walk where the resident chose to go at its desk. A choice made on waking waits until it is up; one made mid-chat is dropped."""
   sc = persona.scratch
   go = getattr(sc, "desk_go", None)
-  if not go or "sleep" in (sc.act_description or ""):
+  if not go or "sleep" in (sc.act_description or "") or is_asleep(persona):
     return
   sc.desk_go = None
   if sc.act_event[1] != "chat with" and sc.curr_time.hour < 23:

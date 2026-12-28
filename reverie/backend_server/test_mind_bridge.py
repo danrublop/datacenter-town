@@ -165,7 +165,7 @@ def test_desk_go_sets_where_to_walk():
   assert tom.scratch.desk_go == "Seawolf Cafe"
   assert "Places you know" not in pages[0]
   hook.decide_talk(tom, maya)
-  assert "no place called the moon" in pages[2] and tom.scratch.desk_go == "Lake park"
+  assert "no place called moon" in pages[2] and tom.scratch.desk_go == "Lake park"
 
 
 def test_a_morning_choice_to_go_waits_until_they_are_up():

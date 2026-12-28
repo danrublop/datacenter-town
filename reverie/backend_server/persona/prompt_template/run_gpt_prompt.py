@@ -18,7 +18,7 @@ from global_methods import *
 from persona.prompt_template.gpt_structure import *
 from persona.prompt_template.print_prompt import *
 from llm.attempts import CallFailed
-from town_rules import map_for_world, rules_for_world
+from town_rules import map_for_world, open_to, rules_for_world
 
 def wake_hour(gpt_response):
   """The hour in "6am" (a completion) or "Tom's wake up hour is 6am." (a chat answer)."""
@@ -710,7 +710,7 @@ def run_gpt_prompt_action_sector(action_description,
           fin_accessible_sectors += [i]
       else: 
         fin_accessible_sectors += [i]
-    accessible_sector_str = ", ".join(fin_accessible_sectors)
+    accessible_sector_str = ", ".join(filter(open_to(act_world, persona.name, persona.scratch.curr_time), fin_accessible_sectors))
     # END MAR 11 TEMP
 
     prompt_input += [accessible_sector_str]
