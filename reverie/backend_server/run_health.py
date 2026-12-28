@@ -49,7 +49,7 @@ def read(folder):
   fell, asked = fallbacks(folder)
   plans = day_plans(folder)
   h = NS(folder=folder, fallbacks=fell, asked=asked, plans=len(plans), canned=[p for p in plans if any(c in p[2] for c in CANNED)],
-         went=0, refused_places=[], repeats=[], told_apart=[], refused_changes=[], unchecked=[], changes=[])
+         went=0, refused_places=[], repeats=[], told_apart=[], refused_changes=[], own_cause=[], unchecked=[], changes=[])
   chosen = set()
   for name in sorted(os.listdir(os.path.join(folder, "minds"))) if os.path.isdir(os.path.join(folder, "minds")) else ():
     for moment in rows(folder, "minds", name, "desk.jsonl"):
@@ -73,7 +73,10 @@ def read(folder):
       h.changes.append((name, r))
       if not r["ok"]:
         h.refused_changes.append((name, r))
-      elif r["action"] in FIT_CHECKED and r["t"] not in checked:
+        continue
+      if r["action"] == "reweigh" and r["reason"].partition(" [because: ")[2].rstrip("]")[:80] == r["target"]:
+        h.own_cause.append((name, r))
+      if r["action"] in FIT_CHECKED and r["t"] not in checked:
         h.unchecked.append((name, r))
   h.homes = [b for b in rows(folder, "rule_breaks.jsonl") if b["event"] == "start" and b["rule"] == "private home"
              and (b["persona"], b["time"][:10], b["place"].lower()) not in chosen]
@@ -89,6 +92,7 @@ def failures(h):
   out += [f"uninvited: {b['persona']} in {b['place']} at {b['time']}, not chosen at the desk" for b in h.homes]
   out += [f"refused a real place: {name} asked for {place} at {t}" for name, t, place in h.refused_places]
   out += [f"counted twice in one talk: {name} at {t}, {side} on {topic}: {' / '.join(whys)}" for name, t, (topic, side), whys in h.repeats]
+  out += [f"no new cause: {name} at {r['t']}, {r['target']} moved because of itself" for name, r in h.own_cause]
   return out + [f"change made without a check that it fits: {name} at {r['t']}, {r['target']}" for name, r in h.unchecked]
 
 

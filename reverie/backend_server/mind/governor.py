@@ -192,6 +192,9 @@ class Governor:
             new = _step(old.strength, toward[m["step"]], pull(m))
             if new == old.strength or i in moved or uncaused(m, "reweigh", "L3", old.claim[:80]):
                 continue
+            if m["because"] == old.claim:
+                self._log("reweigh", "L3", old.claim[:80], None, None, mem, ok=False, reason=f"its own cause: {why(m)}")
+                continue
             was = self.stance()
             self.p.arguments[i] = replace(old, strength=new)
             if mismatched(m, "reweigh", "L3", old.claim[:80], was, old.strength, new):
