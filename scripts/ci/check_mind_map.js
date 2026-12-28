@@ -47,13 +47,16 @@ assert.deepEqual(facts("stakes.bills", stakes("today")).slice(0, 5), [["In words
 assert.deepEqual(facts("stakes.water", stakes("today")).slice(0, 2), [["In words", "None given"], ["Weight", "0.40"]]);
 assert.ok(/>Stakes<[\s\S]*>Stake: Bills</.test(stakes("today")) && !/Care/.test(stakes("today")), "care is the stake alone, so it is called one");
 assert.ok(/>Care<[\s\S]*>Care: Bills</.test(stakes("run")) && !/Stake|In words/.test(stakes("run")), "older runs mixed values into care, so there it keeps its name");
-const happenedHtml = new Function("mindHead", "esc", "sprite", "agentColor", "firstName", "dayTime", "agFold", `${part(/function parseGameTime\([\s\S]*?\n\}/)}\n${part(/const EVENT_ICONS = [\s\S]*?\};/)}\n${["eventMark", "pushSide", "pushTag", "chatMsg"].map((f) => part(new RegExp(`const ${f} = .*`))).join("\n")}\n${["eventLineHtml", "eventHtml", "happenedHtml"].map((f) => part(new RegExp(`function ${f}\\([\\s\\S]*?\\n\\}`))).join("\n")}\nreturn happenedHtml;`)((t, right = "") => t + right, String, String, String, (n) => n.split(" ")[0], String, (open, rows) => `<fold>${rows.join("")}</fold>`);
+const happenedHtml = new Function("mindHead", "esc", "sprite", "agentColor", "firstName", "dayTime", "agFold", "cardNow", `${part(/function parseGameTime\([\s\S]*?\n\}/)}\n${part(/const EVENT_ICONS = [\s\S]*?\};/)}\n${["underway", "hourMin", "eventMark", "pushSide", "pushTag", "chatMsg"].map((f) => part(new RegExp(`const ${f} = .*`))).join("\n")}\n${["spanLabel", "spanHtml", "eventLineHtml", "eventHtml", "happenedHtml"].map((f) => part(new RegExp(`function ${f}\\([\\s\\S]*?\\n\\}`))).join("\n")}\nreturn happenedHtml;`)((t, right = "") => t + right, String, String, String, (n) => n.split(" ")[0], String, (open, rows) => `<fold>${rows.join("")}</fold>`, () => new Date(2023, 1, 15, 7, 10));
 const line = (text, more = {}) => ({text, tag: "", note: "", push: null, quote: "", ...more}), on = (at, kind, what, more = {}) => ({at: `February ${at}`, kind, what, who: [], push: null, steps: [], ...more});
-const card = {happened: [on("14, 2023, 23:00:00", "go", "Day before"), on("15, 2023, 00:00:00", "night", "Night", {push: -.2}),
+const card = {happened: [on("14, 2023, 23:00:00", "go", "Day before"), on("15, 2023, 09:30:00", "day", "Planned", {steps: [{title: "Schedule", lines: [
+    line("Sleeping", {span: ["February 15, 2023, 00:00:00", "February 15, 2023, 07:00:00"], steps: []}), line("Wash", {span: ["February 15, 2023, 07:00:00", "February 15, 2023, 08:00:00"], steps: []})]}]}), on("15, 2023, 00:00:00", "night", "Night", {push: -.2}),
   on("15, 2023, 08:00:00", "paper", "Paper", {steps: [{title: "What it changed", lines: [line("Later", {at: "February 16, 2023, 00:00:00"})]}]}),
   on("15, 2023, 08:30:00", "chat", "Chat", {who: ["Maya O"], push: 2.4, turns: [["Tom W", "Hi"], ["Maya O", "Hello"]], steps: [{title: "Beliefs", lines: [line("Rates", {tag: "more", push: -1})]}]}), on("15, 2023, 10:00:00", "chat", "Too late", {who: ["Maya O"]})]};
 const nine = {step: 5, time: "February 15, 2023, 09:00:00", score: 85, before: 83}, shown = happenedHtml(card, nine);
-assert.deepEqual([...shown.matchAll(/side-label">(.*?)</g)].map((m) => m[1]), ["Night", "Paper", "Chat"], "that day's events, up to the reading");
+assert.deepEqual([...shown.matchAll(/side-label">(.*?)</g)].map((m) => m[1]), ["Planned", "Night", "Paper", "Chat"], "that day's plan, then its events up to the reading");
+assert.deepEqual([...shown.matchAll(/aria-current="time"><span>(.*?)<\/span><small>(.*?)</g)].map((m) => m.slice(1)), [["Wash", "07:00–08:00 · 1h 0m"]], "the block under way is marked");
+assert.match(happenedHtml(card, null), /No reading yet[\s\S]*side-label">Planned</, "the plan shows before the first reading");
 assert.match(shown, /Wed 15, up to 09:00/);
 assert.match(shown, /83 → 85 <span class="pv-for">2 points toward for</);
 assert.match(happenedHtml(card, {...nine, score: 82}), /<span class="pv-against">1 point toward against</);

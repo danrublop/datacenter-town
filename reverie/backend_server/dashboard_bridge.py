@@ -24,7 +24,6 @@ from datetime import datetime
 import run_settings
 from utils import fs_temp_storage
 from llm import usage
-from sim_logging import get_logger
 import run_env
 
 DASH_DIR = f"{fs_temp_storage}/dashboard"
@@ -215,12 +214,6 @@ def _persona_state(p):
   thoughts = [n for n in p.a_mem.seq_thought
               if not _is_reflection(n, p.a_mem.id_to_node)]
   shown = _episodes(insights)[:REFLECTION_EPISODES]
-  schedule_idx = None
-  if s.curr_time and s.f_daily_schedule:
-    try:
-      schedule_idx = s.get_f_daily_schedule_index()
-    except Exception:
-      get_logger("dashboard").exception("schedule index failed for %s", s.name)
   return {
     "name": s.name, "first_name": s.first_name, "age": s.age,
     "innate": s.innate, "learned": s.learned, "lifestyle": s.lifestyle,
@@ -236,7 +229,7 @@ def _persona_state(p):
     "chatting_with": s.chatting_with, "chat": s.chat,
     "chatting_end_time": s.chatting_end_time,
     "curr_tile": s.curr_tile, "path_left": len(s.planned_path or []),
-    "schedule": s.f_daily_schedule, "schedule_idx": schedule_idx,
+    "schedule": s.f_daily_schedule,
     "hourly_org": s.f_daily_schedule_hourly_org,
     "reflect_trigger": [s.importance_trigger_curr, s.importance_trigger_max],
     # thought excludes reflection insights and reflection counts episodes, not

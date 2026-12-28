@@ -22,7 +22,7 @@ async function main() {
   const time = "February 13, 2023, 12:00:00";
   const agent = (name) => ({name, first_name: name.split(" ")[0],
     act_description: "Reviewing the proposal", schedule: [["Review proposal", 1440]],
-    schedule_idx: 0, memory_counts: {}, events: [], thoughts: [], chats: [], reflections: [],
+    memory_counts: {}, events: [], thoughts: [], chats: [], reflections: [],
     reflect_trigger: [20, 150], daily_req: [], llm: []});
   function response(selected, saved = false) {
     const nodes = names.map((name, i) => ({name,

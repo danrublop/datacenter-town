@@ -370,19 +370,6 @@ def _view_history(sim, persona):
   return out
 
 
-def _schedule_index(schedule, curr_time):
-  # Same rule as Scratch.get_f_daily_schedule_index.
-  m = re.search(r"(\d{2}):(\d{2}):\d{2}$", curr_time or "")
-  if not m or not schedule:
-    return None
-  elapsed, total = int(m.group(1)) * 60 + int(m.group(2)), 0
-  for i, (_, duration) in enumerate(schedule):
-    total += duration
-    if total > elapsed:
-      return i
-  return len(schedule) - 1
-
-
 # Same rule as reverie/backend_server/dashboard_bridge.py:_is_reflection, which
 # does this for the live run off ConceptNode objects. This module cannot import
 # that one (it reaches utils.py and the API keys), the way _run_env and
@@ -459,7 +446,6 @@ def _saved_agent(sim, name):
   counts = {k: sum(1 for x in nodes if x.get("type") == k) for k in ("event", "chat")}
   counts["thought"] = len(thoughts)
   counts["reflection"] = len(_episodes(insights))
-  schedule = s.get("f_daily_schedule") or []
   return {
     "name": s.get("name", name), "first_name": s.get("first_name"), "age": s.get("age"),
     "innate": s.get("innate"), "learned": s.get("learned"), "lifestyle": s.get("lifestyle"),
@@ -472,7 +458,7 @@ def _saved_agent(sim, name):
     "act_duration": s.get("act_duration"), "chatting_with": s.get("chatting_with"),
     "chat": s.get("chat"), "curr_tile": s.get("curr_tile"),
     "path_left": len(s.get("planned_path") or []),
-    "schedule": schedule, "schedule_idx": _schedule_index(schedule, s.get("curr_time")),
+    "schedule": s.get("f_daily_schedule") or [],
     "reflect_trigger": [s.get("importance_trigger_curr"), s.get("importance_trigger_max")],
     "memory_counts": counts, "events": pick("event", 15),
     "thoughts": [row(x) for x in thoughts][:15], "chats": pick("chat", 6),
@@ -507,7 +493,7 @@ def dashboard_run(request, sim):
   if view["agent"]:
     from translator.happened import happened
     view["agent"]["history"] = _view_history(sim, agent)
-    view["agent"]["happened"] = happened(sim, agent)
+    view["agent"]["happened"] = happened(sim, agent, view)
     view["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
   whispers = _whispers(sim)
   whisper_id = request.GET.get("whisper")
@@ -1776,7 +1762,7 @@ def dashboard_state(request):
     if state["agent"]:
       from translator.happened import happened
       state["agent"]["history"] = _view_history(sim, agent)
-      state["agent"]["happened"] = happened(sim, agent)
+      state["agent"]["happened"] = happened(sim, agent, state)
       state["agent"]["evidence"] = _stance_evidence(sim, agent, opinions)
       state["agent"]["persona"] = _persona(sim, agent)
     data["opinions"] = _opinions(opinions)

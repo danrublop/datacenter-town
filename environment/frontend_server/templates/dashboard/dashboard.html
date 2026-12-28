@@ -224,13 +224,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Keeps scrolling lists clear of the card's rounded bottom corner. */
 #inspector, :is(#activity, #console-card) { padding-bottom: var(--list-bottom); }
 /* Bottom fade only while more is below, top fade once scrolled; .at-end and .scrolled are set from script. */
-#inspector > .pane:is(#a-stance, #a-mind, #a-profile) {
+#inspector > .pane:is(#a-stance, #a-profile) {
   --fade-t: 0px; --fade-b: var(--space-6);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent);
 }
-#inspector > .pane:is(#a-stance, #a-mind, #a-profile).at-end { --fade-b: 0px; }
-#inspector > :is(#a-stance, #a-mind, #a-profile).scrolled { --fade-t: var(--space-5); }
+#inspector > .pane:is(#a-stance, #a-profile).at-end { --fade-b: 0px; }
+#inspector > :is(#a-stance, #a-profile).scrolled { --fade-t: var(--space-5); }
 #inspector > .pane > .convo-fade { display: none; }
 .tabs { display: flex; align-items: center; min-height: var(--bar-h); gap: var(--space-half); padding: 0 calc(var(--card-x) - var(--space-3)); overflow-x: auto; overflow-y: hidden; }
 .tab {
@@ -330,11 +330,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (max-width: 1400px) { .ctx-pick.agent-pick > button { gap: 6px; padding-right: var(--space-1); font-size: var(--fs-title); } }
 #inspector > .tabs { grid-column: 2; grid-row: 1; justify-content: flex-end; padding: 0 var(--card-x) 0 0; }
 #inspector > .pane { grid-column: 1 / -1; grid-row: 3; min-height: 0; margin-top: var(--space-2); }
-#a-mind > .m-card { height: calc(84px + 2 * var(--space-2)); }  /* the summary's (or stance reading's) height, loaded or not */  /* top in line with the memory card beside it */
 #inspector .pane { padding: calc(var(--space-3) + var(--card-y-extra)) var(--card-x) 0; overscroll-behavior: none; }
 #inspector .pane > .convo-fade { margin-top: 0; }
 /* Memory's pinned bar offsets by this padding to cover it. */
-#inspector :is(#a-stance, #a-mind, #a-profile) { padding-top: 2px; }
+#inspector :is(#a-stance, #a-profile) { padding-top: 2px; }
 #inspector .empty { font-size: var(--fs-sub); color: var(--muted); padding: var(--space-1) var(--inner-x); }
 #inspector > .mind-bar:empty { display: none; }
 #inspector > .mind-bar { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
@@ -348,7 +347,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mind-why { margin: 0 0 var(--space-2); font-size: var(--fs-body); line-height: 1.45; color: var(--muted); }
 .mind-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
 .mind-head .w-link { font-size: var(--fs-meta); }
-#a-mind .mind-head { padding-bottom: var(--space-2); }
 /* Profile spaced like Plan: 12px from the stance line to the first heading, 8px heading to card, 12px card to the next heading. */
 :is(#a-stance, #a-stance > .stance-rest, #a-profile > .mt-scroll) > .convo-day { padding-bottom: var(--space-2); }
 #a-stance > .convo-day:first-child { padding-top: var(--space-1); }
@@ -363,7 +361,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :is(#a-stance > .stance-rest, .mt-scroll).scrolled { --fade-t: var(--space-5); }
 #inspector #a-profile .m-card.mind-box { padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
 #a-stance .none { color: var(--faint); }
-/* The steppers (a Stance reading, a Day's day): one look; the date in a fixed width so the arrows never move. */
 .stepper { display: inline-flex; align-items: center; gap: var(--space-1); }
 .stepper > .when { display: inline-block; width: 92px; overflow: hidden; white-space: nowrap; text-align: center; font-size: var(--fs-meta); color: var(--faint); font-variant-numeric: tabular-nums; }
 .stance-step { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--faint); cursor: pointer; }
@@ -419,7 +416,10 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .ev-line { display: flex; align-items: baseline; gap: var(--space-2); }
 .ev-line:not(.kn-tops-head + .ev-line) { margin-top: 6px; }
 .ev-line > span { flex: 1; min-width: 0; }
-.ev-line > small { flex: none; }
+.ev-line > small { flex: none; font-variant-numeric: tabular-nums; }
+.ev-steps { margin-left: 5px; padding-left: var(--space-3); border-left: 1px solid var(--line); color: var(--faint); font-size: var(--fs-meta); }
+.ev-steps > .ev-line { margin-top: 2px; }
+.ev-line[aria-current] > * { color: var(--ink); font-weight: var(--w-medium); }
 .happened .msg { max-width: 94%; }
 .happened .msg > img { width: 24px; height: 24px; }
 .happened .msg-text { font-size: var(--fs-sub); }
@@ -430,50 +430,6 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .stance-sum .when { margin-left: auto; color: var(--faint); font-size: var(--fs-meta); }
 .stance-sum > .side-row[aria-expanded="true"] { background: var(--row-on); }
 .stance-sum > .convo-menu { inset: auto 0 calc(100% + var(--space-1)); width: auto; max-width: none; max-height: min(280px, 35vh); grid-template-columns: 1fr; padding: var(--space-3); }
-/* The Day tab fits its pane: its lists scroll inside their own box with their edges faded. */
-#inspector > #a-mind:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
-/* The Day switcher's centre level with the Memory map's When title, as the other tabs' first titles are. */
-#inspector > #a-mind { padding-top: 0; }
-#a-mind .plan-card > .plan-head { top: 2px; }  /* its switcher and stepper level with the Stance tab's first row */
-#a-mind > * { flex: none; }
-#a-mind .plan-body { flex: 1; min-height: 0; display: flex; }
-/* Schedule and Goals as lists below the switcher and stepper, scrolling in the card and fading at the edges they scroll
-   past, as the other scrolling lists do: at the top once scrolled, at the bottom until the end. */
-.plan-list-box { flex: 1; min-height: 0; margin-top: 34px; overflow-y: auto; padding: 2px var(--space-2) var(--space-2); --fade-t: 0px; --fade-b: var(--space-6);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent); }
-.plan-list-box.scrolled { --fade-t: var(--space-5); }
-.plan-list-box.at-end { --fade-b: 0px; }
-.plan-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.plan-row { padding: 6px var(--space-3); border-radius: var(--radius-card); background: var(--hover); font-size: var(--fs-meta); line-height: 1.45; color: var(--muted); }
-.plan-row .convo-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
-.plan-row .convo-top .pair { font-size: inherit; font-weight: var(--w-regular); color: var(--muted); }  /* quieter than a conversation's title */
-.plan-row .when, .plan-step .when { flex: none; color: var(--faint); font-size: var(--fs-axis); font-variant-numeric: tabular-nums; }
-.plan-row.current { background: color-mix(in srgb, var(--who) 12%, var(--hover)); }
-.plan-row.current .convo-top .pair { color: var(--ink-2); }
-.plan-row.done { opacity: .6; }
-.plan-row.sleep:not(.current) .convo-top .pair { color: var(--faint); }
-.plan-where { display: block; margin-top: 1px; font-size: var(--fs-axis); color: var(--faint); }
-.plan-steps { list-style: none; margin: 4px 0 0; padding: 0 0 0 var(--space-3); border-left: 1px solid var(--line); display: grid; gap: 2px; }
-.plan-step { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-axis); color: var(--faint); }
-.plan-step.current { color: var(--ink-2); }
-.plan-goal { display: flex; gap: var(--space-3); align-items: baseline; }
-.plan-goal b { flex: none; min-width: 1.2em; font-weight: var(--w-regular); color: var(--faint); font-variant-numeric: tabular-nums; }
-.plan-card { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--paper); border-radius: var(--radius-card); overflow: hidden; }
-/* The switcher and stepper sit 8px in from the card's edges, above the list: nothing scrolls under them. */
-.plan-card > .plan-head { position: absolute; inset: var(--space-2) var(--space-2) auto; z-index: 2; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
-.plan-head > * { pointer-events: auto; }
-.plan-card .plan-head .seg { margin-left: 0; }
-/* The switcher quiet and short: no frame, smaller type, the pick a soft tint. */
-.plan-head .seg { padding: 0; border: 0; gap: 0; border-radius: var(--radius-inner); }
-.plan-head .seg button { padding: 1px 7px 0; font-size: var(--fs-axis); font-weight: var(--w-regular); color: var(--faint); }
-.plan-head .seg button[aria-pressed="true"] { color: var(--ink-2); }
-.plan-card > .empty { padding: 44px var(--space-2) var(--space-4); }
-/* Tight, so the map gets the height: 12px from the stance line's text to the heading, and 12px between the two cards. */
-#a-mind > .mind-head:first-child { padding-top: var(--space-1); }
-#a-mind .plan-body { margin-top: calc(var(--space-3) - var(--space-2)); }
-/* The switcher's edge lines up with the card under it. */
-.mind-head .seg { margin-left: calc(-1 * var(--space-2)); }
 .convo-row.static { cursor: default; }
 .convo-row.static:hover { background: none; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-body); align-items: baseline; }
@@ -490,11 +446,7 @@ button.mind-pos:hover { text-decoration: underline; text-underline-offset: 3px; 
 .chev-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 
-#a-mind .convo-row, .m-card { background: var(--hover); border-radius: var(--radius-card); }
-#a-mind .convo-row { width: 100%; margin: 0 0 var(--space-2); padding: var(--space-2) var(--inner-x); }
-#a-mind button.convo-row:hover { background: var(--paper); }
-#a-mind .convo-row.static:hover { background: var(--hover); }
-.m-card { padding: var(--space-2) var(--inner-x); margin-bottom: var(--space-2); }
+.m-card { padding: var(--space-2) var(--inner-x); margin-bottom: var(--space-2); background: var(--hover); border-radius: var(--radius-card); }
 /* A pane's count, just left of its filter, where the tab used to carry it. */
 .tool-count { flex: none; font-size: var(--fs-meta); color: var(--faint); font-variant-numeric: tabular-nums; }
 .tool-count:empty { display: none; }
@@ -1725,17 +1677,16 @@ body { background: var(--panel); }
 :is(#activity, #console-card, #inspector) > :is(.mind-bar, .pane, #console-foot) { --row-on: color-mix(in srgb, var(--ink) 7%, var(--lift)); }
 /* The tabs' content 24px in from the card's sides, 8px further in than the agent row above it, as the Memory map's
    When and Topics sit under its header row; 8px at its foot. */
-#inspector > .pane:is(#a-stance, #a-mind, #a-profile) { margin-inline: var(--space-3); padding-inline: var(--space-4); padding-bottom: var(--space-2); }
+#inspector > .pane:is(#a-stance, #a-profile) { margin-inline: var(--space-3); padding-inline: var(--space-4); padding-bottom: var(--space-2); }
 /* Inside the card nothing is boxed: the summary, plan and profile sections are labelled, not carded. */
-#inspector :is(#a-stance, #a-mind, #a-profile) .m-card, #a-mind .convo-row { background: none; }
-#inspector :is(#a-stance, #a-mind, #a-profile) .m-card { padding-top: 0; }  /* a label sits right over its text, as Conversations' days do */
+#inspector :is(#a-stance, #a-profile) .m-card { background: none; }
+#inspector :is(#a-stance, #a-profile) .m-card { padding-top: 0; }  /* a label sits right over its text, as Conversations' days do */
 /* The interview's own header carries its stance line. */
 #inspector > #a-ask:not([hidden]) { margin: var(--space-2) var(--space-3) 0; padding-inline: var(--space-5); }
 #a-ask #ask-form.ask-bar { margin-inline: calc(-1 * var(--space-5)); }
 #a-ask #ask-form.ask-bar::before { border-radius: 0 0 8px 8px; }
 #a-ask .ask-bar input { background: var(--lift); }
 #inspector > #a-stance > .convo-day:first-child { padding-inline: 0; }
-#a-mind .plan-card > .plan-head { left: 0; right: 0; }
 #a-ask .convo-bar.ask-top { margin-inline: calc(var(--space-4) - var(--space-5)); }
 
 /* Whisper trail: the time moves from the header into the message card's footer, beside the open button. */
@@ -2291,12 +2242,10 @@ div.uo-row:hover { background: none; }
       <div class="mind-bar" id="stance-line"></div>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" aria-selected="true" data-pane="a-stance">Stance</button>
-        <button class="tab" role="tab" aria-selected="false" data-pane="a-mind">Day</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="a-ask">Interview</button>
         <button class="tab" role="tab" aria-selected="false" data-pane="a-profile">Profile</button>
       </div>
       <div class="pane" id="a-stance"></div>
-      <div class="pane" id="a-mind" hidden></div>
       <div class="pane" id="a-ask" hidden>
         <div class="convo-bar ask-top">
           <div class="ask-stance" id="ask-stance"></div><span class="kn-info" role="note" data-tip="Interview&#10;Answers come from their memories. Nothing is saved." aria-label="Interview&#10;Answers come from their memories. Nothing is saved.">i</span>
@@ -2473,12 +2422,6 @@ function place(addr) {
   return parts[1] || parts[0];
 }
 
-function clock(mins) {
-  const h = Math.floor(mins / 60) % 24, m = mins % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-
 /* ---------------- commands ---------------- */
 
 async function send(cmd, quiet) {
@@ -2527,7 +2470,6 @@ document.querySelectorAll(".tabs").forEach((bar) => {
     if (tab.dataset.pane === "p-console") { cFollow = true; cToBottom(); $("console-input").focus(); }
     $("console-foot").hidden = !document.querySelector('[data-pane="p-console"][aria-selected="true"]');
     if (tab.dataset.pane === "p-log") loadLog();
-    if (tab.dataset.pane === "a-mind") actLoad();
     if (tab.dataset.pane === "topics-card") renderTopics();
     if (tab.dataset.pane === "trends-card") renderTrends();
     document.querySelector("[data-open-topics]")?.setAttribute("aria-pressed", !$("topics-card").hidden);
@@ -5761,7 +5703,7 @@ function loadMemory() {
   if (key !== memKey) mem = null;
   memKey = key; memFetched = Date.now();
   fetch(`/dashboard/memory/${encodeURIComponent(sim)}/?agent=${encodeURIComponent(openAgent)}`).then((r) => r.json())
-    .then((d) => { if (memKey === key) { mem = d; renderMemory(); if (!$("a-mind").hidden || !$("a-stance").hidden) renderAgent(); } }).catch(() => {});
+    .then((d) => { if (memKey === key) { mem = d; renderMemory(); } }).catch(() => {});
 }
 
 // A memory's dot, here and on the provenance map. Radius squared in importance, so the everyday stay
@@ -5978,7 +5920,7 @@ function actLoad() {
     if (sim !== actSim) actData = null;
     actSim = sim; actFetched = Date.now(); actBusy = true;
     fetch(`/dashboard/timeline/${encodeURIComponent(sim)}/`).then((r) => r.json())
-      .then((d) => { if (actSim === sim) { actData = d; drawTown(); if (cardStep() != null || view) renderAgent(); } }).catch(() => {})
+      .then((d) => { if (actSim === sim) { actData = d; drawTown(); } }).catch(() => {})
       .finally(() => { actBusy = false; });
   }
 }
@@ -6315,29 +6257,7 @@ const laterReading = (name, step) => (data?.opinions || []).filter((r) => r.name
 const firstReading = (name) => (data?.opinions || []).filter((r) => r.name === name && r.score != null).reduce((b, r) => !b || (r.step || 0) < (b.step || 0) ? r : b, null);
 // The step the agent card shows: the replay's, while a saved run replays; null for the run's end (or a live run's now).
 const cardStep = () => replaying() && rp.step != null && !rp.ended ? rp.step : null;
-// The day the card's Day tab shows: the card's step's day, as [first step, step after its last, the day's midnight].
-function cardDay() {
-  const d = cardStep() != null ? timeAtStep(cardStep()) : parseGameTime(data?.sim?.curr_time);
-  if (!d) return null;
-  const m0 = new Date(d); m0.setHours(0, 0, 0, 0);
-  const m1 = new Date(m0); m1.setDate(m1.getDate() + 1);
-  return [stepAtTime(m0), stepAtTime(m1), m0];
-}
-// The Day tab's day: the card's day unless stepped to another with its arrows (null follows the card), as cardDay
-// gives it, kept within the run's days.
-let dayPick = null;
-function dayView() {
-  const card = cardDay();
-  if (dayPick == null || !card) return card;
-  const m0 = new Date(dayPick), m1 = new Date(m0); m1.setDate(m1.getDate() + 1);
-  return [stepAtTime(m0), stepAtTime(m1), m0];
-}
-// The run's first and last days' midnights.
-function runDays() {
-  const a = timeAtStep(data?.sim?.start_step || 0), b = parseGameTime(data?.sim?.curr_time);
-  if (!a || !b) return null;
-  return [new Date(a).setHours(0, 0, 0, 0), new Date(b).setHours(0, 0, 0, 0)];
-}
+const cardNow = () => cardStep() != null ? timeAtStep(cardStep()) : parseGameTime(data?.sim?.curr_time);
 // An agent's stance readings up to the card's step, oldest first.
 const agentReadings = (name) => { const at = cardStep(); return (data?.opinions || []).filter((r) => r.name === name && r.score != null && (at == null || (r.step || 0) <= at)).sort((x, y) => (x.step || 0) - (y.step || 0)); };
 // The agent's stance as of the card's step: their latest reading at or before it, and the one before that.
@@ -6389,7 +6309,6 @@ function renderAgent() {
     // The tabs' own cards and fields, empty, so nothing jumps when the agent arrives.
     const msg = openAgent ? "Loading…" : noData("agents"), wait = `<p class="mind-why">${msg}</p>`;
     paint($("a-stance"), `<div class="convo-day mind-head"><span>Reasoning</span></div><div class="m-card">${wait}</div>`);
-    paint($("a-mind"), `<div class="plan-body"><div class="plan-card"><div class="plan-head" inert>${mindSeg("data-x", [["schedule", "Schedule"], ["goals", "Goals"]], "schedule")}</div>${emptyMsg(msg)}</div></div>`);
     paint($("a-profile"), emptyMsg(msg));
     return;
   }
@@ -6400,26 +6319,6 @@ function renderAgent() {
   eventsFold();
   const rest = $("a-stance").querySelector(".stance-rest");
   if (rest) markListEnd(rest);
-  // Day, for the card's day: the schedule and the goals they woke up with.
-  // The run keeps the planned schedule only for the day it was saved on; any other day's is rebuilt from where they were.
-  const day = dayView(), saved = parseGameTime(data?.sim?.curr_time), savedDay = saved && new Date(saved).setHours(0, 0, 0, 0);
-  const onSaved = !day || savedDay === day[2].getTime(), goals = dayGoals(a, day, onSaved), tab = planTab;
-  if (tab === "goals" && !onSaved) loadMemory();  // a past day's goals are in their memory, open on the Memory tab or not
-  const graph = tab === "goals" ? (goals.length ? planListHtml(a, goals, "goals") : emptyMsg(mem ? "No plan written for this day." : "Loading…"))
-    : onSaved ? planListHtml(a, goals, "schedule") : planDidHtml(a, day);
-  const days = runDays(), arrow = (dir, on) => `<button class="stance-step" type="button" data-day-step="${dir}"${on ? "" : " disabled"} aria-label="${dir === "prev" ? "Day before" : "Day after"}"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${dir === "prev" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg></button>`;
-  const date = day && esc(day[2].toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}));
-  const stepper = !day || !days ? "" : `<span class="stepper">${arrow("prev", day[2].getTime() > days[0])}<span class="when">${date}</span>${arrow("next", day[2].getTime() < days[1])}</span>`;
-  // The switch top left, the day stepper top right.
-  const seg = `<div class="plan-head">${mindSeg("data-plan-tab", [["schedule", "Schedule"], ["goals", "Goals"]], tab)}${stepper}</div>`;
-  paint($("a-mind"), `<div class="plan-body"><div class="plan-card">${seg}${graph}</div></div>`);
-  planFade();
-  // Opening an agent brings the block under way into view; not on page load.
-  if (planScrolled === null) planScrolled = a.name;
-  if (planScrolled !== a.name) {
-    const pane = $("a-mind"), box = pane.querySelector(".plan-list-box"), now = box?.querySelector(".plan-row.current");
-    if (now && !pane.hidden) { planScrolled = a.name; pane.scrollTop = 0; box.scrollTop = Math.max(0, now.offsetTop - 8); }
-  }
   renderMemory();
 
   renderProfile();
@@ -6455,94 +6354,7 @@ function namesHtml(text) {
 function dayTime(d) {
   return d ? `${d.toLocaleDateString(undefined, {weekday: "short"})} ${d.toTimeString().slice(0, 5)}` : "";
 }
-let planTab = "schedule";  // the Day tab's switcher; Schedule first
-const mindSeg = (attr, opts, cur) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" ${attr}="${v}" aria-pressed="${v === cur}">${l}</button>`).join("")}</div>`;
-let planScrolled = null;  // the agent whose schedule was last brought to now
-// Schedule | Goals gets its fade only while pinned, so it never dims the row under it at rest.
-
-
-// The Plan tab: the latest stance reading or their own summary, then the day's schedule or wake-up goals.
-// The day's schedule as rows: empty slots dropped, back-to-back repeats merged, and a task the agent broke into
-// steps ("Task (step)") shown once with its steps under it. idx is the raw row they're on.
-// The schedule as blocks: repeats run together, and "task (step)" rows under one task become its steps.
-function planGroups(schedule) {
-  let t = 0;
-  const raw = schedule.map(([task, dur], i) => { const r = {task: String(task), dur, start: t, is: [i]}; t += dur; return r; }).filter((r) => r.dur > 0);
-  const merged = [];
-  for (const r of raw) {
-    const last = merged[merged.length - 1];
-    if (last && last.task.toLowerCase() === r.task.toLowerCase()) { last.dur += r.dur; last.is.push(...r.is); }
-    else merged.push({...r});
-  }
-  const groups = [];
-  for (const r of merged) {
-    const m = /^(.*?)\s*\((.+)\)\s*$/.exec(r.task), parent = m ? m[1] : r.task, step = m ? m[2] : null;
-    const last = groups[groups.length - 1];
-    if (step && last?.parent === parent && last.steps) { last.steps.push({...r, task: step}); last.dur += r.dur; last.is.push(...r.is); }
-    else groups.push({parent, steps: step ? [{...r, task: step}] : null, dur: r.dur, start: r.start, is: [...r.is]});
-  }
-  return groups;
-}
-// The goals an agent woke up with on a day: the saved list on the run's last day, else the plan the morning wrote
-// into their memory ("This is X's plan for Monday February 13: ...").
-function dayGoals(a, day, onSaved) {
-  const clean = (g) => String(g).replace(/^\s*(?:\d+[.)]|[-–•*])\s*/, "").trim();  // a leading list number or dash
-  if (onSaved && a.daily_req?.length) return a.daily_req.map(clean).filter(Boolean);
-  if (!day || !mem || memKey !== `${view || liveSim}|${a.name}`) return [];
-  const n = mem.nodes.find((x) => x.kind === "thought" && /^This is .+?'s plan for /.test(x.description || "") && memDate(x.created)?.toDateString() === day[2].toDateString());
-  return n ? planGoals(n.description) : [];
-}
-// A plan as written into memory, back into its goals: each goal holds one time ("at 7:00 am", "from 8:00 am to
-// 11:30 am"), so a goal ends at the last ", " before the next time's clause. ponytail: a heuristic on the planner's
-// wording; it matches every plan in the saved runs, and a plan worded otherwise just shows as fewer, longer goals.
-function planGoals(text) {
-  const body = text.replace(/^This is .+?'s plan for [^:]+:\s*/, "").replace(/\.\s*$/, "");
-  const times = [...body.matchAll(/\b(?:at|from)\s+\d{1,2}:\d{2}\s*[ap]m/gi)].map((m) => m.index), cuts = [];
-  for (let i = 1; i < times.length; i++) { const j = body.lastIndexOf(", ", times[i]); if (j > times[i - 1] && j > (cuts.at(-1) ?? -1)) cuts.push(j); }
-  return [0, ...cuts.map((j) => j + 2)].map((from, i) => body.slice(from, cuts[i] ?? body.length).trim()).filter(Boolean);
-}
-// A day without its saved schedule: what they did, from where they were (the movement records), the whole day as a
-// list (the stay under way at the card's step lit, the ones before it faded), as the schedule is. Stays under five minutes are passing through, and walking up to someone isn't a place.
-function planDidHtml(a, day) {
-  if (!actData) return emptyMsg("Loading…");
-  const every = actData.every || 6, sps = data?.sim?.sec_per_step || 10, at = cardStep() ?? Infinity, [d0, d1, m0] = day;
-  const rows = [];
-  for (const [from, to, place, action] of actData.agents?.[a.name] || []) {
-    const s0 = Math.max(from, d0), s1 = Math.min(to + every, d1);
-    if (s1 - s0 < 300 / sps || place.startsWith("<persona>")) continue;
-    const last = rows[rows.length - 1];
-    if (last && last.what === action && last.place === place) { last.s1 = s1; continue; }
-    rows.push({s0, s1, place, what: action || ""});
-  }
-  if (!rows.length) return emptyMsg(`Nothing recorded on ${day[2].toLocaleDateString(undefined, {weekday: "long"})} yet.`);
-  const mins = (st) => Math.round((timeAtStep(st) - m0) / 60000), span = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`;
-  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-  const items = rows.map((r) => {
-    const m0r = mins(r.s0), m1r = mins(r.s1), cls = `${r.s0 <= at && at < r.s1 ? " current" : r.s1 <= at ? " done" : ""}${/^sleep/i.test(r.what) ? " sleep" : ""}`;
-    return `<li class="plan-row${cls}"><span class="convo-top"><span class="pair">${namesHtml(cap(r.what || "here"))}</span><span class="when">${clock(m0r)}–${clock(m1r)} · ${span(m1r - m0r)}</span></span><span class="plan-where">${esc(placeName(r.place, a.name))}</span></li>`;
-  });
-  return `<div class="plan-list-box"><ol class="plan-list" style="--who:${agentColor(a.name)}">${items.join("")}</ol></div>`;
-}
-// The Day tab's lists. Schedule: each block in order, its time and length, a task broken into steps with its steps
-// under it; the block under way lit, the ones before it faded. Goals: the wake-up goals, numbered, as written.
-function planListHtml(a, goals, tab) {
-  const idx = a.schedule_idx, gs = planGroups(a.schedule || []);
-  const span = (m) => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`;
-  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-  const state = (is) => is.includes(idx) ? " current" : Math.max(...is) < idx ? " done" : "";
-  const list = (items) => `<div class="plan-list-box"><ol class="plan-list" style="--who:${agentColor(a.name)}">${items}</ol></div>`;
-  if (tab === "goals") return list(goals.map((g, i) => `<li class="plan-row plan-goal"><b>${i + 1}</b><span>${namesHtml(cap(g))}</span></li>`).join(""));
-  if (!gs.length) return `<div class="empty">No schedule yet.</div>`;
-  return list(gs.map((g) => `<li class="plan-row${state(g.is)}${/^sleep/i.test(g.parent) ? " sleep" : ""}"><span class="convo-top"><span class="pair">${namesHtml(cap(g.parent))}</span><span class="when">${clock(g.start)}–${clock(g.start + g.dur)} · ${span(g.dur)}</span></span>${g.steps?.length > 1
-    ? `<ol class="plan-steps">${g.steps.map((x) => `<li class="plan-step${state(x.is)}"><span>${namesHtml(cap(x.task))}</span><span class="when">${clock(x.start)} · ${span(x.dur)}</span></li>`).join("")}</ol>` : ""}</li>`).join(""));
-}
-// The Day lists fade at the edges they scroll under: set after each paint, and again
-// when the pane shows or resizes.
-function planFade() {
-  for (const el of $("a-mind").querySelectorAll(".plan-list-box")) markListEnd(el);
-}
-// The stance text and the Day lists fade at the edge they scroll under.
-for (const id of ["a-mind", "a-stance"]) $(id).addEventListener("scroll", (e) => { if (e.target.matches?.(".plan-list-box, .stance-rest")) markListEnd(e.target); }, true);
+$("a-stance").addEventListener("scroll", (e) => { if (e.target.matches?.(".stance-rest")) markListEnd(e.target); }, true);
 // The 0–100 scale in its bands' colours, with the score placed on it: a dot in its band's colour, kept inside the
 // scale at either end. Before a reading, the scale alone, the same height.
 function stanceScaleHtml(st) {
@@ -6554,7 +6366,8 @@ function stanceScaleHtml(st) {
 // The reading the Stance tab shows: null for the latest, else the step of one stepped back to with its arrows (per agent).
 let stanceAt = null, stanceAtAgent = null, summaryOpen = false;
 let eventOpen = null, eventsFor = null;
-const EVENT_ICONS = {paper: `<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>`,
+const EVENT_ICONS = {day: `<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>`,
+  paper: `<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>`,
   night: `<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>`, thought: `<path d="M16.5 15H8.5a5.5 5.5 0 1 1 5.2-7.3A4 4 0 1 1 16.5 15Z"/><circle cx="7.5" cy="18.5" r="1.4"/><circle cx="4" cy="21.5" r=".6"/>`,
   plan: `<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>`, go: `<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>`,
   whisper: `<path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>`};
@@ -6562,7 +6375,14 @@ const eventMark = (e) => e.kind === "chat" && e.who.length ? `<img src="${sprite
 const pushSide = (n) => n > 0 ? "pv-for" : n < 0 ? "pv-against" : "";
 const pushTag = (n) => n ? `<b class="${pushSide(n)}">${n > 0 ? "▲" : "▼"} ${Math.abs(n) < .5 ? "&lt;1" : Math.round(Math.abs(n))} toward ${n > 0 ? "for" : "against"}</b>` : "";
 const chatMsg = (who, side, html) => `<div class="msg ${side}" style="--who:${agentColor(who)}"><img src="${sprite(who)}" alt=""><div class="msg-lines"><div class="msg-name">${esc(firstName(who))}</div><div class="msg-text">${html}</div></div></div>`;
+const underway = (l) => { const now = cardNow(); return parseGameTime(l.span[0]) <= now && now < parseGameTime(l.span[1]); };
+const hourMin = (t) => t.toTimeString().slice(0, 5);
+function spanHtml(l) {
+  const [from, to] = l.span.map(parseGameTime);
+  return `<div class="ev-line"${underway(l) ? ` aria-current="time"` : ""}><span>${esc(l.text)}</span><small>${hourMin(from)}–${hourMin(to)} · ${spanLabel((to - from) / 1000, 1)}</small></div>${l.note ? `<small>${esc(l.note)}</small>` : ""}${l.steps.length ? `<div class="ev-steps">${l.steps.map(spanHtml).join("")}</div>` : ""}`;
+}
 function eventLineHtml(l) {
+  if (l.span) return spanHtml(l);
   const mark = /more/.test(l.tag) ? "▲ " : /less/.test(l.tag) ? "▼ " : "";
   return `<div class="ev-line"><span>${esc(l.text)}</span>${l.tag ? `<b class="${pushSide(l.push)}">${mark}${esc(l.tag)}</b>` : pushTag(l.push)}${l.at ? `<small>${esc(dayTime(parseGameTime(l.at)))}</small>` : ""}</div>${[l.note, l.quote].filter(Boolean).map((t) => `<small>${esc(t)}</small>`).join("")}`;
 }
@@ -6570,17 +6390,17 @@ function eventHtml(e, upTo) {
   const steps = e.steps.map((s) => ({...s, lines: s.lines.filter((l) => !l.at || parseGameTime(l.at) <= upTo)})).filter((s) => s.lines.length);
   const parts = [...(e.turns ? [`<div class="chat">${e.turns.map(([who, text]) => chatMsg(who, who === e.turns[0][0] ? "left" : "right", esc(text))).join("")}</div>`] : []),
     ...steps.map((s) => `<div class="kn-tops-head">${esc(s.title)}</div>${s.lines.map(eventLineHtml).join("")}`)];
-  return `<button class="side-row" type="button" data-event="${esc(`${e.at}|${e.kind}|${e.who}`)}" aria-expanded="false"><span class="when">${esc(parseGameTime(e.at).toTimeString().slice(0, 5))}</span>${eventMark(e)}<span class="side-label">${esc(e.what)}</span>${pushTag(e.push)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${agFold(false, parts.map((x) => `<div class="side-row">${x}</div>`))}`;
+  return `<button class="side-row" type="button" data-event="${esc(`${e.at}|${e.kind}|${e.who}`)}" aria-expanded="false"><span class="when">${hourMin(parseGameTime(e.at))}</span>${eventMark(e)}<span class="side-label">${esc(e.what)}</span>${pushTag(e.push)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${agFold(false, parts.map((x) => `<div class="side-row">${x}</div>`))}`;
 }
 function happenedHtml(a, st) {
   if (!a.happened) return "";
-  const upTo = st && parseGameTime(st.time);
-  if (!upTo) return `${mindHead("What happened")}<div class="m-card happened"><p class="mind-why none">No reading yet.</p></div>`;
-  const rows = a.happened.filter((e) => { const t = parseGameTime(e.at); return t <= upTo && t.toDateString() === upTo.toDateString(); });
+  const upTo = st && parseGameTime(st.time), day = (upTo || cardNow())?.toDateString();
+  const rows = a.happened.filter((e) => { const t = parseGameTime(e.at); return (e.kind === "day" || t <= upTo) && t.toDateString() === day; });
+  if (!upTo) return `${mindHead("What happened")}<div class="m-card happened"><p class="mind-why none">No reading yet.</p>${rows.map((e) => eventHtml(e, upTo)).join("")}</div>`;
   const d = st.score - st.before, net = st.before == null ? `First reading: ${st.score}`
     : `Since the last reading: ${st.before} → ${st.score} <span class="${pushSide(d)}">${d ? `${Math.abs(d)} point${Math.abs(d) === 1 ? "" : "s"} toward ${d > 0 ? "for" : "against"}` : "no change"}</span>`;
-  const day = `<span class="when">${esc(`${upTo.toLocaleDateString(undefined, {weekday: "short"})} ${upTo.getDate()}, up to ${upTo.toTimeString().slice(0, 5)}`)}</span>`;
-  return `${mindHead("What happened", day)}<div class="m-card happened"><p class="mind-why">${net}</p>${rows.map((e) => eventHtml(e, upTo)).join("") || `<p class="mind-why none">Nothing yet that day.</p>`}</div>`;
+  const until = `<span class="when">${esc(`${upTo.toLocaleDateString(undefined, {weekday: "short"})} ${upTo.getDate()}, up to ${upTo.toTimeString().slice(0, 5)}`)}</span>`;
+  return `${mindHead("What happened", until)}<div class="m-card happened"><p class="mind-why">${net}</p>${rows.map((e) => eventHtml(e, upTo)).join("") || `<p class="mind-why none">Nothing yet that day.</p>`}</div>`;
 }
 function eventsFold() {
   for (const row of $("a-stance").querySelectorAll("[data-event]")) {
@@ -6654,8 +6474,6 @@ $("inspector").addEventListener("mouseleave", () => { $("chart-tip").hidden = tr
 $("inspector").addEventListener("click", (e) => {
   const rd = e.target.closest("[data-open-reading]");
   if (rd) { showReadingMemories(openAgent, +rd.dataset.openReading); return; }
-  const mt = e.target.closest("[data-plan-tab]");
-  if (mt) { planTab = mt.dataset.planTab; renderAgent(); return; }
   if (e.target.closest("[data-stance-sum]")) { summaryShow(!summaryOpen); $("a-stance").querySelector("[data-stance-sum]")?.focus(); return; }
   const ev = e.target.closest("[data-event]");
   if (ev) { eventToggle(ev); return; }
@@ -6667,12 +6485,6 @@ $("inspector").addEventListener("click", (e) => {
     if (next) { stanceAt = null; seekReplay(next.step); return; }
     const j = Math.max(0, Math.min(rows.length - 1, i + (ss.dataset.stanceStep === "prev" ? -1 : 1)));
     stanceAt = j === rows.length - 1 ? null : rows[j].step;  // back at the newest: follow the replay's newest again
-    renderAgent(); return;
-  }
-  const ds = e.target.closest("[data-day-step]");
-  if (ds && !ds.disabled) {
-    const d = new Date(dayView()[2]); d.setDate(d.getDate() + (ds.dataset.dayStep === "prev" ? -1 : 1));
-    dayPick = d.getTime() === cardDay()?.[2].getTime() ? null : d.getTime();  // back on the card's day: follow it again
     renderAgent(); return;
   }
 });
@@ -6986,9 +6798,9 @@ let cardKey = "";
 function cardSync() {
   const at = cardStep(), a = data?.sim?.agent;
   const upTo = (rows) => at == null ? rows.length : rows.filter((r) => (r.step ?? 0) <= at).length;
-  const every = actData?.every || 6, stays = actData?.agents?.[openAgent] || [];
+  const spans = (a?.happened || []).flatMap((e) => e.steps).flatMap((s) => s.lines).filter((l) => l.span).flatMap((l) => l.steps.length ? l.steps : [l]);
   const key = [openAgent, at == null, upTo(data?.opinions || []), upTo(a?.history || []), upTo((data?.conversations || []).filter((c) => c.speakers?.includes(openAgent))),
-    at == null ? "" : stays.findIndex(([from, to]) => from <= at && at <= to + every), cardDay()?.[0]].join("|");
+    at == null ? "" : spans.findIndex(underway), cardNow()?.toDateString()].join("|");
   if (key === cardKey) return;
   cardKey = key;
   renderRoster(); renderAgent();
@@ -7888,10 +7700,9 @@ function markListEnd(pane) {
   pane.classList.toggle("at-end", pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2);
   pane.classList.toggle("scrolled", pane.scrollTop > 2);
 }
-for (const id of ["p-convos", "p-refl", "p-events", "p-log", "a-stance", "a-mind", "a-profile"]) {
+for (const id of ["p-convos", "p-refl", "p-events", "p-log", "a-stance", "a-profile"]) {
   const pane = $(id);
   pane.addEventListener("scroll", () => markListEnd(pane), {passive: true});
-  if (id === "a-mind") new ResizeObserver(planFade).observe(pane);
   pane.addEventListener("toggle", () => markListEnd(pane), true);
   if (typeof MutationObserver !== "undefined") new MutationObserver(() => markListEnd(pane)).observe(pane, {childList: true, subtree: true});
   new ResizeObserver(() => markListEnd(pane)).observe(pane);

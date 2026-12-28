@@ -1,8 +1,9 @@
 """What a resident did over a run, one event at a time, each with its steps and how far it moved their stance."""
+import datetime
 import re
 
-from translator.dashboard import GAME_TIME, _mentions, _read_json, _read_jsonl, _when, _whispers
-from translator.activity_timeline import place_of
+from translator.dashboard import GAME_TIME, _mentions, _read_json, _read_jsonl, _saved_nodes, _when, _whispers
+from translator.activity_timeline import activity_timeline, place_of
 from translator.mind_changes import BECAUSE, TOPICS, TRUST_WORD, _first, belief_changes, level
 
 TOLD = re.compile(r'told me (.*): ".*"(?: I didn\'t buy it\.)?$', re.S)
@@ -12,7 +13,12 @@ LEDGER_LEFT = (("settled", "settled"), ("lapsed", "lapsed"))
 DID = {"read": "Read notes on", "open": "Opened", "search": "Searched for", "reflect": "Thought", "plan": "Planned", "write": "Wrote", "note": "Noted",
        "go": "Chose to go to", "talk": "Chose to talk with"}
 KIND = {"reflect": "thought", "plan": "plan", "write": "plan", "note": "plan"}
-ORDER = ("night", "thought", "plan", "go", "paper", "whisper", "chat")
+PLAN = re.compile(r"This is .+?'s plan for [^:]+:\s*(.*?)\.?\s*$", re.S)
+PLAN_TIME = re.compile(r"\b(?:at|from)\s+(\d{1,2}):(\d{2})\s*([ap])m", re.I)
+ITEM_END = re.compile(r"(?<=[ap]m), |, (?=\d{1,2}:\d{2} [ap]m)", re.I)
+STEP = re.compile(r"(.*?)\s*\((.+)\)\s*$")
+PASSING = datetime.timedelta(minutes=5)
+ORDER = ("day", "night", "thought", "plan", "go", "paper", "whisper", "chat")
 
 
 def _names(who):
@@ -185,8 +191,97 @@ def _heard_whispers(name, news, whispers, mentions):
                  _step("The whisper", [_line(w["text"])]) + _step("How it reached them", way) + _step("Passed it on", _brought_up(name, w, mentions)))
 
 
-def happened(sim, name):
-  """Every event of a resident's run in time order; None if the run kept no log of their mind."""
+def _plan_items(text):
+  """A plan as written into memory, split back into its timed items."""
+  out = []
+  for part in ITEM_END.split(text):
+    times, start = [m.start() for m in PLAN_TIME.finditer(part)], 0
+    for before, at in zip(times, times[1:]):
+      comma = part.rfind(", ", before, at)
+      if comma > 0:
+        out.append(part[start:comma])
+        start = comma + 2
+    out.append(part[start:])
+  return [x.strip() for x in out if x.strip()]
+
+
+def _span(text, start, end, note="", steps=()):
+  return {**_line(_cap(text), note=note), "span": [start, end], "steps": list(steps)}
+
+
+def _schedule(rows, start):
+  """The planned day: empty slots dropped, repeats run together, and "task (step)" rows as steps under their task."""
+  merged, blocks = [], []
+  for task, minutes in rows:
+    end = start + datetime.timedelta(minutes=minutes)
+    if minutes and merged and merged[-1][0].lower() == task.lower():
+      merged[-1][2] = end
+    elif minutes:
+      merged.append([task, start, end])
+    start = end
+  for task, start, end in merged:
+    parts = STEP.match(task)
+    parent, steps = (parts[1], [_span(parts[2], start, end)]) if parts else (task, [])
+    if steps and blocks and blocks[-1]["steps"] and blocks[-1]["text"] == _cap(parent):
+      blocks[-1]["steps"] += steps
+      blocks[-1]["span"][1] = end
+    else:
+      blocks.append(_span(parent, start, end, steps=steps))
+  return [{**b, "steps": b["steps"] if len(b["steps"]) > 1 else []} for b in blocks]
+
+
+def _stays(timeline, person, midnight, when):
+  """A day the run kept no schedule for, from where they were; under five minutes is passing through."""
+  out, home = [], place_of(person.get("living_area"))
+  for first, last, place, action in timeline["agents"].get(person["name"], []):
+    start, end = max(when(first), midnight), min(when(last + timeline["every"]), midnight + datetime.timedelta(days=1))
+    if end - start < PASSING or place.startswith("<persona>"):
+      continue
+    stay = _span(action or "here", start, end, home if place == "home" and home else "" if place.startswith("<") else place)
+    if out and (out[-1]["text"], out[-1]["note"]) == (stay["text"], stay["note"]):
+      out[-1]["span"][1] = end
+    else:
+      out.append(stay)
+  return out
+
+
+def _woke(plan, schedule, midnight):
+  at = PLAN_TIME.search(plan[0]) if plan and "wake" in plan[0].lower() else None
+  if at:
+    return midnight + datetime.timedelta(hours=int(at[1]) % 12 + 12 * (at[3].lower() == "p"), minutes=int(at[2]))
+  return next((b["span"][0] for b in schedule if not b["text"].lower().startswith(("sleep", "asleep"))), midnight)
+
+
+def _stamped(line):
+  return {**line, "span": [t.strftime(GAME_TIME) for t in line["span"]], "steps": [_stamped(s) for s in line["steps"]]}
+
+
+def _count(n, word):
+  return [f"{n} {word}{'' if n == 1 else 's'}"] if n else []
+
+
+def _mornings(sim, run, desk):
+  """Each day of the run as they set out on it: their goals, the schedule and the plan they woke up with. Only the run's last day keeps its schedule."""
+  person, now = run["agent"], _when(run["curr_time"])
+  when = lambda step: now + datetime.timedelta(seconds=(step - run["step"]) * run["sec_per_step"])
+  first, last = when(run["start_step"]).date(), when(run["step"] - 1).date()
+  plans = {_when(n.get("created")).date(): m[1] for n in _saved_nodes(sim, person["name"]).values() if n.get("type") == "thought" and (m := PLAN.match(n.get("description") or ""))}
+  for k in range((last - first).days + 1):
+    day = first + datetime.timedelta(days=k)
+    midnight, saved = datetime.datetime.combine(day, datetime.time()), day == last
+    goals = [_line(_cap(g["goal"])) for r in desk if r.get("kind") == "goals" and _when(r["t"]).date() == day for g in r["goals"]]
+    plan = saved and [re.sub(r"^\s*(?:\d+[.)]|[-–•*])\s*", "", x).strip() for x in person.get("daily_req") or []] or _plan_items(plans.get(day, ""))
+    schedule = _schedule(person.get("schedule") or [], midnight) if saved else _stays(activity_timeline(sim), person, midnight, when)
+    if not (goals or plan or schedule):
+      continue
+    woke = _woke(plan, schedule, midnight)
+    parts = [f"up at {woke.hour}:{woke:%M}", *_count(len(goals), "goal"), *_count(len(plan), "plan")]
+    yield _event(woke, "day", f"Planned the day: {', '.join(parts)}", steps=_step("Goals", goals)
+                 + _step("Schedule" if saved else "Where they were", [_stamped(b) for b in schedule]) + _step("Plan on waking", [_line(_cap(x)) for x in plan]))
+
+
+def happened(sim, name, run):
+  """Every event of a resident's run in time order, each day opening with its plan; None if the run kept no log of their mind."""
   folder = f"storage/{sim}/minds/{name}"
   log = _read_jsonl(f"{folder}/mind_log.jsonl")
   if not log:
@@ -198,10 +293,11 @@ def happened(sim, name):
   talks, whispers, mentions = _read_jsonl(f"storage/{sim}/experiment/conversations.jsonl"), _whispers(sim), _mentions(sim, 0)
   pushes = change_pushes(sim, _read_json(f"storage/{sim}/reverie/meta.json", {}).get("persona_names", []), name)
   changes = belief_changes(name, log, args, [r["text"] for r in news], talks, pushes)
-  events = [*_nights(_read_jsonl(f"{folder}/graph_log.jsonl"), nodes), *_choices(_read_jsonl(f"{folder}/desk.jsonl")),
+  desk = _read_jsonl(f"{folder}/desk.jsonl")
+  events = [*_mornings(sim, run, desk), *_nights(_read_jsonl(f"{folder}/graph_log.jsonl"), nodes), *_choices(desk),
             *_news(name, news, whispers, mentions, changes, log), *_heard_whispers(name, news, whispers, mentions), *_chats(name, talks)]
   moved, out = {c["place"]: c for c in changes}, []
-  for e in sorted((e for e in events if e["at"]), key=lambda e: (e["at"], ORDER.index(e["kind"]))):
+  for e in sorted((e for e in events if e["at"]), key=lambda e: (e["at"].date(), e["kind"] != "day", e["at"], ORDER.index(e["kind"]))):
     claims = {int(i.rpartition(":")[2]): m[1] for i, n in nodes.items() if e["kind"] == "chat" and i.startswith(f"told:{e['at']}:") and (m := TOLD.search(n.get("text") or ""))}
     _reviewed(e, [(p, r) for p, r in enumerate(log) if _mine(e, r)], moved, claims)
     out.append({**{k: v for k, v in e.items() if k != "causes"}, "at": e["at"].strftime(GAME_TIME)})
