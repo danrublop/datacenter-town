@@ -1,0 +1,766 @@
+{
+ "talks": [
+  {
+   "time": "February 13, 2023, 09:00:00",
+   "step": 0,
+   "speakers": [
+    "Maya Okonkwo",
+    "Tom Whitaker"
+   ],
+   "utterances": [
+    [
+     "Maya Okonkwo",
+     "The jobs and investment are huge wins, but the cooling water issue can’t be brushed aside. How do we know they’ll handle the water usage without hurting Lake Park’s ecosystem or our rates?"
+    ],
+    [
+     "Tom Whitaker",
+     "The water issue is just another excuse to push this. No one's showing real numbers on how they'll cool it without hiking our bills or poisoning the lake. I'm here to talk taxes, not ecosystems."
+    ],
+    [
+     "Maya Okonkwo",
+     "Look, I get that the water part is a concern, but if they’re really serious about this, they should be able to lay out a clear plan for cooling without tanking our rates or the lake. Have you seen any specifics on how they’ll handle it?"
+    ],
+    [
+     "Tom Whitaker",
+     "I'm not here to debate the lake—just the taxes. If they can't promise a break on my property taxes, then it's not worth the noise. I'll be talking to the councilor about that."
+    ],
+    [
+     "Maya Okonkwo",
+     "I hear your taxes are a big deal, but if they can't manage the water without raising bills or harming the lake, it's a problem for everyone. Maybe we can find a middle ground—like a plan that doesn't tank our rates or the ecosystem?"
+    ],
+    [
+     "Tom Whitaker",
+     "If they can't promise a property tax break, then the whole water plan is just smoke and mirrors. I'm not here to debate the lake—I'm here to talk about my house and my bills."
+    ],
+    [
+     "Maya Okonkwo",
+     "If they can't show a solid plan for the water without hiking bills or harming the lake, then we're not just talking about taxes—we're talking about the future of this town. I need real numbers, not just promises."
+    ]
+   ],
+   "answers": {
+    "Maya Okonkwo": {
+     "judge": {
+      "p0": {
+       "why": "Calls the water concern an excuse, shrinking the worry about cooling water use.",
+       "about_datacenter": "yes",
+       "side": "for",
+       "topic": "water",
+       "new": "no"
+      },
+      "p1": {
+       "why": "Says a property tax break would make the datacenter's noise worth accepting, so it lacks that benefit.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "jobs_tax",
+       "new": "yes"
+      },
+      "p2": {
+       "why": "Says the water plan is smoke and mirrors, so the water worry stays unresolved.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "water",
+       "new": "no"
+      },
+      "p3": {
+       "why": "Same quoted words as p2: the water plan is smoke and mirrors, worry unresolved.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "water",
+       "new": "no"
+      }
+     },
+     "review": [
+      {
+       "points": [
+        {
+         "speaker": "Tom Whitaker",
+         "line": "The water issue is just another excuse to push this. No one's showing real numbers on how they'll cool it without hiking our bills or poisoning the lake. I'm here to talk taxes, not ecosystems.",
+         "point": "Water issue is an excuse",
+         "topic": "developer",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "I'm not here to debate the lake—just the taxes. If they can't promise a break on my property taxes, then it's not worth the noise. I'll be talking to the councilor about that.",
+         "point": "Focus on taxes",
+         "topic": "jobs_tax",
+         "side": "for"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "If they can't promise a property tax break, then the whole water plan is just smoke and mirrors. I'm not here to debate the lake—I'm here to talk about my house and my bills.",
+         "point": "Water plan is smoke and mirrors",
+         "topic": "developer",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "If they can't promise a property tax break, then the whole water plan is just smoke and mirrors. I'm not here to debate the lake—I'm here to talk about my house and my bills.",
+         "point": "Focus on property taxes",
+         "topic": "jobs_tax",
+         "side": "for"
+        }
+       ],
+       "i_said": [
+        "Need real numbers on water use",
+        "Water plan must protect the lake",
+        "Bills shouldn’t go up without proof"
+       ]
+      },
+      {
+       "thoughts": "Tom Whitaker's focus on taxes counts a little for me. I care about money, but my main drive is the jobs and investment. I don't trust him dismissing the water issue like it's not a real problem. I need real numbers, not just promises. The water cost is a real headache. If they can't manage that, it's a problem I can't ignore. I'm stuck between wanting the jobs and fearing the water mess. Maybe we can't have one without the other, but I need to know how they'll fix it before I buy in. I don't want to argue about taxes, but if they can't handle the water, we're all in trouble. I need real data, ",
+       "heard": {
+        "Focus on taxes": {
+         "why": "Tom is not addressing the real issue. I care about money, but my main drive is the jobs and investment. I don't trust him dismissing the water issue like it's not a real problem. I need real numbers, not just promises.",
+         "counts": "a little"
+        }
+       },
+       "my_reasons": [
+        {
+         "because": "Focus on taxes",
+         "reason": "It brings high-skill jobs and investment to the region",
+         "why": "I want the jobs, but Tom is not addressing the water issue. I need real numbers, not just promises.",
+         "counts": "less"
+        },
+        {
+         "because": "Focus on taxes",
+         "reason": "Modern infrastructure attracts talent and puts the town on the map",
+         "why": "I want the town to be on the map, but Tom is not addressing the water issue. I need real numbers, not just promises.",
+         "counts": "less"
+        },
+        {
+         "because": "Focus on taxes",
+         "reason": "It brings high-skill jobs and investment to the region",
+         "why": "I want the jobs, but the water issue is a real problem. If they can't manage that, it's a problem I can't ignore.",
+         "counts": "same"
+        }
+       ],
+       "causes": [
+        {
+         "because": "Focus on taxes",
+         "belief": "more datacenter raises permanent jobs",
+         "why": "I want the jobs, but the water issue is a real problem. If they can't manage that, it's a problem I can't ignore.",
+         "sure": "less sure"
+        },
+        {
+         "because": "Focus on taxes",
+         "belief": "more datacenter raises tax revenue",
+         "why": "I care about money, but the water issue could affect bills. If they can't manage that, it's a problem I can't ignore.",
+         "sure": "same"
+        }
+       ],
+       "stance": "leaning for",
+       "why": "I still want the jobs and investment, but the water issue is a big concern. I need a solid plan to address it before I fully commit."
+      },
+      {
+       "line": "I'm not here to debate the lake—just the taxes. If they can't promise a break on my property taxes, then it's not worth the noise. I'll be talking to the councilor about that.",
+       "why": "Tom Whitaker made it clear he's only focused on taxes and not on the water issue. He dismissed the concern about the lake and the cooling water plan as an excuse to push the project. He didn't engage with the argument about the water plan being necessary for the project's viability, and instead pivo",
+       "trust": "a bit less"
+      }
+     ]
+    },
+    "Tom Whitaker": {
+     "judge": {
+      "p0": {
+       "why": "Questions whether the company can use water without hurting the lake or rates; raises cooling water concern.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "water",
+       "new": "no"
+      },
+      "p1": {
+       "why": "Asks for a clear cooling plan; says the company should show how it avoids harming rates or lake.",
+       "about_datacenter": "yes",
+       "side": "neither",
+       "topic": "water",
+       "new": "no"
+      },
+      "p2": {
+       "why": "Asks for a plan that avoids raising rates or harming the ecosystem; repeats the water and rates worry.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "water",
+       "new": "no"
+      },
+      "p3": {
+       "why": "Demands real numbers on water use, bills and lake; says promises are not enough.",
+       "about_datacenter": "yes",
+       "side": "neither",
+       "topic": "developer",
+       "new": "no"
+      }
+     },
+     "review": [
+      {
+       "points": [
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "The jobs and investment are huge wins, but the cooling water issue can’t be brushed aside. How do we know they’ll handle the water usage without hurting Lake Park’s ecosystem or our rates?",
+         "point": "Water usage and ecosystem impact",
+         "topic": "water",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "Look, I get that the water part is a concern, but if they’re really serious about this, they should be able to lay out a clear plan for cooling without tanking our rates or the lake. Have you seen any specifics on how they’ll handle it?",
+         "point": "Need for clear cooling plan",
+         "topic": "water",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "I hear your taxes are a big deal, but if they can't manage the water without raising bills or harming the lake, it's a problem for everyone. Maybe we can find a middle ground—like a plan that doesn't tank our rates or the ecosystem?",
+         "point": "Need for balance between rates and environment",
+         "topic": "bills",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "If they can't show a solid plan for the water without hiking bills or harming the lake, then we're not just talking about taxes—we're talking about the future of this town. I need real numbers, not just promises.",
+         "point": "Need for real data and transparency",
+         "topic": "developer",
+         "side": "against"
+        }
+       ],
+       "i_said": [
+        "Need for property tax break",
+        "Focus on taxes over environment",
+        "No trust in promises without numbers"
+       ]
+      },
+      {
+       "thoughts": "I don't trust the promises about water usage—no numbers, no proof. My main worry is the rates and property taxes, not some vague 'investment' that could cost me everything. Maya Okonkwo is a tech founder, so I trust her expertise, but her focus on water doesn't address my main concerns. I'm not here to debate the lake—just the taxes. If they can't promise a break on my property taxes, then it's not worth the noise. If they can't guarantee lower taxes, the water plan is just window dressing. I'm not here to discuss lake ecology—only my savings and what's fair.",
+       "heard": {},
+       "my_reasons": [],
+       "causes": [],
+       "stance": "strongly against",
+       "why": "My main concerns about industrial noise hurting property values and utility rates going up remain unchanged. Maya's focus on water usage doesn't address these issues, and I still don't trust the promises without real numbers. The potential for lower property taxes is a minor point, but it's not足以 to"
+      },
+      {
+       "line": "If they can't show a solid plan for the water without hiking bills or harming the lake, then we're not just talking about taxes—we're talking about the future of this town. I need real numbers, not just promises.",
+       "why": "Maya Okonkwo's statement shows she is committed to transparency and accountability on the water issue, which aligns with my concern about real numbers and not just promises. She acknowledges the broader implications for the town, which I also care about, even though my focus is on taxes and property",
+       "trust": "a bit more"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "time": "February 13, 2023, 12:16:50",
+   "step": 1181,
+   "speakers": [
+    "Tom Whitaker",
+    "Maya Okonkwo"
+   ],
+   "utterances": [
+    [
+     "Tom Whitaker",
+     "Look, I don't care about the lake or jobs. If the datacenter's supposed to lower taxes, where's the data to back that up? You gonna pull numbers out of your ass or are we just wasting time?"
+    ],
+    [
+     "Maya Okonkwo",
+     "I get that taxes are a big deal, but if they can't show a solid plan for the water without hiking bills, then it's not worth the noise either."
+    ],
+    [
+     "Tom Whitaker",
+     "You talk about water and noise like they're the same thing. What's the councilor got for us on taxes? No numbers, no promises—just hot air."
+    ],
+    [
+     "Maya Okonkwo",
+     "Look, I don't care about the lake either, but if they can't back up their promises with real numbers, then we're just chasing ghosts. I'm not here to argue about noise or taxes—I'm here to make sure we're not making decisions on thin air."
+    ]
+   ],
+   "answers": {
+    "Tom Whitaker": {
+     "judge": {
+      "p0": {
+       "why": "Raises a water-use worry, needing a water plan that avoids higher bills.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "water",
+       "new": "yes"
+      },
+      "p1": {
+       "why": "Doubts the company's promises unless backed by real numbers, making claimed benefits less credible.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "developer",
+       "new": "no"
+      }
+     },
+     "review": [
+      {
+       "points": [
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "I get that taxes are a big deal, but if they can't show a solid plan for the water without hiking bills, then it's not worth the noise either.",
+         "point": "Water and bills are linked",
+         "topic": "water",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "Look, I don't care about the lake either, but if they can't back up their promises with real numbers, then we're just chasing ghosts.",
+         "point": "Need real numbers for promises",
+         "topic": "jobs_tax",
+         "side": "against"
+        }
+       ],
+       "i_said": [
+        "Need real data on taxes",
+        "No numbers, no promises"
+       ]
+      },
+      {
+       "thoughts": "Maya's argument about water and bills being linked is a little valid, but without numbers, it's still just hot air. I trust her a little because she's in tech, but I ain't buying no more snake oil. The datacenter's noise and utility rates still count a lot for me, and the tax benefits are just a little. The water use and aquifer thing is probably true, but without proof, I can't say for sure. I'm still against it, but Maya's point made me think a little harder about the water issue. Still, no data means no change in my stance.",
+       "heard": {
+        "Water and bills are linked": {
+         "why": "Maya's point makes sense in theory, but without data, it's still guesswork. I can see how more water use could hike bills, but the datacenter's impact isn't proven. It's a little relevant, but not enough to change my mind.",
+         "counts": "a little"
+        }
+       },
+       "my_reasons": [],
+       "causes": [
+        {
+         "because": "Water and bills are linked",
+         "belief": "more datacenter raises water use",
+         "why": "Maya's point made me think a little more about the water issue, but I still don't know if the datacenter will actually cause that. It's a little relevant, but not enough to change my mind.",
+         "sure": "more sure"
+        },
+        {
+         "because": "Water and bills are linked",
+         "belief": "more water use lowers aquifer level",
+         "why": "Maya's point made me think a little more about the water issue, but I still don't know if the datacenter will actually cause that. It's a little relevant, but not enough to change my mind.",
+         "sure": "more sure"
+        }
+       ],
+       "stance": "strongly against",
+       "why": "I still don't have the data to back up the tax benefits, and the noise and utility rate issues count a lot for me. Maya's point made me think a little more about the water issue, but without proof, I'm still against it."
+      },
+      {
+       "line": "I get that taxes are a big deal, but if they can't show a solid plan for the water without hiking bills, then it's not worth the noise either.",
+       "why": "Maya Okonkwo's statement shows she acknowledges the importance of taxes, which aligns with my concerns about property taxes and the need for real data. However, she doesn't directly address the tax issue with specific numbers or promises, which is what I'm looking for. She seems more focused on the ",
+       "trust": "a bit less"
+      }
+     ]
+    },
+    "Maya Okonkwo": {
+     "judge": {
+      "p0": {
+       "why": "Says the claimed tax benefit has no supporting data, making it smaller.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "jobs_tax",
+       "new": "yes"
+      },
+      "p1": {
+       "why": "Comments on how people frame water and noise; gives no reason either way.",
+       "about_datacenter": "yes",
+       "side": "neither",
+       "topic": "none",
+       "new": "no"
+      },
+      "p2": {
+       "why": "Says the councilor offers no tax numbers or promises, making the tax benefit smaller.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "jobs_tax",
+       "new": "yes"
+      }
+     },
+     "review": [
+      {
+       "points": [
+        {
+         "speaker": "Tom Whitaker",
+         "line": "Look, I don't care about the lake or jobs. If the datacenter's supposed to lower taxes, where's the data to back that up? You gonna pull numbers out of your ass or are we just wasting time?",
+         "point": "No data on taxes",
+         "topic": "jobs_tax",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "You talk about water and noise like they're the same thing.",
+         "point": "Confuses water and noise",
+         "topic": "noise_property",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "What's the councilor got for us on taxes? No numbers, no promises—just hot air.",
+         "point": "No tax numbers",
+         "topic": "jobs_tax",
+         "side": "against"
+        }
+       ],
+       "i_said": [
+        "Need real numbers on water use",
+        "Need real numbers on bills",
+        "Need real numbers on taxes and jobs"
+       ]
+      },
+      {
+       "thoughts": "Tom's points about taxes are a concern, but I still believe the datacenter brings real value. I'm not sure about the numbers, but I'm more focused on jobs and growth. The cooling water issue is a worry, but I'm not sure how big it is. I'm still leaning towards supporting the datacenter, but I'm more cautious now.",
+       "heard": {
+        "No data on taxes": {
+         "why": "Tom is right that taxes are a big deal for me. If there's no data, it's hard to trust claims about lower taxes. But I still believe the datacenter could bring investment that helps the town in other ways.",
+         "counts": "a little"
+        },
+        "No tax numbers": {
+         "why": "Tom is pointing out a lack of transparency. I don't like being told what to think without proof. But I'm more focused on the jobs and growth the datacenter could bring.",
+         "counts": "a little"
+        }
+       },
+       "my_reasons": [
+        {
+         "because": "No data on taxes",
+         "reason": "It brings high-skill jobs and investment to the region",
+         "why": "Tom's point about taxes makes me more cautious, but I'm still confident the datacenter will bring jobs. The lack of numbers doesn't change my belief about the value of the jobs.",
+         "counts": "same"
+        },
+        {
+         "because": "No tax numbers",
+         "reason": "Modern infrastructure attracts talent and puts the town on the map",
+         "why": "Tom's point about taxes makes me more cautious, but I still think the modern infrastructure is a good thing. The lack of numbers doesn't change my belief about the value of the infrastructure.",
+         "counts": "same"
+        }
+       ],
+       "causes": [
+        {
+         "because": "No data on taxes",
+         "belief": "more datacenter raises tax revenue",
+         "why": "Tom's point about taxes makes me more cautious, but I'm still confident the datacenter will bring revenue. The lack of numbers doesn't change my belief about the value of the revenue.",
+         "sure": "same"
+        },
+        {
+         "because": "No tax numbers",
+         "belief": "more datacenter raises permanent jobs",
+         "why": "Tom's point about taxes makes me more cautious, but I'm still confident the datacenter will bring jobs. The lack of numbers doesn't change my belief about the value of the jobs.",
+         "sure": "same"
+        }
+       ],
+       "stance": "leaning for",
+       "why": "The datacenter brings real value with jobs and investment, even though I'm more cautious about taxes and water. I still believe in the benefits and am leaning towards supporting it."
+      },
+      {
+       "line": "Tom Whitaker: Look, I don't care about the lake or jobs. If the datacenter's supposed to lower taxes, where's the data to back that up? You gonna pull numbers out of your ass or are we just wasting time?",
+       "why": "Tom is being direct and challenging the lack of data, which aligns with my own skepticism about unproven claims. He's not evasive, and he's pushing for real numbers, which I value.",
+       "trust": "a bit more"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "time": "February 13, 2023, 18:05:30",
+   "step": 3273,
+   "speakers": [
+    "Tom Whitaker",
+    "Maya Okonkwo"
+   ],
+   "utterances": [
+    [
+     "Tom Whitaker",
+     "Look, the noise and utility bills are the real threats. If they can't show the datacenter won't jack up either, then the tax angle is just hot air. I'm not here for the lake or jobs—just the facts."
+    ],
+    [
+     "Maya Okonkwo",
+     "I get that taxes are a big deal, but if they can't show the datacenter won't jack up either, then the tax angle is just hot air."
+    ],
+    [
+     "Tom Whitaker",
+     "You’re assuming water and bills are linked, but until they show a plan that doesn’t hike both, I’m not buying the tax relief angle. I’m tracking property taxes, not lakefront development."
+    ],
+    [
+     "Maya Okonkwo",
+     "Look, I get the tax concerns, but let’s not forget the water usage plan near Lake Park. If they can’t show how cooling demands won’t spike bills or strain the lake, then the whole tax relief angle is a mirage. I’m meeting the council tomorrow to dig into those details—maybe you’ll want to join?"
+    ],
+    [
+     "Tom Whitaker",
+     "I'm not here for the lake or jobs—just the facts. Let's go check Lake Park first."
+    ],
+    [
+     "Maya Okonkwo",
+     "Let's go check Lake Park first. I want to see the water plan for myself before we talk taxes."
+    ],
+    [
+     "Tom Whitaker",
+     "I'll check Lake Park first. If there's no sign of activity, I won't bother with the councilor's talk. You go ahead and meet them—maybe they'll finally show the numbers."
+    ],
+    [
+     "Maya Okonkwo",
+     "Look, if there's no plan to show how the water usage won't spike bills, then we're just talking about things that haven't been proven. I need real numbers, not assumptions."
+    ]
+   ],
+   "answers": {
+    "Tom Whitaker": {
+     "judge": {
+      "p0": {
+       "why": "Tax relief is unproven unless the datacenter won't raise bills; restates the tax-bills tradeoff.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "jobs_tax",
+       "new": "no"
+      },
+      "p1": {
+       "why": "Cooling demand could spike bills and strain Lake Park, undermining the tax relief.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "water",
+       "new": "yes"
+      },
+      "p2": {
+       "why": "Asks for real numbers over assumptions; gives no reason for or against.",
+       "about_datacenter": "no",
+       "side": "neither",
+       "topic": "none",
+       "new": "no"
+      },
+      "p3": {
+       "why": "Wants to see the water plan before discussing taxes; no reason either way.",
+       "about_datacenter": "yes",
+       "side": "neither",
+       "topic": "none",
+       "new": "no"
+      },
+      "p4": {
+       "why": "Plans to attend council meeting for details; states no reason either way.",
+       "about_datacenter": "yes",
+       "side": "neither",
+       "topic": "none",
+       "new": "no"
+      }
+     },
+     "review": [
+      {
+       "points": [
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "I get that taxes are a big deal, but if they can't show the datacenter won't jack up either, then the tax angle is just hot air.",
+         "point": "Tax angle is hot air without proof",
+         "topic": "jobs_tax",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "Let’s not forget the water usage plan near Lake Park. If they can’t show how cooling demands won’t spike bills or strain the lake, then the whole tax relief angle is a mirage.",
+         "point": "Water usage will spike bills and strain lake",
+         "topic": "water",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "I need real numbers, not assumptions.",
+         "point": "Need real numbers, not assumptions",
+         "topic": "jobs_tax",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "I want to see the water plan for myself before we talk taxes.",
+         "point": "Need to see water plan before talking taxes",
+         "topic": "water",
+         "side": "against"
+        },
+        {
+         "speaker": "Maya Okonkwo",
+         "line": "I’m meeting the council tomorrow to dig into those details—maybe you’ll want to join?",
+         "point": "Council meeting to get details",
+         "topic": "jobs_tax",
+         "side": "for"
+        }
+       ],
+       "i_said": [
+        "I’m not here for the lake or jobs—just the facts.",
+        "You’re assuming water and bills are linked, but until they show a plan that doesn’t hike both, I’m not buying the tax relief angle.",
+        "I’m tracking property taxes, not lakefront development."
+       ]
+      },
+      {
+       "thoughts": "Maya's points about water usage and bills are making me rethink things. I've always been focused on noise and rates, but her arguments tie water to bills, which I hadn't fully connected. The datacenter definitely raises water use—no doubt about that. If that lowers the aquifer, it could affect my property taxes and bills, which I already fear. Maya's making me more sure that the tax relief angle is a mirage. Her points about the lake and water plan are adding to my worries, even though I'm not sure how the water infrastructure ties to my utility bills unless they're siphoning lake water. I'm a",
+       "heard": {
+        "Water usage will spike bills and strain lake": {
+         "why": "Maya's linking water use to bills, which I hadn't fully considered. If the datacenter uses more water, it could strain the lake and raise my bills. But I'm not sure how the water infrastructure ties to my utility bills unless they're siphoning lake water, which they haven't proven.",
+         "counts": "a little"
+        }
+       },
+       "my_reasons": [
+        {
+         "because": "Water usage will spike bills and strain lake",
+         "reason": "Water and bills are linked (from Maya Okonkwo)",
+         "why": "Maya's tying water to bills, but I'm more worried about the noise and rates. If there's no proof the datacenter won't spike both, I'm not buying any promises about taxes. I need real data on taxes and utility rates before I can form a solid opinion. I don't see how water infrastructure ties to my ut",
+         "counts": "more"
+        },
+        {
+         "because": "Water usage will spike bills and strain lake",
+         "reason": "Water and bills are linked (from Maya Okonkwo)",
+         "why": "Maya's tying water to bills, but I'm more worried about the noise and rates. If there's no proof the datacenter won't spike both, I'm not buying any promises about taxes. I need real data on taxes and utility rates before I can form a solid opinion. I don't see how water infrastructure ties to my ut",
+         "counts": "more"
+        },
+        {
+         "because": "Water usage will spike bills and strain lake",
+         "reason": "Water and bills are linked (from Maya Okonkwo)",
+         "why": "Maya's tying water to bills, but I'm more worried about the noise and rates. If there's no proof the datacenter won't spike both, I'm not buying any promises about taxes. I need real data on taxes and utility rates before I can form a solid opinion. I don't see how water infrastructure ties to my ut",
+         "counts": "more"
+        }
+       ],
+       "causes": [
+        {
+         "because": "Water usage will spike bills and strain lake",
+         "belief": "more datacenter raises water use",
+         "why": "I'm certain about this. Datacenters use a lot of water for cooling, and I've seen that in other places. It's a given.",
+         "sure": "more sure"
+        },
+        {
+         "because": "Water usage will spike bills and strain lake",
+         "belief": "more water use lowers aquifer level",
+         "why": "This is probably true. If the datacenter uses more water, it could lower the aquifer, which affects my property taxes and bills. I've seen how water levels impact property values in my area.",
+         "sure": "same"
+        }
+       ],
+       "stance": "strongly against",
+       "why": "Maya's points about water usage and bills are making me more convinced that the datacenter is a threat. The noise and utility rates are already my main concerns, but the water usage and its impact on the aquifer add to that. I need real data, and Maya's arguments are pushing me to believe the tax 's"
+      },
+      {
+       "line": "I get that taxes are a big deal, but if they can't show the datacenter won't jack up either, then the tax angle is just hot air.",
+       "why": "Maya Okonkwo acknowledged my concern about taxes and the need for proof, which aligns with my own stance of demanding facts. She didn’t dismiss my point but reframed it in a way that reinforced the need for transparency. Her willingness to meet the council and offer to join me shows she’s not evades",
+       "trust": "a bit more"
+      }
+     ]
+    },
+    "Maya Okonkwo": {
+     "judge": {
+      "p0": {
+       "why": "Says noise and utility bills are real threats; datacenter must prove it won't raise bills.",
+       "about_datacenter": "yes",
+       "side": "against",
+       "topic": "bills",
+       "new": "no"
+      },
+      "p1": {
+       "why": "Says water and bills aren't linked only if the company shows a plan; demands a plan.",
+       "about_datacenter": "yes",
+       "side": "neither",
+       "topic": "water",
+       "new": "no"
+      },
+      "p2": {
+       "why": "Says he is not interested in lake or jobs; gives no reason about datacenter.",
+       "about_datacenter": "no",
+       "side": "neither",
+       "topic": "none",
+       "new": "no"
+      },
+      "p3": {
+       "why": "Says he wants to check Lake Park first; no reason about the datacenter.",
+       "about_datacenter": "no",
+       "side": "neither",
+       "topic": "none",
+       "new": "no"
+      },
+      "p4": {
+       "why": "Says he'll skip the councilor's talk without activity; no datacenter reason given.",
+       "about_datacenter": "no",
+       "side": "neither",
+       "topic": "none",
+       "new": "no"
+      }
+     },
+     "review": [
+      {
+       "points": [
+        {
+         "speaker": "Tom Whitaker",
+         "line": "Look, the noise and utility bills are the real threats. If they can't show the datacenter won't jack up either, then the tax angle is just hot air. I'm not here for the lake or jobs—just the facts.",
+         "point": "Noise and utility bills are real threats",
+         "topic": "bills",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "You’re assuming water and bills are linked, but until they show a plan that doesn’t hike both, I’m not buying the tax relief angle. I’m tracking property taxes, not lakefront development.",
+         "point": "Water and bills are not linked",
+         "topic": "water",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "I'm not here for the lake or jobs—just the facts.",
+         "point": "Not interested in lake or jobs",
+         "topic": "jobs_tax",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "Let's go check Lake Park first.",
+         "point": "Want to check Lake Park",
+         "topic": "water",
+         "side": "for"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "If there's no sign of activity, I won't bother with the councilor's talk. You go ahead and meet them—maybe they'll finally show the numbers.",
+         "point": "No sign of activity = no need to meet council",
+         "topic": "jobs_tax",
+         "side": "against"
+        },
+        {
+         "speaker": "Tom Whitaker",
+         "line": "I need real numbers, not assumptions.",
+         "point": "Need real numbers, not assumptions",
+         "topic": "bills",
+         "side": "against"
+        }
+       ],
+       "i_said": [
+        "Need real numbers on water usage",
+        "Water usage plan must show no spike in bills",
+        "Want to see the water plan for myself before talking taxes"
+       ]
+      },
+      {
+       "thoughts": "Tom Whitaker's points don't count much for me, but I'm not ignoring him. He's got a point about taxes and utility bills being real threats, and I can't ignore that. But I'm not convinced he's seeing the whole picture. I'm still focused on the water usage plan because that's the real cost to manage. I need to see real numbers, not just someone's guess. If they can't show how the cooling demands won't spike bills or strain the lake, then the whole tax relief angle is a mirage. I'm meeting the council tomorrow to dig into those details—maybe you'll want to join? I need to focus on the water usage",
+       "heard": {},
+       "my_reasons": [],
+       "causes": [],
+       "stance": "leaning for",
+       "why": "Tom's concerns about taxes and utility bills are real, and I can't ignore them, but I'm still focused on the water usage plan. I need to see real numbers, not just someone's guess. If they can't show how the cooling demands won't spike bills or strain the lake, then the whole tax relief angle is a *"
+      },
+      {
+       "line": "I'm not here for the lake or jobs—just the facts.",
+       "why": "Tom Whitaker remained focused on his own priorities—facts, not the lake or jobs. He didn't dismiss me, but he didn't align with my concerns either. He stayed consistent in his stance, which shows he's principled, but not necessarily more or less trustworthy. His words and actions didn't change my信任,",
+       "trust": "the same"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "night": {
+  "ledger": {
+   "settled": [],
+   "new": [
+    {
+     "line": "Tom Whitaker: 'The water issue is just another excuse to push this. No one's showing real numbers on how they'll cool it without hiking our bills or poisoning the lake.'",
+     "kind": "concession",
+     "by": "Tom Whitaker",
+     "text": "He admitted there are no real numbers on cooling and its impact on bills and the lake, which aligns with my concerns. This changes nothing, but it confirms what"
+    }
+   ],
+   "my_reasons": [
+    {
+     "because": "No tax numbers",
+     "reason": "It brings high-skill jobs and investment to the region",
+     "why": "Tom's focus on taxes and lack of data on them reinforces my own skepticism. Without real numbers, the tax relief angle is just hot air, which makes me more cautious about the proposal.",
+     "counts": "same"
+    },
+    {
+     "because": "Focus on taxes",
+     "reason": "Modern infrastructure attracts talent and puts the town on the map",
+     "why": "Even though I support the datacenter for its potential to bring talent and visibility, Tom's narrow focus on taxes makes me question if the benefits will be real or just promises. This doesn't change my support, but it makes me more wary.",
+     "counts": "more"
+    }
+   ]
+  }
+ }
+}
