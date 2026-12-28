@@ -66,6 +66,7 @@ def usable(row, result):
 def test_no_recorded_answer_falls_back():
   answers = []
   town = Town(lambda prompt, format=None: answers.pop(0) if answers else "")
+  customs, prompts.open_to = prompts.open_to, lambda *_: lambda place: True
   fell, wrong, rows = Counter(), [], recorded("trial_answers.json")
   with town.models():
     rs = town.start()
@@ -77,6 +78,7 @@ def test_no_recorded_answer_falls_back():
         fell[row["op"]] += 1
       elif not usable(row, result):
         wrong.append((row["seq"], row["op"], result))
+  prompts.open_to = customs
   asked = Counter(row["op"] for row in rows)
   assert not fell, "real answers that fell back: " + ", ".join(f"{op} {n} of {asked[op]}" for op, n in fell.items())
   assert not wrong, f"{len(wrong)} real answers misread: {wrong[:8]}"

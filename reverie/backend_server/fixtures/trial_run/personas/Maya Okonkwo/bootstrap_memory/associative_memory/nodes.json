@@ -1,0 +1,40 @@
+{
+ "node_166": {
+  "node_count": 166,
+  "type_count": 9,
+  "type": "thought",
+  "depth": 1,
+  "created": "2023-02-14 00:00:00",
+  "last_accessed": "2023-02-14 00:00:00",
+  "expiration": "2023-03-16 00:00:00",
+  "subject": "Maya Okonkwo",
+  "predicate": "plan",
+  "object": "Tuesday February 14",
+  "description": "This is Maya Okonkwo's plan for Tuesday February 14: wake up and complete the morning routine at 7:00 am, wake up and complete the morning routine at 6:00 am, eat breakfast at 7:00 am, read a book from 8:00 am to 12:00 pm, have lunch at 12:00 pm, take a nap from 1:00 pm to 4:00 pm, relax and watch TV from 7:00 pm to 8:00 pm, go to bed at 11:00 pm.",
+  "embedding_key": "This is Maya Okonkwo's plan for Tuesday February 14: wake up and complete the morning routine at 7:00 am, wake up and complete the morning routine at 6:00 am, eat breakfast at 7:00 am, read a book from 8:00 am to 12:00 pm, have lunch at 12:00 pm, take a nap from 1:00 pm to 4:00 pm, relax and watch TV from 7:00 pm to 8:00 pm, go to bed at 11:00 pm.",
+  "poignancy": 5,
+  "keywords": [
+   "plan"
+  ],
+  "filling": null
+ },
+ "node_6": {
+  "node_count": 6,
+  "type_count": 1,
+  "type": "thought",
+  "depth": 1,
+  "created": "2023-02-13 09:00:00",
+  "last_accessed": "2023-02-13 09:00:00",
+  "expiration": "2023-03-15 09:00:00",
+  "subject": "Maya Okonkwo",
+  "predicate": "plan",
+  "object": "Monday February 13",
+  "description": "This is Maya Okonkwo's plan for Monday February 13: wake up and complete the morning routine at 7:00 am, 7:00 AM \u2013 Wake up and complete the morning routine, 9:00 AM \u2013 Work at Seawolf Cafe, 10:00 AM \u2013 Work on startup from home, 12:00 PM \u2013 Lunch at Setauket Market, 1:00 PM \u2013 Work on startup from home, 3:00 PM \u2013 Rest on a bench in Lake Park, 4:00 PM \u2013 Work on startup from home, 6:00 PM \u2013 Meet neighbors under the big tree in the Town Square.",
+  "embedding_key": "This is Maya Okonkwo's plan for Monday February 13: wake up and complete the morning routine at 7:00 am, 7:00 AM \u2013 Wake up and complete the morning routine, 9:00 AM \u2013 Work at Seawolf Cafe, 10:00 AM \u2013 Work on startup from home, 12:00 PM \u2013 Lunch at Setauket Market, 1:00 PM \u2013 Work on startup from home, 3:00 PM \u2013 Rest on a bench in Lake Park, 4:00 PM \u2013 Work on startup from home, 6:00 PM \u2013 Meet neighbors under the big tree in the Town Square.",
+  "poignancy": 5,
+  "keywords": [
+   "plan"
+  ],
+  "filling": null
+ }
+}

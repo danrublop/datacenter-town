@@ -3,8 +3,11 @@ import json
 import os
 import re
 import shutil
+from collections import Counter
 
+import run_health
 from fake_town import Town, fits, resident
+from persona.prompt_template import gpt_structure
 
 DAYS = 2
 STEP = 600
@@ -47,6 +50,7 @@ def test_two_days_with_a_save_and_resume_between():
       label.update(about_datacenter="yes", side="against", topic="environment", new="yes")
     return labels
   town, day = Town(lived_in, judge, sec_per_step=60), 1440
+  gpt_structure.FALLBACKS.clear()
   with town.models():
     rs = town.start()
     rs.start_server(day)
@@ -58,6 +62,10 @@ def test_two_days_with_a_save_and_resume_between():
     rs.start_server(DAYS * day - rs.step)
     rs.save()
     assert rs.failed is None and rs.step == DAYS * day
+  assert gpt_structure.FALLBACKS == [], Counter(gpt_structure.FALLBACKS)
+  for run in ("run", "second"):
+    health = run_health.read(town.path(run))
+    assert health.asked and health.plans and not health.failures(), health.failures()
 
   talks = [r["time"][:17] for r in town.rows("second", "experiment", "conversations.jsonl")]
   assert {"February 13, 2023", "February 14, 2023"} <= set(talks), talks

@@ -1,0 +1,13 @@
+{"time": "2023-02-13T18:16:10", "persona": "Tom Whitaker", "event": "start", "rule": "private home", "place": "Okonkwo house", "detail": "in Maya Okonkwo's home without an invitation"}
+{"time": "2023-02-13T18:18:50", "persona": "Tom Whitaker", "event": "end", "rule": "private home", "place": "Okonkwo house", "detail": "in Maya Okonkwo's home without an invitation"}
+{"time": "2023-02-13T20:00:00", "persona": "Maya Okonkwo", "event": "start", "rule": "closed", "place": "Emma Clark Library", "detail": "inside Emma Clark Library outside its hours (09-20)"}
+{"time": "2023-02-13T20:08:20", "persona": "Maya Okonkwo", "event": "end", "rule": "closed", "place": "Emma Clark Library", "detail": "inside Emma Clark Library outside its hours (09-20)"}
+{"time": "2023-02-13T21:22:20", "persona": "Tom Whitaker", "event": "start", "rule": "private home", "place": "Rahman house", "detail": "in Aisha Rahman's home without an invitation"}
+{"time": "2023-02-13T21:34:40", "persona": "Tom Whitaker", "event": "end", "rule": "private home", "place": "Rahman house", "detail": "in Aisha Rahman's home without an invitation"}
+{"time": "2023-02-13T22:12:10", "persona": "Maya Okonkwo", "event": "start", "rule": "closed", "place": "Emma Clark Library", "detail": "inside Emma Clark Library outside its hours (09-20)"}
+{"time": "2023-02-13T22:23:20", "persona": "Maya Okonkwo", "event": "end", "rule": "closed", "place": "Emma Clark Library", "detail": "inside Emma Clark Library outside its hours (09-20)"}
+{"time": "2023-02-13T23:51:40", "persona": "Tom Whitaker", "event": "start", "rule": "private home", "place": "Rahman house", "detail": "in Aisha Rahman's home without an invitation"}
+{"time": "2023-02-14T00:01:20", "persona": "Tom Whitaker", "event": "end", "rule": "private home", "place": "Rahman house", "detail": "in Aisha Rahman's home without an invitation"}
+{"time": "2023-02-14T07:55:50", "persona": "Tom Whitaker", "event": "start", "rule": "closed", "place": "Emma Clark Library", "detail": "inside Emma Clark Library outside its hours (09-20)"}
+{"time": "2023-02-14T08:01:20", "persona": "Tom Whitaker", "event": "end", "rule": "closed", "place": "Emma Clark Library", "detail": "inside Emma Clark Library outside its hours (09-20)"}
+{"time": "2023-02-14T08:46:40", "persona": "Maya Okonkwo", "event": "start", "rule": "closed", "place": "Emma Clark Library", "detail": "inside Emma Clark Library outside its hours (09-20)"}

@@ -35,10 +35,45 @@ def fits(schema):
   return {"boolean": False, "integer": 0, "number": 0.0}.get(kind, "I see.")
 
 
+def clock(minutes):
+  return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
+
+
+def routine_answer(prompt):
+  """What a chat model writes to the prompts for schedules, places and events: whole, with headings, bold and dashes; None for any other prompt."""
+  end = prompt.strip().rsplit("\n", 1)[-1]
+  if end.endswith("wake up hour:"):
+    return f"{end[:-1]} is **6:00 am**."
+  hour = re.search(r"^(\[.* -- (\d+:\d+ \w+)\] Activity: \w+ is)$", end)
+  if hour:
+    return f"{hour[1]} **reading the {hour[2]} news, on schedule for the day**. It looks like a calm hour."
+  span = re.search(r"when (\w+) is .* from (?:(\d+):(\d+)\w\w ~ .*)?\(total duration in minutes (\d+)\)", prompt)
+  if span and end.endswith(" is"):
+    total = int(span[4])
+    if not span[2]:
+      return f"1. **{span[1]} is reading a page.** (5 min, left: {total - 5})\n2. **{span[1]} is reading the rest.** ({total - 5} min, left: 0)"
+    start = int(span[2]) * 60 + int(span[3])
+    return f"**{span[1]}'s Subtasks**\n\n" + "\n".join(f"{k + 1}. **{clock(start + at)} - {clock(start + min(at + 15, total))}** – {span[1]} reads page {k + 1}." for k, at in enumerate(range(0, total, 15)))
+  options = re.findall(r"(?:Area options: |pick one of )\{(.*?)\}", prompt)
+  if options and end.endswith("{"):
+    return f"They should go to the following area: **{options[-1].split(', ')[0]}**"
+  subject = re.search(r"^Output: \((.*),$", end)
+  if subject:
+    return f"({subject[1]}, be used, )" if subject[1][0].islower() else f"({subject[1]}, read, the paper, slowly)"
+  shift = re.search(r"originally planned schedule from (\d+:\d+) \w\w to (\d+:\d+)", prompt)
+  if shift and end.endswith("~"):
+    given = prompt.rsplit("The revised schedule:", 1)[1].strip().split("\n")[:-1]
+    return "Here is the **revised schedule**:\n\n---\n\n" + "\n".join(f"**{line.replace(' ~ ', ' – ').replace(' -- ', '** – ', 1)}  " for line in [*given, f"{end[:-2]} ~ {shift[2]} -- reading on"])
+  return None
+
+
 def resident(prompt, format=None):
-  """The simplest resident: talks to whoever it meets, says a line, leaves on the fourth, and else gives the prompt's own example."""
+  """The simplest resident: talks to whoever it meets, says a line, leaves on the fourth, and else writes as a chat model does or gives the prompt's own example."""
   if format:
     return json.dumps(fits(format))
+  routine = routine_answer(prompt)
+  if routine:
+    return routine
   met = re.search(r"(\w+ \w+) is right here with you now", prompt)
   if met:
     return f"talk {met[1]}"

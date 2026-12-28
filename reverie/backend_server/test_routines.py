@@ -27,7 +27,7 @@ def follows_routine(prompt, format=None):
   if format is None and hour:
     at = int(hour[1]) % 12 + 12 * (hour[2] == "PM")
     return "sleeping" if at > 21 else day.get(at, (HOME,))[0]
-  going = re.search(r"For ([^\n]*), \w+ \w+ should go to the following area: \{$", prompt)
+  going = re.search(r"\n\w+ \w+ is ([^\n]*)\. For [^\n]*, \w+ \w+ should go to the following area: \{$", prompt)
   if format is None and going:
     options = re.findall(r"Area options: \{(.*?)\}", prompt)[-1].split(", ")
     return next((o for o in options if o in going[1]), re.findall(r"lives in \{(.*?)\}", prompt)[-1]) + "}"

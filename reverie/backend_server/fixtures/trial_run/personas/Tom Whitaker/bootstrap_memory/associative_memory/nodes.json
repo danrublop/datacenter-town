@@ -1,0 +1,40 @@
+{
+ "node_179": {
+  "node_count": 179,
+  "type_count": 9,
+  "type": "thought",
+  "depth": 1,
+  "created": "2023-02-14 00:00:00",
+  "last_accessed": "2023-02-14 00:00:00",
+  "expiration": "2023-03-16 00:00:00",
+  "subject": "Tom Whitaker",
+  "predicate": "plan",
+  "object": "Tuesday February 14",
+  "description": "This is Tom Whitaker's plan for Tuesday February 14: wake up and complete the morning routine at 6:00 am, Do errands at Setauket Market from 12:00 pm to 1:00 pm \u2013 After a midday break, Tom shops at the market, which is open until 7pm, Rest on a bench in Lake Park from 3:00 pm to 4:00 pm \u2013 He takes a break in the afternoon, enjoying the park, which is open to everyone, Sit under the big tree in the Town square from 6:00 pm to 7:00 pm \u2013 In the evening, Tom sits under the big tree, a familiar spot, reflecting on the day.",
+  "embedding_key": "This is Tom Whitaker's plan for Tuesday February 14: wake up and complete the morning routine at 6:00 am, Do errands at Setauket Market from 12:00 pm to 1:00 pm \u2013 After a midday break, Tom shops at the market, which is open until 7pm, Rest on a bench in Lake Park from 3:00 pm to 4:00 pm \u2013 He takes a break in the afternoon, enjoying the park, which is open to everyone, Sit under the big tree in the Town square from 6:00 pm to 7:00 pm \u2013 In the evening, Tom sits under the big tree, a familiar spot, reflecting on the day.",
+  "poignancy": 5,
+  "keywords": [
+   "plan"
+  ],
+  "filling": null
+ },
+ "node_6": {
+  "node_count": 6,
+  "type_count": 1,
+  "type": "thought",
+  "depth": 1,
+  "created": "2023-02-13 09:00:00",
+  "last_accessed": "2023-02-13 09:00:00",
+  "expiration": "2023-03-15 09:00:00",
+  "subject": "Tom Whitaker",
+  "predicate": "plan",
+  "object": "Monday February 13",
+  "description": "This is Tom Whitaker's plan for Monday February 13: wake up and complete the morning routine at 6:00 am, Go to Seawolf Cafe for coffee at 9:00 am, Read the paper over coffee from 9:00 am to 10:00 am, Head to Setauket Market for errands from 12:00 pm to 1:00 pm, Rest on a bench in Lake Park from 3:00 pm to 4:00 pm, Sit under the big tree in the Town Square from 6:00 pm to 7:00 pm, Go to bed around 10:00 pm.",
+  "embedding_key": "This is Tom Whitaker's plan for Monday February 13: wake up and complete the morning routine at 6:00 am, Go to Seawolf Cafe for coffee at 9:00 am, Read the paper over coffee from 9:00 am to 10:00 am, Head to Setauket Market for errands from 12:00 pm to 1:00 pm, Rest on a bench in Lake Park from 3:00 pm to 4:00 pm, Sit under the big tree in the Town Square from 6:00 pm to 7:00 pm, Go to bed around 10:00 pm.",
+  "poignancy": 5,
+  "keywords": [
+   "plan"
+  ],
+  "filling": null
+ }
+}
